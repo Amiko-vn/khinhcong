@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Đạp Vân – Khinh công trên đảo</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 20c8-1 12-5 24-14-4 9-8 15-15 17-4 1-7 0-9-3z' fill='%2386a9c0'/></svg>" />
+  <script type="module" crossorigin src="./assets/index-phOE_RRE.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Bqq4WFki.css">
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="hud" hidden>
+    <div class="count"><b id="got">0</b><span>/ <i id="all"></i> Phong Linh</span></div>
+    <div class="timer" id="timer">0:00</div>
+    <div class="guide" id="guide"><i></i><span></span></div>
+    <svg class="qi" viewBox="0 0 320 70" aria-hidden="true">
+      <path class="base" d="M20 60 Q160 -18 300 60" pathLength="100" />
+      <path class="fill" id="qi" d="M20 60 Q160 -18 300 60" pathLength="100" />
+      <g id="pips"><circle cx="146" cy="40" r="3.2" /><circle cx="160" cy="40" r="3.2" /><circle cx="174" cy="40" r="3.2" /></g>
+    </svg>
+    <div class="read"><span id="spd">0</span> km/h <em>·</em> cao <span id="alt">0</span> m</div>
+    <div class="toast" id="toast"></div>
+    <div class="keys" id="keys">
+      <p><kbd>W A S D</kbd> chạy <kbd>Shift</kbd> tăng tốc <kbd>Z</kbd> đi bộ</p>
+      <p><kbd>Chuột trái</kbd> liên hoàn chưởng</p>
+      <p><kbd>Q</kbd> Hồi Phong Chưởng <kbd>E</kbd> Phá Vân Chưởng</p>
+      <p><kbd>Space</kbd> nhảy, trên không nhảy thêm 3 đoạn</p>
+      <p><kbd>Giữ Space</kbd> lượn theo hướng nhìn, <kbd>A D</kbd> vòng trái phải</p>
+      <p><kbd>Shift</kbd> trên không: lướt</p>
+      <p><kbd>F</kbd> / chuột phải: đại khinh công</p>
+      <p><kbd>C</kbd> lao xuống <kbd>H</kbd> ẩn bảng này</p>
+      <p><kbd>T</kbd> chỉnh cảm giác bay</p>
+    </div>
+    <div class="tune" id="tune" hidden><h2>Cảm giác bay</h2><p>Vừa bay vừa chỉnh. Kéo chuột trên cảnh để xoay, bấm T để đóng.</p></div>
+  </div>
+  <main id="menu">
+    <div class="card">
+      <h1>Đạp Vân</h1>
+      <p class="sub">Mượn gió mà đi. Mười bốn chiếc Phong Linh treo rải rác trên mái chùa, đỉnh núi và trụ đá giữa biển.</p>
+      <button id="go" disabled>Đang mài mực…</button>
+      <div class="bar"><i id="bar"></i></div>
+      <dl>
+        <div><dt>W A S D</dt><dd>chạy, đẩy vào vách để chạy lên tường</dd></div>
+        <div><dt>Space</dt><dd>nhảy, thêm 3 đoạn trên không; chạm ngọn cây thì đạp lá bật tiếp</dd></div>
+        <div><dt>Giữ Space</dt><dd>lượn: nhìn xuống để lấy tốc độ, ngửa lên để vọt cao, A D để vòng trái phải</dd></div>
+        <div><dt>Shift</dt><dd>dưới đất chạy nhanh, trên không lướt</dd></div>
+        <div><dt>Chuột trái / J</dt><dd>liên hoàn ba chưởng, đánh được cả trên không</dd></div>
+        <div><dt>Q · E</dt><dd>Hồi Phong Chưởng quét quanh người · Phá Vân Chưởng tụ khí đẩy xa</dd></div>
+        <div><dt>F / chuột phải</dt><dd>đại khinh công, tốn nhiều khí</dd></div>
+        <div><dt>C · Z · R · M · T</dt><dd>lao xuống · đi bộ · về chùa · tắt tiếng · chỉnh cảm giác bay</dd></div>
+      </dl>
+    </div>
+  </main>
+</body>
+</html>
