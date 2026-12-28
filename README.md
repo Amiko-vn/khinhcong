@@ -1,0 +1,52 @@
+# Đạp Vân
+
+Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm thanh, chuyển động, váy và tóc bay được sinh bằng code; thân nhân vật là khối 3D dựng từ bản vẽ mẫu trong `tripo-ref/`; lá, hoa, đất đá, ngói gỗ của cảnh lấy từ ảnh trong `public/world/`.
+
+    npm install
+    npm run dev      # http://localhost:5188
+    npm run build    # xuất bản tĩnh ra dist/
+
+## Điều khiển
+
+| Phím | Tác dụng |
+| --- | --- |
+| W A S D + chuột | di chuyển, xoay camera (cuộn chuột để kéo gần, xa) |
+| Space | nhảy; trên không nhảy thêm 3 đoạn; gần ngọn cây thì đạp lá bật tiếp |
+| Giữ Space | lượn: nhìn xuống để tăng tốc, ngửa lên để đổi tốc độ lấy độ cao; vòng trái phải bằng chuột hoặc A, D |
+| Shift | dưới đất chạy nhanh, trên không lướt |
+| F / chuột phải | đại khinh công |
+| C | lao xuống |
+| Z | đổi giữa chạy và đi bộ thong thả |
+| Chuột trái / J | liên hoàn ba chưởng: Thôi Vân, Phất Liễu, Song Hạc (dùng được khi lượn, khi đang nhảy) |
+| Q | Hồi Phong Chưởng: xoay người, khí quét quanh |
+| E | Phá Vân Chưởng: tụ khí rồi đẩy một chưởng lớn bay xa |
+| Chạy vào vách | chạy tường; gặp mái hiên thì tự lộn lên nóc |
+| T | bảng chỉnh cảm giác bay (nhớ cho lần sau) |
+| R / H / M / Esc | về chùa / ẩn bảng phím / tắt tiếng / tạm dừng |
+
+## Sửa ở đâu
+
+- Cảm giác bay (trọng lực, lực nhảy, tốc độ lượn, khí): `TUNE` trong `src/player/controller.ts`
+- Bản đồ (vị trí chùa, đỉnh núi, đảo, cầu): `src/world/layout.ts`
+- Vị trí Phong Linh: `src/world/orbs.ts`; cột gió: `UPDRAFTS` trong `src/world/environment.ts`
+- Dáng nhân vật (đứng, nhảy, lượn, lao, lướt, đáp đất) và gió thổi khi bay (`WIND`): `src/player/pose.ts`. Mỗi dáng vẽ một lần cho bên phải dẫn, bên trái tự soi gương
+- Độ trễ, độ nảy của tay chân, xoay, lộn, nghiêng khi vào cua: `update()` trong `src/player/character.ts`. Sức nặng của người (lấy đà bật lên, chùng gối khi đáp, bước lên bậc không giật): `lag` và `dip` cũng ở đó, lò xo `Heft` ở `src/player/motion.ts`
+- Tự nhún người nhảy lên bệ cao 0,4 đến 1,25 m khi đang chạy: `mount()` trong `src/player/controller.ts`
+- Nhịp bước, sải chân, độ nhún của hông và khoá bàn chân trên đất: `src/player/motion.ts`
+- Máy quay (độ trễ, khoảng cách, tránh tường, nghiêng khi lượn): `src/player/camera.ts`. Mái, tường, đồ đồng xen vào giữa thì mở khoảng nhìn xuyên: `thick` trong `src/world/facade.ts`; bờ nóc, xà vẽ, đèn lồng thì luôn tự mờ: `thin`, `slim`
+- Thân nhân vật (đầu, mão, áo, đai, tay, quần, ủng): `public/hero/hero.glb`, rút gọn từ `tripo-ref/hero.glb` bằng `python3 tools/trim-hero.py`; khoác lên khung xương, chất liệu, màu da, chớp mắt: `src/player/body.ts`
+- Bộ áo dưới đai: khổ và dáng cắt ở `src/player/gown.ts`, cách vải rủ và bay ở `src/player/drape.ts`, dây ngọc bội ở `src/player/tassel.ts`
+- Tóc: phần chải và các lọn dài ở `src/player/mane.ts`, mô phỏng ở `src/player/hair.ts`; chất vải, chất tóc: `src/player/looks.ts`
+- Ảnh trong `public/hero/`: hạc thêu, màu chuyển trên tà áo (`gown.jpg`) và ngực áo (`chest.jpg`) cắt từ `tripo-ref/` bằng `blender -b --factory-startup -P tools/bake-hero.py`; mặt (`face.jpg`), vest (`ao*.jpg`), tay áo, hộ uyển, quần, ủng (`do*.jpg`) đi kèm khối 3D
+- Chưởng: thời điểm, khí tốn và từng mốc tay ở `src/player/palm.ts`; luồng khí, dấu tay, vòng quét ở `src/core/qi.ts`; phím ở hàm `strike` trong `src/player/controller.ts`
+- Bóng riêng và cách da, tóc, lụa bắt sáng: `src/player/herolight.ts`. Gõ `clip()` trong console để đo mức xuyên của từng mảnh vải, lọn tóc
+- Giữ nhịp theo màn hình (60, 100, 120 Hz…), tự vẽ nhỏ lại khi máy không kịp: `src/core/pace.ts`
+- Màu trời, sương, hướng nắng: đầu file `src/core/shading.ts`
+- Mây: hàm `cover` (chỗ nào có mây) và `dens` (độ xốp) trong `src/world/sky.ts`; bóng mây trên đất: `cloudShade` trong `src/world/plant.ts`; tia nắng, quầng sáng, độ tương phản, độ rực: lớp cuối (`final`) trong `src/core/fx.ts`
+- Cây và bụi hoa: loài, cỡ, sắc độ ở `DEF`, khu trồng ở `ZONES` trong `src/world/vegetation.ts`; dáng thân, cành, tán ở `src/world/trees.ts`
+- Cỏ và hoa dại: `src/world/grass.ts`; đất, vách đá, rêu: `src/world/land.ts`; hồ, thác, biển: `src/world/water.ts`; hạc và bướm: `src/world/life.ts`
+- Chùa, tháp, cầu, hành lang: bố cục ở `src/world/structures.ts`, chi tiết mái ngói, đấu củng, lan can ở `src/world/builder.ts`, chất liệu ở `LOOK` trong `src/world/facade.ts`
+- Tầm vẽ cây (giảm nếu máy yếu): `REACH` trong `src/world/forest.ts`; tầm vẽ cỏ: `REACH`, `FULL` trong `src/world/grass.ts`
+- Ảnh trong `public/world/`: chạy `flora.py`, `land.py`, `facade.py` trong `tools/bake-world/` với hai tham số là thư mục ảnh gốc và thư mục xuất (cần Python có numpy và OpenImageIO, dùng được bản đi kèm Blender)
+
+Khi chạy `npm run dev`, console có sẵn `put(x,y,z)`, `keys(...)`, `run(giây)`, `view(...)` để thử nhanh (xem `src/debug.ts`).

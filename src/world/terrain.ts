@@ -1,0 +1,147 @@
+import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ISLETS, islandHeight, walkDist, PADS, padWeight } from './layout';
+import { fbm2, noise3, ridged2, rng, sstep, clamp } from '../core/noise';
+import type { Patch } from './ground';
+
+function patch(cx: number, cz: number, half: number, cell: number, hf: (x: number, z: number) => number) {
+  const n = Math.round((half * 2) / cell) + 1;
+  const pos = new Float32Array(n * n * 3), H = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i, x = cx - half + i * cell, z = cz - half + j * cell;
+    H[k] = hf(x, z);
+    pos[k * 3] = x; pos[k * 3 + 1] = H[k]; pos[k * 3 + 2] = z;
+  }
+  const idx: number[] = [];
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+    const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
+    if (Math.max(H[a], H[b], H[c], H[d]) < -9) continue;
+    // chọn đường chéo theo độ dốc để vách đá bớt răng cưa
+    if (Math.abs(H[a] - H[d]) < Math.abs(H[b] - H[c])) idx.push(a, c, d, a, d, b);
+    else idx.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return { g, info: { cx, cz, half, cell, n, H } as Patch };
+}
+
+export function buildTerrain(mat: THREE.Material) {
+  const group = new THREE.Group();
+  const all = [patch(0, 0, 286, 1.75, islandHeight)];
+  for (const i of ISLETS) all.push(patch(i.x, i.z, i.R * 1.25, i.R < 40 ? 1.1 : 1.9, islandHeight));
+  const geos = all.map(a => a.g);
+  for (const g of geos) {
+    const m = new THREE.Mesh(g, mat);
+    m.receiveShadow = m.castShadow = true;
+    group.add(m);
+  }
+  return { group, geos, patches: all.map(a => a.info) };
+}
+
+/** Dãy núi xa: những chỏm đá dựng đứng kiểu Quế Lâm, Hoàng Sơn xếp nhiều lớp; chỉ để nhìn, không va chạm. */
+export function buildFarMountains(mat: THREE.Material) {
+  const r = rng(2024), peaks: { x: number; z: number; R: number; h: number; k: number; e: number; a: number }[] = [];
+  // mỗi cụm là một khối núi: một đỉnh chính và nhiều chỏm phụ kéo theo một hướng
+  const range = (d0: number, d1: number, n: number, h0: number, h1: number, m: number) => {
+    for (let i = 0; i < n; i++) {
+      const a = ((i + r() * 0.75) / n) * 6.283, d = d0 + (d1 - d0) * r(), cx = Math.cos(a) * d, cz = Math.sin(a) * d, H = h0 + (h1 - h0) * r() ** 1.3, ax = a + 1.57 + (r() - 0.5) * 1.1, len = H * (1.0 + r() * 1.5);
+      const c = Math.round(m * (0.6 + r() * 0.8));
+      for (let k = 0; k < c; k++) { const t = c > 1 ? (k / (c - 1)) * 2 - 1 : 0, off = (r() - 0.5) * H * 0.7, h = H * (1 - 0.62 * Math.abs(t) ** 1.2) * (0.62 + 0.5 * r()); peaks.push({ x: cx + Math.cos(ax) * t * len + Math.cos(ax + 1.57) * off, z: cz + Math.sin(ax) * t * len + Math.sin(ax + 1.57) * off, R: h * (0.50 + r() * 0.34) + 26, h, k: 0.12 + r() * 0.22, e: 0.72 + r() * 0.5, a: r() * 3.14 }); }
+    }
+  };
+  range(1330, 1650, 9, 110, 260, 5); range(1950, 2450, 12, 240, 470, 7); range(2750, 3350, 15, 420, 800, 8);
+  const A = 1536, B = 120, W = A + 1, grid = new Map<number, typeof peaks>(), SEC = 96;
+  for (const p of peaks) { const d = Math.hypot(p.x, p.z), a = Math.atan2(p.z, p.x), da = Math.asin(Math.min(1, (p.R * 1.5) / d)) + 0.05; for (let i = Math.floor(((a - da) / 6.2832) * SEC); i <= Math.floor(((a + da) / 6.2832) * SEC); i++) { const k = ((i % SEC) + SEC) % SEC; (grid.get(k) ?? grid.set(k, []).get(k)!).push(p); } }
+  const pos = new Float32Array(W * (B + 1) * 3), cav = new Float32Array(W * (B + 1));
+  for (let i = 0; i <= A; i++) {
+    const a = ((i % A) / A) * 6.28318530718, ca = Math.cos(a), sa = Math.sin(a), near = grid.get(Math.floor(((i % A) / A) * SEC)) ?? [];
+    for (let j = 0; j <= B; j++) {
+      const d = 1130 + Math.pow(j / B, 1.22) * 2600, x = ca * d, z = sa * d, wx = x + fbm2(x * 0.0052, z * 0.0052, 3) * 74, wz = z + fbm2(x * 0.0052 + 30, z * 0.0052, 3) * 74; let h = 0;
+      for (const p of near) {
+        const dx = wx - p.x, dz = wz - p.z; if (Math.abs(dx) > p.R * 1.6 || Math.abs(dz) > p.R * 1.6) continue; const c = Math.cos(p.a), s = Math.sin(p.a), q = Math.hypot(dx * c + dz * s, (dz * c - dx * s) * p.e) / p.R; if (q >= 1) continue;
+        // chân thoải, thân dựng, đỉnh tròn
+        const t = 1 - sstep(p.k, 1, q), v = p.h * (0.80 * Math.pow(t, 0.92) + 0.20 * (1 - q)); h = Math.max(h, v) + Math.min(h, v) * 0.10;
+      }
+      if (h > 2) { const k = Math.min(1, h / 90); h += (ridged2(x * 0.0105, z * 0.0105, 4) - 0.55) * (16 + h * 0.20) * k + fbm2(x * 0.031, z * 0.031, 2) * 12 * k; }
+      const o = j * W + i; pos[o * 3] = x; pos[o * 3 + 1] = h > 0 ? h - 9 : -14; pos[o * 3 + 2] = z;
+    }
+  }
+  const at = (i: number, j: number) => pos[(clamp(j, 0, B) * W + (((i % A) + A) % A)) * 3 + 1];
+  for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { let m = 0; for (const e of [2, 5]) m += at(i - e, j) + at(i + e, j) + at(i, j - Math.ceil(e / 2)) + at(i, j + Math.ceil(e / 2)); cav[j * W + i] = clamp(0.5 + (at(i, j) - m / 8) / 60, 0, 1); }
+  const g = new THREE.Group(), n = 24, step = A / n;
+  for (let s = 0; s < n; s++) {
+    const idx: number[] = [], P: number[] = [], C: number[] = [], w = step + 1;
+    for (let j = 0; j <= B; j++) for (let i = 0; i <= step; i++) { const o = j * W + s * step + i; P.push(pos[o * 3], pos[o * 3 + 1], pos[o * 3 + 2]); C.push(cav[o]); }
+    for (let j = 0; j < B; j++) for (let i = 0; i < step; i++) { const a = j * w + i, b = a + 1, c = a + w, d = c + 1, y = (k: number) => P[k * 3 + 1]; if (Math.max(y(a), y(b), y(c), y(d)) < -6) continue; if (Math.abs(y(a) - y(d)) < Math.abs(y(b) - y(c))) idx.push(a, b, d, a, d, c); else idx.push(a, b, c, b, d, c); }
+    if (!idx.length) continue; const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('aCav', new THREE.Float32BufferAttribute(C, 1)); q.setIndex(idx);
+    // pháp tuyến lấy từ lưới chung để không lộ đường nối giữa các múi
+    const N = new Float32Array(P.length), u = new THREE.Vector3(), v = new THREE.Vector3(); for (let j = 0; j <= B; j++) for (let i = 0; i <= step; i++) { const c = s * step + i, L = (((c - 1) % A) + A) % A, R = (c + 1) % A, D = Math.max(0, j - 1), T = Math.min(B, j + 1); u.fromArray(pos, (j * W + R) * 3).sub(v.fromArray(pos, (j * W + L) * 3)); const e = new THREE.Vector3().fromArray(pos, (T * W + (c % A)) * 3).sub(v.fromArray(pos, (D * W + (c % A)) * 3)); u.cross(e).normalize(); if (u.y < 0) u.negate(); N.set([u.x, u.y, u.z], (j * w + i) * 3); }
+    q.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.add(new THREE.Mesh(q, mat));
+  }
+  return g;
+}
+
+function rockGeo(seed: number, detail: number) {
+  let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, detail);
+  g.deleteAttribute('uv'); g.deleteAttribute('normal');
+  g = mergeVertices(g, 1e-4);
+  const p = g.getAttribute('position') as THREE.BufferAttribute, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    // cắt phẳng theo vài mặt để ra khối đá granit thay vì quả cầu
+    const l = Math.max(Math.abs(v.x) * 1.12, Math.abs(v.y), Math.abs(v.z) * 1.05, (Math.abs(v.x) + Math.abs(v.z)) * 0.78);
+    v.multiplyScalar(THREE.MathUtils.lerp(1, 0.86 / l, 0.55));
+    const n = noise3(v.x * 1.3 + seed * 9, v.y * 1.0, v.z * 1.3) * 0.42 + Math.abs(noise3(v.x * 3 + seed, v.y * 1.4, v.z * 3)) * -0.22;
+    v.multiplyScalar(1 + n);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Tảng đá lớn cắm vào sườn dốc và quanh bờ, có va chạm. */
+export function buildRocks(mat: THREE.Material) {
+  const r = rng(77), group = new THREE.Group(), colliders: THREE.BufferGeometry[] = [];
+  const variants = [1, 2, 3].map(s => rockGeo(s, 7));
+  const lists: THREE.Matrix4[][] = [[], [], []];
+  const q = new THREE.Quaternion(), e = new THREE.Euler();
+  const add = (x: number, y: number, z: number, s: number, tall: number) => {
+    e.set((r() - 0.5) * 0.4, r() * 6.28, (r() - 0.5) * 0.4);
+    lists[Math.floor(r() * 3)].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromEuler(e), new THREE.Vector3(s * (0.8 + r() * 0.5), s * tall, s * (0.8 + r() * 0.5))));
+  };
+  let tries = 0, count = 0;
+  while (count < 210 && tries++ < 12000) {
+    const x = (r() - 0.5) * 540, z = (r() - 0.5) * 540, h = islandHeight(x, z);
+    if (h < -8) continue;
+    const slope = Math.hypot(islandHeight(x + 2, z) - h, islandHeight(x, z + 2) - h) / 2;
+    if (slope < 0.9 || walkDist(x, z).d < 13) continue;
+    let near = 0;
+    for (const k in PADS) near = Math.max(near, padWeight(PADS[k], x, z));
+    if (near > 0.3) continue;
+    const s = 3 + r() ** 2 * 9;
+    add(x, h - s * 0.35, z, s, 1.1 + r() * 0.9); count++;
+  }
+  for (const i of ISLETS) for (let k = 0; k < 9; k++) {
+    const a = r() * 6.28, d = i.R * (0.75 + r() * 0.42), x = i.x + Math.cos(a) * d, z = i.z + Math.sin(a) * d;
+    add(x, Math.max(-3, islandHeight(x, z) - 3), z, 3 + r() * i.R * 0.09, 1 + r());
+  }
+  // đá ngầm nhô lên biển làm chỗ đặt chân khi đạp nước
+  for (let k = 0; k < 46; k++) {
+    const a = r() * 6.28, d = 262 + r() * 170, x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (islandHeight(x, z) < -5) add(x, 0, z, 2 + r() * 6, 0.6 + r() * 1.3);
+  }
+  // vòm đá tự nhiên giữa đảo đông
+  const arch = new THREE.CatmullRomCurve3([[368, 0, 60], [372, 48, 52], [388, 84, 34], [408, 92, 12], [424, 72, -8]].map(p => new THREE.Vector3(...(p as [number, number, number]))));
+  for (let k = 0; k <= 20; k++) { const p = arch.getPoint(k / 20); add(p.x, p.y - 4, p.z, 9 + Math.sin((k / 20) * 3.14) * -1.5 + r() * 2.5, 1.0); }
+
+  lists.forEach((l, i) => {
+    const m = new THREE.InstancedMesh(variants[i], mat, l.length);
+    l.forEach((mm, k) => { m.setMatrixAt(k, mm); colliders.push(variants[i].clone().applyMatrix4(mm)); });
+    m.castShadow = m.receiveShadow = true;
+    m.computeBoundingSphere();
+    group.add(m);
+  });
+  return { group, colliders };
+}

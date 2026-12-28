@@ -1,0 +1,167 @@
+import * as THREE from 'three';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { pfoamTex } from '../world/foam';
+import { FEEL, type Player } from '../player/controller';
+import type { Character } from '../player/character';
+import { clamp, damp, mix } from './noise';
+import { SUN_DIR } from './shading';
+
+const V = THREE.Vector3;
+
+const DX = new THREE.Vector2(1, 0), DY = new THREE.Vector2(0, 1), FLAT = 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+/** Cảnh vẽ vào một khung sáng rộng (HDR), rồi mọi thứ còn lại (loé sáng, tia nắng, nhoè theo tốc độ, chỉnh màu, đổi ra màu màn hình) gộp trong đúng một lượt cả màn hình. Loé và tia nắng tính ở khung nhỏ vì vốn đã mờ. */
+export class Post {
+  blur = 0; private first = true; private rt: THREE.WebGLRenderTarget; private low: THREE.WebGLRenderTarget; private bloom: UnrealBloomPass; private quad = new FullScreenQuad(); private rays: THREE.ShaderMaterial; private final: THREE.ShaderMaterial;
+  private sun = new V(); private fwd = new V();
+  constructor(private r: THREE.WebGLRenderer, private scene: THREE.Scene, private cam: THREE.Camera) {
+    const { x, y } = r.getDrawingBufferSize(new THREE.Vector2()), half = { type: THREE.HalfFloatType, depthBuffer: false };
+    this.rt = new THREE.WebGLRenderTarget(x, y, { type: THREE.HalfFloatType, samples: 4 }); this.low = new THREE.WebGLRenderTarget(x >> 2, y >> 2, half); this.bloom = new UnrealBloomPass(new THREE.Vector2(x, y), 0.32, 0.6, 1.0);
+    const sun = { value: new V() }, flat = { depthTest: false, depthWrite: false, vertexShader: FLAT };
+    // tia nắng toả từ mặt trời: gom những chỗ rất sáng dọc đường về phía nắng
+    this.rays = new THREE.ShaderMaterial({ ...flat, uniforms: { tHot: { value: this.bloom.renderTargetBright.texture }, uSun: sun }, fragmentShader: `uniform sampler2D tHot; uniform vec3 uSun; varying vec2 vU;
+        void main(){
+          vec2 sd = (uSun.xy - vU) * 0.72; float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), w = 1.0; vec3 s = vec3(0.0);
+          for (int i = 0; i < 18; i++) { vec2 q = vU + sd * (float(i) + j) / 18.0; s += clamp(texture2D(tHot, q).rgb - 1.05, 0.0, 2.2) * w * step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0); w *= 0.935; }
+          gl_FragColor = vec4(s * vec3(1.0, 0.86, 0.66) * 0.024 * uSun.z, 1.0);
+        }` });
+    this.final = new THREE.ShaderMaterial({ ...flat, uniforms: { tScene: { value: this.rt.texture }, tGlow: { value: this.bloom.renderTargetsHorizontal[0].texture }, tRays: { value: this.low.texture }, uPx: { value: new THREE.Vector2() }, uBlur: { value: 0 }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uDim: { value: 0 }, uSun: sun }, fragmentShader: `uniform sampler2D tScene, tGlow, tRays; uniform float uBlur, uDim; uniform vec2 uC, uPx; uniform vec3 uSun; varying vec2 vU;
+        void main(){
+          vec2 d = vU - uC; float l = length(d * vec2(1.35, 1.0)), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          vec3 c = texture2D(tScene, vU).rgb;
+          float k = uBlur * smoothstep(0.13, 0.75, l);
+          if (k > 0.004) {
+            vec3 s = c; for (int i = 1; i < 9; i++) s += min(texture2D(tScene, vU - d * ((float(i) + j - 0.5) / 9.0) * k * 0.30).rgb, vec3(4.0));
+            c = s / 9.0;
+          }
+          c += texture2D(tGlow, vU).rgb;
+          if (uSun.z > 0.003) c += 0.25 * (texture2D(tRays, vU + uPx * vec2(0.5, 1.5)).rgb + texture2D(tRays, vU + uPx * vec2(-1.5, 0.5)).rgb + texture2D(tRays, vU + uPx * vec2(-0.5, -1.5)).rgb + texture2D(tRays, vU + uPx * vec2(1.5, -0.5)).rgb);
+          float g = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          c = mix(vec3(g), c, 1.12);
+          c = pow(max(c, vec3(0.0)) / 0.36, vec3(1.10)) * 0.36;
+          c *= mix(vec3(0.93, 0.98, 1.07), vec3(1.05, 1.0, 0.95), smoothstep(0.05, 0.8, g));
+          float v = length(vU - 0.5); c *= 1.0 - smoothstep(0.42, 0.95, v) * 0.42;
+          gl_FragColor = vec4(c * (1.0 - uDim), 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          gl_FragColor.rgb += (j - 0.5) / 255.0; // rắc hạt mịn hơn một nấc màu cho trời khỏi phân dải
+        }` });
+  }
+  resize(w: number, h: number, pr: number) { const x = Math.floor(w * pr), y = Math.floor(h * pr); this.rt.setSize(x, y); this.bloom.setSize(x, y); this.low.setSize(Math.max(1, x >> 2), Math.max(1, y >> 2)); this.final.uniforms.uPx.value.set(1 / Math.max(1, x >> 2), 1 / Math.max(1, y >> 2)); }
+  private draw(m: THREE.Material, to: THREE.WebGLRenderTarget | null) { this.r.setRenderTarget(to); this.quad.material = m; this.quad.render(this.r); }
+  render(dt: number, p: Player, dim: number) {
+    const r = this.r, b = this.bloom, U = this.final.uniforms, want = p.boost * 0.85 + (p.dash > 0 ? 0.5 : 0) + clamp((p.speed - 24) / 34, 0, 1) * 0.55;
+    this.blur = mix(this.blur, want, damp(want > this.blur ? 16 : 5, dt)); U.uBlur.value = this.blur * FEEL.blur; U.uDim.value = dim;
+    this.cam.getWorldDirection(this.fwd); const a = this.fwd.dot(SUN_DIR); this.sun.copy(this.cam.position).addScaledVector(SUN_DIR, 1000).project(this.cam); (U.uSun.value as THREE.Vector3).set(this.sun.x * 0.5 + 0.5, this.sun.y * 0.5 + 0.5, a > 0.2 ? clamp((a - 0.2) / 0.5, 0, 1) : 0);
+    r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam); const auto = r.autoClear; r.autoClear = false; // các lượt sau phủ kín khung nên không cần xoá
+    // loé sáng: lọc chỗ sáng rồi làm mờ dần qua năm cỡ nhỏ (như UnrealBloomPass, chỉ bỏ lượt cộng ngược vào cảnh)
+    const hi = b.materialHighPassFilter.uniforms; hi.tDiffuse.value = this.rt.texture; hi.luminosityThreshold.value = b.threshold; this.draw(b.materialHighPassFilter, b.renderTargetBright); let from = b.renderTargetBright;
+    for (let i = 0; i < b.nMips; i++) { const m = b.separableBlurMaterials[i], H = b.renderTargetsHorizontal[i], W = b.renderTargetsVertical[i]; m.uniforms.colorTexture.value = from.texture; m.uniforms.direction.value = DX; this.draw(m, H); m.uniforms.colorTexture.value = H.texture; m.uniforms.direction.value = DY; this.draw(m, W); from = W; }
+    const C = b.compositeMaterial.uniforms; C.bloomStrength.value = b.strength; C.bloomRadius.value = b.radius; this.draw(b.compositeMaterial, b.renderTargetsHorizontal[0]);
+    if (U.uSun.value.z > 0.003 || this.first) { this.first = false; this.draw(this.rays, this.low); } // khung đầu luôn vẽ, để lần đầu ngoảnh về phía nắng khỏi khựng
+    this.draw(this.final, null); r.autoClear = auto;
+  }
+}
+
+/** Vệt gió sau tay: một dải lụa ngắn thuôn hai đầu, uốn lượn rồi tan. */
+class Trail {
+  mesh: THREE.Mesh; private pts: { p: THREE.Vector3; a: number; s: number }[] = []; private wait = 0; private s = 0; private seed = Math.random() * 9;
+  constructor(private n: number, private w: number, mat: THREE.Material) {
+    const g = new THREE.BufferGeometry(), idx: number[] = [];
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(n * 2), 1));
+    for (let i = 0; i < n - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    g.setIndex(idx); this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
+  }
+  update(dt: number, p: THREE.Vector3, alpha: number, cam: THREE.Vector3) {
+    const P = this.pts, last = P[0]?.p; if (last && last.distanceTo(p) > 12) P.length = 0;
+    this.wait -= dt; if (!P.length || this.wait <= 0) { this.wait = Math.max(this.wait + 1 / 60, 0); P.unshift({ p: p.clone(), a: alpha, s: this.s }); if (P.length > this.n) P.pop(); } else { P[0].p.copy(p); P[0].a = alpha; } // mỗi 1/60 giây một điểm, nên vệt dài như nhau ở mọi tốc độ khung hình
+    this.s += dt * 9; const pos = this.mesh.geometry.getAttribute('position') as THREE.BufferAttribute, al = this.mesh.geometry.getAttribute('aA') as THREE.BufferAttribute, t = new V(), s = new V(), q = new V(), o = new V();
+    const at = (j: number, r: THREE.Vector3) => { const k = j / this.n, a = 0.30 * k * k, e = P[j]; return r.copy(e.p).add(o.set(Math.sin(e.s * 0.9 + this.seed), Math.sin(e.s * 0.7 + this.seed * 2 + 1.3) + 0.6, Math.cos(e.s * 0.8 + this.seed)).multiplyScalar(a)); };
+    let far = 0;
+    for (let i = 0; i < this.n; i++) {
+      const j = Math.min(i, P.length - 1); if (i && i < P.length) far += P[i].p.distanceTo(P[i - 1].p); const k = Math.max(i / this.n, Math.min(1, far / 3.2)); // dài nhất chừng ba mét: bay nhanh thì vệt cũng không kéo thành sợi dây
+      at(j, q); at(Math.min(j + 1, P.length - 1), t).negate().add(q); s.subVectors(cam, q).cross(t); if (s.lengthSq() < 1e-9) s.set(0, 1, 0); s.normalize().multiplyScalar(this.w * (0.2 + 4.2 * k * (1 - k)) * (1 - k * k));
+      pos.setXYZ(i * 2, q.x + s.x, q.y + s.y, q.z + s.z); pos.setXYZ(i * 2 + 1, q.x - s.x, q.y - s.y, q.z - s.z);
+      const f = P[j].a * Math.min(1, k * 7) * (1 - k) ** 2 * clamp((cam.distanceTo(q) - 1.4) / 2.2, 0, 1); al.setX(i * 2, f); al.setX(i * 2 + 1, f);
+    }
+    pos.needsUpdate = al.needsUpdate = true;
+  }
+}
+
+export class Effects {
+  private pos: Float32Array; private vel: Float32Array; private life: Float32Array; private max: Float32Array; private dat: Float32Array; private col: Float32Array; private grav: Float32Array;
+  private head = 0; private N = 700; private pts: THREE.Points; private trails: Trail[] = []; private rings: { m: THREE.Mesh; t: number; s: number }[] = [];
+  private streak: THREE.LineSegments; private sp: THREE.Vector3[] = []; private alpha = 0;
+
+  constructor(scene: THREE.Scene) {
+    const N = this.N; this.pos = new Float32Array(N * 3); this.vel = new Float32Array(N * 3); this.life = new Float32Array(N); this.max = new Float32Array(N).fill(1); this.dat = new Float32Array(N * 2); this.col = new Float32Array(N * 3); this.grav = new Float32Array(N);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('aD', new THREE.BufferAttribute(this.dat, 2)); g.setAttribute('aC', new THREE.BufferAttribute(this.col, 3));
+    this.pts = new THREE.Points(g, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: { uTex: { value: pfoamTex() }, uH: { value: 800 } },
+      vertexShader: 'attribute vec2 aD; attribute vec3 aC; uniform float uH; varying float vA; varying vec3 vC; void main(){ vA = aD.y; vC = aC; vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = min(aD.x * uH / max(-m.z, 0.2), 400.0); }',
+      fragmentShader: 'uniform sampler2D uTex; varying float vA; varying vec3 vC; void main(){ gl_FragColor = vec4(vC, texture2D(uTex, gl_PointCoord).r * vA); if (gl_FragColor.a < 0.003) discard; }',
+    }));
+    this.pts.frustumCulled = false; this.pts.renderOrder = 6; scene.add(this.pts);
+    const tm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'attribute float aA; varying float vA; void main(){ vA = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(0.88, 0.97, 1.05, vA); }' });
+    for (const w of [0.020, 0.020]) { const t = new Trail(26, w, tm); this.trails.push(t); scene.add(t.mesh); }
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      m.visible = false; m.renderOrder = 6; scene.add(m); this.rings.push({ m, t: 1, s: 3 });
+    }
+    const sg = new THREE.BufferGeometry(), n = 90; sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+    this.streak = new THREE.LineSegments(sg, new THREE.LineBasicMaterial({ color: 0xdff2ff, transparent: true, opacity: 0, depthWrite: false, fog: false })); this.streak.frustumCulled = false; scene.add(this.streak);
+    for (let i = 0; i < n; i++) this.sp.push(new V(Math.random() * 36, Math.random() * 24, Math.random() * 36));
+  }
+
+  puff(p: THREE.Vector3, n: number, o: { v?: number; up?: number; size?: number; life?: number; a?: number; c?: [number, number, number]; g?: number; dir?: THREE.Vector3 }) {
+    for (let k = 0; k < n; k++) {
+      const i = this.head = (this.head + 1) % this.N, a = Math.random() * 6.28, s = (o.v ?? 2) * (0.4 + Math.random() * 0.8);
+      this.pos.set([p.x + Math.cos(a) * 0.15, p.y + Math.random() * 0.15, p.z + Math.sin(a) * 0.15], i * 3);
+      this.vel.set([Math.cos(a) * s + (o.dir?.x ?? 0), (o.up ?? 0.6) * Math.random(), Math.sin(a) * s + (o.dir?.z ?? 0)], i * 3);
+      this.life[i] = 1; this.max[i] = (o.life ?? 0.8) * (0.6 + Math.random() * 0.7); this.dat[i * 2] = (o.size ?? 0.5) * (0.6 + Math.random() * 0.8); this.dat[i * 2 + 1] = 0; this.grav[i] = o.g ?? 0;
+      this.col.set(o.c ?? [0.56, 0.54, 0.49], i * 3); (this.pts.userData.a ??= new Float32Array(this.N))[i] = o.a ?? 0.3;
+    }
+  }
+  /** Một hạt sáng nhỏ bay theo vận tốc cho trước. */
+  mote(p: THREE.Vector3, v: THREE.Vector3, size: number, life: number) {
+    const i = this.head = (this.head + 1) % this.N; this.pos.set([p.x, p.y, p.z], i * 3); this.vel.set([v.x, v.y, v.z], i * 3); this.life[i] = 1; this.max[i] = life; this.dat[i * 2] = size; this.dat[i * 2 + 1] = 0; this.grav[i] = 0; this.col.set([1.0, 1.25, 1.35], i * 3); (this.pts.userData.a ??= new Float32Array(this.N))[i] = 0.8;
+  }
+  ring(p: THREE.Vector3, size: number, normal?: THREE.Vector3) {
+    const r = this.rings.find(q => q.t >= 1) ?? this.rings[0]; r.t = 0; r.s = size; r.m.visible = true; r.m.position.copy(p); r.m.lookAt(p.clone().add(normal ?? new V(0, 1, 0)));
+  }
+
+  onEvent(e: string, p: Player) {
+    const f = p.pos.clone().setY(p.pos.y + 0.08), back = p.vel.clone().multiplyScalar(-0.06), leaf: [number, number, number] = [0.20, 0.32, 0.08], w: [number, number, number] = [0.9, 0.97, 1.0];
+    if (e === 'step') this.puff(f, p.sprint > 0.5 ? 3 : 1, { v: 0.7, size: 0.5, a: 0.09, life: 0.6 });
+    if (e === 'splash') { this.puff(f, 16, { v: 2.0, up: 6, size: 0.24, a: 0.75, c: w, g: 14, life: 0.7, dir: p.vel.clone().multiplyScalar(0.25) }); this.ring(f, 2.6); }
+    if (e === 'land') this.puff(f, 12, { v: 2.8, size: 0.75, a: 0.11 });
+    if (e === 'hardland') { this.puff(f, 34, { v: 5.5, size: 1.1, a: 0.2, life: 1.1 }); this.ring(f, 4.5); }
+    if (e === 'jump' || e === 'eave' || e === 'vault' || e === 'kick') this.puff(f, 8, { v: 1.8, size: 0.6, a: 0.12 });
+    if (e.startsWith('air')) { this.ring(f, 1.8 + p.jumps * 0.7); this.puff(f, 8, { v: 2.2, size: 0.6, a: 0.28, c: w, life: 0.6 }); }
+    if (e === 'tree') { this.puff(f, 30, { v: 3, up: 3, size: 0.17, a: 0.95, c: leaf, g: 3.4, life: 1.7 }); this.ring(f, 2.4); }
+    if (e === 'dash') this.ring(p.pos.clone().setY(p.pos.y + 0.9).addScaledVector(p.dashDir, 2.2), 1.5, p.dashDir);
+    if (e === 'leap') { this.ring(f, 6.5); this.ring(f, 3.8); this.puff(f, 44, { v: 6.5, up: 2, size: 1.2, a: 0.34, life: 1.1, dir: back }); }
+  }
+
+  update(dt: number, p: Player, ch: Character, cam: THREE.PerspectiveCamera, h: number) {
+    (this.pts.material as THREE.ShaderMaterial).uniforms.uH.value = h / (2 * Math.tan((cam.fov * Math.PI) / 360));
+    const al = this.pts.userData.a as Float32Array | undefined;
+    for (let i = 0; i < this.N; i++) {
+      if (this.life[i] <= 0) { this.dat[i * 2 + 1] = 0; continue; }
+      this.life[i] -= dt / this.max[i]; const d = 1 - (this.grav[i] ? 0.6 : 2.6) * dt, j = i * 3;
+      this.vel[j] *= d; this.vel[j + 1] = this.vel[j + 1] * d - this.grav[i] * dt; this.vel[j + 2] *= d;
+      this.pos[j] += this.vel[j] * dt; this.pos[j + 1] += this.vel[j + 1] * dt; this.pos[j + 2] += this.vel[j + 2] * dt;
+      if (!this.grav[i]) this.dat[i * 2] += dt * 0.9;
+      const l = Math.max(0, this.life[i]); this.dat[i * 2 + 1] = (al ? al[i] : 0.3) * Math.min(1, l * 1.8) * Math.min(1, (1 - l) * 9);
+    }
+    const g = this.pts.geometry; g.getAttribute('position').needsUpdate = g.getAttribute('aD').needsUpdate = g.getAttribute('aC').needsUpdate = true;
+    const fly = p.mode === 'ground' ? 0 : clamp((p.speed - 13) / 22, 0, 1) * 0.26 + p.boost * 0.2; this.alpha = mix(this.alpha, fly, damp(6, dt));
+    const q = new V();
+    this.trails[0].update(dt, ch.handL.getWorldPosition(q), this.alpha, cam.position); this.trails[1].update(dt, ch.handR.getWorldPosition(q), this.alpha, cam.position);
+    for (const r of this.rings) if (r.t < 1) { r.t += dt / 0.5; const k = 1 - (1 - Math.min(1, r.t)) ** 3; r.m.scale.setScalar(0.3 + r.s * k); (r.m.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.42 * clamp((cam.position.distanceTo(r.m.position) - 1.5) / 4, 0, 1); if (r.t >= 1) r.m.visible = false; }
+    const a = this.streak.geometry.getAttribute('position') as THREE.BufferAttribute, len = p.vel.clone().multiplyScalar(0.035), W = [36, 24, 36], c = cam.position.toArray();
+    this.sp.forEach((s, i) => { const o = s.toArray(), r = o.map((x, k) => c[k] - W[k] / 2 + ((((x - c[k] + W[k] / 2) % W[k]) + W[k]) % W[k])); a.setXYZ(i * 2, r[0], r[1], r[2]); a.setXYZ(i * 2 + 1, r[0] + len.x, r[1] + len.y, r[2] + len.z); });
+    a.needsUpdate = true; (this.streak.material as THREE.LineBasicMaterial).opacity = clamp((p.speed - 20) / 26, 0, 1) * 0.26;
+  }
+}

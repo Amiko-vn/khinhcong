@@ -1,0 +1,155 @@
+import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import { makeDetailTexture, SUN_DIR } from '../core/shading';
+import { buildTerrain, buildFarMountains, buildRocks } from './terrain';
+import { buildStructures } from './structures';
+import { buildVegetation, type TreeTop } from './vegetation';
+import { Ground, GX, GZ, GW, GH } from './ground';
+import { landMaterial } from './land';
+import { buildMaterials } from './facade';
+import { loadArt } from './art';
+import { U, outdoors } from './plant';
+import { buildMist, buildPetals, buildUpdrafts } from './environment';
+import { buildSea, buildWaterfall } from './water';
+import { bakeSky, skyDome } from './sky';
+import { buildButterflies, buildCranes } from './life';
+
+export interface Hit { point: THREE.Vector3; normal: THREE.Vector3; distance: number }
+
+export class World {
+  scene = new THREE.Scene();
+  sun = new THREE.DirectionalLight(0xffe2b8, 3.6);
+  bvh!: MeshBVH;
+  sky!: THREE.Mesh;
+  ground!: Ground;
+  veg!: ReturnType<typeof buildVegetation>;
+  private detail: (p: THREE.Vector3) => void = () => {};
+  private treeGrid = new Map<string, TreeTop[]>();
+  private ray = new THREE.Ray();
+
+  async build(progress: (p: number, label: string) => void) {
+    const tick = (p: number, l: string) => { progress(p, l); return new Promise<void>(r => setTimeout(r, 16)); };
+    const s = this.scene;
+    s.fog = new THREE.FogExp2(0xffffff, 0.001);
+    await tick(0.05, 'Mài mực');
+    const detail = makeDetailTexture(), art = await loadArt();
+    U.uNoise.value = detail; U.uFlora.value = art.flora; U.uBark.value = art.bark;
+    await tick(0.18, 'Dựng núi');
+    const terrain = buildTerrain(landMaterial(art, 'terrain')); s.add(terrain.group);
+    s.add(buildFarMountains(landMaterial(art, 'far')));
+    this.ground = new Ground(terrain.patches);
+    await tick(0.42, 'Xếp đá');
+    const rocks = buildRocks(landMaterial(art, 'rock')); s.add(rocks.group);
+    await tick(0.52, 'Cất chùa');
+    const b = buildStructures();
+    const mats = buildMaterials(art, outdoors); s.add(b.build(mats)); const fine = b.details(mats); s.add(fine.group); this.detail = fine.update;
+    await tick(0.64, 'Trồng tùng');
+    const veg = this.veg = buildVegetation(this.ground, footprint(this.ground, b.colliders)); s.add(veg.group);
+    U.uGH.value = this.ground.hTex; U.uGM.value = this.ground.mTex; U.uGF.value = this.ground.fTex;
+    for (const t of veg.tops) { const k = `${Math.floor(t.x / 8)},${Math.floor(t.z / 8)}`; (this.treeGrid.get(k) ?? this.treeGrid.set(k, []).get(k)!).push(t); }
+    await tick(0.78, 'Thả thác');
+    this.sky = skyDome(); s.add(this.sky, buildSea());
+    const wf = buildWaterfall(art.flora); s.add(wf.group, buildMist(), buildUpdrafts(), buildPetals(), buildCranes(), buildButterflies(veg.blooms));
+    await tick(0.88, 'Vận khí');
+    this.bvh = new MeshBVH(merge([...terrain.geos, ...rocks.colliders, ...b.colliders]));
+
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(4096, 4096);
+    const c = this.sun.shadow.camera; c.left = c.bottom = -105; c.right = c.top = 105; c.near = 1; c.far = 520;
+    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06;
+    s.add(this.sun, this.sun.target, new THREE.HemisphereLight(0xcdd8e2, 0x5a5644, 0.85));
+  }
+
+  /** Ánh sáng môi trường lấy thẳng từ bầu trời. */
+  bakeEnvironment(renderer: THREE.WebGLRenderer) {
+    bakeSky(renderer);
+    const pm = new THREE.PMREMGenerator(renderer), tmp = new THREE.Scene(), sky = this.sky.clone();
+    tmp.add(sky);
+    this.scene.environment = pm.fromScene(tmp, 0.02, 0.1, 500).texture;
+    this.scene.environmentIntensity = 0.62;
+    pm.dispose();
+    this.veg.forest.bake(renderer); this.bakeFarShadow(renderer);
+  }
+  /** Chụp bóng đổ của cả quần đảo một lần; vùng quanh người chơi vẫn dùng bóng nét tính theo từng khung hình. */
+  private bakeFarShadow(r: THREE.WebGLRenderer) {
+    const sh = this.sun.shadow, c = sh.camera, keep = [c.left, c.right, c.bottom, c.top, c.near, c.far, sh.normalBias, sh.bias], H = 560, cam = new THREE.PerspectiveCamera(), at = new THREE.Vector3(0, 20, 40);
+    c.left = c.bottom = -H; c.right = c.top = H; c.near = 1; c.far = 1700; sh.normalBias = 0.3; c.updateProjectionMatrix();
+    this.sun.target.position.copy(at); this.sun.position.copy(at).addScaledVector(SUN_DIR, 850); this.veg.forest.shadows(); this.scene.updateMatrixWorld(true);
+    const t = new THREE.WebGLRenderTarget(4, 4), old = r.getRenderTarget(); cam.position.set(0, 5000, 0); cam.lookAt(0, 9000, 0); cam.updateMatrixWorld(true);
+    r.setRenderTarget(t); r.render(this.scene, cam); r.setRenderTarget(old); t.dispose();
+    const far = sh.map!, M = sh.matrix.clone(); sh.map = null;
+    [c.left, c.right, c.bottom, c.top, c.near, c.far, sh.normalBias, sh.bias] = keep; c.updateProjectionMatrix();
+    U.uFarMap.value = far.depthTexture; this.farM = M; U.uFarM.value.copy(M); U.uFarOn.value = 1; this.followSun(at);
+  }
+  private farM = new THREE.Matrix4();
+  /** Gọi mỗi khung hình trước khi vẽ: chọn cây, cỏ quanh camera và nối bóng gần với bóng xa. */
+  update(cam: THREE.PerspectiveCamera, hero: THREE.Vector3) {
+    cam.updateMatrixWorld(); U.uCloudT.value.set(U.uTime.value * 0.0052, U.uTime.value * 0.0024); U.uHero.value.copy(hero); U.uHeroV.value.set(hero.x, hero.y + 1, hero.z).applyMatrix4(cam.matrixWorldInverse).negate();
+    const v = this.veg, sh = this.sun.shadow; v.forest.update(cam); v.forest.shadows(this.sun.target.position); v.grass.update(cam); v.flowers.update(cam); this.detail(cam.position);
+    this.sun.updateMatrixWorld(); this.sun.target.updateMatrixWorld(); sh.updateMatrices(this.sun);
+    const n = sh.matrix.elements, f = this.farM.elements, S = U.uFarS.value, O = U.uFarO.value, p = this.sun.target.position, at = (e: number[], i: number) => e[i] * p.x + e[4 + i] * p.y + e[8 + i] * p.z + e[12 + i];
+    S.set(Math.hypot(f[0], f[4], f[8]) / Math.hypot(n[0], n[4], n[8]), Math.hypot(f[1], f[5], f[9]) / Math.hypot(n[1], n[5], n[9]), Math.hypot(f[2], f[6], f[10]) / Math.hypot(n[2], n[6], n[10]));
+    O.set(at(f, 0) - S.x * at(n, 0), at(f, 1) - S.y * at(n, 1), at(f, 2) - S.z * at(n, 2));
+  }
+
+  /** Bóng đổ bám theo người chơi, khoá theo ô texel để không rung. */
+  followSun(p: THREE.Vector3) {
+    const t = 210 / 4096 * 8;
+    const x = Math.round(p.x / t) * t, y = Math.round(p.y / t) * t, z = Math.round(p.z / t) * t;
+    this.sun.target.position.set(x, y, z);
+    this.sun.position.set(x, y, z).addScaledVector(SUN_DIR, 260);
+  }
+
+  raycast(o: THREE.Vector3, d: THREE.Vector3, far: number): Hit | null {
+    this.ray.origin.copy(o); this.ray.direction.copy(d);
+    const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
+    if (!h || h.distance > far) return null;
+    const n = h.face!.normal.clone();
+    if (n.dot(d) > 0) n.negate();
+    return { point: h.point, normal: n, distance: h.distance };
+  }
+
+  treeTopNear(p: THREE.Vector3) {
+    const cx = Math.floor(p.x / 8), cz = Math.floor(p.z / 8);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of this.treeGrid.get(`${cx + i},${cz + j}`) ?? []) {
+      if (Math.hypot(t.x - p.x, t.z - p.z) < t.r + 0.6 && p.y > t.y - 3.2 && p.y < t.y + 1.8) return t;
+    }
+    return null;
+  }
+}
+
+/** Bản đồ công trình: mỗi ô 1 m ghi khoảng trống từ mặt đất lên tới sàn, tường hoặc mái gần nhất. */
+function footprint(g: Ground, list: THREE.BufferGeometry[]) {
+  const over = new Float32Array(GW * GH).fill(99), mark = (x: number, y: number, z: number) => {
+    const i = Math.round(x - GX), j = Math.round(z - GZ); if (i < 0 || j < 0 || i >= GW || j >= GH) return; const k = j * GW + i, d = y - g.h[k]; if (d > -1.2) over[k] = Math.min(over[k], Math.max(0, d));
+  };
+  for (const q of list) {
+    const p = q.getAttribute('position'), I = q.index!;
+    for (let t = 0; t < I.count; t += 3) {
+      const a = I.getX(t), b = I.getX(t + 1), c = I.getX(t + 2), ax = p.getX(a), ay = p.getY(a), az = p.getZ(a), bx = p.getX(b), by = p.getY(b), bz = p.getZ(b), cx = p.getX(c), cy = p.getY(c), cz = p.getZ(c);
+      const n = Math.ceil(Math.max(Math.hypot(bx - ax, bz - az), Math.hypot(cx - ax, cz - az), Math.hypot(cx - bx, cz - bz)) / 0.8) + 1;
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, v = j / n; mark(ax + (bx - ax) * u + (cx - ax) * v, ay + (by - ay) * u + (cy - ay) * v, az + (bz - az) * u + (cz - az) * v); }
+    }
+  }
+  return (x: number, z: number, r: number, clear = 13) => {
+    const R = Math.ceil(r), ci = Math.round(x - GX), cj = Math.round(z - GZ);
+    for (let j = cj - R; j <= cj + R; j++) for (let i = ci - R; i <= ci + R; i++) if (i >= 0 && j >= 0 && i < GW && j < GH && over[j * GW + i] < clear && Math.hypot(GX + i - x, GZ + j - z) <= r + 0.5) return true;
+    return false;
+  };
+}
+
+function merge(gs: THREE.BufferGeometry[]) {
+  let v = 0, n = 0;
+  for (const g of gs) { v += g.getAttribute('position').count; n += g.index!.count; }
+  const pos = new Float32Array(v * 3), idx = new Uint32Array(n);
+  v = n = 0;
+  for (const g of gs) {
+    pos.set(g.getAttribute('position').array as Float32Array, v * 3);
+    const ix = g.index!.array;
+    for (let i = 0; i < ix.length; i++) idx[n + i] = ix[i] + v;
+    v += g.getAttribute('position').count; n += ix.length;
+  }
+  const o = new THREE.BufferGeometry();
+  o.setAttribute('position', new THREE.BufferAttribute(pos, 3)); o.setIndex(new THREE.BufferAttribute(idx, 1));
+  return o;
+}

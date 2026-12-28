@@ -1,0 +1,121 @@
+import * as THREE from 'three';
+import { CLEAR_GLSL, NOISE_GLSL, U, farLit } from './plant';
+import { canvasTexture } from '../core/shading';
+import type { MatName } from './builder';
+import type { Art } from './art';
+
+/** Lớp ảnh trong `build.jpg`: đá hoa cương, vữa, gỗ, ngói xám, ngói lưu ly, cửa chạm, xà vẽ (4 dải), phù điêu, đá lát sân. */
+const PARS = /* glsl */ `
+uniform highp sampler2DArray uB, uBN; uniform sampler2D uNoise; varying vec3 vWP; varying vec3 vWN; varying vec2 vT;
+vec3 bN; float bR, bA, bM; vec3 bE;
+/** Hướng u và v của ảnh trong không gian thế giới, suy từ đạo hàm nên khối nào cũng dùng được. */
+mat3 frame(vec3 p, vec3 n, vec2 t){
+  vec3 a = dFdx(p), b = dFdy(p); vec2 s = dFdx(t), q = dFdy(t); vec3 u = cross(b, n), v = cross(n, a), T = u * s.x + v * q.x, B = u * s.y + v * q.y;
+  float m = max(dot(T, T), dot(B, B)); m = m == 0.0 ? 0.0 : inversesqrt(m); return mat3(T * m, B * m, n);
+}
+vec3 bend(vec3 n, vec2 t, vec3 k, float s){ vec2 d = (k.xy * 2.0 - 1.0) * s; return normalize(frame(vWP, n, t) * vec3(d, 1.0)); }
+struct Px { vec3 c; float h; vec3 n; float ao; };
+/** Ốp một lớp ảnh lên ba mặt theo toạ độ thế giới. */
+Px cube(float l, vec3 p, vec3 w, float s){
+  Px r = Px(vec3(0.0), 0.0, vec3(0.0), 0.0); vec3 q = p * s, dx = dFdx(q), dy = dFdy(q); vec4 c; vec3 k;
+  if (w.x > 0.02) { vec2 g = vec2(q.z, -q.y), a = vec2(dx.z, -dx.y), b = vec2(dy.z, -dy.y); c = textureGrad(uB, vec3(g, l), a, b); k = textureGrad(uBN, vec3(g, l), a, b).xyz; r.c += c.rgb * w.x; r.h += c.a * w.x; r.ao += k.z * w.x; r.n += vec3(0.0, 1.0 - k.y * 2.0, k.x * 2.0 - 1.0) * w.x; }
+  if (w.z > 0.02) { vec2 g = vec2(q.x, -q.y), a = vec2(dx.x, -dx.y), b = vec2(dy.x, -dy.y); c = textureGrad(uB, vec3(g, l), a, b); k = textureGrad(uBN, vec3(g, l), a, b).xyz; r.c += c.rgb * w.z; r.h += c.a * w.z; r.ao += k.z * w.z; r.n += vec3(k.x * 2.0 - 1.0, 1.0 - k.y * 2.0, 0.0) * w.z; }
+  if (w.y > 0.02) { vec2 g = q.xz; c = textureGrad(uB, vec3(g, l), dx.xz, dy.xz); k = textureGrad(uBN, vec3(g, l), dx.xz, dy.xz).xyz; r.c += c.rgb * w.y; r.h += c.a * w.y; r.ao += k.z * w.y; r.n += vec3(k.x * 2.0 - 1.0, 0.0, k.y * 2.0 - 1.0) * w.y; }
+  return r;
+}
+float lum(vec3 c){ return dot(c, vec3(0.3, 0.6, 0.1)); }
+`;
+/** Nhìn xuyên qua phần nhà che mất người. Mái, tường, bệ đá, đồ đồng chỉ mở lỗ khi camera thật sự bị chắn (`uVeil`). */
+const HOLE = NOISE_GLSL + CLEAR_GLSL + /* glsl */ `uniform float uVeil;
+float thick(vec3 v){
+  if (uVeil < 0.01) return 1.0; float k = clamp(v.z / max(uHeroV.z, 0.1), 0.0, 1.0), d = length(v.xy - uHeroV.xy * k) / mix(0.6, 1.5, k);
+  return mix(1.0, (v.z > uHeroV.z - 0.5 ? 1.0 : smoothstep(0.8, 1.35, d)) * smoothstep(0.5, 2.2, v.z), uVeil);
+}
+float solid(float c){ return c >= 0.999 ? 1.0 : clamp(c * 1.12 - 0.06 + (ign(gl_FragCoord.xy) - 0.5) * 0.24, 0.0, 1.0); }
+`;
+/** Bờ nóc, đầu rồng (`thin`), xà vẽ và đèn lồng (`slim`) không có va chạm nên lúc nào cũng có thể xen vào giữa, có khi ống kính chui thẳng qua: luôn tự mờ đi như lá cây. */
+const SEE_PARS = HOLE + /* glsl */ `uniform vec3 uHero;
+float thin(vec3 v){
+  float c = clearView(v) * smoothstep(0.8, 2.8, v.z);
+  return abs(v.z - uHeroV.z) < 0.8 ? min(c, mix(1.0, smoothstep(0.7, 1.4, length(v.xy - uHeroV.xy)), smoothstep(0.25, 0.5, vWP.y - uHero.y))) : c;
+}
+float slim(vec3 v){ return clearView(v) * smoothstep(0.5, 1.6, v.z); }
+`;
+const tiles = (l: number, look: string) => /* glsl */ `
+  float tube = step(256.0, vT.y); vec2 t = vec2(vT.x, -(vT.y - tube * 512.0)) * 0.431; vec4 c = texture(uB, vec3(t, ${l}.0)); vec3 k = texture(uBN, vec3(t, ${l}.0)).xyz;
+  float d = length(vWP - cameraPosition), trough = 1.0 - smoothstep(0.30, 0.44, k.z); k.x = mix(k.x, 0.5, tube * 0.85); k.xy = mix(k.xy, vec2(0.5), smoothstep(60.0, 240.0, d) * 0.6);
+  col = c.rgb; ${look} bA = mix(0.55, 1.0, max(k.z, tube)); bN = bend(N, t, k, 0.85);`;
+const LOOK: Partial<Record<MatName, string>> = {
+  // rêu đọng trong lòng máng, ngói phai màu theo mảng
+  roof: tiles(3, `col = mix(vec3(lum(col)), col, 0.55) * vec3(0.80, 0.86, 0.88) * mix(0.72, 1.12, n1.b) * mix(1.0, 0.72, smoothstep(0.55, 0.75, n2.b)); col = mix(col, vec3(0.085, 0.105, 0.030) * (0.6 + c.a), smoothstep(0.50, 0.72, n1.g * 0.5 + n2.b * 0.5 + trough * 0.12) * 0.62); bR = 0.72;`),
+  glaze: tiles(4, `col *= mix(vec3(0.62, 0.78, 0.86), vec3(1.10, 1.12, 1.0), n1.b) * mix(1.0, 0.8, smoothstep(0.52, 0.75, n2.b)); col = mix(col, vec3(0.075, 0.095, 0.028), smoothstep(0.64, 0.84, n1.g * 0.45 + n2.b * 0.5 + trough * 0.15) * 0.42); bR = mix(0.26, 0.5, n2.g);`),
+  // trần hiên: đòn tay xanh, ván đỏ
+  under: `float f = fract(vT.x * 1.25 / 0.3625) - 0.5, aa = clamp(fwidth(vT.x * 3.45), 0.001, 0.5), m = 1.0 - smoothstep(0.17 - aa * 0.5, 0.17 + aa * 0.5, abs(f)); col = mix(vec3(0.42, 0.075, 0.040), vec3(0.070, 0.300, 0.235), m) * mix(0.75, 1.15, n2.g); bR = 0.6; bA = mix(1.0, 0.45, smoothstep(0.1, 2.4, vT.y)) * mix(0.55, 1.0, m); bE = col * 0.055 * vec3(1.0, 0.86, 0.68); bN = normalize(N + frame(vWP, N, vT)[0] * f * m * 2.6);`,
+  timber: `Px a = cube(2.0, vWP.yxz, w.yxz, 0.55); float g = lum(a.c); col = mix(vec3(0.050, 0.028, 0.017), vec3(0.190, 0.112, 0.066), smoothstep(0.03, 0.12, g)) * mix(0.8, 1.15, n2.g); bN = normalize(N + a.n.yxz * 0.6); bA = a.ao; bR = 0.72;`,
+  // cột sơn son: thớ gỗ mờ dưới lớp sơn bóng, chân cột sẫm
+  column: `vec2 t = vec2(0.150 + 0.07 * abs(fract(vT.x * 2.0) * 2.0 - 1.0), vWP.y * 0.35); float g = lum(texture(uB, vec3(t, 2.0)).rgb); col = vec3(0.345, 0.040, 0.022) * mix(0.74, 1.22, smoothstep(0.03, 0.10, g)) * mix(0.82, 1.1, n2.g); bR = mix(0.34, 0.5, n2.g);`,
+  painted: `vec4 c = texture(uB, vec3(vT.x, 1.0 - vT.y, 6.0)); vec3 k = texture(uBN, vec3(vT.x, 1.0 - vT.y, 6.0)).xyz; col = c.rgb; float au = smoothstep(0.02, 0.16, c.r - c.b) * smoothstep(0.10, 0.25, c.r); bM = au * 0.65; col = mix(col, vec3(0.86, 0.56, 0.18), au * 0.45); bR = mix(0.62, 0.36, au); bA = mix(0.75, 1.0, k.z); bN = bend(N, vec2(vT.x, 1.0 - vT.y), k, 0.7);`,
+  wall: `Px a = cube(1.0, vWP, w, 0.22); col = a.c * vec3(0.98, 0.90, 0.76) * mix(0.82, 1.06, n1.b); float st = texture2D(uNoise, vec2((vWP.x + vWP.z) * 0.035, vWP.y * 0.012)).g; col *= mix(vec3(0.84, 0.82, 0.77), vec3(1.0), smoothstep(0.34, 0.60, st * 0.7 + n2.b * 0.35)); bN = normalize(N + a.n * 0.35); bR = 0.93;`,
+  // đá trắng ngả xám của lan can, bệ cột
+  stone: `Px a = cube(0.0, vWP, w, 0.55); float g = lum(a.c); col = vec3(0.47, 0.455, 0.42) * mix(0.84, 1.10, smoothstep(0.08, 0.46, g)) * mix(0.78, 1.08, n1.b) * mix(0.88, 1.06, n2.g); col = mix(col, vec3(0.095, 0.115, 0.040), smoothstep(0.54, 0.76, n1.g * 0.45 + n2.b * 0.55 + max(N.y, 0.0) * 0.06) * 0.6); bN = normalize(N + a.n * 0.30); bA = mix(0.8, 1.0, a.ao); bR = 0.82;`,
+  pave: `Px a; if (w.y > 0.6) a = cube(8.0, vWP, vec3(0.0, 1.0, 0.0), 0.150); else { a = cube(8.0, vWP.yxz, vec3(w.y, w.x, w.z), 0.19); a.n = a.n.yxz; } float g = lum(a.c); col = a.c * vec3(1.42, 1.38, 1.28) * mix(0.72, 1.10, n1.b);
+    vec4 gr = texture2D(uNoise, vWP.xz * 0.31 + vWP.yy * 0.2); col = mix(col, vec3(0.085, 0.110, 0.030), smoothstep(0.54, 0.74, n1.g * 0.40 + n2.b * 0.50 + (0.5 - a.h) * 0.45) * 0.72); col *= mix(0.92, 1.05, gr.g); bN = normalize(N + a.n * 0.55); bA = a.ao; bR = mix(0.80, 0.92, n2.g);`,
+  relief: `vec2 t = vec2(vT.x, 1.0 - vT.y); vec4 c = texture(uB, vec3(t, 7.0)); vec3 k = texture(uBN, vec3(t, 7.0)).xyz; col = c.rgb * vec3(1.05, 1.0, 0.92) * mix(0.7, 1.05, k.z) * mix(0.82, 1.05, n1.b); bN = bend(N, t, k, 1.0); bA = k.z; bR = 0.8;`,
+  // cửa chạm: giấy dán ô cửa hắt sáng ấm
+  door: `vec2 t = vec2(vT.x, 1.0 - vT.y); vec4 c = texture(uB, vec3(t, 5.0)); vec3 k = texture(uBN, vec3(t, 5.0)).xyz; col = c.rgb * vec3(0.86, 0.72, 0.68); float pp = smoothstep(0.32, 0.55, c.g) * step(t.y, 0.56); bE = vec3(1.0, 0.56, 0.20) * pp * lum(c.rgb) * 0.62; col = mix(col, col * vec3(1.0, 0.86, 0.62), pp); bN = bend(N, t, k, 0.9); bA = mix(0.7, 1.0, k.z); bR = mix(0.42, 0.85, pp);`,
+  // đèn lồng: lụa đỏ căng trên nan tre, giữa sáng, hai đầu và chỗ khuất sẫm
+  lamp: `float rib = abs(fract(vT.x * 14.0) - 0.5) * 2.0, face = clamp(dot(N, normalize(cameraPosition - vWP)), 0.0, 1.0); col = vec3(0.46, 0.030, 0.014) * mix(0.55, 1.0, smoothstep(0.02, 0.25, 1.0 - rib)); bE = mix(vec3(0.62, 0.035, 0.010), vec3(1.65, 0.36, 0.060), pow(face, 2.2) * sin(clamp(vT.y, 0.0, 1.0) * 3.1416)) * mix(0.45, 1.0, smoothstep(0.0, 0.22, 1.0 - rib)) * 0.72; bR = 0.6;`,
+  // đèn đá: khung đá, ô giấy có nan chữ thập
+  lantern: `vec2 e = abs(vT - 0.5); float fr = smoothstep(0.37, 0.40, max(e.x, e.y)), nan = max(1.0 - smoothstep(0.018, 0.034, abs(e.x - 0.13)), 1.0 - smoothstep(0.018, 0.034, abs(e.y - 0.13))) * (1.0 - fr); if (abs(N.y) > 0.6) fr = 1.0; col = mix(vec3(0.62, 0.42, 0.22), vec3(0.40, 0.385, 0.35), fr) * mix(1.0, 0.25, nan); bE = vec3(1.25, 0.62, 0.21) * (1.0 - fr) * (1.0 - nan * 0.9) * (1.15 - dot(e, e) * 3.6) * 0.8; bR = 0.85;`,
+  stair: `Px a = cube(0.0, vWP, w, 0.5); float g = lum(a.c), e = fract(vT.y); col = vec3(0.45, 0.435, 0.40) * mix(0.82, 1.10, smoothstep(0.08, 0.46, g)) * mix(0.76, 1.06, n1.b); col *= mix(0.42, 1.0, smoothstep(0.0, 0.34, e)) * mix(1.0, 1.16, smoothstep(0.90, 0.97, e)); col = mix(col, vec3(0.085, 0.105, 0.036), smoothstep(0.52, 0.74, n1.g * 0.4 + n2.b * 0.5 + (1.0 - e) * 0.16) * 0.6); bN = normalize(N + a.n * 0.3); bR = 0.85;`,
+  teal: `float j = abs(fract(vT.y * 2.2) - 0.5), aa = clamp(fwidth(vT.y * 2.2), 0.0, 0.5); col = mix(vec3(0.030, 0.150, 0.160), vec3(0.070, 0.300, 0.280), n2.g * 0.7 + n1.b * 0.4) * mix(1.0, 0.55, smoothstep(0.44 - aa, 0.5, j) * (1.0 - aa)); bR = 0.26 + n2.b * 0.2;`,
+  ridge: `float j = abs(fract(vT.y * 2.2) - 0.5), aa = clamp(fwidth(vT.y * 2.2), 0.0, 0.5); col = mix(vec3(0.060, 0.068, 0.076), vec3(0.170, 0.180, 0.190), n2.g * 0.7 + n1.b * 0.4) * mix(1.0, 0.55, smoothstep(0.44 - aa, 0.5, j) * (1.0 - aa)); bR = 0.7;`,
+  // tượng đá khổng lồ: đá xám ấm, mưa nắng để lại vệt sẫm và rêu trên mặt ngửa
+  statue: `Px a = cube(0.0, vWP, w, 0.16), b = cube(0.0, vWP.zyx + 3.1, w.zyx, 0.6); float g = lum(a.c) * 0.6 + lum(b.c) * 0.4; col = vec3(0.44, 0.415, 0.365) * mix(0.72, 1.18, smoothstep(0.10, 0.42, g)) * mix(0.72, 1.12, n1.b); float st = texture2D(uNoise, vec2((vWP.x - vWP.z) * 0.034, vWP.y * 0.005)).g; col *= mix(vec3(0.56, 0.58, 0.60), vec3(1.0), smoothstep(0.40, 0.58, st + max(-N.y, 0.0) * 0.3)); col = mix(col, vec3(0.095, 0.120, 0.034), smoothstep(0.50, 0.90, N.y + (n2.b - 0.5) * 0.9) * 0.72); bN = normalize(N + a.n * 0.45 + b.n.zyx * 0.25); bA = mix(0.8, 1.0, a.ao); bR = 0.9;`,
+};
+
+function facade(art: Art, kind: MatName, side: THREE.Side = THREE.FrontSide) {
+  const see = kind === 'teal' || kind === 'ridge' ? 'thin' : kind === 'painted' || kind === 'lamp' ? 'slim' : 'thick', m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side }); m.alphaToCoverage = true;
+  m.onBeforeCompile = (s: any) => {
+    Object.assign(s.uniforms, { uB: { value: art.build }, uBN: { value: art.buildN }, uNoise: U.uNoise, uHeroV: U.uHeroV, uHero: U.uHero, uVeil: U.uVeil });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying vec2 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(position, 1.0)).xyz; vWN = mat3(modelMatrix) * normal; vT = uv;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS + SEE_PARS)
+      .replace('#include <map_fragment>', `
+        diffuseColor.a = solid(${see}(vViewPosition)); if (diffuseColor.a <= 0.001) discard;
+        vec3 N = normalize(vWN)${side === THREE.DoubleSide ? ' * (gl_FrontFacing ? 1.0 : -1.0)' : ''}, w = pow(abs(N), vec3(8.0)), col = vec3(0.5); w /= w.x + w.y + w.z; bN = N; bR = 0.8; bA = 1.0; bM = 0.0; bE = vec3(0.0);
+        vec4 n1 = texture2D(uNoise, (vWP.xz + vWP.yy * vec2(0.7, 0.4)) * 0.021), n2 = texture2D(uNoise, (vWP.xz + vWP.yy * vec2(0.9, 0.5)) * 0.13 + 0.4);
+        ${LOOK[kind]}
+        diffuseColor.rgb = col;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bM;')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(bN, 0.0)).xyz);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += bE;')
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= bA; reflectedLight.indirectSpecular *= bA; reflectedLight.directDiffuse *= mix(1.0, bA, 0.3);');
+    farLit(s);
+  };
+  m.customProgramCacheKey = () => 'nha-' + kind + side; return m;
+}
+
+/** Hoành phi: chữ vàng trên nền sơn thẫm. Mỗi tấm là một nửa ảnh. */
+function sign() {
+  const map = canvasTexture(1024, 768, g => ['踏雲', '凌霄殿'].forEach((s, i) => {
+    const y = i * 384; g.fillStyle = '#0c1a2b'; g.fillRect(0, y, 1024, 384); g.strokeStyle = '#b98a36'; g.lineWidth = 16; g.strokeRect(22, y + 22, 980, 340); g.lineWidth = 4; g.strokeRect(44, y + 44, 936, 296);
+    g.fillStyle = '#f0c566'; g.textAlign = 'center'; g.textBaseline = 'middle'; const n = s.length, k = n > 2 ? 230 : 262; g.font = `900 ${k}px "Kaiti SC","STKaiti","KaiTi","Songti SC","Noto Serif CJK SC",serif`; [...s].forEach((c, j) => g.fillText(c, 512 + (j - (n - 1) / 2) * (n > 2 ? 288 : 350), y + 200));
+  }));
+  return map;
+}
+
+export function buildMaterials(art: Art, outdoors: <T extends THREE.Material>(m: T) => T): Record<MatName, THREE.Material> {
+  const D = THREE.DoubleSide, map = sign(), std = (o: THREE.MeshStandardMaterialParameters) => {
+    const m = outdoors(new THREE.MeshStandardMaterial({ ...o, alphaToCoverage: true })), old = m.onBeforeCompile, key = m.customProgramCacheKey();
+    m.onBeforeCompile = (s, r) => {
+      old.call(m, s, r); Object.assign(s.uniforms, { uHeroV: U.uHeroV, uVeil: U.uVeil });
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HOLE).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a = solid(thick(vViewPosition)); if (diffuseColor.a <= 0.001) discard;');
+    };
+    m.customProgramCacheKey = () => 'xuyen-' + key; return m;
+  };
+  return {
+    roof: facade(art, 'roof', D), glaze: facade(art, 'glaze', D), under: facade(art, 'under', D), timber: facade(art, 'timber', D), column: facade(art, 'column'), painted: facade(art, 'painted'), wall: facade(art, 'wall', D), stone: facade(art, 'stone', D),
+    pave: facade(art, 'pave', D), relief: facade(art, 'relief'), door: facade(art, 'door'), teal: facade(art, 'teal'), ridge: facade(art, 'ridge'), statue: facade(art, 'statue'),
+    bronze: std({ color: 0x7a6238, roughness: 0.42, metalness: 0.85, side: D }), gold: std({ color: 0xd9a441, roughness: 0.32, metalness: 0.9 }), rope: std({ color: 0x4a3a28, roughness: 1 }),
+    lantern: facade(art, 'lantern'), lamp: facade(art, 'lamp'), stair: facade(art, 'stair', D), sign: std({ map, roughness: 0.5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16 }),
+  };
+}
