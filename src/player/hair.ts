@@ -90,7 +90,7 @@ function bend<T extends THREE.Material>(m: T, U: Record<string, any>): T {
 
 export class Mane {
   mesh: THREE.Mesh; private p: Float32Array; private o: Float32Array; private w: Float32Array; private rest: THREE.Vector3[] = []; private len: Float32Array; private side: Float32Array; private diag: Float32Array; private far: Float32Array; private room: Float32Array; private row0: number[] = [];
-  private tex: THREE.DataTexture; private flow = new V(); private fresh = true; private v = new V(); private wind = new V(); private e = new THREE.Matrix4(); private h = new THREE.Matrix4(); private at = new V(); private one: Cap[] = [];
+  private tex: THREE.DataTexture; private flow = new V(); private sway = 0.7; private fresh = true; private v = new V(); private wind = new V(); private e = new THREE.Matrix4(); private h = new THREE.Matrix4(); private at = new V(); private one: Cap[] = [];
 
   /** `skull`: từ điểm `at` trong hệ của đầu nhìn theo một phương, mặt ngoài của đầu (da và tóc chải) cách bao xa. */
   constructor(private bone: THREE.Object3D, private spine: THREE.Object3D, private sheets: Sheet[], locks: Lock[], private body: Cap[], private arms: Cap[], private skull: { at: THREE.Vector3; r: (x: number, y: number, z: number) => number }, mat: THREE.MeshLambertMaterial) {
@@ -119,8 +119,14 @@ export class Mane {
     { const { at } = this, x = (B[12] - origin.x - at.x) * part, y = (B[13] - origin.y - at.y) * part, z = (B[14] - origin.z - at.z) * part, k = 0.6; at.x += x; at.y += y; at.z += z; for (let i = 0; i < p.length; i += 3) { p[i] += x * k; p[i + 1] += y * k; p[i + 2] += z * k; o[i] += x * k; o[i + 1] += y * k; o[i + 2] += z * k; } }
     // gió lặng thì tóc buông thẳng như bản vẽ; gió từ sau lưng chỉ ép tóc vào lưng chứ không lùa ra trước mặt
     const fly = sstep(1.0, 3.6, air.length()); wind.copy(air).multiplyScalar(mix(0.14, 1, fly)); const f = wind.x * S[8] + wind.y * S[9] + wind.z * S[10]; if (f > 0) { wind.x -= S[8] * f * 0.85; wind.y -= S[9] * f * 0.85; wind.z -= S[10] * f * 0.85; }
+    // rơi nhanh thì gió hất ngược từ dưới lên, nhưng vai và đầu chắn bớt: tóc chếch ra sau rồi lượn dần sang bên này bên kia như dải lụa, không dựng đứng trên đầu
+    this.sway += dt; if (wind.y > 0) {
+      const m = wind.length(), k = sstep(0, 0.5, (wind.x * S[4] + wind.y * S[5] + wind.z * S[6]) / (m + 1e-3)), t = this.sway * 1.05, l = 1 / Math.max(0.3, Math.hypot(S[8], S[10])), b = wind.y * k * 0.55 * l, g = wind.y * k * 0.85 * Math.tanh(1.8 * Math.sin(t + 0.6 * Math.sin(t * 0.41))) * l;
+      const x = wind.x - S[8] * b - S[10] * g, z = wind.z - S[10] * b + S[8] * g, h = Math.hypot(x, z) + 1e-4, a = Math.atan2(wind.y, h), e = mix(a, 0.42 * Math.tanh(a / 0.42), k), c = (Math.cos(e) * m) / h; wind.set(x * c, Math.sin(e) * m, z * c);
+    }
     const sp = wind.length(), nx = wind.x / (sp + 1e-3), ny = wind.y / (sp + 1e-3), nz = wind.z / (sp + 1e-3), sn = S[4] * nx + S[5] * ny + S[6] * nz, ux = S[4] - nx * sn, uy = S[5] - ny * sn, uz = S[6] - nz * sn;
     this.flow.x += dt * (2.2 + sp * 1.0); this.flow.y = clamp(sp / 8, 0, 1); const T = this.flow.x;
+    const erect = sstep(0.2, 0.7, B[5]); // lộn vai xong đầu bật lên, đà quất tóc dựng ngược: đầu đã thẳng thì ghìm lại, tóc đổ về sau
     this.sheets.forEach((q, k) => {
       const a0 = this.row0[k], { cols, rows, pin } = q, d = q.drag;
       for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) { // vận tốc của từng nút; nút ghim đi theo đầu
@@ -131,8 +137,10 @@ export class Mane {
         const n = (a0 + c) * NODES + r, i = n * 3, u = i - 3, e = r < rows - 1 ? i + 3 : i, l = c ? i - NODES * 3 : i, g = c < cols - 1 ? i + NODES * 3 : i, m = 0.30, vx = w[i] + ((w[u] + w[e] + w[l] + w[g]) / 4 - w[i]) * m, vy = w[i + 1] + ((w[u + 1] + w[e + 1] + w[l + 1] + w[g + 1]) / 4 - w[i + 1]) * m, vz = w[i + 2] + ((w[u + 2] + w[e + 2] + w[l + 2] + w[g + 2]) / 4 - w[i + 2]) * m;
         // sóng chạy từ gốc ra ngọn, vuông góc với gió, biên độ lớn dần về ngọn
         const s = r / rows, ph = c * 0.28 + k * 2.1, A = (0.05 + sp * 1.15) * s, w1 = Math.sin(T - r * 0.52 + ph) * A * 1.5, w2 = Math.sin(T * 0.77 - r * 0.44 + ph * 0.6 + 1.7) * A * 1.8;
-        const ax = (wind.x - vx) * d + S[0] * w1 + ux * w2, ay = (wind.y - vy) * d - 9.8 + S[1] * w1 + uy * w2, az = (wind.z - vz) * d + S[2] * w1 + uz * w2;
+        const high = erect * sstep(0.45, 0.85, (p[i + 1] - p[((a0 + c) * NODES + pin - 1) * 3 + 1]) / this.far[n]);
+        const ax = (wind.x - vx) * d + S[0] * w1 + ux * w2, ay = (wind.y - vy) * d - 9.8 + S[1] * w1 + uy * w2 - high * Math.max(0, vy) * 45, az = (wind.z - vz) * d + S[2] * w1 + uz * w2;
         o[i] = p[i]; o[i + 1] = p[i + 1]; o[i + 2] = p[i + 2]; p[i] += (vx + ax * dt) * dt; p[i + 1] += (vy + ay * dt) * dt; p[i + 2] += (vz + az * dt) * dt;
+        if (high > 0) { const m = high * this.far[n] * (1 - Math.exp(-13 * dt)); p[i + 1] -= m; o[i + 1] -= m * 0.7; }
         const h = q.hold(r) * mix(1, q.calm ?? 0.16, fly); if (h > 0) { home(n); const m = 1 - Math.exp(-h * dt); p[i] += (v.x - p[i]) * m; p[i + 1] += (v.y - p[i + 1]) * m; p[i + 2] += (v.z - p[i + 2]) * m; }
       }
       const fold = q.fold ?? 0.98, pair = (a: number, b: number, L: number, squash: number, stretch: number, wa: number) => { // giữ khoảng cách hai nút; wa: phần dịch của nút a

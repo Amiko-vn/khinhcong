@@ -47,6 +47,10 @@ export function finish(pos: number[], uv: number[], idx: number[]) {
 export class Builder {
   buckets = new Map<MatName, THREE.BufferGeometry[]>();
   colliders: THREE.BufferGeometry[] = [];
+  /** Mặt nhìn thấy mà khối va chạm không có: gờ mái, bậc thềm, lưng ngói ống. Chỉ để đặt bàn chân và đỡ vạt áo. */
+  treads: THREE.BufferGeometry[] = [];
+  /** Tấm va chạm vô hình (dốc phẳng dưới bậc thềm): người lướt trên đó cho êm, còn bàn chân thì không đặt lên. */
+  ghosts = new Set<THREE.BufferGeometry>();
   private stack = [new THREE.Matrix4()];
   /** Ngói ống, đầu ngói, đòn tay: hình nhỏ, gom theo ô 48 m để ở xa thì khỏi vẽ. */
   private fine = new Map<string, THREE.BufferGeometry[]>();
@@ -62,7 +66,12 @@ export class Builder {
   add(mat: MatName, g: THREE.BufferGeometry, collide = true, visible = true) {
     g.applyMatrix4(this.stack[this.stack.length - 1]);
     if (visible) { if (!this.buckets.has(mat)) this.buckets.set(mat, []); this.buckets.get(mat)!.push(g); }
-    if (collide) this.colliders.push(g);
+    if (collide) { this.colliders.push(g); if (!visible) this.ghosts.add(g); }
+    return g;
+  }
+  /** Mặt mái vừa lợp: bàn chân đứng trên lưng ngói ống chứ không lún xuống lòng máng. */
+  private tiled(g: THREE.BufferGeometry) {
+    const q = g.clone(), p = q.getAttribute('position'), n = q.getAttribute('normal'); for (let i = 0; i < p.count; i++) { const k = 0.085 * (n.getY(i) < 0 ? -1 : 1); p.setXYZ(i, p.getX(i) + n.getX(i) * k, p.getY(i) + n.getY(i) * k, p.getZ(i) + n.getZ(i) * k); } this.treads.push(q);
   }
   small(mat: MatName, g: THREE.BufferGeometry) {
     g.applyMatrix4(this.stack[this.stack.length - 1]); g.computeBoundingSphere(); const c = g.boundingSphere!.center, k = `${mat}|${Math.floor(c.x / 48)}|${Math.floor(c.z / 48)}`;
@@ -72,7 +81,7 @@ export class Builder {
     const g = new THREE.BoxGeometry(w, h, d);
     if (ry) g.rotateY(ry);
     g.translate(x, y + h / 2, z);
-    this.add(mat, g, collide);
+    return this.add(mat, g, collide);
   }
   /** Hộp nằm giữa hai điểm (lan can, xà). */
   beam(mat: MatName, a: THREE.Vector3, b: THREE.Vector3, w: number, h: number, collide = false) {
@@ -81,7 +90,7 @@ export class Builder {
     this.add(mat, g.applyMatrix4(m), collide);
   }
   cyl(mat: MatName, r0: number, r1: number, h: number, x: number, y: number, z: number, seg = 10, collide = true) {
-    this.add(mat, new THREE.CylinderGeometry(r1, r0, h, seg).translate(x, y + h / 2, z), collide);
+    return this.add(mat, new THREE.CylinderGeometry(r1, r0, h, seg).translate(x, y + h / 2, z), collide);
   }
   lathe(mat: MatName, prof: number[][], x: number, y: number, z: number, seg = 16, collide = true) {
     this.add(mat, new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), seg).translate(x, y, z), collide);
@@ -110,7 +119,7 @@ export class Builder {
     const pt = (side: number, u: number, v: number, off = 0) => {
       const [ea, eb, ra, rb] = side % 2 ? [b, a, tb, ta] : [a, b, ta, tb];
       const flare = 1 + 0.05 * Math.pow(Math.abs(u), 6) * (1 - v);
-      const lx = u * THREE.MathUtils.lerp(ea * flare, ra, v), lz = THREE.MathUtils.lerp(eb * (1 + 0.05 * Math.pow(Math.abs(u), 6)), rb, v);
+      const lx = u * THREE.MathUtils.lerp(ea * flare, ra, v), lz = THREE.MathUtils.lerp(eb * flare, rb, v); // hai mặt mái liền nhau dùng chung một đường góc, không hở khe
       const ly = y + off + h * (0.55 * v + 0.45 * v * v) + lift * Math.pow(Math.abs(u), 3.2) * Math.pow(1 - v, 2);
       const s = (side * Math.PI) / 2, c = Math.cos(s), n = Math.sin(s);
       return new V(lx * c + lz * n, ly, -lx * n + lz * c);
@@ -128,7 +137,7 @@ export class Builder {
         const p = j * W + i;
         under ? idx.push(p, p + W, p + 1, p + 1, p + W, p + W + 1) : idx.push(p, p + 1, p + W, p + 1, p + W + 1, p + W);
       }
-      this.add(under ? 'under' : this.tile, finish(pos, uv, idx));
+      const g = this.add(under ? 'under' : this.tile, finish(pos, uv, idx)); if (!under) this.tiled(g);
       if (!under) {
         const eave: THREE.Vector3[] = [];
         for (let i = 0; i <= nu; i++) eave.push(pt(side, (i / nu) * 2 - 1, 0, -0.12));
@@ -142,13 +151,13 @@ export class Builder {
       for (let j = 0; j <= 9; j++) hip.push(pt(side, 1, j / 9, 0.12));
       const tip = hip[0].clone().sub(hip[1]).normalize().multiplyScalar(0.9 * k + 0.3); tip.y += 0.55 * k + 0.2;
       hip.unshift(hip[0].clone().add(tip));
-      this.add(this.trim, taperTube(hip, hip.map((_, i) => (i ? rr : rr * 0.35)), 6), false);
+      this.treads.push(this.add(this.trim, taperTube(hip, hip.map((_, i) => (i ? rr : rr * 0.35)), 6), false));
       for (let j = 2; j < 5; j++) this.box(this.trim, 0.24, 0.5 * k + 0.2, 0.24, hip[j].x, hip[j].y + rr * 0.6, hip[j].z, false);
     }
     if (top) {
       const yy = y + h + 0.1;
       if (ta > 0.6) {
-        this.box(this.trim, ta * 2 + 0.6, 0.62, 0.34, 0, yy - 0.15, 0); this.box(this.trim, ta * 2 + 0.7, 0.16, 0.52, 0, yy + 0.44, 0, false); this.box(this.trim, ta * 2 + 0.7, 0.14, 0.56, 0, yy - 0.02, 0, false);
+        this.box(this.trim, ta * 2 + 0.6, 0.62, 0.34, 0, yy - 0.15, 0); this.treads.push(this.box(this.trim, ta * 2 + 0.7, 0.16, 0.52, 0, yy + 0.44, 0, false)); this.box(this.trim, ta * 2 + 0.7, 0.14, 0.56, 0, yy - 0.02, 0, false);
         for (const s of [-1, 1]) {
           const horn = [[0, 0], [0.25, 0.8], [0.1, 1.6], [-0.45, 2.15], [-1.0, 2.1]].map(p => new V(s * (ta + 0.1 + p[0]), yy + p[1] * (0.6 + 0.5 * k), 0));
           this.add(this.trim, taperTube(horn, [0.5, 0.46, 0.36, 0.22, 0.06], 6), false);
@@ -192,7 +201,7 @@ export class Builder {
         const n = Math.round(base / 0.2), run = 0.36;
         const P: number[] = [], U: number[] = [], I: number[] = [], z1 = o.d / 2 + 3;
         for (let i = 0; i < n; i++) { const y0 = base - i * 0.2, za = s * (z1 + i * run), zb = s * (z1 + (i + 1) * run); for (const [ya, yb, z2, z3, u0, u1] of [[y0 - 0.2, y0, zb, zb, 0.02, 0.98], [y0, y0, zb, za, 0.94, 0.12]]) { const q = P.length / 3; P.push(-3.5, ya, z2, 3.5, ya, z2, 3.5, yb, z3, -3.5, yb, z3); U.push(0, u0, 1, u0, 1, u1, 0, u1); s > 0 ? I.push(q, q + 1, q + 2, q, q + 2, q + 3) : I.push(q, q + 2, q + 1, q, q + 3, q + 2); } }
-        this.add('stair', finish(P, U, I), false);
+        this.treads.push(this.add('stair', finish(P, U, I), false));
         for (const e of [-1, 1]) { const x = e * 3.72, L2 = n * run + 0.3, prof = [[0, base + 0.06], [L2, 0.06], [L2, -0.4], [0, -0.4]], Q: number[] = [], K: number[] = []; for (const dx of [-0.24, 0.24]) for (const p of prof) Q.push(x + dx, p[1], s * (z1 + p[0])); const face = (a: number, b: number, c: number, d: number) => K.push(a, b, c, a, c, d); face(0, 1, 5, 4); face(1, 2, 6, 5); face(0, 3, 2, 1); face(4, 5, 6, 7); const g2 = finish(Q, Array(16).fill(0.5), K).toNonIndexed(); g2.computeVertexNormals(); g2.setIndex([...Array(g2.getAttribute('position').count).keys()]); this.add('stone', g2); }
         const L = n * run + 0.4, z0 = o.d / 2 + 3, g = finish([-3.5, base, s * z0, 3.5, base, s * z0, -3.5, -0.1, s * (z0 + L), 3.5, -0.1, s * (z0 + L)], [0, 0, 1, 0, 0, 1, 1, 1], [0, 2, 1, 1, 2, 3]);
         this.add('stone', g, true, false);
@@ -204,7 +213,7 @@ export class Builder {
       const inset = Math.min(1.5, w * 0.12), iw = w - inset * 2, id = d - inset * 2;
       this.box(this.tile === 'glaze' ? 'column' : 'wall', iw, fh, id, 0, y, 0);
       const nx = Math.max(2, Math.round(w / 3.6)), nz = Math.max(2, Math.round(d / 3.6));
-      const post = (x: number, z: number) => { this.cyl('column', 0.27, 0.25, fh, x, y, z, 8); this.cyl('stone', 0.42, 0.36, 0.28, x, y, z, 8, false); };
+      const post = (x: number, z: number) => { this.cyl('column', 0.27, 0.25, fh, x, y, z, 8); this.treads.push(this.cyl('stone', 0.42, 0.36, 0.28, x, y, z, 8, false)); };
       for (let i = 0; i <= nx; i++) for (const s of [-1, 1]) post(-w / 2 + (i / nx) * w, (s * d) / 2);
       for (let i = 1; i < nz; i++) for (const s of [-1, 1]) post((s * w) / 2, -d / 2 + (i / nz) * d);
       for (const s of [-1, 1]) {
@@ -261,7 +270,7 @@ export class Builder {
       }
       for (let i = 0; i < path.length - 1; i++) { const a = b0 + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     }
-    this.add(mat, finish(P2, U2, idx), collide);
+    const g = this.add(mat, finish(P2, U2, idx), collide); if (mat === 'roof' || mat === 'glaze') this.tiled(g); return g;
   }
 
   /** Lan can đá; đoạn nào `skip` thì chừa trống (chỗ hai cây cầu nhập vào nhau). */
@@ -298,7 +307,7 @@ export class Builder {
       const e = w + 1.0;
       this.extrude('roof', path, [[-e, 3.15], [-e * 0.55, 3.7], [0, 4.6], [e * 0.55, 3.7], [e, 3.15]]);
       this.extrude('under', path, [[-e, 2.98], [0, 4.3], [e, 2.98]], false, false);
-      this.add('ridge', taperTube(path.map(p => p.clone().setY(p.y + 4.68)), path.map(() => 0.24), 6), false);
+      this.treads.push(this.add('ridge', taperTube(path.map(p => p.clone().setY(p.y + 4.68)), path.map(() => 0.24), 6), false));
       for (const s of [-1, 1]) {
         this.add('column', taperTube(offset(path, s * e).map(p => p.setY(p.y + 3.03)), path.map(() => 0.10), 4), false); this.strip(path, s, e);
         const posts = offset(path, s * (w - 0.55)); posts.forEach((p, i) => { if (i % 2 === 0) this.cyl('column', 0.17, 0.16, 3.4, p.x, p.y, p.z, 9); });

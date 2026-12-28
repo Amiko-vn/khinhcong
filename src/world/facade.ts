@@ -33,11 +33,12 @@ float thick(vec3 v){
 }
 float solid(float c){ return c >= 0.999 ? 1.0 : clamp(c * 1.12 - 0.06 + (ign(gl_FragCoord.xy) - 0.5) * 0.24, 0.0, 1.0); }
 `;
-/** Bờ nóc, đầu rồng (`thin`), xà vẽ và đèn lồng (`slim`) không có va chạm nên lúc nào cũng có thể xen vào giữa, có khi ống kính chui thẳng qua: luôn tự mờ đi như lá cây. */
+/** Bờ nóc, đầu rồng (`thin`), xà vẽ và đèn lồng (`slim`) không có va chạm nên lúc nào cũng có thể xen vào giữa, có khi ống kính chui thẳng qua: phần nào che thân người thì tự mờ đi như lá cây. Phần nằm dưới chân thì giữ nguyên, vì người đang đứng trên đó. */
 const SEE_PARS = HOLE + /* glsl */ `uniform vec3 uHero;
 float thin(vec3 v){
-  float c = clearView(v) * smoothstep(0.8, 2.8, v.z);
-  return abs(v.z - uHeroV.z) < 0.8 ? min(c, mix(1.0, smoothstep(0.7, 1.4, length(v.xy - uHeroV.xy)), smoothstep(0.25, 0.5, vWP.y - uHero.y))) : c;
+  float k = clamp(v.z / max(uHeroV.z, 0.1), 0.0, 1.0), up = vWP.y - uHero.y; vec2 q = (v.xy - (uHeroV.xy - vec2(0.0, 0.15)) * k) / (vec2(0.62, 1.0) * mix(0.4, 1.0, k)); // khung ngắm lấy từ ống chân lên tới búi tóc
+  float c = mix(1.0, smoothstep(0.75, 1.25, length(q)), smoothstep(0.35, 0.7, max(up, uHeroV.z - 1.2 - v.z)) * smoothstep(0.5, 0.0, v.z - uHeroV.z));
+  return c * smoothstep(0.8, 2.8, v.z);
 }
 float slim(vec3 v){ return clearView(v) * smoothstep(0.5, 1.6, v.z); }
 `;

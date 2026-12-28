@@ -40,35 +40,42 @@ export class Heft {
 /** Pha lúc cất bước từ thế đứng: chân phải đang trụ sẽ đạp, chân trái nhấc lên trước. */
 const START = 0.60, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const foot = (s: number): Foot => ({ x: s * 0.1, y: ANKLE, z: s * 0.05, pitch: 0, plant: 1, turn: 0 });
-/** Chỗ bàn chân đang đứng trên đất (toạ độ thế giới) và bước dời chân đang dở: `k` đi được mấy phần, `e` còn cách chỗ mới bao xa. */
-class Stay { x = 0; z = 0; a = 0; k = 0; ex = 0; ez = 0; ea = 0; d = 0; }
+/** Nhấc gót mà mũi giày vẫn chạm đất: cổ chân lên cao bao nhiêu (`up`), dịch tới trước bao nhiêu (`fore`) khi bàn chân chúc xuống góc `p`. */
+const BALL = 0.135, up = (p: number) => BALL * Math.sin(p) - ANKLE * (1 - Math.cos(p)), fore = (p: number) => ANKLE * Math.sin(p) + BALL * (1 - Math.cos(p));
+/** Chỗ bàn chân đang đứng trên đất (toạ độ thế giới). `k`: bước dời chân đang dở đi được mấy phần, từ `s` tới `g`; `d`: đứng lệch chỗ đúng bao xa. */
+class Stay { x = 0; z = 0; a = 0; k = 0; d = 0; s = [0, 0, 0]; g = [0, 0, 0]; }
 
 export class Gait {
-  phase = START; L = foot(1); R = foot(-1); private m = 0; private v = 0; private fresh = true; private cyc = [foot(1), foot(-1)]; private stay = [new Stay(), new Stay()];
+  phase = START; L = foot(1); R = foot(-1); private m = 0; private v = 0; private fresh = true; private cyc = [foot(1), foot(-1)]; private stay = [new Stay(), new Stay()]; private st = 0; private busy = 0; private quick = false;
+  /** Ra chiêu lúc đang đứng: người lao tới một bước thì chân bước theo thế tấn, không guồng như chạy. */
+  rooted = false;
+  /** Hai chân đang bị đẩy trượt theo người bao xa trong khung này (phản lực của chưởng mạnh). */
+  slip = { x: 0, z: 0 };
   /** Chuyển động cộng thêm lên tư thế nền, không qua lò xo nên không bị trễ nhịp so với chân. */
   add: Layer = {};
   /** Vừa chạm đất: hai chân đặt thẳng vào thế đáp, bỏ chỗ đứng cũ. */
   land(phase: number) { this.phase = phase; this.fresh = true; }
 
-  /** `at`, `yaw`: chỗ người đang đứng (trên vách thì không có: chân luôn chạy); `st`: thế tấn, dương là chân phải ra trước; `brake`: đang hãm; `quick`: đang ra chiêu, hai chân vào tấn cùng lúc. */
-  update(dt: number, h: number, sprint: number, time: number, at: THREE.Vector3 | null, yaw: number, st: number, brake: number, quick: boolean) {
-    const go = at ? sstep(0.15, 1.2, h) : 1, fresh = this.fresh; this.fresh = false;
+  /** `at`, `yaw`: chỗ người đang đứng (trên vách thì không có: chân luôn chạy); `st`: thế tấn, dương là chân phải ra trước; `glide`: người còn lao tới bao xa nữa mới dừng; `brake`: đang hãm; `quick`: đang ra chiêu, hai chân vào tấn cùng lúc. */
+  update(dt: number, h: number, sprint: number, time: number, at: THREE.Vector3 | null, yaw: number, glide: number, st: number, brake: number, quick: boolean) {
+    if (quick && !this.quick) this.rooted = this.m < 0.3; if (!quick || h > 3.6) this.rooted = false; this.quick = quick;
+    const go = at ? (this.rooted ? sstep(2.6, 3.6, h) : sstep(0.15, 1.2, h)) : 1, fresh = this.fresh; this.fresh = false;
     this.m = fresh ? go : mix(this.m, go, damp(15, dt)); this.v = fresh ? h : mix(this.v, h, damp(20, dt)); if (!go && this.m < 0.004) this.m = 0;
-    const m = this.m, run = sstep(2.2, 6.5, this.v), T = cycleTime(h), len = reach(h) * Math.max(0.15, Math.min(1, h / 1.2)), d = clamp(len / Math.max(0.2, h * T), 0.09, 0.62), up = lift(this.v), top = mix(0.42, 0.38, run);
+    const m = this.m, run = sstep(2.2, 6.5, this.v), T = cycleTime(h), len = reach(h) * Math.max(0.15, Math.min(1, h / 1.2)), d = clamp(len / Math.max(0.2, h * T), 0.09, 0.62), high = lift(this.v), top = mix(0.42, 0.38, run);
     this.phase = m ? (this.phase + dt / T) % 1 : START;
     const zf = len * mix(0.44, 0.36, run), zr = zf - len, f = fresh ? 1 : damp(55, dt), kick = Math.min(1, h * (1 - d) * T * 0.42), strike = mix(-0.30, 0.02, run);
     [0, 0.5].forEach((o, i) => { // tính sớm 18 ms rồi lọc trễ đúng chừng ấy: lúc trụ chân vẫn đứng yên, mà lúc rời đất và chạm đất không khựng
       const ph = (this.phase + o + 0.018 / T) % 1, s = i ? -1 : 1, g = this.cyc[i]; let z: number, y = 0, p: number;
       if (ph < d) { const k = ph / d; z = mix(zf, zr, k); p = strike * (1 - sstep(0, 0.22, k)) + mix(0.62, 0.85, run) * sstep(0.48, 1, k) ** 1.3; }
       else { // chân vừa đạp còn trôi về sau một nhịp rồi mới thu lên, vươn quá tầm rồi kéo lại đón đất
-        const u = (ph - d) / (1 - d), v = 1 - u; z = zr * (1 + 2 * u) * v * v + zf * u * u * (3 - 2 * u) - kick * u * v * (v - u); y = up * sstep(0, top, u) * (1 - sstep(top, 1, u));
+        const u = (ph - d) / (1 - d), v = 1 - u; z = zr * (1 + 2 * u) * v * v + zf * u * u * (3 - 2 * u) - kick * u * v * (v - u); y = high * sstep(0, top, u) * (1 - sstep(top, 1, u));
         p = mix(mix(0.62, 0.85, run) + run * 0.45 * Math.sin(Math.PI * Math.min(1, u * 1.4)), strike, sstep(0.25, 0.97, u));
       }
       const r = Math.max(0, p); // gót nhấc thì bàn chân lăn trên mũi
-      g.z = mix(g.z, z + brake * 0.20 + 0.082 * Math.sin(r) + 0.11 * (1 - Math.cos(r)), f); g.y = mix(g.y, y + 0.11 * Math.sin(r) - 0.082 * (1 - Math.cos(r)), f); g.pitch = mix(g.pitch, p, f); g.plant = mix(g.plant, ph < d ? 1 : 0, f);
+      g.z = mix(g.z, z + brake * 0.20 + fore(r), f); g.y = mix(g.y, y + up(r), f); g.pitch = mix(g.pitch, p, f); g.plant = mix(g.plant, ph < d ? 1 : 0, f);
       g.x = s * mix(0.062, 0.045, run); g.turn = mix(0.12, 0.03, run);
     });
-    this.stand(dt, at, yaw, st, quick, fresh);
+    this.stand(dt, at, yaw, st, quick, fresh, this.rooted ? clamp(glide, 0, 0.4) : 0);
 
     const w = this.phase * 6.2832, C = Math.cos, S = Math.sin, mid = d * Math.PI, A = this.add, k = sprint;
     const idle = 1 - m, br = S(time * 1.55), sway = S(time * 0.43) + 0.5 * S(time * 0.71 + 1.3);
@@ -85,20 +92,25 @@ export class Gait {
   }
 
   /** Đứng: bàn chân dính vào đất; thân dời hay xoay quá tầm, hoặc đổi thế tấn, thì từng chân một nhấc lên bước tới chỗ mới chứ không lết. */
-  private stand(dt: number, at: THREE.Vector3 | null, yaw: number, st: number, quick: boolean, fresh: boolean) {
-    const m = this.m, c = Math.cos(yaw), s = Math.sin(yaw), Y = this.stay;
+  private stand(dt: number, at: THREE.Vector3 | null, yaw: number, st: number, quick: boolean, fresh: boolean, glide: number) {
+    const m = this.m, c = Math.cos(yaw), s = Math.sin(yaw), Y = this.stay, far = this.rooted ? 0.62 : 0.45; this.busy = fresh || !dt ? 0 : mix(this.busy, Math.abs(st - this.st) / dt, damp(18, dt)); this.st = st;
     [this.L, this.R].forEach((o, i) => {
-      const g = this.cyc[i], q = Y[i], sd = i ? -1 : 1, back = Math.max(0, sd * st), lead = Math.max(0, -sd * st); let y = 0, x = g.x, z = g.z, a = sd * g.turn, heel = 0;
+      const g = this.cyc[i], q = Y[i], sd = i ? -1 : 1, back = Math.max(0, sd * st), lead = Math.max(0, -sd * st); let y = 0, x = g.x, z = g.z, a = sd * g.turn, heel = 0, air = 0;
       if (at) {
-        const X = sd * (0.105 + back * 0.06 - lead * 0.065), Z = sd * (0.055 - st * 0.33) - 0.01, A = sd * ((i ? 0.36 : 0.20) + back * 0.7), dx = q.x - at.x, dz = q.z - at.z; x = dx * c - dz * s; z = dx * s + dz * c; a = q.a - yaw;
+        const X = sd * (0.105 + back * 0.06 - lead * 0.065), Z = sd * (0.055 - st * 0.33) - 0.01 + glide /* đặt chân đón trước chỗ người sắp dừng */, A = sd * ((i ? 0.36 : 0.20) + back * 0.7), { slip } = this;
+        q.x += slip.x; q.z += slip.z; const dx = q.x - at.x, dz = q.z - at.z; x = dx * c - dz * s; z = dx * s + dz * c; a = q.a - yaw;
         if (fresh || Math.hypot(x, z) > 1.2) { x = X; z = Z; a = A; q.k = 0; } else if (m > 0.98) { x = g.x; z = g.z; a = sd * g.turn; q.k = 0; }
-        if (q.k) { q.k = Math.min(1, q.k + dt / (quick ? 0.16 : 0.30)); const e = 1 - sstep(0, 1, q.k); x = X + q.ex * e; z = Z + q.ez * e; a = A + q.ea * e; y = Math.sin(Math.PI * q.k) * clamp(0.03 + Math.hypot(q.ex, q.ez) * 0.2, 0, 0.09); heel = Math.sin(Math.PI * Math.min(1, q.k * 1.3)) * 0.30; if (q.k === 1) q.k = 0; q.d = 0; }
-        else { let ex = x - X, ez = z - Z; const ea = clamp(wrap(a - A), -0.8, 0.8), D = Math.hypot(ex, ez), n = D > 0.45 ? 0.45 / D : 1; ex *= n; ez *= n; x = X + ex; z = Z + ez; a = A + ea; q.d = m > 0.3 ? 0 : D + Math.abs(ea) * 0.2; q.ex = ex; q.ez = ez; q.ea = ea; }
+        if (q.k) { // chỗ đặt chân chỉ sửa được lúc mới nhấc chân; đã đưa chân đi nửa đường thì cứ thế mà đặt xuống
+          if (q.k < 0.01) q.s = [q.x, q.z, q.a]; else { q.s[0] += slip.x; q.s[1] += slip.z; q.g[0] += slip.x; q.g[1] += slip.z; } if (q.k < 0.4) q.g = [at.x + X * c + Z * s, at.z - X * s + Z * c, yaw + A];
+          q.k = Math.min(1, q.k + dt / (quick ? 0.16 : 0.30)); const e = sstep(0.08, 1, q.k), [sx, sz, sa] = q.s, [gx, gz, ga] = q.g, D = Math.hypot(gx - sx, gz - sz), wx = mix(sx, gx, e) - at.x, wz = mix(sz, gz, e) - at.z;
+          x = wx * c - wz * s; z = wx * s + wz * c; a = sa + wrap(ga - sa) * e - yaw; air = Math.sin(Math.PI * q.k); y = air * clamp(0.012 + D * 0.11, 0, 0.055); heel = Math.sin(Math.PI * Math.min(1, q.k * 1.3)) * clamp(0.08 + D, 0, 0.32); /* mũi giày rời hẳn mặt đất rồi mới đưa đi */ if (q.k === 1) q.k = 0; q.d = 0;
+        } else { let ex = x - X, ez = z - Z; const ea = clamp(wrap(a - A), -0.8, 0.8), D = Math.hypot(ex, ez), n = D > far ? far / D : 1; ex *= n; ez *= n; x = X + ex; z = Z + ez; a = A + ea; q.d = m > 0.3 ? 0 : D + Math.abs(ea) * 0.2; }
         q.x = at.x + x * c + z * s; q.z = at.z - x * s + z * c; q.a = yaw + a;
       }
-      o.x = mix(x, g.x, m); o.z = mix(z, g.z, m); o.y = ANKLE + mix(y + back * 0.03, g.y, m); o.pitch = mix(heel + back * 0.28, g.pitch, m); o.turn = mix(sd * a, g.turn, m); o.plant = mix(1 - heel, g.plant, m);
+      const tip = heel + back * 0.28; o.x = mix(x, g.x, m); o.z = mix(z, g.z, m); o.y = ANKLE + mix(y + up(tip), g.y, m); o.pitch = mix(tip, g.pitch, m); o.turn = mix(sd * a, g.turn, m); o.plant = mix(1 - air, g.plant, m);
     });
-    const [l, r] = Y, i = l.d >= r.d ? 0 : 1; if (quick) for (const q of Y) { if (q.d > 0.05) q.k = 1e-3; } else if (Y[i].d > 0.07 && !Y[1 - i].k) Y[i].k = 1e-3;
+    // ra chiêu: chân cần đi xa hơn bước trước, chân kia trụ lại; lúc thường: thế tấn đổi xong hẳn mới thu chân, một bước là về đúng chỗ
+    Y.forEach((q, i) => { const o = Y[1 - i]; if (!q.k && (quick ? (o.k ? q.d > 0.40 : q.d > 0.09 && q.d >= o.d) : !o.k && q.d >= o.d && q.d > (this.busy > 0.8 ? 0.42 : 0.07))) q.k = 1e-3; });
   }
 }
 

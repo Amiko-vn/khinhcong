@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Drape, Stance, type Cut, type P3, type Skin } from './drape';
+import type { Patch } from './footing';
 import type { Looks } from './looks';
 import { cord, Tassel } from './tassel';
 import { clamp, damp, mix, sstep } from '../core/noise';
@@ -61,6 +62,11 @@ export class Gown {
     this.tassel = new Tassel(this.drape.at[4], L.tassel); this.tie.makeTranslation(0, -0.06, 0);
     this.group.add(this.drape.mesh, this.tassel.mesh);
   }
+  /** Mặt vải lấn quá điểm `p` (hệ hông) bao xa, đo với nút vải gần nhất; `n` nhận hướng từ trục hông ra ngoài. Âm là điểm nằm ngoài áo. */
+  past(p: THREE.Vector3, n: THREE.Vector3) {
+    const P = this.drape.P; let s = 0.0144, k = -1; for (let i = 0; i < P.length; i += 3) { const x = P[i] - p.x, y = P[i + 1] - p.y, z = P[i + 2] - p.z, d = x * x + y * y + z * z; if (d < s) { s = d; k = i; } } if (k < 0) return -1;
+    const l = Math.hypot(P[k], P[k + 2] - 0.02) || 1; n.set(P[k] / l, 0, (P[k + 2] - 0.02) / l); return l - p.x * n.x - (p.z - 0.02) * n.z;
+  }
   reset() { this.drape.reset(); this.shove.set(0, 0, 0); this.fresh = true; }
 
   /** Thân người trong hệ hông. Các điểm đo trên chân nằm giữa bề dày ống quần, không nằm đúng trục xương. */
@@ -70,12 +76,12 @@ export class Gown {
   }
 
   /** Gọi sau khi mọi khớp xương đã vào vị trí của khung hình này. `rest`: đứng yên trên đất. */
-  update(dt: number, origin: THREE.Vector3, vel: THREE.Vector3, air: THREE.Vector3, floor: number, time: number, rest: boolean) {
+  update(dt: number, origin: THREE.Vector3, vel: THREE.Vector3, air: THREE.Vector3, floor: number, time: number, rest: boolean, pad?: Patch) {
     const first = this.fresh; if (first) { this.vel.copy(vel); this.fresh = false; } else if (dt > 0) { const a = this.v.copy(this.vel).sub(vel).multiplyScalar(0.4 / dt); a.clampLength(0, 9); this.shove.lerp(a, damp(26, dt)); } this.vel.copy(vel);
     this.read(origin);
     // chỉ khi đứng thẳng chân áo mới xếp về đúng dáng bản vẽ; còn khuỵu gối, dạng chân thì vẫn để rủ tự nhiên
     const J = this.now.joint, bent = (j: number) => Math.max(J[j + 5] - J[j + 2], (Math.abs(J[j + 3]) - 0.082) * 1.2), still = rest ? 1 - sstep(0.15, 0.25, Math.max(bent(0), bent(15))) : 0; this.calm = first ? still : mix(this.calm, still, damp(still > this.calm ? 4 : 12, dt));
-    this.drape.step(dt, this.now, { air, push: this.shove, floor, calm: this.calm }); this.drape.sync(time, air.length());
+    this.drape.step(dt, this.now, { air, push: this.shove, floor, pad, calm: this.calm }); this.drape.sync(time, air.length());
     this.tassel.sync(this.drape.P, this.now.belt); for (const o of this.group.children) o.matrix.copy(this.rig.hips.matrixWorld);
   }
 }

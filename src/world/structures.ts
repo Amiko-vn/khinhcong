@@ -58,7 +58,7 @@ function temple(b: Builder) {
       for (let i = 0; i <= n; i++) path.push(a[0].clone().lerp(a[1], i / n));
       b.extrude('wall', path, [[-0.4, -2], [0.4, -2], [0.4, 3.1], [-0.4, 3.1]], true);
       b.extrude('stone', path, [[-0.5, -2], [0.5, -2], [0.5, 0.55], [-0.5, 0.55]], true, false); b.extrude('roof', path, [[-1.05, 2.9], [0, 3.8], [1.05, 2.9]]); for (const q of [-1, 1]) b.strip(path, q, 1.05, [[1, 2.9], [0, 3.8]]);
-      b.add('ridge', taperTube(path.map(q => q.clone().setY(q.y + 3.85)), path.map(() => 0.19), 6), false);
+      b.treads.push(b.add('ridge', taperTube(path.map(q => q.clone().setY(q.y + 3.85)), path.map(() => 0.19), 6), false));
     };
     wall([[-60, 0, -52], [-9, 0, -52]]); wall([[9, 0, -52], [60, 0, -52]]);
     for (const s of [-1, 1]) { wall([[s * 60, 0, -52], [s * 60, 0, 50]]); wall([[s * 10.5, 0, 50], [s * 60, 0, 50]]); }

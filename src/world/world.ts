@@ -26,6 +26,8 @@ export class World {
   private detail: (p: THREE.Vector3) => void = () => {};
   private treeGrid = new Map<string, TreeTop[]>();
   private ray = new THREE.Ray();
+  /** Gờ mái, bậc thềm, lưng ngói: nhìn thấy mà không va chạm. Từ đỉnh thứ `ghost` trong khối va chạm trở đi là các tấm vô hình. */
+  private treads!: MeshBVH; private ghost = 0;
 
   async build(progress: (p: number, label: string) => void) {
     const tick = (p: number, l: string) => { progress(p, l); return new Promise<void>(r => setTimeout(r, 16)); };
@@ -51,7 +53,8 @@ export class World {
     this.sky = skyDome(); s.add(this.sky, buildSea());
     const wf = buildWaterfall(art.flora); s.add(wf.group, buildMist(), buildUpdrafts(), buildPetals(), buildCranes(), buildButterflies(veg.blooms));
     await tick(0.88, 'Vận khí');
-    this.bvh = new MeshBVH(merge([...terrain.geos, ...rocks.colliders, ...b.colliders]));
+    const seen = [...terrain.geos, ...rocks.colliders, ...b.colliders.filter(g => !b.ghosts.has(g))]; this.ghost = seen.reduce((n, g) => n + g.getAttribute('position').count, 0);
+    this.bvh = new MeshBVH(merge([...seen, ...b.ghosts])); this.treads = new MeshBVH(merge(b.treads));
 
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(4096, 4096);
@@ -107,6 +110,14 @@ export class World {
     const n = h.face!.normal.clone();
     if (n.dot(d) > 0) n.negate();
     return { point: h.point, normal: n, distance: h.distance };
+  }
+
+  /** Mặt nhìn thấy ngay dưới điểm (x, z), dò từ cao độ `top` xuống một quãng `far`: đất, đá, ngói, gờ mái, bậc thềm. Trả về cao độ, không có thì -Infinity; hướng ngửa của mặt ghi vào `n`. */
+  floor(x: number, top: number, z: number, far: number, n?: THREE.Vector3) {
+    const r = this.ray, D = THREE.DoubleSide; r.origin.set(x, top, z); r.direction.set(0, -1, 0);
+    const a = this.treads.raycastFirst(r, D, 0, far); let b = this.bvh.raycastFirst(r, D, 0, far); if (b && b.face!.a >= this.ghost) { const d = b.distance + 1e-3; r.origin.y -= d; b = this.bvh.raycastFirst(r, D, 0, far - d); }
+    const h = a && (!b || a.point.y > b.point.y) ? a : b; if (!h) return -Infinity;
+    if (n) { n.copy(h.face!.normal); if (n.y < 0) n.negate(); } return h.point.y;
   }
 
   treeTopNear(p: THREE.Vector3) {

@@ -32,13 +32,14 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 - Dáng nhân vật (đứng, nhảy, lượn, lao, lướt, đáp đất) và gió thổi khi bay (`WIND`): `src/player/pose.ts`. Mỗi dáng vẽ một lần cho bên phải dẫn, bên trái tự soi gương
 - Độ trễ, độ nảy của tay chân, xoay, lộn, nghiêng khi vào cua: `update()` trong `src/player/character.ts`. Sức nặng của người (lấy đà bật lên, chùng gối khi đáp, bước lên bậc không giật): `lag` và `dip` cũng ở đó, lò xo `Heft` ở `src/player/motion.ts`
 - Tự nhún người nhảy lên bệ cao 0,4 đến 1,25 m khi đang chạy: `mount()` trong `src/player/controller.ts`
-- Nhịp bước, sải chân, độ nhún của hông và khoá bàn chân trên đất: `src/player/motion.ts`
+- Nhịp bước, sải chân, độ nhún của hông; đứng thì chân bám đất, đổi thế thì nhấc từng chân bước tới chứ không lết (`stand()`): `src/player/motion.ts`
+- Bàn chân đặt lên đúng mặt nhìn thấy (ngói, bờ nóc, bậc thềm, chân cột), tà áo tránh các gờ đó: `src/player/footing.ts`. Mặt để đặt chân là lưới `treads` riêng trong `src/world/builder.ts`, hỏi qua `World.floor`; lưới va chạm của người và máy quay vẫn như cũ
 - Máy quay (độ trễ, khoảng cách, tránh tường, nghiêng khi lượn): `src/player/camera.ts`. Mái, tường, đồ đồng xen vào giữa thì mở khoảng nhìn xuyên: `thick` trong `src/world/facade.ts`; bờ nóc, xà vẽ, đèn lồng thì luôn tự mờ: `thin`, `slim`
 - Thân nhân vật (đầu, mão, áo, đai, tay, quần, ủng): `public/hero/hero.glb`, rút gọn từ `tripo-ref/hero.glb` bằng `python3 tools/trim-hero.py`; khoác lên khung xương, chất liệu, màu da, chớp mắt: `src/player/body.ts`
 - Bộ áo dưới đai: khổ và dáng cắt ở `src/player/gown.ts`, cách vải rủ và bay ở `src/player/drape.ts`, dây ngọc bội ở `src/player/tassel.ts`
-- Tóc: phần chải và các lọn dài ở `src/player/mane.ts`, mô phỏng ở `src/player/hair.ts`; chất vải, chất tóc: `src/player/looks.ts`
+- Tóc: phần chải và các lọn dài ở `src/player/mane.ts`, mô phỏng (gồm cả chỗ ghìm cho tóc khỏi dựng ngược khi rơi) ở `src/player/hair.ts`; chất vải, chất tóc: `src/player/looks.ts`
 - Ảnh trong `public/hero/`: hạc thêu, màu chuyển trên tà áo (`gown.jpg`) và ngực áo (`chest.jpg`) cắt từ `tripo-ref/` bằng `blender -b --factory-startup -P tools/bake-hero.py`; mặt (`face.jpg`), vest (`ao*.jpg`), tay áo, hộ uyển, quần, ủng (`do*.jpg`) đi kèm khối 3D
-- Chưởng: thời điểm, khí tốn và từng mốc tay ở `src/player/palm.ts`; luồng khí, dấu tay, vòng quét ở `src/core/qi.ts`; phím ở hàm `strike` trong `src/player/controller.ts`
+- Chưởng: thời điểm, khí tốn và từng mốc tay (`MARKS`, tay nối các mốc bằng đường cong liền, hông và vai đi trước tay) ở `src/player/palm.ts`; bàn tay tránh tà áo: `aside()` trong `src/player/character.ts`; luồng khí, dấu tay, vòng quét ở `src/core/qi.ts`; phím ở hàm `strike` trong `src/player/controller.ts`
 - Bóng riêng và cách da, tóc, lụa bắt sáng: `src/player/herolight.ts`. Gõ `clip()` trong console để đo mức xuyên của từng mảnh vải, lọn tóc
 - Giữ nhịp theo màn hình (60, 100, 120 Hz…), tự vẽ nhỏ lại khi máy không kịp: `src/core/pace.ts`
 - Màu trời, sương, hướng nắng: đầu file `src/core/shading.ts`

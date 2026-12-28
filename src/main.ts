@@ -118,7 +118,7 @@ function step(dt: number) {
   sound.update(player.speed, player.pos.y, clamp(1 - fd / 130, 0, 1) ** 2);
 }
 let ready = false, started = false, last = 0;
-const draw = (dt: number) => { world.update(cam, player.pos); hero.prepare(renderer, cam); post.render(dt, player, dim); };
+const draw = (dt: number) => { world.update(cam, hero.stand); hero.prepare(renderer, cam); post.render(dt, player, dim); };
 function frame(now: number) {
   const dt = Math.min(pace.tick(Math.min(0.1, (now - last) / 1000 || 0.016)), 0.05); last = now;
   step(dt); draw(dt);
@@ -133,7 +133,7 @@ async function boot() {
   resize(); restart(); await pace.measure();
   for (let i = 0; i < 90; i++) { player.update(1 / 60, input, follow.yaw, follow.pitch); hero.update(1 / 60, player); } player.events.length = 0;
   // vẽ thử một khung có đủ mọi thứ, kể cả vật đang ẩn, ở xa hay khuất sau lưng, để dịch sẵn chương trình vẽ, lúc chơi khỏi khựng
-  world.update(cam, player.pos); hero.prepare(renderer, cam);
+  world.update(cam, hero.stand); hero.prepare(renderer, cam);
   const hid: THREE.Object3D[] = [], cut: THREE.Object3D[] = [];
   world.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cut.push(o); o.frustumCulled = false; } });
   post.render(0.016, player, 0); for (const o of hid) o.visible = false; for (const o of cut) o.frustumCulled = true;

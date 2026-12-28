@@ -4,11 +4,11 @@ import type { Input } from '../core/input';
 import { UPDRAFTS } from '../world/environment';
 import { clamp, damp, mix, sstep } from '../core/noise';
 import { cycleTime } from './motion';
-import { PALMS, type PalmKind } from './palm';
+import { LUNGE, lungeAt, PALMS, type PalmKind } from './palm';
 
 const V = THREE.Vector3;
 export type Mode = 'ground' | 'air' | 'glide' | 'dive' | 'wall';
-export type Ev = 'jump' | 'air1' | 'air2' | 'air3' | 'dash' | 'leap' | 'land' | 'hardland' | 'step' | 'kick' | 'tree' | 'splash' | 'drown' | 'empty' | 'vault' | 'glide' | 'eave' | `palm${PalmKind}` | `hit${PalmKind}`;
+export type Ev = 'jump' | 'air1' | 'air2' | 'air3' | 'dash' | 'leap' | 'land' | 'hardland' | 'step' | 'kick' | 'tree' | 'splash' | 'drown' | 'empty' | 'vault' | 'glide' | 'eave' | `palm${PalmKind}` | `hit${PalmKind}` | 'lunge';
 
 /** Mọi con số quyết định cảm giác bay nằm ở đây. */
 export const TUNE = {
@@ -52,7 +52,7 @@ export class Player {
   private glideReady = false; private lastAir = new V();
   private seg = new THREE.Line3(); private box = new THREE.Box3(); private a = new V(); private b = new V(); private t = new V();
 
-  constructor(private world: World) {}
+  constructor(readonly world: World) {}
 
   spawn(p: THREE.Vector3, yaw: number) {
     this.pos.copy(p); this.safe.copy(p); this.yaw = this.safeYaw = yaw;
@@ -78,7 +78,7 @@ export class Player {
     this.spaceT = hold ? this.spaceT + dt : 0;
     this.wallCool -= dt; this.noSnap -= dt; this.landT += dt; this.boost = Math.max(0, this.boost - dt * 1.6);
     const yaw0 = this.yaw; this.arcCool -= dt; if (input.hit('KeyZ')) this.walk = !this.walk;
-    if (this.arc) { this.palm = 0; if (space) this.jumpBuf = 0.25; this.follow(dt); return; }
+    if (this.arc) { if (this.arc.v) this.strike(dt, input, camYaw, camPitch); /* nhún qua bậc thì chưởng vẫn đi tiếp */ else this.palm = 0; if (space) this.jumpBuf = 0.25; this.follow(dt); return; }
     this.strike(dt, input, camYaw, camPitch);
 
     // Đại khinh công: phóng vút theo hướng nhìn
@@ -160,20 +160,24 @@ export class Player {
     if (want) { this.palmBuf = want; this.palmWait = 0.45; }
     if (this.dash > 0 || this.mode === 'wall' || this.mode === 'dive') { this.palm = 0; return; }
     if (this.palm) {
-      const m = PALMS[this.palm], t0 = this.palmT; this.palmT += dt;
+      const m = PALMS[this.palm], t0 = this.palmT; this.palmT += dt; if (t0 < m.hit) this.aimPalm(yaw, pitch); // vận chiêu tới đâu, tay ngắm theo mắt tới đó
       if (t0 < m.hit && this.palmT >= m.hit) {
-        const n = this.groundN, rise = this.mode === 'ground' ? Math.atan2(-(n.x * Math.sin(yaw) + n.z * Math.cos(yaw)), n.y) : 0; // đứng trên mái dốc thì đẩy men theo dốc
-        const a = clamp(pitch + 0.10, this.mode === 'ground' ? Math.max(-0.06, rise + 0.03) : -1.0, 1.0); this.palmDir.set(Math.sin(yaw) * Math.cos(a), Math.sin(a), Math.cos(yaw) * Math.cos(a)); this.emit(`hit${this.palm}`);
+        this.emit(`hit${this.palm}`);
         if (this.palm === 5) this.vel.addScaledVector(this.palmDir, this.mode === 'ground' ? -2.5 : -7); // phản lực
-        else if (this.palm <= 3 && this.mode === 'ground') this.vel.addScaledVector(this.palmDir.clone().setY(0), 2.4);
       }
+      const go = lungeAt(this.palm); if (this.mode === 'ground' && t0 < go && this.palmT >= go) { this.vel.addScaledVector(this.palmDir.clone().setY(0), LUNGE); this.emit('lunge'); } // cả người lao tới cùng cú đẩy chứ không đợi đẩy xong
       if (this.palmT >= m.dur) { this.palm = 0; this.palmT = 0; }
     }
     if (this.palmBuf && (!this.palm || this.palmT > PALMS[this.palm].next)) {
       const k = (this.palmBuf === 1 ? (this.combo % 3) + 1 : this.palmBuf) as PalmKind; this.palmBuf = 0;
       if (!this.spend(PALMS[k].qi)) return;
-      this.combo = k <= 3 ? k : 0; this.palm = k; this.palmT = 0; this.palmDir.set(Math.sin(yaw), 0, Math.cos(yaw)); this.emit(`palm${k}`);
+      this.combo = k <= 3 ? k : 0; this.palm = k; this.palmT = 0; this.aimPalm(yaw, pitch); this.emit(`palm${k}`);
     }
+  }
+
+  private aimPalm(yaw: number, pitch: number) {
+    const n = this.groundN, rise = this.mode === 'ground' ? Math.atan2(-(n.x * Math.sin(yaw) + n.z * Math.cos(yaw)), n.y) : 0; // đứng trên mái dốc thì đẩy men theo dốc
+    const a = clamp(pitch + 0.10, this.mode === 'ground' ? Math.max(-0.06, rise + 0.03) : -1.0, 1.0); this.palmDir.set(Math.sin(yaw) * Math.cos(a), Math.sin(a), Math.cos(yaw) * Math.cos(a));
   }
 
   private turn(to: number, rate: number, dt: number) {
@@ -210,7 +214,7 @@ export class Player {
     this.steer = 0; if (moving) { const to = Math.atan2(wish.x, wish.z), d = to - this.yaw; this.steer = Math.atan2(Math.sin(d), Math.cos(d)); this.turn(to, 10, dt); }
     if (space || this.jumpBuf > 0) { this.jump(wish, moving); return; }
     if (moving && this.wallCool <= 0) this.tryWall(wish);
-    const v = Math.hypot(this.vel.x, this.vel.z); if (moving && v > 2.5 && this.mode === 'ground' && !this.palm && (this.vel.x * wish.x + this.vel.z * wish.z) > 0.6 * v) this.mount(this.b.set(this.vel.x / v, 0, this.vel.z / v), v, R + Math.max(0.12, v * 0.11));
+    const v = Math.hypot(this.vel.x, this.vel.z); if (moving && v > 2.5 && this.mode === 'ground' && (this.vel.x * wish.x + this.vel.z * wish.z) > 0.6 * v) this.mount(this.b.set(this.vel.x / v, 0, this.vel.z / v), v, R + Math.max(0.12, v * 0.11));
   }
   private air(dt: number, wish: THREE.Vector3, moving: boolean, hold: boolean) {
     const T = TUNE, h = Math.hypot(this.vel.x, this.vel.z);
@@ -339,7 +343,7 @@ export class Player {
   }
   /** Bước lên gờ thấp (bệ đá, bậc thềm) thay vì khựng lại. */
   private stepUp(wish: THREE.Vector3) {
-    if (!this.palm && this.mount(wish, Math.hypot(this.vel.x, this.vel.z), R + 0.3)) return;
+    if (this.mount(wish, Math.hypot(this.vel.x, this.vel.z), R + 0.3)) return;
     const o = this.pos.clone().addScaledVector(wish, R + 0.22); o.y += 0.95;
     const h = this.world.raycast(o, new V(0, -1, 0), 0.9);
     if (h && h.normal.y > 0.75 && h.point.y - this.pos.y > 0.08 && !this.world.raycast(this.pos.clone().setY(this.pos.y + 1), new V(0, 1, 0), 1.4)) {
@@ -377,6 +381,7 @@ export class Player {
       if (d) {
         const l = d.length(); if (l < 1e-6) continue;
         d.divideScalar(l);
+        if (was && this.foothill(d)) { this.pos.x -= d.x * l; this.pos.z -= d.z * l; this.pos.y += l / d.y - d.y * l; this.vel.y = Math.max(this.vel.y, -(this.vel.x * d.x + this.vel.z * d.z) / d.y); ground = true; continue; }
         if (d.y > 0.52 && this.vel.y <= 0.5) ground = true;
         if (d.y < -0.45) this.ceil = true; if (Math.abs(d.y) < 0.45) this.bump = true;
         const into = this.vel.dot(d);
@@ -403,6 +408,11 @@ export class Player {
       if (!was) this.landed(-vy);
       this.mode = 'ground'; this.grounded = true; this.onWater = false; this.coyote = 0.12;
     } else if (was && !this.onWater) { this.mode = 'air'; this.grounded = false; this.airT = 0; this.coyote = 0.14; this.vel.y = clamp(this.vel.y, -1, 5); }
+  }
+  /** Đi bộ chậm từ chỗ phẳng tới chân dốc, chân thềm (`n`: hướng bị đẩy ra): nhấc thẳng lên theo mặt dốc chứ đừng đẩy lùi, kẻo người đứng khựng mãi ở đó. Phải dò thấy đúng mặt dốc ấy ở phía trước, để khỏi nhầm với góc tường. */
+  private foothill(n: THREE.Vector3) {
+    const f = Math.hypot(n.x, n.z); if (n.y < 0.55 || f < 0.17 || this.vel.x ** 2 + this.vel.z ** 2 > 16) return false;
+    const h = this.world.raycast(this.b.set(this.pos.x - (n.x / f) * 0.34, this.pos.y + 0.7, this.pos.z - (n.z / f) * 0.34), new V(0, -1, 0), 1); return !!h && h.normal.dot(n) > 0.97;
   }
   private landed(v: number) {
     this.jumps = 0; this.landT = 0; this.dash = 0;

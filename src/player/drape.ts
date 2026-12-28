@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, mix, sstep } from '../core/noise';
+import type { Patch } from './footing';
 
 /**
  * Vải của bộ áo. Mỗi mảnh là một lưới điểm điều khiển thưa treo từ đai xuống; các điểm trên cùng một sợi dọc nối nhau bằng đoạn không co không giãn,
@@ -56,7 +57,8 @@ export class Stance {
   copy(s: Stance) { this.q.copy(s.q); this.o.copy(s.o); this.belt.copy(s.belt); this.joint.set(s.joint); return this; }
 }
 /** air: gió thổi qua người; push: quán tính khi người tăng giảm tốc; calm: 1 khi đứng yên. */
-export interface Weather { air: THREE.Vector3; push: THREE.Vector3; floor: number; calm: number }
+/** `floor`: mặt sàn phẳng dưới chân (rất thấp là đang bay); `pad`: mặt đất gồ ghề quanh chân, có thì dùng thay sàn phẳng. */
+export interface Weather { air: THREE.Vector3; push: THREE.Vector3; floor: number; pad?: Patch; calm: number }
 
 /** Một chân nhìn ngang: chuỗi nút trên hông, hông, gối, cổ chân, mũi chân (hoặc gót), mỗi nút có bán kính riêng. */
 class Limb {
@@ -230,7 +232,7 @@ export class Drape {
     });
   }
 
-  private qa = new THREE.Quaternion(); private qb = new THREE.Quaternion(); private qd = new THREE.Quaternion(); private m = new THREE.Matrix4(); private va = new THREE.Vector3(); private vb = new THREE.Vector3(); private vc = new THREE.Vector3(); private vd = new THREE.Vector3();
+  private ex = new THREE.Vector3(); private ez = new THREE.Vector3(); private qa = new THREE.Quaternion(); private qb = new THREE.Quaternion(); private qd = new THREE.Quaternion(); private m = new THREE.Matrix4(); private va = new THREE.Vector3(); private vb = new THREE.Vector3(); private vc = new THREE.Vector3(); private vd = new THREE.Vector3();
   private sub(h: number, now: Stance, t: number, w: Weather, keep: number, dtf = 0) {
     const { P, V, Q, R, N, n, was, cuts, va, vb, vc, vd } = this, qb = this.qb.copy(was.q).slerp(now.q, t); let ox = 0, oy = 0, oz = 0, om = 0;
     // hông xoay, nhún thì vải đuổi theo: sát đai đi liền với người, càng về gấu càng trễ; xoay càng gắt (lộn vòng) càng quay theo người nhiều hơn để tà không quấn, bù lại lực ly tâm làm tà xoè ra
@@ -269,14 +271,14 @@ export class Drape {
     this.stiff = mix(1, this.firm, w.calm); this.solve(); this.solve(); // đứng yên: vải uốn thoải qua hông, đường viền ngoài không gãy góc
     const wide = this.wide = w.calm < 0.02 ? 0 : w.calm; for (let m = 0; m < cuts.length; m++) if (cuts[m].tag) this.trail(m, wide, w.calm);
     // --- va chạm ---
-    const floor = w.floor + 0.006 - wy, tie = now.belt.elements;
+    const soil = w.pad, floor = (soil ? soil.top + 0.02 : w.floor) + 0.006 - wy, tie = now.belt.elements, wx = mix(was.o.x, now.o.x, t), wz = mix(was.o.z, now.o.z, t), ex = this.ex.set(1, 0, 0).applyQuaternion(inv), ez = this.ez.set(0, 0, 1).applyQuaternion(inv);
     for (let m = 0; m < cuts.length; m++) {
       const q = cuts[m], a = this.at[m];
       for (let c = 0; c < q.cols; c++) {
         const side = q.face(c), pad = q.pad(c), L = side > 0 ? this.fore : this.rear, hip = aside(q, c) ? 3 : 0; slim = c < (q.tag ?? 0);
         for (let r = 1; r < q.rows; r++) {
           const i = (a + r * q.cols + c) * 3, face = r > hip ? side : 0; if (!q.stiff) this.tuck(P, i, tie, Q); this.push(i, q.own, face, pad, L, q.stiff ? 1 : mix(this.kick[0], this.kick[1], blow)); // chân nói sau cùng: đùi co cao hơn vành đai thì vải vắt lên theo đùi
-          const g = P[i] * up.x + P[i + 1] * up.y + P[i + 2] * up.z - floor; if (g < 0) { P[i] -= up.x * g; P[i + 1] -= up.y * g; P[i + 2] -= up.z * g; for (let k = 0; k < 3; k++) Q[i + k] += (P[i + k] - Q[i + k]) * 0.4; }
+          const x = P[i], y = P[i + 1], z = P[i + 2]; let g = x * up.x + y * up.y + z * up.z - floor; if (soil && g < 0) g += soil.top - soil.at(x * ex.x + y * ex.y + z * ex.z + wx, x * ez.x + y * ez.y + z * ez.z + wz); if (g < 0) { P[i] -= up.x * g; P[i + 1] -= up.y * g; P[i + 2] -= up.z * g; for (let k = 0; k < 3; k++) Q[i + k] += (P[i + k] - Q[i + k]) * 0.4; }
         }
       }
     }
