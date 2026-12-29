@@ -27,7 +27,7 @@ class Ease {
 const A = new THREE.Vector3(), N = new THREE.Vector3(), P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3();
 export class Follow {
   yaw = 0; pitch = -0.12; dist = 5.4; sens = 0.0023; invert = false;
-  private d = new Ease(5.4); private shy = [new Ease(0), new Ease(0), new Ease(0)]; private roll = 0; private shake = 0; private first = true; private t = 0; private mx = 0; private my = 0; private helm = 0; private fly = 0; private side = 0; private rise = 1.42;
+  private d = new Ease(5.4); private shy = [new Ease(0), new Ease(0), new Ease(0)]; private roll = 0; private shake = 0; private first = true; private t = 0; private mx = 0; private my = 0; private helm = 0; private tx = 0; private ty = 0; private fly = 0; private side = 0; private rise = 1.42;
   private at = [new Chase(9, 2.4), new Chase(10, 1.1), new Chase(9, 2.4)]; private room = new Ease(1); private head = new Ease(1); private spot = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 };
   constructor(public cam: THREE.PerspectiveCamera, private world: World) {}
   get forward() { return new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); }
@@ -39,8 +39,11 @@ export class Follow {
     const s = this.sens * FEEL.sens, k = damp(42, dt); this.mx += input.mx * s; this.my += input.my * s; const x = this.mx * k, y = this.my * k; this.mx -= x; this.my -= y;
     // đang lượn thì A, D bẻ lái cả vòng bay
     this.helm = mix(this.helm, p.mode === 'glide' ? input.axis().r : 0, damp(9, dt));
-    this.yaw -= x + this.helm * 1.25 * FEEL.turn * dt; this.pitch = clamp(this.pitch - y * (this.invert ? -1 : 1), -1.35, 1.1);
-    this.dist = clamp(this.dist + input.wheel * 0.5, 3, 11);
+    // cần phải: đẩy nhẹ thì xoay rất chậm để ngắm, đẩy hết thì xoay nhanh
+    const r = input.pad.right, c = r.m ** 0.8 * FEEL.stick, q = damp(20, dt); this.tx = mix(this.tx, r.x * c * 3.1, q); this.ty = mix(this.ty, r.y * c * 2, q);
+    const bank = this.helm * 1.25 * FEEL.turn, most = 1.9 * FEEL.turn; // đang lượn mà giữ cần thì góc nhìn không xoay nhanh hơn thân bẻ lái, kẻo vượt quá nửa vòng là người quay ngược lại
+    this.yaw -= x + (p.mode === 'glide' ? clamp(this.tx + bank, -most, most) : this.tx + bank) * dt; this.pitch = clamp(this.pitch - (y + this.ty * dt) * (this.invert ? -1 : 1), -1.35, 1.1);
+    this.dist = clamp(this.dist + input.wheel * 0.5 + (+input.held('PadFar') - +input.held('PadNear')) * 6 * dt, 3, 11);
   }
   /** `side`: bên tay đang dẫn lúc lượn (1 phải, -1 trái); máy quay nhích sang bên ấy để trước mặt người có khoảng thoáng. */
   update(dt: number, p: Player, side = 0) {

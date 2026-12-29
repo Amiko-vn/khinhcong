@@ -22,7 +22,7 @@ export const TUNE = {
   qi: { airJump: 7, dash: 14, leap: 30, glide: 2.6, wall: 13, water: 11, regen: 42, updraft: 45 },
 };
 /** Hệ số người chơi tự chỉnh (phím T). 1 là mặc định. */
-export const FEEL = { jump: 1, float: 1, glide: 1, turn: 1, dash: 1, leap: 1, qi: 1, blur: 1, sens: 1 };
+export const FEEL = { jump: 1, float: 1, glide: 1, turn: 1, dash: 1, leap: 1, qi: 1, blur: 1, sens: 1, stick: 1 };
 export type Feel = typeof FEEL;
 /** Vận tốc bật để độ cao chỉ phụ thuộc `k`, còn `float` chỉ kéo dài thời gian trên không. */
 const hop = (k: number) => Math.sqrt(k / FEEL.float);
@@ -75,10 +75,10 @@ export class Player {
     const fwd = new V(Math.sin(camYaw), 0, Math.cos(camYaw)), right = new V(-fwd.z, 0, fwd.x);
     const wish = fwd.clone().multiplyScalar(ax.f).addScaledVector(right, ax.r);
     const moving = wish.lengthSq() > 0;
-    if (moving) wish.normalize();
+    this.tilt = Math.min(1, wish.length()); if (moving) wish.normalize();
     const look = new V(Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), Math.cos(camYaw) * Math.cos(camPitch));
-    this.jumpBuf -= dt; this.dashBuf -= dt; this.urge = ax.f; this.going = moving; if (this.mode !== 'glide') this.helm = this.yawRate;
-    const space = input.hit('Space'), hold = input.held('Space'), shift = input.held('ShiftLeft', 'ShiftRight');
+    this.jumpBuf -= dt; this.dashBuf -= dt; this.urge = Math.abs(ax.f) < 0.35 ? 0 : ax.f; this.going = moving; if (this.mode !== 'glide') this.helm = this.yawRate;
+    const space = input.hit('Space'), hold = input.held('Space', 'PadGlide'), shift = input.held('ShiftLeft', 'ShiftRight');
     const dashKey = input.hit('ShiftLeft') || input.hit('ShiftRight');
     this.spaceT = hold ? this.spaceT + dt : 0;
     this.wallCool -= dt; this.balkT -= dt; this.curbT -= dt; this.noSnap -= dt; this.landT += dt; this.boost = Math.max(0, this.boost - dt * 1.6);
@@ -111,7 +111,7 @@ export class Player {
       this.airT += dt; this.coyote -= dt;
       if ((dashKey || this.dashBuf > 0) && this.spend(T.qi.dash)) {
         const p = clamp(camPitch + 0.18, -0.9, 0.75);
-        const d = moving && ax.f <= 0 ? wish.clone() : new V(fwd.x, 0, fwd.z).addScaledVector(right, ax.r * 0.5).normalize();
+        const d = moving && ax.f < 0.3 ? wish.clone() : new V(fwd.x, 0, fwd.z).addScaledVector(right, ax.r * 0.5).normalize();
         this.dashDir.set(d.x * Math.cos(p), Math.sin(p), d.z * Math.cos(p));
         this.dashBuf = 0; this.dash = T.dashTime * this.gift.dash; this.vel.copy(this.dashDir).multiplyScalar(T.dashSpeed * FEEL.dash); this.boost = 1; this.yaw = Math.atan2(d.x, d.z); this.mode = 'air';
         this.emit('dash');
@@ -222,7 +222,7 @@ export class Player {
   private ground(dt: number, wish: THREE.Vector3, moving: boolean, space: boolean, shift: boolean) {
     const T = TUNE, fast = shift && moving;
     this.sprint = clamp(this.sprint + (fast ? dt / T.sprintRamp : -dt * 3), 0, 1);
-    const full = moving ? (fast ? mix(T.run * 1.25, T.sprint, this.sprint) : this.walk ? T.walk : T.run) : 0, target = this.palm ? mix(Math.min(full, clamp(full * PALMS[this.palm].slow, T.walk, 5.5)), full, this.freed) : full; // vừa vận chiêu vừa lướt đi được, đánh xong thì chạy hết tốc
+    const full = moving ? (fast ? mix(T.run * 1.25, T.sprint, this.sprint) : this.walk ? T.walk : mix(T.walk, T.run, sstep(0.3, 0.85, this.tilt))) : 0, target = this.palm ? mix(Math.min(full, clamp(full * PALMS[this.palm].slow, T.walk, 5.5)), full, this.freed) : full; // vừa vận chiêu vừa lướt đi được, đánh xong thì chạy hết tốc
     const along0 = this.vel.x * wish.x + this.vel.z * wish.z, k = damp(moving ? (this.speed > target + 2 && along0 > 0 ? 2.2 : mix(10, 6.5, sstep(0.25, 0.8, along0 / Math.max(target, 1))) * clamp(full / Math.max(target, 1), 1, 1.8)) : 7, dt); // lấy đà và hãm có quán tính, nhưng vừa bấm hay vừa đổi hướng thì đạp mạnh cho người đi ngay
     this.vel.x = mix(this.vel.x, wish.x * target, k); this.vel.z = mix(this.vel.z, wish.z * target, k);
     // chạy dọc theo mặt dốc để lên dốc không bị khựng
@@ -263,7 +263,8 @@ export class Player {
     this.gs = Math.max(15, Math.hypot(h, Math.min(0, this.vel.y) * 0.85) / FEEL.glide);
     this.glidePitch = clamp(Math.atan2(this.vel.y, Math.max(h, 6)), -0.9, 0.1); this.turnV = clamp(this.yawRate, -1.5, 1.5); this.tiltV = 0;
   }
-  private gs = 0; private turnV = 0; private tiltV = 0;
+  /** Đẩy cần sâu tới đâu, 0 tới 1; phím thì luôn là 1. */
+  private tilt = 0; private gs = 0; private turnV = 0; private tiltV = 0;
   /** Lượn đổi độ cao lấy tốc độ: nhìn xuống thì lao nhanh, ngửa lên thì vọt cao rồi chậm lại. */
   private glide(dt: number, ax: { f: number; r: number }, camYaw: number, camPitch: number) {
     const T = TUNE;
@@ -273,7 +274,7 @@ export class Player {
     const tr = T.glideTurn * FEEL.turn * mix(1.35, 0.85, clamp((this.gs - 10) / 35, 0, 1));
     this.helm = clamp(d * 3.5 * FEEL.turn - ax.r * 1.3, -tr, tr); this.turnV = mix(this.turnV, this.helm, damp(12, dt)); this.yaw += this.turnV * dt; // có quán tính: vào cua và ra cua đều êm
     let want = clamp((camPitch + 0.13) * 1.15, -1.05, 0.7) - T.glideSink;
-    if (ax.f < 0) want += 0.25;
+    if (ax.f < 0) want -= 0.25 * ax.f;
     if (this.gs < T.glideMin + 5) want = Math.min(want, mix(-0.24, 0.35, clamp((this.gs - T.glideMin) / 5, 0, 1)));
     // sát đất thì tự nâng mình để đáp êm, trừ khi cố ý lao xuống
     let rate = 4;
@@ -282,7 +283,7 @@ export class Player {
       if (h && h.normal.y > 0.5) { want = mix(-0.06, want, clamp((h.distance - 1) / 4.5, 0, 1)); rate = 8; }
     }
     this.tiltV = mix(this.tiltV, (want - this.glidePitch) * rate, damp(11, dt)); this.glidePitch = clamp(this.glidePitch + this.tiltV * dt, -1.2, 0.8);
-    this.gs += (-Math.sin(this.glidePitch) * 19 - T.glideDrag * this.gs * this.gs + (ax.f > 0 ? T.glideThrust : ax.f < 0 ? -5 : 0.5)) * dt;
+    this.gs += (-Math.sin(this.glidePitch) * 19 - T.glideDrag * this.gs * this.gs + (ax.f > 0 ? mix(0.5, T.glideThrust, ax.f) : mix(0.5, -5, -ax.f))) * dt;
     this.gs = clamp(this.gs, 7, 56);
     const v = this.gs * FEEL.glide, c = Math.cos(this.glidePitch) * v, k = damp(8, dt);
     this.vel.x = mix(this.vel.x, Math.sin(this.yaw) * c, k); this.vel.z = mix(this.vel.z, Math.cos(this.yaw) * c, k);

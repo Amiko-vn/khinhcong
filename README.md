@@ -25,6 +25,23 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 | G | tĩnh toạ (đi, nhảy hay ra chưởng thì đứng dậy) |
 | R / H / M / Esc | về chùa / ẩn bảng phím / tắt tiếng / tạm dừng |
 
+Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất kỳ. Chữ hướng dẫn tự đổi theo thứ đang cầm và theo loại tay cầm.
+
+| Xbox | PlayStation | Tác dụng |
+| --- | --- | --- |
+| Cần trái | Cần trái | đẩy nhẹ thì đi bộ, đẩy hết thì chạy; vòng trái phải khi lượn |
+| Cần phải | Cần phải | nhìn quanh (độ nhạy: `Độ nhạy cần` trong bảng T) |
+| A | ✕ | nhảy; giữ thì lượn như Space |
+| LT | L2 | giữ để lượn, ngón cái rảnh để xoay camera |
+| RT | R2 | chạy nhanh, trên không lướt |
+| RB | R1 | đại khinh công |
+| LB | L1 | lao xuống |
+| X | □ | liên hoàn ba chưởng |
+| B · Y | ○ · △ | Hồi Phong Chưởng · Phá Vân Chưởng |
+| ↓ · ↑ | ↓ · ↑ | tĩnh toạ · ẩn bảng phím |
+| ← → | ← → | kéo camera xa, gần |
+| View · Menu | Create · Options | về chùa (ở màn tập: bỏ qua) · tạm dừng |
+
 ## Chơi
 
 - Bay tự do khắp quần đảo. Mười linh mạch (vòng trận và cột sáng vàng) nằm rải rác, thêm bốn linh nhãn ánh tím đặc hơn mà từ Trúc Cơ mới hút nổi; vào vòng, đứng yên, nhấn G để tĩnh toạ hút linh khí. Linh mạch cạn thì khoảng 7 phút sau đầy lại, kể cả lúc tắt game.
@@ -48,6 +65,7 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 - Dáng nhân vật (đứng, nhảy, lượn, lao, lướt, đáp đất) và gió thổi khi bay (`WIND`): `src/player/pose.ts`. Mỗi dáng vẽ một lần cho bên phải dẫn, bên trái tự soi gương
 - Độ trễ, độ nảy của tay chân, xoay, lộn, nghiêng khi vào cua: `update()` trong `src/player/character.ts`. Sức nặng của người (lấy đà bật lên, chùng gối khi đáp, bước lên bậc không giật): `lag` và `dip` cũng ở đó, lò xo `Heft` ở `src/player/motion.ts`
 - Tự nhún người nhảy lên bệ cao 0,4 đến 1,25 m khi đang chạy: `mount()` trong `src/player/controller.ts`; gờ thấp hơn thì bước qua luôn, giữ nguyên đà: `curb()`; sắp đâm vào tường, cột thì ghìm chân: `brake()`
+- Tay cầm: nút nào làm gì (`PAD`), tên nút theo từng hãng, khoảng chết của cần: `src/core/pad.ts`; tốc độ xoay camera bằng cần: `look()` trong `src/player/camera.ts`
 - Phím di chuyển nhạy hay lì: `ground()`, `glide()` trong `src/player/controller.ts`; đánh chưởng xong bao lâu thì chân đi lại được: `freed` cũng ở đó
 - Nhịp bước, sải chân, độ nhún của hông, hai tay đánh so le ngược chân; đứng thì chân bám đất, đổi thế thì nhấc từng chân bước tới chứ không lết (`stand()`); rời đất thì tay chân còn vung nốt theo đà rồi mới vào dáng bay (`coast()`): `src/player/motion.ts`
 - Bàn chân đặt lên đúng mặt nhìn thấy (ngói, bờ nóc, bậc thềm, chân cột), tà áo tránh các gờ đó: `src/player/footing.ts`. Mặt để đặt chân là lưới `treads` riêng trong `src/world/builder.ts`, hỏi qua `World.floor`; lưới va chạm của người và máy quay vẫn như cũ

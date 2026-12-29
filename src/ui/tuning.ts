@@ -3,7 +3,7 @@ import { FEEL, Feel } from '../player/controller';
 const KEY = 'dapvan.feel';
 const ROWS: [keyof Feel, string, number, number][] = [
   ['jump', 'Độ cao nhảy', 0.5, 2.5], ['float', 'Lơ lửng', 0.6, 2], ['glide', 'Tốc độ lượn', 0.6, 1.8], ['turn', 'Độ gắt khi rẽ', 0.5, 2],
-  ['dash', 'Lực lướt', 0.6, 1.8], ['leap', 'Đại khinh công', 0.5, 2.5], ['qi', 'Hao khí', 0, 2], ['blur', 'Nhòe tốc độ', 0, 1.5], ['sens', 'Độ nhạy chuột', 0.3, 2.5],
+  ['dash', 'Lực lướt', 0.6, 1.8], ['leap', 'Đại khinh công', 0.5, 2.5], ['qi', 'Hao khí', 0, 2], ['blur', 'Nhòe tốc độ', 0, 1.5], ['sens', 'Độ nhạy chuột', 0.3, 2.5], ['stick', 'Độ nhạy cần', 0.3, 2.5],
 ];
 const BASE: Feel = { ...FEEL };
 const PRESETS: [string, Partial<Feel>][] = [
@@ -26,8 +26,8 @@ export class Tuning {
     const presets = document.createElement('div'); presets.className = 'presets';
     for (const [name, p] of PRESETS) {
       const b = document.createElement('button'); b.textContent = name;
-      b.onclick = () => { const keep = FEEL.sens; Object.assign(FEEL, BASE, p, { sens: keep }); this.save(); b.blur(); };
-      this.sync.push(() => b.classList.toggle('on', ROWS.every(([k]) => k === 'sens' || Math.abs(FEEL[k] - ({ ...BASE, ...p })[k]) < 0.001)));
+      b.onclick = () => { const { sens, stick } = FEEL; Object.assign(FEEL, BASE, p, { sens, stick }); this.save(); b.blur(); };
+      this.sync.push(() => b.classList.toggle('on', ROWS.every(([k]) => k === 'sens' || k === 'stick' || Math.abs(FEEL[k] - ({ ...BASE, ...p })[k]) < 0.001)));
       presets.append(b);
     }
     this.el.append(presets);

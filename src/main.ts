@@ -50,8 +50,10 @@ function resize() {
   renderer.setPixelRatio(pace.pr); renderer.setSize(innerWidth, innerHeight, false);
   cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); post?.resize(innerWidth, innerHeight, pace.pr);
 }
+/** Trong lời nhắc, [G] là phím G, hoặc nút tương ứng khi đang cầm tay cầm. */
+const keyed = (s: string) => s.replace(/\[([A-Z])\]/g, (_, k) => (input.pad.on ? input.pad.label(`Key${k}`) : k));
 let toastT = 0;
-function toast(s: string, t = 2.4) { const e = $('toast'); e.textContent = s; e.classList.add('on'); toastT = t; }
+function toast(s: string, t = 2.4) { const e = $('toast'); e.textContent = keyed(s); e.classList.add('on'); toastT = t; }
 
 function place(at: THREE.Vector3, yaw: number) { player.spawn(at, yaw); follow.yaw = yaw; follow.pitch = -0.1; follow.snap(); hero.snap(); }
 function restart() { if (storm.on) { storm.stop(); toast('Rời đài độ kiếp, thiên kiếp tan', 2.4); } if (lesson.on) place(YARD, YARD_YAW); else place(START, START_YAW); }
@@ -61,13 +63,21 @@ function menu() { $('go').textContent = started ? (lesson.on ? 'Tập tiếp' : 
 /** Bày lại màn hình chơi theo việc đang làm: bay tự do hay tập. */
 function dress() { orbs.group.visible = veins.group.visible = !lesson.on; $('keys').hidden = lesson.on; $('path').hidden = lesson.on; }
 function teach() { storm.stop(); lesson.start(); place(YARD, YARD_YAW); started = true; play(); }
-function play() { playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; dress(); canvas.focus(); input.lock(); sound.start(); }
+function play() { playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; dress(); canvas.focus(); if (!input.pad.on) input.lock(); sound.start(); }
 function tune(on: boolean) {
   input.free = on; tuning.show(on); $('keys').hidden = on || lesson.on;
   if (on) { if (input.locked) document.exitPointerLock(); } else if (playing) input.lock();
 }
 function pause() { if (!playing) return; playing = input.active = false; input.endFrame(); $('menu').hidden = false; $('hud').hidden = true; sound.suspend(); tune(false); menu(); keep(); if (input.locked) document.exitPointerLock(); }
-input.onLockLost = pause;
+input.onLockLost = input.onPadLost = pause;
+input.onDevice = () => { document.body.classList.toggle('pad', input.pad.on); document.querySelectorAll<HTMLElement>('[data-pad]').forEach(e => { e.textContent = input.pad.label(e.dataset.pad!); }); if (lesson?.on) lesson.label(); };
+input.onPadOdd = () => { $('pad-note').textContent = 'Trình duyệt chưa nhận đúng sơ đồ nút của tay cầm này. Thử Chrome hoặc Edge, hoặc chuyển tay cầm sang chế độ Xbox (XInput).'; };
+/** Bảng mở đầu bằng tay cầm: cần trái hay phím chữ thập để chọn, nút dưới cùng để bấm, Menu để vào chơi ngay. */
+input.onMenu = c => {
+  if (!ready) return; const all = [...document.querySelectorAll<HTMLButtonElement>('#menu button')].filter(b => !b.hidden && !b.disabled), i = all.indexOf(document.activeElement as HTMLButtonElement);
+  const by = c === 'NavDown' || c === 'KeyG' || c === 'PadNear' ? 1 : c === 'NavUp' || c === 'KeyH' || c === 'PadFar' ? -1 : 0;
+  if (by) all[clamp(i + by, 0, all.length - 1)]?.focus(); else if (c === 'Space') (all[i] ?? all[0])?.click(); else if (c === 'PadStart') $('go').click();
+};
 
 const proj = new THREE.Vector3();
 function hud(dt: number) {
@@ -81,7 +91,7 @@ function hud(dt: number) {
   // dấu vàng: linh mạch gần nhất còn linh khí, hoặc đài độ kiếp khi đã viên mãn; dấu xanh: Phong Linh ở quanh đây
   const busy = lesson.on || storm.on || player.sitting, v = busy || path.full ? null : veins.nearest(player.pos, save.realm), b = busy ? null : orbs.nearest(player.pos);
   point('guide', busy || (path.full && !path.ripe) ? null : path.ripe ? ALTAR : !v || v.i === here ? null : v.p, path.ripe ? 'Đài độ kiếp' : v ? VEINS[v.i][0] : ''); point('bell', b && b.d < 140 ? b.p : null, 'Phong Linh');
-  const say = lesson.on || storm.on ? '' : hint(); $('near').hidden = !say; if (say) { const g = say[0] === 'G'; $('near-key').hidden = !g; $('near-say').textContent = g ? say.slice(2) : say; }
+  const say = lesson.on || storm.on ? '' : hint(); $('near').hidden = !say; if (say) { const g = say[0] === 'G'; $('near-key').hidden = !g; $('near-key').textContent = keyed('[G]'); $('near-say').textContent = g ? say.slice(2) : say; }
   $('storm').hidden = !storm.on; if (storm.on) { $('bolts').textContent = `${storm.fired}/${storm.total}`; document.querySelectorAll('#guard i').forEach((e, i) => e.classList.toggle('lost', i >= TRIAL.guard - storm.hits)); }
 }
 /** Dòng nhắc phía trên thanh khí; bắt đầu bằng "G " thì hiện kèm phím. */
@@ -123,9 +133,10 @@ function step(dt: number) {
   uTime.value += dt;
   if (playing) {
     follow.look(input, dt, player); let drowned = false;
-    if (input.hit('KeyR')) restart();
+    if (input.hit('PadStart')) { pause(); return; }
+    if (input.hit('KeyR') || (input.hit('PadBack') && !lesson.on)) restart();
     if (input.hit('KeyT')) tune(!tuning.open);
-    if (lesson.on && input.hit('Enter')) lesson.stop(true);
+    if (lesson.on && (input.hit('Enter') || input.hit('PadBack'))) lesson.stop(true);
     if (input.hit('KeyH')) $('keys').classList.toggle('off');
     if (input.hit('KeyZ')) toast(player.walk ? 'Chạy' : 'Đi bộ', 1.2);
     if (input.hit('KeyM')) toast(sound.toggle() ? 'Tắt tiếng' : 'Bật tiếng', 1.2);
@@ -165,7 +176,7 @@ let ready = false, started = false, last = 0;
 const draw = (dt: number) => { world.update(cam, hero.stand); hero.prepare(renderer, cam); post.render(dt, player, dim); };
 function frame(now: number) {
   const dt = Math.min(pace.tick(Math.min(0.1, (now - last) / 1000 || 0.016)), 0.05); last = now;
-  step(dt); draw(dt);
+  input.poll(); step(dt); draw(dt);
 }
 
 async function boot() {
@@ -176,7 +187,7 @@ async function boot() {
   player = new Player(world); hero = new Character(world.scene, await body); follow = new Follow(cam, world); fx = new Effects(world.scene); art = new QiArt(world.scene, world, fx); post = new Post(renderer, world.scene, cam);
   veins = new Veins(world); world.scene.add(veins.group, core.group); veins.restore(save.veins, save.at || Date.now()); path = new Path(player);
   storm = new Storm(world, player, fx, sound, judged, () => { dim = 0.35; follow.kick(1); }, s => toast(s, 5));
-  lesson = new Lesson(player, sound, skipped => { dress(); toast(`${skipped ? '' : 'Thành thạo rồi. '}Theo dấu vàng tới linh mạch, nhấn G để tĩnh toạ`, 6); });
+  lesson = new Lesson(player, sound, input.pad, skipped => { dress(); toast(`${skipped ? '' : 'Thành thạo rồi. '}Theo dấu vàng tới linh mạch, nhấn [G] để tĩnh toạ`, 6); });
   orbs.restore(save.orbs); finished = orbs.got.size === ORB_SITES.length;
   resize(); restart(); await pace.measure();
   for (let i = 0; i < 90; i++) { player.update(1 / 60, input, follow.yaw, follow.pitch); hero.update(1 / 60, player); } player.events.length = 0;
@@ -187,11 +198,12 @@ async function boot() {
   post.render(0.016, player, 0); for (const o of hid) o.visible = false; for (const o of cut) o.frustumCulled = true;
   ready = true; $('bar').style.width = '100%'; $('bar').parentElement!.classList.add('done');
   $<HTMLButtonElement>('go').disabled = false; menu();
-  $('go').onclick = () => { if (!started && !save.lesson) teach(); else { if (!started && !save.realm && !save.power) toast('Theo dấu vàng tới linh mạch, nhấn G để tĩnh toạ', 6); started = true; play(); } };
+  $('go').onclick = () => { if (!started && !save.lesson) teach(); else { if (!started && !save.realm && !save.power) toast('Theo dấu vàng tới linh mạch, nhấn [G] để tĩnh toạ', 6); started = true; play(); } };
   $('m-lesson').onclick = teach; $('m-orbs').onclick = () => { finished = false; orbs.reset(); keep(); restart(); play(); };
   $('m-again').onclick = () => { const b = $('m-again'); if (b.textContent === AGAIN) { b.textContent = 'Xoá hết tu vi? Nhấn lần nữa'; return; } storm.stop(); path.reset(); veins.left.fill(1); keep(); restart(); play(); };
   addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   addEventListener('keydown', e => { if (e.code === 'Escape' && playing) pause(); });
+  for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => { if (playing) sound.start(); }); // vào game bằng tay cầm thì có trình duyệt còn khoá tiếng tới khi chạm phím hay chuột
   renderer.setAnimationLoop(frame);
   if (import.meta.env.DEV) { const kit = { core, lesson, veins, path, storm, place, save, world, player, hero, follow, input, orbs, renderer, cam, step, post, fx, THREE, draw: () => draw(0.016), loop: (on: boolean) => renderer.setAnimationLoop(on ? frame : null), pace }; (await import('./debug')).installDebug(kit); }
 }

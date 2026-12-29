@@ -18,7 +18,8 @@ export class Sound {
   toggle() { this.muted = !this.muted; if (this.c) this.out.gain.setTargetAtTime(this.muted ? 0 : 0.7, this.c.currentTime, 0.05); return this.muted; }
 
   private pluck(f: number, t: number, v: number) {
-    const c = this.c!, n = Math.floor(c.sampleRate / f), L = Math.floor(c.sampleRate * 2.4), b = c.createBuffer(1, L, c.sampleRate), d = b.getChannelData(0);
+    const c = this.c!; if (c.state !== 'running') return; // tiếng còn bị trình duyệt khoá: bỏ qua, kẻo lúc mở khoá dồn hết ra một lượt
+    const n = Math.floor(c.sampleRate / f), L = Math.floor(c.sampleRate * 2.4), b = c.createBuffer(1, L, c.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - Math.abs(i / n - 0.5));
     for (let i = n; i < L; i++) d[i] = (d[i - n] * 0.52 + d[i - n + 1] * 0.476) * 0.9995;
     const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.setValueAtTime(1, t); if (Math.random() < 0.25) { s.playbackRate.setValueAtTime(0.944, t); s.playbackRate.linearRampToValueAtTime(1, t + 0.13); }
@@ -26,7 +27,7 @@ export class Sound {
   }
   private hz(k: number) { const S = [0, 2, 4, 7, 9]; return 146.83 * 2 ** ((S[((k % 5) + 5) % 5] + Math.floor(k / 5) * 12) / 12); }
   private burst(f0: number, f1: number, dur: number, v: number, q = 1.2) {
-    const c = this.c; if (!c) return; const t = c.currentTime, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = 'bandpass'; b.Q.value = q;
+    const c = this.c; if (c?.state !== 'running') return; const t = c.currentTime, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = 'bandpass'; b.Q.value = q;
     b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + dur * 0.18); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(b).connect(g).connect(this.out); s.start(t, Math.random() * 2, dur + 0.05);
   }
@@ -44,13 +45,13 @@ export class Sound {
   mood(sit: number, dark: number) { const c = this.c; if (!c || c.state !== 'running') return; this.hum.gain.setTargetAtTime(sit * 0.20, c.currentTime, 0.6); this.rumble.gain.setTargetAtTime(dark * 0.9, c.currentTime, 0.5); }
   /** Sấm: `v` to nhỏ, `late` chậm mấy giây sau tia chớp. */
   thunder(v: number, late: number) {
-    const c = this.c; if (!c) return; const t = c.currentTime + late;
+    const c = this.c; if (c?.state !== 'running') return; const t = c.currentTime + late;
     for (const [type, f0, f1, dur, k] of [['highpass', 2600, 900, 0.16, 0.5], ['lowpass', 1500, 160, 0.7, 1.1], ['lowpass', 320, 45, 2.6, 1.5]] as [BiquadFilterType, number, number, number, number][]) {
       const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.001, v * k * 0.6), t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(b).connect(g).connect(this.out); s.start(t, Math.random() * 0.3, dur + 0.05);
     }
   }
   /** Thiên lôi đang tụ: tiếng rít cao dần tới lúc đánh. */
-  charge(dur: number) { const c = this.c; if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(1250, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + dur * 0.9); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + 0.02); }
+  charge(dur: number) { const c = this.c; if (c?.state !== 'running') return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(1250, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + dur * 0.9); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + 0.02); }
   /** Lên tầng: vài nốt đi lên; `big`: đột phá cảnh giới. */
   ascend(big: boolean) { if (this.c) (big ? [0, 2, 4, 5, 7, 9, 10, 12, 15] : [7, 9, 12]).forEach((k, i) => this.pluck(this.hz(k), this.c!.currentTime + i * (big ? 0.13 : 0.09), 0.85)); }
   update(speed: number, alt: number, fall: number) {

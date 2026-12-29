@@ -81,7 +81,7 @@ export class Storm {
       const k = this.marks.find(q => !q.on); if (!k) return; k.on = true; k.main = !i; k.t = 0; k.off = off; k.r = big ? TRIAL.big : TRIAL.r; k.warn = big ? TRIAL.slow : this.trial.warn; k.lock = big ? TRIAL.hold : this.trial.lock;
       k.u.uLock.value = 0; this.aim(k, 0); k.m.scale.set(k.r / TRIAL.r, 1, k.r / TRIAL.r); k.m.visible = true;
     });
-    this.sound.charge(big ? TRIAL.slow : this.trial.warn); if (big) this.note('Đạo cuối cùng: lướt ra thật xa, hoặc tung Phá Vân Chưởng (E) đỡ lấy');
+    this.sound.charge(big ? TRIAL.slow : this.trial.warn); if (big) this.note('Đạo cuối cùng: lướt ra thật xa, hoặc tung Phá Vân Chưởng [E] đỡ lấy');
   }
   private feed() {
     const p = this.player; p.qi = Math.min(100, p.qi + TRIAL.feed); p.jumps = 0;
