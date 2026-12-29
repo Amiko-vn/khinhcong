@@ -21,6 +21,8 @@ export class Orbs {
       this.group.add(g); this.items.push({ g, p: g.position.clone() });
     }
   }
+  /** Những chiếc đã nhặt ở lần chơi trước. */
+  restore(got: number[]) { for (const k of got) if (this.items[k]) { this.got.add(k); this.items[k].g.visible = false; } }
   reset() { this.got.clear(); this.items.forEach(i => (i.g.visible = true)); }
   /** `eye` là chỗ đặt camera: ống kính lọt vào chuông thì chuông thu nhỏ lại, không loá kín màn hình. */
   update(t: number, p: THREE.Vector3, eye: THREE.Vector3) {

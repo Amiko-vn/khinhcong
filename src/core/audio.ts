@@ -38,6 +38,10 @@ export class Sound {
     const t = this.c.currentTime; if (e.startsWith('air')) this.pluck(this.hz(9 + +e[3] * 2), t, 0.5); if (e === 'leap') [5, 7, 9, 12].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.05, 0.5));
   }
   chime(i: number) { if (this.c) [0, 2, 4, 7].forEach((k, j) => this.pluck(this.hz(10 + (i % 5) + k), this.c!.currentTime + j * 0.09, 0.85)); }
+  /** Nhịp đếm ngược trước khi xuất phát; `go` là tiếng cuối. */
+  beat(go: boolean) { if (this.c) for (const k of go ? [10, 12, 15] : [7]) this.pluck(this.hz(k), this.c.currentTime, go ? 0.8 : 0.6); }
+  /** Về đích: hạng càng cao chuỗi nốt càng dài. */
+  fanfare(medal: number) { if (this.c) [5, 7, 9, 10, 12, 14, 15].slice(0, medal < 0 ? 3 : 7 - medal).forEach((k, i) => this.pluck(this.hz(k), this.c!.currentTime + 0.1 + i * 0.11, 0.8)); }
   update(speed: number, alt: number, fall: number) {
     const c = this.c; if (!c || c.state !== 'running') return; const t = c.currentTime, k = Math.min(1, speed / 46);
     this.wind.gain.setTargetAtTime(0.035 + Math.min(1, alt / 200) * 0.05 + k * k * 0.5, t, 0.12); this.windF.frequency.setTargetAtTime(300 + k * 1100, t, 0.15); this.fall.gain.setTargetAtTime(fall * 0.45, t, 0.3);

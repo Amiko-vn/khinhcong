@@ -22,9 +22,20 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 | E | Phá Vân Chưởng: tụ khí rồi đẩy một chưởng lớn bay xa |
 | Chạy vào vách | chạy tường; gặp mái hiên thì tự lộn lên nóc |
 | T | bảng chỉnh cảm giác bay (nhớ cho lần sau) |
-| R / H / M / Esc | về chùa / ẩn bảng phím / tắt tiếng / tạm dừng |
+| Tab | bảng thử thách; đứng ở chỗ xuất phát của một đường bay thì bấm G để thi luôn |
+| R / H / M / Esc | về chùa (đang thi: bay lại từ đầu) / ẩn bảng phím / tắt tiếng / tạm dừng |
+
+## Luật chơi
+
+- Lần đầu vào game có màn tập bảy bước ở sân chùa, bấm Enter để bỏ qua.
+- Bay tự do: nhặt 14 Phong Linh; đã nhặt chiếc nào thì lần sau vào vẫn còn.
+- Thử thách: 6 đường bay qua vòng gió, chấm hạng Vàng, Bạc, Đồng theo giờ. Lần bay nhanh nhất được giữ lại làm bóng mờ để đua cùng. Rơi xuống biển thì trở lại vòng vừa qua, đồng hồ vẫn chạy. Lúc thi, các hệ số chỉnh bằng phím T tạm về 100% (trừ độ nhạy chuột và độ nhòe).
+- Tiến độ nằm trong trình duyệt của từng máy (localStorage `dapvan.save`, bóng mờ ở IndexedDB `dapvan`), xoá dữ liệu trang là mất.
 
 ## Sửa ở đâu
+
+- Đường bay: chỗ đặt vòng, chỗ xuất phát, mốc hạng ở `src/play/courses.ts`; đổi chỗ vòng thì tăng `rev`. Luật thi: `src/play/trials.ts`; hình vòng gió: `src/play/rings.ts`; bóng mờ: `src/play/ghost.ts`
+- Màn tập: `STEPS` trong `src/play/lesson.ts`; lưu tiến độ: `src/play/save.ts`; ba trang của màn hình chờ: `show()` trong `src/main.ts`
 
 - Cảm giác bay (trọng lực, lực nhảy, tốc độ lượn, khí): `TUNE` trong `src/player/controller.ts`
 - Bản đồ (vị trí chùa, đỉnh núi, đảo, cầu): `src/world/layout.ts`
@@ -52,4 +63,4 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 - Tầm vẽ cây (giảm nếu máy yếu): `REACH` trong `src/world/forest.ts`; tầm vẽ cỏ: `REACH`, `FULL` trong `src/world/grass.ts`
 - Ảnh trong `public/world/`: chạy `flora.py`, `land.py`, `facade.py` trong `tools/bake-world/` với hai tham số là thư mục ảnh gốc và thư mục xuất (cần Python có numpy và OpenImageIO, dùng được bản đi kèm Blender)
 
-Khi chạy `npm run dev`, console có sẵn `put(x,y,z)`, `keys(...)`, `run(giây)`, `view(...)` để thử nhanh (xem `src/debug.ts`).
+Khi chạy `npm run dev`, console có sẵn `put(x,y,z)`, `keys(...)`, `run(giây)`, `view(...)` để thử nhanh (xem `src/debug.ts`). Thêm đường bay mới thì gõ `rings()` để xem vòng nào vướng đá, `pilot('gio-nam')` để máy tự bay thử và lấy giờ (`src/play/pilot.ts`).
