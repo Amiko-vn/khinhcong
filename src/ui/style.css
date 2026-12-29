@@ -52,7 +52,7 @@ body.pad .bag kbd { display: none; }
 .map { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 34px; background: rgb(6 20 30 / .78); text-shadow: none; }
 .sheet { position: relative; height: min(88vh, 66vw); aspect-ratio: 1; border-radius: 6px; overflow: hidden; } #map-ink { width: 100%; height: 100%; display: block; }
 #map-pins > *, .sheet .altar, .me { position: absolute; translate: -50% -50%; } #map-pins span, .sheet .altar { white-space: nowrap; text-shadow: 0 1px 4px rgb(6 24 34 / .9), 0 0 2px rgb(6 24 34 / .9); }
-#map-pins .land { font: 700 23px/1 var(--title); } #map-pins .spot { font-size: 12px; } .sheet .altar { font-size: 13px; color: var(--gold); }
+#map-pins .land { font: 700 23px/1 var(--title); } #map-pins .spot { font-size: 12px; } #map-pins .folk { font-size: 12.5px; color: #ffd3e2; } #map-pins .folk::before, .legend .folk { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: #ff9cc0; } .sheet .altar { font-size: 13px; color: var(--gold); }
 .vein { display: inline-block; width: 9px; height: 9px; rotate: 45deg; border: 1.5px solid #fff; background: var(--gold); } .vein.dry { background: transparent; border-color: var(--gold); } .vein.shut { background: #a98ae0; }
 .me { width: 26px; height: 26px; } .me svg { width: 100%; height: 100%; overflow: visible; } .me path { fill: #fff; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
 .legend { width: 230px; display: grid; gap: 11px; font-size: 13.5px; } .legend h2 { font: 700 32px/1.3 var(--title); margin-bottom: 6px; } .legend .vein { margin: 0 9px 0 2px; }
@@ -71,4 +71,10 @@ h1 { font: 700 clamp(64px, 10vw, 112px)/1.45 var(--title); text-wrap: balance; }
 dl { display: grid; gap: 9px; font-size: 13.5px; line-height: 1.5; } dl div { display: grid; grid-template-columns: 122px 1fr; } dt { font-weight: 600; } dd { opacity: .86; }
 .pad-note { margin-top: 14px; font-size: 13.5px; line-height: 1.5; opacity: .86; }
 @media (max-width: 720px) { .arts { bottom: 96px; right: 14px; } .keys { display: none; } dl div { grid-template-columns: 104px 1fr; } }
+/* đạo hữu: tên trên đầu, khung lời thoại */
+.who { position: absolute; left: 0; top: 0; text-align: center; will-change: transform; line-height: 1.3; } .who b { display: block; font: 700 23px/1.25 var(--title); } .who span { font-size: 11.5px; opacity: .85; }
+.talk { position: absolute; left: 50%; bottom: 150px; translate: -50% 0; width: min(620px, calc(100vw - 40px)); padding: 15px 24px 14px; border-radius: 6px; background: rgb(9 25 36 / .78); text-shadow: none; }
+.talk .name { display: flex; align-items: baseline; gap: 12px; } .talk .name b { font: 700 27px/1.3 var(--title); color: var(--gold); } .talk .name span { font-size: 12.5px; opacity: .8; }
+.talk .line { margin: 7px 0 10px; min-height: 3.3em; font-size: 17px; line-height: 1.65; text-wrap: pretty; } .talk .next { font-size: 13px; text-align: right; opacity: .9; }
+.path .boon { margin-top: 6px; color: var(--gold); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .toast, #menu { transition: none; } }

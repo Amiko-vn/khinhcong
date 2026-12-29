@@ -42,6 +42,11 @@ export class Sound {
   }
   /** Hái (`true`) hay gieo tiên thảo. */
   herb(got: boolean) { if (!this.c) return; this.burst(got ? 1700 : 500, got ? 3600 : 240, 0.16, 0.16); (got ? [9, 12, 14] : [5, 7]).forEach((k, j) => this.pluck(this.hz(k), this.c!.currentTime + 0.12 + j * 0.07, 0.55)); }
+  /** Mỗi câu nói của một đạo hữu mở đầu bằng hai nốt riêng của người đó. */
+  word(who: string) { if (!this.c) return; const k = { hac: 9, nhuoc: 11, lang: 5, huyen: 7 }[who] ?? 9; [k, k + 2].forEach((d, j) => this.pluck(this.hz(d), this.c!.currentTime + j * 0.11, 0.4)); }
+  /** Một nốt cổ cầm trầm, `v` to nhỏ theo khoảng cách. */
+  qin(v: number) { if (!this.c) return; this.tone = Math.max(-3, Math.min(9, this.tone + [-3, -2, -1, 1, 1, 2, 3][Math.floor(Math.random() * 7)])); const t = this.c.currentTime; this.pluck(this.hz(this.tone), t, 0.9 * v); if (Math.random() < 0.22) this.pluck(this.hz(this.tone - 5), t + 0.02, 0.6 * v); }
+  private tone = 3;
   chime(i: number) { if (this.c) [0, 2, 4, 7].forEach((k, j) => this.pluck(this.hz(10 + (i % 5) + k), this.c!.currentTime + j * 0.09, 0.85)); }
   /** Tiếng ngân lúc tĩnh toạ (`sit`) và tiếng trời gầm lúc độ kiếp (`dark`), 0 tới 1. */
   mood(sit: number, dark: number) { const c = this.c; if (!c || c.state !== 'running') return; this.hum.gain.setTargetAtTime(sit * 0.20, c.currentTime, 0.6); this.rumble.gain.setTargetAtTime(dark * 0.9, c.currentTime, 0.5); }
