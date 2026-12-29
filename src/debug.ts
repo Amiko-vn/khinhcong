@@ -19,17 +19,18 @@ export function installDebug(game: any) {
   w.view = (x: number, y: number, z: number, tx: number, ty: number, tz: number, f = 58) => {
     const c = game.cam; c.position.set(x, y, z); c.fov = f; c.updateProjectionMatrix(); c.lookAt(tx, ty, tz); game.world.followSun(new game.THREE.Vector3(tx, ty, tz)); game.draw();
   };
-  /** Cho máy độ kiếp thử. `mode`: still đứng yên, straight bay thẳng, turn chỉ bẻ lái, dodge lướt sang bên; `late`: phản ứng chậm mấy giây sau khi cột đỏ lên. Ghi đè tu vi đang có. */
-  w.trial = (mode: string, late = 0.25, stop = 99) => {
+  /** Cho máy độ kiếp thử. `mode`: still đứng yên, straight bay thẳng, turn chỉ bẻ lái, dodge lướt sang bên; `late`: phản ứng chậm mấy giây sau khi cột đỏ lên. `realm`: thiên kiếp của cảnh giới thứ mấy (0 lên Trúc Cơ, 1 lên Kim Đan). `parry`: đạo khổng lồ thì đỡ bằng chưởng. Ghi đè tu vi đang có. */
+  w.trial = (mode: string, late = 0.25, stop = 99, realm = 0, parry = false) => {
     const S = game.storm, P = game.player, tick = () => game.step(1 / 60), log: string[] = []; let yaw = 0, last = '', done = false, i = 0;
-    game.save.realm = 0; game.save.power = 0; game.path.add(100); w.put(-40, 183.5, -160, 0, 0); w.run(1.2); w.tap('KeyG'); for (let g = 0; !S.on && g < 300; g++) tick();
+    S.stop(); game.save.realm = realm; game.save.power = 0; game.path.add(1e4); w.put(-40, 183.5, -160, 0, 0); w.run(1.2); w.tap('KeyG'); for (let g = 0; !S.on && g < 300; g++) tick();
     if (mode !== 'still') { w.keys('KeyW'); for (let q = 0; q < 60; q++) tick(); w.tap('KeyF'); }
     for (; S.on && S.fired < stop && i < 5400; i++) {
       const k = S.marks.find((m: any) => m.on && m.main);
       if (mode !== 'still') {
         const low = P.pos.y < 150; if (mode !== 'straight' && Math.hypot(P.pos.x + 40, P.pos.z + 110) > 110) yaw += (((Math.atan2(-40 - P.pos.x, -110 - P.pos.z) - yaw + 9.42) % 6.283) - 3.14159) * 0.02;
         w.look(yaw, low ? 0.35 : -0.05); w.keys('Space', 'KeyW'); if (P.mode === 'ground') { w.keys('KeyW'); if (i % 30 === 0) w.tap('Space'); } if (low && P.qi > 60 && i % 90 === 0) w.tap('KeyF');
-        const red = k && k.t > 1.08 + late; if (!k || k.t < 0.5) done = false;
+        const giant = k && k.r > 9; if (giant && parry && k.t > k.warn - 1.2 && !P.palm) { w.look(yaw, 0.2); w.tap('KeyE'); }
+        const red = k && !(giant && parry) && k.t > k.warn - k.lock + late; if (!k || k.t < 0.5) done = false;
         if (mode === 'dodge' && red && !done) { done = true; w.look(yaw += 1.5, 0.1); w.keys(); w.tap('ShiftLeft'); } if (mode === 'turn' && red) w.look(yaw += 0.05, -0.05);
       }
       tick(); const now = `${S.fired}:${S.hits}`; if (now !== last) log.push(last = now);

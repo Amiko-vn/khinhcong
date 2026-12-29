@@ -27,18 +27,20 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 
 ## Chơi
 
-- Bay tự do khắp quần đảo. Mười linh mạch (vòng trận và cột sáng vàng) nằm rải rác; vào vòng, đứng yên, nhấn G để tĩnh toạ hút linh khí. Linh mạch cạn thì khoảng 7 phút sau đầy lại, kể cả lúc tắt game.
+- Bay tự do khắp quần đảo. Mười linh mạch (vòng trận và cột sáng vàng) nằm rải rác, thêm bốn linh nhãn ánh tím đặc hơn mà từ Trúc Cơ mới hút nổi; vào vòng, đứng yên, nhấn G để tĩnh toạ hút linh khí. Linh mạch cạn thì khoảng 7 phút sau đầy lại, kể cả lúc tắt game.
 - Mỗi Phong Linh là một lần ngộ đạo, thêm 3 tu vi.
 - Luyện Khí có chín tầng, đủ 100 tu vi là viên mãn. Lúc ấy lên sân tháp chuông trên đỉnh núi, tĩnh toạ để dẫn thiên kiếp.
 - Độ kiếp: chín đạo thiên lôi. Cột sáng bám theo người, chuyển đỏ là đã chốt chỗ đánh: lướt hoặc đổi hướng để thoát. Né được thì hồi khí, trúng ba lần thì thất bại nhưng không mất tu vi. Qua được là Trúc Cơ: bay lâu hơn, lướt xa hơn, đạp nước rất lâu.
+- Trúc Cơ đủ 300 tu vi thì độ tử lôi kiếp, mười hai đạo đánh thành hàng, thành vòng. Đạo cuối rất to: lướt ra thật xa, hoặc tung Phá Vân Chưởng (E) lúc cột sắp đỏ để đánh tan nó. Qua được là Kim Đan: đại khinh công cao gần gấp rưỡi, chưởng ánh vàng to và xa gần gấp đôi, đang bay mà đẩy Phá Vân Chưởng xuống dưới thì tự hất mình lên.
 - Lần đầu vào game có màn tập bảy bước ở sân chùa, bấm Enter để bỏ qua.
 - Tiến độ nằm trong trình duyệt của từng máy (localStorage `dapvan.save`), xoá dữ liệu trang là mất.
 
 ## Sửa ở đâu
 
 - Cảnh giới, tu vi cần, mỗi cảnh giới cho thêm gì: `REALMS` trong `src/play/realm.ts`
-- Linh mạch (chỗ đặt, dày mỏng, tốc độ hút, thời gian đầy lại): `VEINS`, `VEIN` trong `src/world/veins.ts`
-- Độ kiếp (nhịp sét, thời gian báo trước, số lần chịu được): `TRIAL` trong `src/play/storm.ts`. Lúc phát triển gõ `trial('dodge', 0.25)` ở console để máy độ kiếp thử
+- Linh mạch (chỗ đặt, dày mỏng, cảnh giới nào hút được, thời gian đầy lại): `VEINS`, `VEIN` trong `src/world/veins.ts`
+- Độ kiếp: từng đạo sét đánh kiểu gì, báo trước bao lâu ở `TRIALS`; bán kính, số lần chịu được ở `TRIAL`, đều trong `src/play/storm.ts`. Lúc phát triển gõ `trial('dodge', 0.25)` ở console để máy độ kiếp thử, thêm `, 99, 1` là kiếp lên Kim Đan
+- Viên kim đan lúc kết đan và lúc tĩnh toạ: `src/play/core.ts`; màu vàng của chưởng: `uGold` trong `src/core/qi.ts`
 - Màn tập: `STEPS` trong `src/play/lesson.ts`; lưu tiến độ: `src/play/save.ts`
 - Cảm giác bay (trọng lực, lực nhảy, tốc độ lượn, khí): `TUNE` trong `src/player/controller.ts`
 - Bản đồ (vị trí chùa, đỉnh núi, đảo, cầu): `src/world/layout.ts`

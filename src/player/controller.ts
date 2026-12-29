@@ -48,8 +48,8 @@ export class Player {
   /** Còn bao lâu nữa thì chạm đất nếu cứ bay thế này (giây): để chân kịp vươn ra đón. */
   eta = 9;
   events: Ev[] = [];
-  /** Cảnh giới cho thêm: `cost` hao khí bao nhiêu phần, `water` riêng lúc đạp nước, `dash` lướt dài gấp mấy. Đặt ở `src/play/realm.ts`. */
-  gift = { cost: 1, water: 1, dash: 1 };
+  /** Cảnh giới cho thêm: `cost` hao khí bao nhiêu phần, `water` riêng lúc đạp nước, `dash` lướt dài gấp mấy, `leap` đại khinh công cao gấp mấy, `palm` chưởng mạnh gấp mấy. Đặt ở `src/play/realm.ts`. */
+  gift = { cost: 1, water: 1, dash: 1, leap: 1, palm: 1 };
   /** Đang tĩnh toạ (phím G). */
   sitting = false;
   private get thrift() { return FEEL.qi * this.gift.cost; }
@@ -91,8 +91,8 @@ export class Player {
     // Đại khinh công: phóng vút theo hướng nhìn
     if ((input.hit('KeyF') || input.hit('Mouse2')) && this.spend(T.qi.leap)) {
       const d = moving ? wish : fwd;
-      const lf = T.leapForward * Math.sqrt(FEEL.leap);
-      this.vel.set(d.x * lf, (T.leapUp + Math.max(0, look.y) * 8) * hop(FEEL.leap), d.z * lf);
+      const far = FEEL.leap * this.gift.leap, lf = T.leapForward * Math.sqrt(FEEL.leap * mix(1, this.gift.leap, 0.4));
+      this.vel.set(d.x * lf, (T.leapUp + Math.max(0, look.y) * 8) * hop(far), d.z * lf);
       this.leave(); this.jumps = 0; this.boost = 1; this.dash = 0; this.yaw = Math.atan2(d.x, d.z); this.glideReady = false; this.spaceT = 0;
       this.emit('leap');
     }
@@ -178,7 +178,7 @@ export class Player {
       const m = PALMS[this.palm], t0 = this.palmT; this.palmT += dt; if (t0 < m.hit) this.aimPalm(yaw, pitch); // vận chiêu tới đâu, tay ngắm theo mắt tới đó
       if (t0 < m.hit && this.palmT >= m.hit) {
         this.emit(`hit${this.palm}`);
-        if (this.palm === 5) this.vel.addScaledVector(this.palmDir, this.mode === 'ground' ? -2.5 : -7); // phản lực
+        if (this.palm === 5) this.vel.addScaledVector(this.palmDir, this.mode === 'ground' ? -2.5 : -7 * this.gift.palm ** 2); // phản lực; Kim Đan đánh xuống dưới thì tự hất mình lên cao
       }
       const go = lungeAt(this.palm); if (this.mode === 'ground' && t0 < go && this.palmT >= go) { this.vel.addScaledVector(this.palmDir.clone().setY(0), LUNGE); this.emit('lunge'); } // cả người lao tới cùng cú đẩy chứ không đợi đẩy xong
       if (this.palmT >= m.dur) { this.palm = 0; this.palmT = 0; }

@@ -7,7 +7,7 @@ export const save: Save = { v: 1, lesson: false, orbs: [], realm: 0, power: 0, v
 try {
   const s = JSON.parse(localStorage.getItem(KEY) ?? '{}');
   save.lesson = s.lesson === true; if (Array.isArray(s.orbs)) save.orbs = s.orbs.filter((x: unknown) => Number.isInteger(x));
-  save.realm = Math.floor(num(s.realm, 0, 1)); save.power = num(s.power, 0, 1e4); save.at = num(s.at, 0, 1e15); if (Array.isArray(s.veins)) save.veins = s.veins.map((x: unknown) => (typeof x === 'number' ? num(x, 0, 1) : 1));
+  save.realm = Math.floor(num(s.realm, 0, 9)); save.power = num(s.power, 0, 1e4); save.at = num(s.at, 0, 1e15); if (Array.isArray(s.veins)) save.veins = s.veins.map((x: unknown) => (typeof x === 'number' ? num(x, 0, 1) : 1));
   indexedDB.deleteDatabase('dapvan'); // bóng mờ của bản có đường bay (29-12-2026), nay không dùng nữa
 } catch { /* dữ liệu cũ hỏng: chơi lại từ đầu */ }
 export function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* trình duyệt chặn lưu trữ */ } }

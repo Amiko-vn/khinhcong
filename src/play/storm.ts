@@ -12,71 +12,101 @@ const V = THREE.Vector3;
 /** Đài độ kiếp: sân đá quanh tháp chuông trên đỉnh núi cao nhất. */
 export const ALTAR = new V(PADS.bell.x, PADS.bell.h + 0.6, PADS.bell.z + 9);
 export const atAltar = (p: THREE.Vector3) => Math.hypot(p.x - PADS.bell.x, p.z - PADS.bell.z) < 15 && Math.abs(p.y - ALTAR.y) < 4;
-/** Chín đạo thiên lôi. `wait`: nghỉ mấy giây trước đạo thứ i; `warn`: cột sáng báo trước; `lock`: bao lâu trước khi đánh thì cột đứng yên một chỗ; `r`: đứng trong bán kính này là trúng; `guard`: trúng mấy lần thì thất bại; `side`: từ đạo thứ mấy có thêm một cột chặn bên; `feed`: né được một đạo thì hấp thụ lôi khí, hồi bấy nhiêu khí. */
-export const TRIAL = { wait: [1.6, 1.4, 1.3, 1.1, 1.0, 0.9, 0.8, 0.7, 0.9], warn: 1.7, lock: 0.62, r: 4.6, guard: 3, side: 5, feed: 26 };
+/** Một đạo thiên lôi đánh xuống theo thế nào. `one`: một cột bám theo người; `side`: thêm một cột chặn bên; `row`: hàng ngang ba cột, lướt lên trước hoặc quay lại; `line`: hàng dọc ba cột theo hướng bay, phải tránh sang bên; `ring`: vòng sáu cột vây quanh; `giant`: cột khổng lồ, lướt ra thật xa hoặc tung Phá Vân Chưởng đỡ. */
+export type Kind = 'one' | 'side' | 'row' | 'line' | 'ring' | 'giant';
+/** `strikes`: nghỉ mấy giây rồi đạo thứ i đánh theo thế nào; `warn`: cột sáng báo trước; `lock`: bao lâu trước khi đánh thì cột đứng yên một chỗ; `hue`: 0 là sét xanh, 1 là sét tím; `say`: câu báo lúc mây kéo tới. */
+export interface Trial { strikes: [number, Kind][]; warn: number; lock: number; hue: number; say: string }
+/** Thiên kiếp thứ i đưa từ cảnh giới thứ i lên cảnh giới kế tiếp. */
+export const TRIALS: Trial[] = [
+  { warn: 1.7, lock: 0.62, hue: 0, say: 'Thiên kiếp giáng xuống. Cột sáng đỏ lên thì lướt hoặc đổi hướng', strikes: [[1.6, 'one'], [1.4, 'one'], [1.3, 'one'], [1.1, 'one'], [1.0, 'one'], [0.9, 'side'], [0.8, 'side'], [0.7, 'side'], [0.9, 'side']] },
+  { warn: 1.75, lock: 0.74, hue: 1, say: 'Tử lôi kiếp, mười hai đạo. Sét đánh thành hàng, thành vòng, nhìn cột đỏ mà tìm khe', strikes: [[1.6, 'one'], [1.0, 'side'], [1.1, 'row'], [0.9, 'line'], [0.8, 'side'], [1.0, 'ring'], [0.9, 'row'], [0.8, 'line'], [0.7, 'side'], [0.9, 'ring'], [0.8, 'ring'], [1.6, 'giant']] },
+];
+/** `r`: đứng trong bán kính này là trúng (`big`: của cột khổng lồ); `gap`: các cột trong một hàng cách nhau bao xa, `belt`: vòng vây rộng cỡ nào; `guard`: trúng mấy lần thì thất bại; `feed`: né được một đạo thì hấp thụ lôi khí, hồi bấy nhiêu khí; `slow`: cột khổng lồ báo trước bao lâu, `hold`: đứng yên bao lâu trước khi đánh. */
+export const TRIAL = { r: 4.6, big: 11, gap: 9.6, belt: 13, guard: 3, feed: 26, slow: 2.8, hold: 0.85 };
+/** Vị trí các cột của mỗi thế so với chỗ người sắp tới: [sang bên, ra trước]. Cột đầu là cột chính. */
+const SHAPE = (k: Kind, turn: number): [number, number][] => {
+  const g = TRIAL.gap; if (k === 'side') return [[0, 0], [turn * 10, 0]]; if (k === 'row') return [[0, 0], [g, 0], [-g, 0]]; if (k === 'line') return [[0, 0], [0, g], [0, -g]];
+  if (k === 'ring') return [[0, 0], ...[0, 1, 2, 3, 4, 5].map((i): [number, number] => [Math.cos(i * 1.0472 + turn * 0.26) * TRIAL.belt, Math.sin(i * 1.0472 + turn * 0.26) * TRIAL.belt])]; return [[0, 0]];
+};
 
-interface Mark { m: THREE.Mesh; u: Record<string, { value: number }>; p: THREE.Vector3; t: number; off: number; on: boolean; main: boolean }
-interface Bolt { m: THREE.Mesh; t: number; u: { uA: { value: number } } }
+interface Mark { m: THREE.Mesh; u: Record<string, { value: number }>; p: THREE.Vector3; t: number; off: [number, number]; r: number; warn: number; lock: number; on: boolean; main: boolean }
+interface Bolt { m: THREE.Mesh; t: number; u: { uA: { value: number }; uHue: { value: number } } }
 const N = 40, BR = 5;
 
 /** Thiên kiếp: mây đen xoáy trên đỉnh núi, cột sáng ngắm theo người rồi sét đánh xuống. */
 export class Storm {
-  on = false; /** Trời tối tới đâu, 0 tới 1. */ dark = 0; flash = 0; hits = 0; fired = 0;
+  on = false; /** Trời tối tới đâu, 0 tới 1. */ dark = 0; flash = 0; hits = 0; fired = 0; private trial = TRIALS[0]; private hue = { value: 0 };
   private t = 0; private wait = 0; private safe = 0; private sky: THREE.Mesh; private marks: Mark[] = []; private bolts: Bolt[] = [];
-  constructor(private world: World, private player: Player, private fx: Effects, private sound: Sound, private end: (won: boolean) => void, private hurt: () => void) {
+  constructor(private world: World, private player: Player, private fx: Effects, private sound: Sound, private end: (won: boolean) => void, private hurt: () => void, private note: (s: string) => void) {
     const s = world.scene, cloud = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime, uK: { value: 0 }, uF: { value: 0 }, uNoise: U.uNoise }, vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec2 vP; uniform float uTime, uK, uF; uniform sampler2D uNoise;
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime, uK: { value: 0 }, uF: { value: 0 }, uHue: this.hue, uNoise: U.uNoise }, vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 vP; uniform float uTime, uK, uF, uHue; uniform sampler2D uNoise;
         float f(vec2 p){ return texture2D(uNoise, p).b * 0.55 + texture2D(uNoise, p * 2.3 + 0.31).b * 0.28 + texture2D(uNoise, p * 5.1 + 0.7).g * 0.17; }
         void main(){
           float r = length(vP), k = r / 1500.0, w = 1.5 * log(r / 60.0 + 0.35) - uTime * 0.05, c = cos(w), s = sin(w); vec2 q = mat2(c, -s, s, c) * vP * 0.00105;
           float a = f(q + uTime * 0.002), b = f(q * 1.7 - uTime * 0.003 + a * 0.25), d = smoothstep(0.30, 0.72, a * 0.6 + b * 0.4), eye = smoothstep(30.0, 190.0, r);
-          vec3 col = mix(vec3(0.05, 0.06, 0.085), vec3(0.34, 0.37, 0.45), d * d) * mix(1.5, 1.0, eye); col += vec3(0.55, 0.62, 1.0) * uF * (0.35 + d) * exp(-r * r / 90000.0) * 2.2;
+          vec3 col = mix(vec3(0.05, 0.06, 0.085), vec3(0.34, 0.37, 0.45), d * d) * mix(1.5, 1.0, eye); col *= mix(vec3(1.0), vec3(1.10, 0.82, 1.22), uHue); col += mix(vec3(0.55, 0.62, 1.0), vec3(0.85, 0.50, 1.1), uHue) * uF * (0.35 + d) * exp(-r * r / 90000.0) * 2.2;
           float cov = smoothstep(1.0 - uK * 1.25, 1.35 - uK * 1.25, 1.0 - k + (a - 0.5) * 0.5); gl_FragColor = vec4(col, cov * (1.0 - smoothstep(0.62, 1.0, k)) * mix(0.86, 1.0, d));
         }` });
     this.sky = new THREE.Mesh(new THREE.CircleGeometry(1500, 64).rotateX(-Math.PI / 2), cloud); this.sky.position.set(PADS.bell.x, 430, PADS.bell.z); this.sky.renderOrder = -5; this.sky.frustumCulled = false; this.sky.visible = false; s.add(this.sky);
     const tube = new THREE.CylinderGeometry(TRIAL.r, TRIAL.r, 240, 48, 1, true);
-    for (let i = 0; i < 4; i++) {
-      const u = { uTime, uT: { value: 0 }, uLock: { value: 0 } }, m = new THREE.Mesh(tube, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: u,
+    for (let i = 0; i < 9; i++) {
+      const u = { uTime, uHue: this.hue, uT: { value: 0 }, uLock: { value: 0 } }, m = new THREE.Mesh(tube, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: u,
         vertexShader: 'varying vec3 vL; varying float vD; void main(){ vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vD = distance(w.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }',
-        fragmentShader: `varying vec3 vL; varying float vD; uniform float uTime, uT, uLock; void main(){ float a = atan(vL.z, vL.x) / 6.28318, y = vL.y, line = pow(0.5 + 0.5 * sin(a * 6.28318 * 18.0 + sin(y * 0.12 + uTime * 6.0) * 1.2), 10.0), ring = smoothstep(0.34, 0.06, abs(abs(y) - 0.0 - (1.0 - uT) * 9.0));
-          float near = exp(-y * y / 900.0) + 0.12, k = (0.012 + 0.10 * line) * near + ring * 0.30; vec3 c = mix(vec3(0.40, 0.55, 1.4), vec3(1.7, 0.42, 0.40), uLock); gl_FragColor = vec4(c * k * (0.35 + 0.9 * uT + uLock * 0.7) * smoothstep(0.3, 2.5, vD), 1.0); }` }));
-      m.visible = false; m.renderOrder = 8; m.frustumCulled = false; s.add(m); this.marks.push({ m, u: u as never, p: new V(), t: 0, off: 0, on: false, main: i % 2 === 0 });
+        fragmentShader: `varying vec3 vL; varying float vD; uniform float uTime, uT, uLock, uHue; void main(){ float a = atan(vL.z, vL.x) / 6.28318, y = vL.y, line = pow(0.5 + 0.5 * sin(a * 6.28318 * 18.0 + sin(y * 0.12 + uTime * 6.0) * 1.2), 10.0), ring = smoothstep(0.34, 0.06, abs(abs(y) - 0.0 - (1.0 - uT) * 9.0));
+          float near = exp(-y * y / 900.0) + 0.12, k = (0.012 + 0.10 * line) * near + ring * 0.30; vec3 c = mix(mix(vec3(0.40, 0.55, 1.4), vec3(0.85, 0.42, 1.5), uHue), vec3(1.9, 0.26, 0.18), uLock); gl_FragColor = vec4(c * k * (0.35 + 0.9 * uT + uLock * 0.7) * smoothstep(0.3, 2.5, vD), 1.0); }` }));
+      m.visible = false; m.renderOrder = 8; m.frustumCulled = false; s.add(m); this.marks.push({ m, u: u as never, p: new V(), t: 0, off: [0, 0], r: TRIAL.r, warn: 1, lock: 1, on: false, main: false });
     }
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 9; i++) {
       const g = new THREE.BufferGeometry(), q = N * BR; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q * 6), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q * 4), 2)); const I: number[] = [];
       for (let b = 0; b < BR; b++) for (let j = 0; j < N - 1; j++) { const o = (b * N + j) * 2; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } g.setIndex(I);
-      const u = { uA: { value: 0 } }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: u, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'varying vec2 vU; uniform float uA; void main(){ float x = abs(vU.x), c = smoothstep(0.16, 0.05, x) * 9.0, g = pow(1.0 - x, 3.0) * 0.9; gl_FragColor = vec4((vec3(1.0, 1.0, 1.15) * c + vec3(0.55, 0.62, 1.6) * g) * uA * vU.y, 1.0); }' }));
+      const u = { uA: { value: 0 }, uHue: this.hue }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: u, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'varying vec2 vU; uniform float uA, uHue; void main(){ float x = abs(vU.x), c = smoothstep(0.16, 0.05, x) * 9.0, g = pow(1.0 - x, 3.0) * 0.9; gl_FragColor = vec4((vec3(1.0, 1.0, 1.15) * c + mix(vec3(0.55, 0.62, 1.6), vec3(1.05, 0.45, 1.7), uHue) * g) * uA * vU.y, 1.0); }' }));
       m.visible = false; m.renderOrder = 9; m.frustumCulled = false; s.add(m); this.bolts.push({ m, t: 9, u });
     }
   }
-  get total() { return TRIAL.wait.length; }
-  start() { this.on = true; this.t = this.hits = this.fired = 0; this.safe = 0; this.wait = 3.4 + TRIAL.wait[0]; this.sound.thunder(0.5, 0.4); }
+  get total() { return this.trial.strikes.length; }
+  /** `i`: thiên kiếp của cảnh giới thứ i. */
+  start(i: number) { this.trial = TRIALS[Math.min(i, TRIALS.length - 1)]; this.hue.value = this.trial.hue; this.on = true; this.note(this.trial.say); this.t = this.hits = this.fired = 0; this.safe = 0; this.wait = 3.4 + this.trial.strikes[0][0]; this.sound.thunder(0.5, 0.4); }
   /** Bỏ dở: về chùa hay mở màn tập giữa chừng. */
   stop() { this.on = false; for (const k of this.marks) { k.on = false; k.m.visible = false; } }
   private finish(won: boolean) { this.stop(); this.end(won); }
 
-  private aim(k: Mark, lead: number) { const p = this.player, v = p.vel; k.p.set(p.pos.x + v.x * lead, p.pos.y, p.pos.z + v.z * lead); if (k.off) { const h = Math.hypot(v.x, v.z), x = h > 1 ? -v.z / h : Math.cos(p.yaw), z = h > 1 ? v.x / h : -Math.sin(p.yaw); k.p.x += x * k.off; k.p.z += z * k.off; } }
-  private call(off: number, main: boolean) { const k = this.marks.find(q => !q.on && q.main === main); if (!k) return; k.on = true; k.t = 0; k.off = off; k.u.uLock.value = 0; this.aim(k, 0); k.m.visible = true; }
+  private aim(k: Mark, lead: number) {
+    const p = this.player, v = p.vel, h = Math.hypot(v.x, v.z), fx = h > 1 ? v.x / h : Math.sin(p.yaw), fz = h > 1 ? v.z / h : Math.cos(p.yaw), [a, b] = k.off;
+    k.p.set(p.pos.x + v.x * lead - fz * a + fx * b, p.pos.y, p.pos.z + v.z * lead + fx * a + fz * b);
+  }
+  private call(kind: Kind) {
+    const big = kind === 'giant'; SHAPE(kind, this.fired % 2 ? 1 : -1).forEach((off, i) => {
+      const k = this.marks.find(q => !q.on); if (!k) return; k.on = true; k.main = !i; k.t = 0; k.off = off; k.r = big ? TRIAL.big : TRIAL.r; k.warn = big ? TRIAL.slow : this.trial.warn; k.lock = big ? TRIAL.hold : this.trial.lock;
+      k.u.uLock.value = 0; this.aim(k, 0); k.m.scale.set(k.r / TRIAL.r, 1, k.r / TRIAL.r); k.m.visible = true;
+    });
+    this.sound.charge(big ? TRIAL.slow : this.trial.warn); if (big) this.note('Đạo cuối cùng: lướt ra thật xa, hoặc tung Phá Vân Chưởng (E) đỡ lấy');
+  }
+  private feed() {
+    const p = this.player; p.qi = Math.min(100, p.qi + TRIAL.feed); p.jumps = 0;
+    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, o = new V(Math.cos(a) * 2, Math.random() * 2, Math.sin(a) * 2); this.fx.mote(o.clone().add(p.pos), o.multiplyScalar(-1.2).add(p.vel), 0.16, 0.6, this.trial.hue ? [1.5, 0.8, 1.9] : [0.8, 0.95, 1.9]); }
+  }
+  /** Phá Vân Chưởng vừa đánh ra: đạo khổng lồ sắp giáng xuống đầu thì bị đánh tan. */
+  parry(cam: THREE.Vector3) {
+    const k = this.marks.find(q => q.on && q.main && q.r === TRIAL.big), p = this.player.pos; if (!this.on || !k || k.t < k.warn - 1 || Math.hypot(p.x - k.p.x, p.z - k.p.z) > k.r) return false;
+    k.on = false; k.m.visible = false; this.fired++; this.wait = 1.2; this.bolt(p.clone().add(new V(0, 14, 0)), cam, false, p.y + 14); for (const r of [6, 11, 17]) this.fx.ring(p.clone().setY(p.y + 14), r, undefined, true); this.feed(); this.note('Một chưởng phá tan thiên lôi'); return true;
+  }
 
   /** `drowned`: vừa rơi xuống biển, tính như trúng một đạo. */
   step(dt: number, cam: THREE.Vector3, drowned: boolean) {
     if (this.on) {
       this.t += dt; this.safe -= dt; if (drowned) this.strike();
-      if (this.on && !this.marks.some(k => k.on) && (this.wait -= dt) <= 0) {
-        if (this.fired >= this.total) { this.finish(true); } else { this.call(0, true); if (this.fired >= TRIAL.side) this.call(this.fired % 2 ? 10 : -10, false); this.sound.charge(TRIAL.warn); }
-      }
+      if (this.on && !this.marks.some(k => k.on) && (this.wait -= dt) <= 0) { if (this.fired >= this.total) this.finish(true); else this.call(this.trial.strikes[this.fired][1]); }
+      let fell = false, hit = false;
       for (const k of this.marks) if (k.on) {
-        k.t += dt; const lock = k.t > TRIAL.warn - TRIAL.lock; k.u.uT.value = clamp(k.t / TRIAL.warn, 0, 1);
+        k.t += dt; const free = k.warn - k.lock; k.u.uT.value = clamp(k.t / k.warn, 0, 1);
         // cột bám theo người, tới sát lúc đánh thì chốt lại ở chỗ người sắp tới: cứ bay thẳng là trúng, phải đổi hướng hoặc lướt
-        if (!lock) this.aim(k, TRIAL.lock * 0.9 * sstep(0.3, 1, k.t / (TRIAL.warn - TRIAL.lock))); else k.u.uLock.value = Math.min(1, k.u.uLock.value + dt * 12);
+        if (k.t <= free) this.aim(k, k.lock * 0.9 * sstep(0.3, 1, k.t / free)); else k.u.uLock.value = Math.min(1, k.u.uLock.value + dt * 12);
         k.m.position.copy(k.p); k.m.position.y = this.player.pos.y + 0.2;
-        if (k.t >= TRIAL.warn) {
-          k.on = false; k.m.visible = false; this.bolt(k.p, cam); const p = this.player.pos, hit = Math.hypot(p.x - k.p.x, p.z - k.p.z) < TRIAL.r;
-          if (k.main) { this.fired++; this.wait = TRIAL.wait[Math.min(this.fired, this.total - 1)]; } if (hit && this.safe <= 0) { this.strike(); if (!this.on) return; } else if (k.main && !hit) { this.player.qi = Math.min(100, this.player.qi + TRIAL.feed); this.player.jumps = 0; for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, o = new V(Math.cos(a) * 2, Math.random() * 2, Math.sin(a) * 2); this.fx.mote(o.clone().add(p), o.multiplyScalar(-1.2).add(this.player.vel), 0.16, 0.6, [0.8, 0.95, 1.9]); } }
-        }
+        if (k.t >= k.warn) { const p = this.player.pos; k.on = false; k.m.visible = false; this.bolt(k.p, cam, !k.main && this.trial.hue > 0); hit ||= Math.hypot(p.x - k.p.x, p.z - k.p.z) < k.r; fell ||= k.main; }
       }
+      if (fell) { this.fired++; this.wait = this.trial.strikes[Math.min(this.fired, this.total - 1)][0]; if (!hit) this.feed(); } if (hit) this.strike();
     }
   }
   private strike() {
@@ -84,9 +114,9 @@ export class Storm {
     if (this.hits >= TRIAL.guard) this.finish(false);
   }
   /** Một tia sét từ mây xuống chỗ `at`, kèm nhánh, chớp, sấm và khói bụi nơi chạm đất. */
-  bolt(at: THREE.Vector3, cam: THREE.Vector3, soft = false) {
+  bolt(at: THREE.Vector3, cam: THREE.Vector3, soft = false, end?: number) {
     const b = this.bolts.reduce((a, c) => (c.t > a.t ? c : a)), g = b.m.geometry, P = g.getAttribute('position') as THREE.BufferAttribute, T = g.getAttribute('uv') as THREE.BufferAttribute;
-    const h = this.world.raycast(new V(at.x, at.y + 60, at.z), new V(0, -1, 0), 400), foot = new V(at.x, Math.max(0, h ? h.point.y : 0), at.z), top = new V(mix(at.x, PADS.bell.x, 0.3) + (Math.random() - 0.5) * 60, 428, mix(at.z, PADS.bell.z, 0.3) + (Math.random() - 0.5) * 60);
+    const h = this.world.raycast(new V(at.x, at.y + 60, at.z), new V(0, -1, 0), 400), foot = new V(at.x, end ?? Math.max(0, h ? h.point.y : 0), at.z), top = new V(mix(at.x, PADS.bell.x, 0.3) + (Math.random() - 0.5) * 60, 428, mix(at.z, PADS.bell.z, 0.3) + (Math.random() - 0.5) * 60);
     const line = (n: number, a: THREE.Vector3, z: THREE.Vector3, w: number, amp: number, lit: number) => {
       const pts: THREE.Vector3[] = []; let ox = 0, oz = 0;
       for (let j = 0; j < N; j++) { const k = j / (N - 1); ox = ox * 0.72 + (Math.random() - 0.5) * amp; oz = oz * 0.72 + (Math.random() - 0.5) * amp; const e = Math.min(1, k * 8, (1 - k) * 16); pts.push(new V().lerpVectors(a, z, k).add(new V(ox * e, 0, oz * e))); }
