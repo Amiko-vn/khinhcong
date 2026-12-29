@@ -34,10 +34,10 @@ export class Player {
   qi = 100; jumps = 0; speed = 0; sprint = 0;
   dash = 0; dashDir = new V(); boost = 0;
   /** Góc còn phải quay tới hướng muốn đi: đầu và vai dùng để quay trước thân. */
-  steer = 0; yawRate = 0; glidePitch = 0; wallN = new V(); wallSide = 0;
+  steer = 0; yawRate = 0; /** Đang bẻ lái lúc lượn: tốc độ quay mà người chơi muốn (radian/giây, dương là sang trái); người nghiêng theo ý định này trước khi đường bay kịp cong. */ helm = 0; /** Phím tới (1), lui (-1) đang giữ. */ urge = 0; /** Người chơi đang giữ phím di chuyển. */ going = false; glidePitch = 0; wallN = new V(); wallSide = 0; /** Hướng đang muốn chạy trên vách. */ wallDir = new V(0, 1, 0);
   landT = 0; airT = 0; inUpdraft = false; safe = new V(); safeYaw = 0;
   /** Thế chưởng đang ra (0 là không) và thời gian từ lúc bắt đầu. */
-  palm: PalmKind | 0 = 0; palmT = 0; palmDir = new V(0, 0, 1); private palmBuf: PalmKind | 0 = 0; private palmWait = 0; private combo = 0; private hang = 0; private stuck = 0;
+  palm: PalmKind | 0 = 0; palmT = 0; palmDir = new V(0, 0, 1); private palmBuf: PalmKind | 0 = 0; private palmWait = 0; private combo = 0; private hang = 0; private stuck = 0; /** Chỗ vừa trèo mà vướng trần, và còn nhớ nó bao lâu. */ private balk = new V(); private balkT = 0;
   /** Đang đi bộ thong thả (phím Z để đổi). */
   walk = false;
   /** Đang nhào qua mép mái, hoặc nhún nhảy lên bệ (`v`: tốc độ chạy giữ lại lúc đáp), theo quỹ đạo định sẵn. */
@@ -72,13 +72,14 @@ export class Player {
     const moving = wish.lengthSq() > 0;
     if (moving) wish.normalize();
     const look = new V(Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), Math.cos(camYaw) * Math.cos(camPitch));
-    this.jumpBuf -= dt; this.dashBuf -= dt;
+    this.jumpBuf -= dt; this.dashBuf -= dt; this.urge = ax.f; this.going = moving; if (this.mode !== 'glide') this.helm = this.yawRate;
     const space = input.hit('Space'), hold = input.held('Space'), shift = input.held('ShiftLeft', 'ShiftRight');
     const dashKey = input.hit('ShiftLeft') || input.hit('ShiftRight');
     this.spaceT = hold ? this.spaceT + dt : 0;
-    this.wallCool -= dt; this.noSnap -= dt; this.landT += dt; this.boost = Math.max(0, this.boost - dt * 1.6);
+    this.wallCool -= dt; this.balkT -= dt; this.curbT -= dt; this.noSnap -= dt; this.landT += dt; this.boost = Math.max(0, this.boost - dt * 1.6);
     const yaw0 = this.yaw; this.arcCool -= dt; if (input.hit('KeyZ')) this.walk = !this.walk;
-    if (this.arc) { if (this.arc.v) this.strike(dt, input, camYaw, camPitch); /* nhún qua bậc thì chưởng vẫn đi tiếp */ else this.palm = 0; if (space) this.jumpBuf = 0.25; this.follow(dt); return; }
+    if (this.arc?.v && (space || ((input.hit('KeyF') || input.hit('Mouse2')) && this.qi >= T.qi.leap * FEEL.qi))) { this.arc = null; this.coyote = 0.1; } // đang nhún qua bậc mà bấm nhảy thì bật đi luôn từ đó, không đợi đáp xong
+    if (this.arc) { if (this.arc.v) this.strike(dt, input, camYaw, camPitch); /* nhún qua bậc thì chưởng vẫn đi tiếp */ else this.palm = 0; if (space) this.jumpBuf = (1 - this.arc.t) * this.arc.T + 0.15; this.follow(dt); return; }
     this.strike(dt, input, camYaw, camPitch);
 
     // Đại khinh công: phóng vút theo hướng nhìn
@@ -131,7 +132,8 @@ export class Player {
     }
     if (this.arc) { this.follow(dt); return; }
     if (this.palm) {
-      if (this.mode !== 'glide') this.turn(camYaw, 16, dt);
+      const go = moving && this.mode === 'ground' ? this.freed : 0; // đánh xong mà muốn đi thì quay theo hướng đi; hướng ấy ngược với hướng đánh thì thôi luôn thế chưởng
+      if (this.mode !== 'glide') this.turn(camYaw, 16 * (1 - go), dt); if (go > 0.3 && wish.x * this.palmDir.x + wish.z * this.palmDir.z < 0.5) this.palm = this.palmT = 0;
       if (this.mode === 'air' && this.vel.y < -1.5 && this.hang > 0) { this.hang -= dt; this.vel.y = mix(this.vel.y, -1.5, damp(14, dt)); } // ra chưởng trên không thì treo người lại một nhịp
     }
     if (this.mode === 'ground') this.hang = 1.1;
@@ -175,6 +177,8 @@ export class Player {
     }
   }
 
+  /** Thế chưởng giữ chân tới lúc vừa đẩy xong rồi thả dần: 0 là còn đứng tấn, 1 là đi lại tự do. */
+  private get freed() { if (!this.palm) return 1; const h = PALMS[this.palm].hit + (this.palm === 5 ? 0.10 : 0.03); return sstep(h, h + 0.12, this.palmT); }
   private aimPalm(yaw: number, pitch: number) {
     const n = this.groundN, rise = this.mode === 'ground' ? Math.atan2(-(n.x * Math.sin(yaw) + n.z * Math.cos(yaw)), n.y) : 0; // đứng trên mái dốc thì đẩy men theo dốc
     const a = clamp(pitch + 0.10, this.mode === 'ground' ? Math.max(-0.06, rise + 0.03) : -1.0, 1.0); this.palmDir.set(Math.sin(yaw) * Math.cos(a), Math.sin(a), Math.cos(yaw) * Math.cos(a));
@@ -205,8 +209,8 @@ export class Player {
   private ground(dt: number, wish: THREE.Vector3, moving: boolean, space: boolean, shift: boolean) {
     const T = TUNE, fast = shift && moving;
     this.sprint = clamp(this.sprint + (fast ? dt / T.sprintRamp : -dt * 3), 0, 1);
-    const target = (this.palm ? PALMS[this.palm].slow : 1) * (moving ? (fast ? mix(T.run * 1.25, T.sprint, this.sprint) : this.walk ? T.walk : T.run) : 0);
-    const k = damp(moving ? (this.speed > target + 2 ? 2.2 : 6.5) : 7, dt); // lấy đà và hãm có quán tính
+    const target = (this.palm ? mix(PALMS[this.palm].slow, 1, this.freed) : 1) * (moving ? (fast ? mix(T.run * 1.25, T.sprint, this.sprint) : this.walk ? T.walk : T.run) : 0);
+    const along0 = this.vel.x * wish.x + this.vel.z * wish.z, k = damp(moving ? (this.speed > target + 2 && along0 > 0 ? 2.2 : mix(10, 6.5, sstep(0.25, 0.8, along0 / Math.max(target, 1)))) : 7, dt); // lấy đà và hãm có quán tính, nhưng vừa bấm hay vừa đổi hướng thì đạp mạnh cho người đi ngay
     this.vel.x = mix(this.vel.x, wish.x * target, k); this.vel.z = mix(this.vel.z, wish.z * target, k);
     // chạy dọc theo mặt dốc để lên dốc không bị khựng
     const g = this.groundN, along = -(this.vel.x * g.x + this.vel.z * g.z) / g.y;
@@ -214,12 +218,22 @@ export class Player {
     this.steer = 0; if (moving) { const to = Math.atan2(wish.x, wish.z), d = to - this.yaw; this.steer = Math.atan2(Math.sin(d), Math.cos(d)); this.turn(to, 10, dt); }
     if (space || this.jumpBuf > 0) { this.jump(wish, moving); return; }
     if (moving && this.wallCool <= 0) this.tryWall(wish);
-    const v = Math.hypot(this.vel.x, this.vel.z); if (moving && v > 2.5 && this.mode === 'ground' && (this.vel.x * wish.x + this.vel.z * wish.z) > 0.6 * v) this.mount(this.b.set(this.vel.x / v, 0, this.vel.z / v), v, R + Math.max(0.12, v * 0.11));
+    const v = Math.hypot(this.vel.x, this.vel.z); if (moving && v > 2.5 && this.mode === 'ground' && (this.vel.x * wish.x + this.vel.z * wish.z) > 0.6 * v && this.mount(this.b.set(this.vel.x / v, 0, this.vel.z / v), v, R + Math.max(0.12, v * 0.11))) return;
+    if (v > 3 && this.mode === 'ground') this.brake(new V(this.vel.x / v, 0, this.vel.z / v), v);
+  }
+  /** Sắp đâm vào tường hay cột mà không trèo được: ghìm chân dần cho dừng êm sát vật, chứ đừng đập vào rồi khựng. */
+  private brake(d: THREE.Vector3, v: number) {
+    for (const s of [0, -0.28, 0.28]) for (const y of [0.6, 1.4]) { // ngang gối và ngang ngực: miệng đỉnh đồng, xà thấp chìa ra phía trên cũng thấy
+      const see = (y: number) => this.world.raycast(this.b.set(this.pos.x - d.z * s, this.pos.y + y, this.pos.z + d.x * s), d, R * 2 + v * 0.075), h = see(y); if (!h || h.normal.y > 0.5) continue;
+      if (y < 1) { const g = see(0.35); if (!g || h.distance > g.distance + 0.15) continue; } // bậc thang hay sườn dốc thì cứ chạy lên
+      const f = Math.hypot(h.normal.x, h.normal.z), x = h.normal.x / f, z = h.normal.z / f, c = -(d.x * x + d.z * z); if (!(c > 0.25)) continue;
+      const into = -(this.vel.x * x + this.vel.z * z) - 0.4 - Math.sqrt(230 * Math.max(0, h.distance * c - R)); if (into > 0) { this.vel.x += x * into; this.vel.z += z * into; }
+    }
   }
   private air(dt: number, wish: THREE.Vector3, moving: boolean, hold: boolean) {
     const T = TUNE, h = Math.hypot(this.vel.x, this.vel.z);
     if (moving) {
-      const sp = Math.max(9.5, h * 0.995), k = damp(h > 12 ? 2.4 : 4, dt);
+      const sp = Math.max(9.5, h * 0.995), k = damp(h > 12 ? 2.8 : 5, dt);
       this.vel.x = mix(this.vel.x, wish.x * sp, k); this.vel.z = mix(this.vel.z, wish.z * sp, k);
       this.turn(Math.atan2(wish.x, wish.z), 7, dt);
     } else { const k = damp(0.7, dt); this.vel.x = mix(this.vel.x, 0, k); this.vel.z = mix(this.vel.z, 0, k); }
@@ -244,7 +258,7 @@ export class Player {
     let d = camYaw - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     // bay chậm thì xoay gọn, bay nhanh thì vòng rộng
     const tr = T.glideTurn * FEEL.turn * mix(1.35, 0.85, clamp((this.gs - 10) / 35, 0, 1));
-    this.turnV = mix(this.turnV, clamp(d * 3.5 * FEEL.turn - ax.r * 0.9, -tr, tr), damp(9, dt)); this.yaw += this.turnV * dt; // có quán tính: vào cua và ra cua đều êm
+    this.helm = clamp(d * 3.5 * FEEL.turn - ax.r * 1.3, -tr, tr); this.turnV = mix(this.turnV, this.helm, damp(12, dt)); this.yaw += this.turnV * dt; // có quán tính: vào cua và ra cua đều êm
     let want = clamp((camPitch + 0.13) * 1.15, -1.05, 0.7) - T.glideSink;
     if (ax.f < 0) want += 0.25;
     if (this.gs < T.glideMin + 5) want = Math.min(want, mix(-0.24, 0.35, clamp((this.gs - T.glideMin) / 5, 0, 1)));
@@ -257,21 +271,24 @@ export class Player {
     this.tiltV = mix(this.tiltV, (want - this.glidePitch) * rate, damp(11, dt)); this.glidePitch = clamp(this.glidePitch + this.tiltV * dt, -1.2, 0.8);
     this.gs += (-Math.sin(this.glidePitch) * 19 - T.glideDrag * this.gs * this.gs + (ax.f > 0 ? T.glideThrust : ax.f < 0 ? -5 : 0.5)) * dt;
     this.gs = clamp(this.gs, 7, 56);
-    const v = this.gs * FEEL.glide, c = Math.cos(this.glidePitch) * v, k = damp(6, dt);
+    const v = this.gs * FEEL.glide, c = Math.cos(this.glidePitch) * v, k = damp(8, dt);
     this.vel.x = mix(this.vel.x, Math.sin(this.yaw) * c, k); this.vel.z = mix(this.vel.z, Math.cos(this.yaw) * c, k);
     this.vel.y = mix(this.vel.y, Math.sin(this.glidePitch) * v, k);
   }
 
   private tryWall(wish: THREE.Vector3) {
     if (this.qi < 6 || this.dash > 0) return;
-    const o = this.a.copy(this.pos).setY(this.pos.y + 0.95), h = this.world.raycast(o, wish, R + 0.45);
+    const o = this.a.copy(this.pos).setY(this.pos.y + 0.95), early = Math.max(0, Math.hypot(this.vel.x, this.vel.z) * 0.075 - 0.45), h = this.world.raycast(o, wish, R + 0.45 + early); // chạy càng nhanh càng nhún sớm, để đường đi cong êm lên vách
     if (!h || Math.abs(h.normal.y) > 0.6 || h.normal.dot(wish) > -0.45) return;
     // cần tường đủ cao, không bám vào bậc thềm
-    const h2 = this.world.raycast(this.b.copy(this.pos).setY(this.pos.y + 1.7), wish, R + 1.2);
+    const h2 = this.world.raycast(this.b.copy(this.pos).setY(this.pos.y + 1.7), wish, R + 1.2 + early);
     if (!h2 || Math.abs(h2.normal.y) > 0.6) return;
     // bỏ qua cột mảnh: hai bên cũng phải có mặt tường
-    for (const s of [-0.5, 0.5]) if (!this.world.raycast(new V(this.pos.x - wish.z * s, this.pos.y + 0.95, this.pos.z + wish.x * s), wish, R + 1.3)) return;
-    this.wallN.copy(h.normal); this.mode = 'wall'; this.stuck = 0; this.grounded = this.onWater = false; this.noSnap = 0.25; this.emit('kick');
+    for (const s of [-0.5, 0.5]) if (!this.world.raycast(new V(this.pos.x - wish.z * s, this.pos.y + 0.95, this.pos.z + wish.x * s), wish, R + 1.3 + early)) return;
+    // xà thấp ngay trên đầu, hoặc vừa trèo chỗ này mà vướng, lại không có mép mái để nhào ra: đứng lại chứ đừng nhảy vào tường mãi
+    const n = new V(h.normal.x, 0, h.normal.z).normalize(), beam = this.world.raycast(this.b.copy(this.pos).setY(this.pos.y + 1.2), new V(0, 1, 0), 1.8);
+    if ((this.balkT > 0 && this.balk.distanceToSquared(this.pos) < 9) || (beam && !this.eave(n) && !this.eave(n, Math.max(0, beam.distance - 0.9)))) { this.wallCool = 0.3; return; }
+    this.wallN.copy(h.normal); this.wallDir.set(0, 1, 0); this.mode = 'wall'; this.stuck = 0; this.grounded = this.onWater = false; this.noSnap = 0.25; this.emit('kick');
   }
   private wall(dt: number, wish: THREE.Vector3, moving: boolean, space: boolean, side: number, right: THREE.Vector3) {
     const T = TUNE, n = this.wallN;
@@ -283,7 +300,7 @@ export class Player {
       return;
     }
     const o = this.a.copy(this.pos).setY(this.pos.y + 0.7), into = n.clone().negate();
-    const h = this.world.raycast(o, into, 1.3);
+    const h = this.world.raycast(o, into, 2.2);
     if (!moving || this.qi <= 0 || wish.dot(n) > 0.35) { this.leave(); this.wallCool = 0.4; this.vel.copy(n).multiplyScalar(2.5); return; }
     if (!h || h.normal.y > 0.62) { // qua mép: đạp vọt lên
       this.leave(); this.wallCool = 0.3; this.vel.copy(into).setY(0).normalize().multiplyScalar(6.5); this.vel.y = 9; this.emit('vault'); return;
@@ -293,33 +310,37 @@ export class Player {
     const up = new V(0, 1, 0).addScaledVector(n, -n.y).normalize(), lat = right.clone().addScaledVector(n, -right.dot(n)).normalize();
     const upK = Math.max(0, -wish.dot(n));
     const dir = up.multiplyScalar(0.25 + upK).addScaledVector(lat, side * 0.95).normalize();
-    this.wallSide = mix(this.wallSide, side, damp(6, dt));
+    this.wallSide = mix(this.wallSide, side, damp(6, dt)); this.wallDir.copy(dir);
     const v = dir.multiplyScalar(T.wallSpeed).addScaledVector(n, -(h.distance - R - 0.06) * 6);
     this.vel.lerp(v, damp(12, dt));
     this.turn(Math.atan2(-n.x, -n.z), 14, dt);
     // bị xà, mái chặn đứng: đừng treo lơ lửng tại chỗ, thả người ra
-    this.stuck = this.vel.lengthSq() < 6 ? this.stuck + dt : 0; if (this.stuck > 0.28) { this.stuck = 0; this.leave(); this.wallCool = 0.7; this.vel.set(n.x * 3.5, 1.5, n.z * 3.5); return; }
+    this.stuck = this.vel.lengthSq() < 6 ? this.stuck + dt : 0; if (this.stuck > (this.ceil ? 0.12 : 0.28)) { if (this.ceil) { this.balk.copy(this.pos); this.balkT = 5; } this.stuck = 0; this.leave(); this.wallCool = 0.7; this.vel.set(n.x * 3.5, 1.5, n.z * 3.5); return; }
     this.stepAcc += dt; if (this.stepAcc > cycleTime(this.speed) * 0.5) { this.stepAcc = 0; this.emit('step'); }
   }
 
-  /** Tìm rìa mái hiên phía ngoài theo hướng `out`, rồi nhào ra ngoài và đáp lên mặt mái. */
-  private overEave(out: THREE.Vector3) {
-    if (this.arcCool > 0 || this.qi < 4) return;
-    const n = new V(out.x, 0, out.z).normalize(), up = new V(0, 1, 0), dn = new V(0, -1, 0), head = this.pos.y + 1.2;
+  /** Tìm rìa mái hiên phía ngoài theo hướng `n`: điểm đáp trên mặt mái và đỉnh cung nhào ra; không có lối thì trả về null. `lift`: tính từ chỗ cao hơn chỗ đang đứng chừng ấy. */
+  private eave(n: THREE.Vector3, lift = 0) {
+    const up = new V(0, 1, 0), dn = new V(0, -1, 0), y = this.pos.y + lift, head = y + 1.2;
     for (let d = 0.6; d < 6.6; d += 0.35) {
       const o = this.pos.clone().addScaledVector(n, d).setY(head);
       if (this.world.raycast(o, up, 7)) continue;
-      const wall = this.world.raycast(this.pos.clone().setY(this.pos.y + 0.4), n, d + 0.3);
-      if (wall && Math.abs(wall.normal.y) < 0.3) return; // có tường chắn phía ngoài
+      const wall = this.world.raycast(this.pos.clone().setY(y + 0.4), n, d + 0.3);
+      if (wall && Math.abs(wall.normal.y) < 0.3) return null; // có tường chắn phía ngoài
       const h = this.world.raycast(o.clone().addScaledVector(n, -1.3).setY(head + 7), dn, 7);
-      if (!h || h.normal.y < 0.45) return;
+      if (!h || h.normal.y < 0.45) return null;
       const land = h.point.clone(); land.y += 0.15;
-      const mid = o.clone().addScaledVector(n, 1.5); mid.y = land.y + 3.2;
-      this.arc = { a: this.pos.clone(), b: mid, c: land, t: 0, T: 0.42 + this.pos.distanceTo(land) * 0.035 };
-      this.qi = Math.max(0, this.qi - 6); this.mode = 'air'; this.dash = 0; this.arcCool = 0.8; this.yaw = Math.atan2(-n.x, -n.z);
-      this.emit('eave'); return;
+      const mid = o.clone().addScaledVector(n, 1.5); mid.y = land.y + 3.2; return { land, mid };
     }
-    this.arcCool = 0.25;
+    return null;
+  }
+  /** Đụng gầm mái thì nhào ra ngoài rìa mái hiên theo hướng `out` rồi đáp lên mặt mái. */
+  private overEave(out: THREE.Vector3) {
+    if (this.arcCool > 0 || this.qi < 4) return;
+    const n = new V(out.x, 0, out.z).normalize(), e = this.eave(n); if (!e) { this.arcCool = 0.25; return; }
+    this.arc = { a: this.pos.clone(), b: e.mid, c: e.land, t: 0, T: 0.42 + this.pos.distanceTo(e.land) * 0.035 };
+    this.qi = Math.max(0, this.qi - 6); this.mode = 'air'; this.dash = 0; this.arcCool = 0.8; this.yaw = Math.atan2(-n.x, -n.z);
+    this.emit('eave');
   }
   private follow(dt: number) {
     const q = this.arc!, p0 = this.pos.clone(), over = Math.max(0, q.t * q.T + dt - q.T); q.t = Math.min(1, q.t + dt / q.T);
@@ -382,6 +403,7 @@ export class Player {
         const l = d.length(); if (l < 1e-6) continue;
         d.divideScalar(l);
         if (was && this.foothill(d)) { this.pos.x -= d.x * l; this.pos.z -= d.z * l; this.pos.y += l / d.y - d.y * l; this.vel.y = Math.max(this.vel.y, -(this.vel.x * d.x + this.vel.z * d.z) / d.y); ground = true; continue; }
+        if (was && this.curb(d)) { this.pos.x -= d.x * l; this.pos.z -= d.z * l; this.pos.y = this.curbY; ground = true; continue; }
         if (d.y > 0.52 && this.vel.y <= 0.5) ground = true;
         if (d.y < -0.45) this.ceil = true; if (Math.abs(d.y) < 0.45) this.bump = true;
         const into = this.vel.dot(d);
@@ -399,7 +421,7 @@ export class Player {
       if (h && h.normal.y > 0.5 && this.vel.dot(h.normal) > (was ? 6 : 1.5)) ground = false; // đang bay rời khỏi sườn dốc (quệt nóc mái lúc lượn, chạy nhanh qua đỉnh dốc) thì bay tiếp, không hút người xuống
       else if (h && h.normal.y > 0.5) {
         ground = true; if (was) this.groundN.lerp(h.normal, 0.5).normalize(); else this.groundN.copy(h.normal); const lift = R * (1 / h.normal.y - 1) + 0.002;
-        this.pos.y = mix(this.pos.y, h.point.y + lift, was ? 0.6 : 1); this.lift = mix(this.lift, lift, 0.3);
+        if (this.curbT <= 0 || h.point.y + lift >= this.curbY) { this.pos.y = mix(this.pos.y, h.point.y + lift, was ? 0.6 : 1); this.lift = mix(this.lift, lift, 0.3); }
       }
       else if (was && !ground) { this.pos.y -= 0.07; const d = this.collide(); ground = !!d && d.y > 0.52 * d.length(); this.pos.copy(at); } // chạy men mép bệ: tâm người đã ra ngoài mà chân còn tì trên gờ thì vẫn là đứng
     }
@@ -414,6 +436,14 @@ export class Player {
     const f = Math.hypot(n.x, n.z); if (n.y < 0.55 || f < 0.17 || this.vel.x ** 2 + this.vel.z ** 2 > 16) return false;
     const h = this.world.raycast(this.b.set(this.pos.x - (n.x / f) * 0.34, this.pos.y + 0.7, this.pos.z - (n.z / f) * 0.34), new V(0, -1, 0), 1); return !!h && h.normal.dot(n) > 0.97;
   }
+  /** Đang chạy mà vướng gờ thấp (bậc thềm, chân cột; `n`: hướng bị đẩy ra): nhấc người qua luôn, giữ nguyên đà chứ đừng khựng. */
+  private curb(n: THREE.Vector3) {
+    const f = Math.hypot(n.x, n.z), v = Math.hypot(this.vel.x, this.vel.z); if (v < 2.5 || f < 0.3 || n.y < -0.1 || this.onWater) return false;
+    const x = n.x / f, z = n.z / f, { x: X, y: Y, z: Z } = this.pos, h = this.world.raycast(this.b.set(X - x * 0.46, Y + 0.62, Z - z * 0.46), new V(0, -1, 0), 0.62); if (!h || h.normal.y < 0.95) return false; // chỉ bậc có mặt phẳng; đá lởm chởm thì trườn qua như thường
+    const s = h.point.y - Y; if (s < 0.02 || s > 0.42 || this.world.raycast(this.b.set(X, h.point.y + 0.45, Z), new V(-x, 0, -z), 0.8)) return false; // cao quá, hoặc ngay sau bậc là tường
+    this.curbY = h.point.y + 0.01; this.curbT = 0.36 / v; return true;
+  }
+  private curbY = 0; private curbT = 0;
   private landed(v: number) {
     this.jumps = 0; this.landT = 0; this.dash = 0;
     const h = Math.hypot(this.lastAir.x, this.lastAir.z);

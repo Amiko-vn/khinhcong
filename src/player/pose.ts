@@ -36,7 +36,7 @@ export function figure(body: Partial<Pose>, R1: Arm, L1: Arm, r: Leg, l: Leg): P
   const P: Pose = {}; for (const k of KEYS) P[k] = body[k] ?? 0;
   into(P, true); arm(P, -1, R1); arm(P, 1, L1); into(P, false); leg(P, -1, r); leg(P, 1, l); return P;
 }
-/** Cổ tay đặt tại một điểm trong hệ ngực, khuỷu chĩa về phía `pole`; dùng cho tay chắp sau lưng, tay ôm gối. */
+/** Cổ tay đặt tại một điểm trong hệ ngực, khuỷu chĩa về phía `pole`; dùng cho tay ôm gối, tay vòng trên đầu. */
 export function rest(P: Pose, s: number, W: N3, pole: N3, N: N3, bend = 0, dev = 0) {
   const t = new V(...W).sub(new V(s * 0.17, 0.368, -0.004)), l = Math.min(0.535, t.length()), T = t.normalize(), K = new V(...pole); K.addScaledVector(T, -K.dot(T)).normalize();
   const al = Math.acos(clamp(l / 0.54, -1, 1)), U = T.clone().multiplyScalar(Math.cos(al)).addScaledVector(K, Math.sin(al)); f.copy(T).multiplyScalar(l).addScaledVector(U, -0.27).normalize();
@@ -47,15 +47,15 @@ const NONE: Arm = [[0.5, -0.8, 0], 0, 0, [0, 0, -1]];
 export const FIG: Record<string, Pose> = {
   // lượn: cả người thành một đường chéo từ tay dẫn tới mũi chân sau, ngực mở về phía tay dẫn, gối trước co cao
   glide: figure({ pitch: 0.46, hpY: -0.56, hpZ: 0.12, spX: -0.22, spY: -0.06, spZ: 0.12, lkY: -0.18 },
-    [[-0.72, 0.44, 0.54], 0.42, 1.0, [0.1, -0.75, 0.65], -0.20], [[0.58, -0.44, -0.70], 0.58, 0.75, [-0.2, -0.7, -0.7], 0.10],
+    [[-0.72, 0.44, 0.54], 0.42, 1.0, [0.1, -0.75, 0.65], -0.20], [[0.70, -0.36, -0.60], 0.54, 0.75, [-0.2, -0.8, -0.55], 0.10],
     [[-0.62, -0.38, 0.68], 1.95, 0.36, 0.80], [[0.22, -0.82, -0.53], 0.18, 0.05, 1.0]),
   // hạc xoè cánh, lúc bay chậm: hai tay mở rộng mà mềm, cao thấp lệch nhau, một chân co ra sau chân kia
   float: figure({ pitch: 0.24, hpY: -0.26, hpZ: 0.10, spX: -0.14, spY: -0.10, spZ: 0.08, lkY: -0.08 },
     [[-0.84, 0.16, 0.50], 0.42, 0.80, [0.1, -1, 0.2], 0.20], [[0.80, -0.42, -0.42], 0.46, 0.70, [-0.2, -0.97, 0], 0.26],
     [[-0.44, -0.56, 0.70], 1.85, 0.42, 0.8], [[0.10, -0.95, -0.28], 0.16, 0.05, 0.95]),
-  // lao nhanh: người gần nằm theo gió, hai tay vuốt về sau như cánh én
+  // lao nhanh: người gần nằm theo gió, hai tay dang chếch về sau như cánh én
   swift: figure({ pitch: 1.02, hpY: -0.26, hpZ: 0.08, spX: -0.28, spY: -0.10, spZ: 0.06, lkY: -0.06 },
-    [[-0.66, 0.02, -0.74], 0.24, 0.80, [0, -0.95, -0.2], 0.05], [[0.58, -0.10, -0.80], 0.28, 0.70, [-0.1, -0.95, -0.2], 0.05],
+    [[-0.84, 0.06, -0.54], 0.24, 0.80, [0, -0.95, -0.2], 0.05], [[0.78, -0.08, -0.62], 0.30, 0.72, [-0.1, -0.95, -0.2], 0.05],
     [[-0.26, -0.80, -0.40], 1.30, 0.25, 0.95], [[0.12, -0.42, -0.90], 0.10, 0, 1.1]),
   // vút lên: tay dẫn chỉ trời, người kéo dài
   soar: figure({ pitch: 0.18, hpY: -0.32, hpZ: 0.10, spX: -0.24, spY: -0.14, spZ: 0.10, lkY: -0.10 },
@@ -106,31 +106,30 @@ export const FIG: Record<string, Pose> = {
     [[-0.26, -0.30, -0.92], 2.05, 0.30, 0.9], [[0.06, 0.50, -0.86], 0.12, 0.03, 1.05]),
   // vút xoắn ốc: người thành một đường thẳng, một tay chỉ trời
   spiral: figure({ pitch: 0.02, hpY: 0.10, spX: -0.13, spY: 0.10, spZ: -0.04, lkX: -0.30 },
-    [[-0.14, 0.96, 0.22], 0.16, 0.60, [0.6, 0, 0.8], 0], [[0.34, -0.92, -0.18], 0.26, 0.10, [-0.9, 0, -0.4], 0.05],
+    [[-0.14, 0.96, 0.22], 0.16, 0.60, [0.6, 0, 0.8], 0], [[0.52, -0.83, -0.16], 0.34, 0.20, [-0.8, -0.4, -0.4], 0.10],
     [[-0.12, -0.88, 0.46], 1.05, 0.40, 1.0], [[0.03, -0.995, -0.06], 0.10, 0.03, 1.15]),
-  // xoay người: hai tay khép vòng trước ngực và sau eo, gối co sát chân trụ
-  whirl: rest(figure({ pitch: 0.02, hpY: 0.12, spX: -0.07, spY: 0.30, spZ: -0.04, lkX: 0.02 },
-    [[-0.66, -0.30, 0.68], 1.55, 0.05, [0.2, -0.5, -0.85], 0.15], NONE,
-    [[-0.44, -0.44, 0.78], 2.1, 0.55, 0.95], [[0.03, -0.998, -0.03], 0.10, 0.05, 1.1]), 1, [0.10, 0.10, -0.17], [0.9, -0.2, -0.4], [0, 0, -1], 0.1),
+  // xoay người: một tay vòng lên đỡ trời, một tay ấn trước ngực, gối co sát chân trụ
+  whirl: rest(rest(figure({ pitch: 0.02, hpY: 0.12, spX: -0.10, spY: 0.26, spZ: -0.06, lkX: -0.06 }, NONE, NONE,
+    [[-0.44, -0.44, 0.78], 2.1, 0.55, 0.95], [[0.03, -0.998, -0.03], 0.10, 0.05, 1.1]), 1, [0.24, 0.80, 0.10], [1, 0.1, 0.1], [-0.2, 0.9, 0.2], -0.35), -1, [-0.01, 0.15, 0.30], [-1, -0.15, 0], [0.1, -0.8, 0.5], -0.25),
   // lộn vòng: thu gọn, hai tay ôm gối
   ball: rest(rest(figure({ pitch: 0.30, hpX: 0.10, spX: 0.85, spY: 0.05, lkX: 1.20 }, NONE, NONE,
     [[-0.18, 0.18, 0.97], 2.28, 0.05, 0.7], [[0.16, 0.02, 0.99], 2.10, 0.05, 0.7]), 1, [0.12, 0.18, 0.42], [1, -0.4, 0], [-0.8, 0, -0.6], 0.2), -1, [-0.12, 0.23, 0.44], [-1, -0.4, 0], [0.8, 0, -0.6], 0.2),
-  // lướt: kiếm chỉ dẫn trước, tay kia chống sau eo, người thành đường chéo tới gót sau
-  dash: rest(figure({ pitch: 0.84, hpY: -0.30, hpZ: 0.08, spX: -0.16, spY: -0.14, spZ: 0.08, lkX: 0.02 },
-    [[-0.46, 0.10, 0.88], 0.16, 0.85, [0.2, -0.95, 0.2], 0.0], NONE,
-    [[-0.32, -0.46, 0.83], 2.1, 0.25, 0.7], [[0.08, -0.72, -0.69], 0.10, 0.03, 0.95]), 1, [0.10, 0.06, -0.155], [0.9, -0.35, -0.5], [0, -0.1, -1], 0.1),
-  // đứng: sức dồn chân phải, tay phải chắp sau lưng, tay trái buông
-  stand: rest(figure({ ik: 1, hipX: -0.036, pitch: -0.01, hpY: -0.14, hpZ: -0.075, spX: -0.06, spY: 0.11, spZ: 0.11, lkX: -0.03, lkZ: 0.03 },
-    NONE, [[0.22, -0.97, 0.04], 0.30, -0.10, [-1, 0, -0.15], 0.10], [[-0.05, -1, 0.05], 0.12, 0.3, 0], [[0.05, -1, 0.1], 0.16, 0.2, 0]), -1, [-0.05, 0.09, -0.165], [-0.9, -0.3, -0.3], [0, 0, -1], 0.1),
-  // tay vừa buông xuống sau khi dừng chân, chưa kịp chắp lại
+  // lướt: tay dẫn đâm tới trước, tay kia giang chếch về sau như cánh, người thành đường chéo tới gót sau
+  dash: figure({ pitch: 0.84, hpY: -0.30, hpZ: 0.08, spX: -0.16, spY: -0.14, spZ: 0.08, lkX: 0.02 },
+    [[-0.46, 0.10, 0.88], 0.16, 0.85, [0.2, -0.95, 0.2], 0.0], [[0.74, -0.14, -0.66], 0.30, 0.75, [-0.1, -0.95, -0.2], 0.05],
+    [[-0.32, -0.46, 0.83], 2.1, 0.25, 0.7], [[0.08, -0.72, -0.69], 0.10, 0.03, 0.95]),
+  // đứng: sức dồn chân phải, hai tay buông xuôi bên hông, khuỷu mềm, bên thấp bên cao
+  stand: figure({ ik: 1, hipX: -0.036, pitch: -0.01, hpY: -0.14, hpZ: -0.075, spX: -0.06, spY: 0.11, spZ: 0.11, lkX: -0.03, lkZ: 0.03 },
+    [[-0.27, -0.96, 0.05], 0.36, -0.22, [1, 0.05, -0.30], 0.14], [[0.24, -0.97, 0.00], 0.26, -0.14, [-1, 0, -0.22], 0.10], [[-0.05, -1, 0.05], 0.12, 0.3, 0], [[0.05, -1, 0.1], 0.16, 0.2, 0]),
+  // vừa dừng chân hay đang đi bộ: người ngay ngắn hơn, tay thả lỏng để đánh theo bước
   loose: figure({ ik: 1, hipX: -0.02, pitch: 0.02, hpY: -0.10, hpZ: -0.04, spX: -0.02, spY: 0.08, spZ: 0.05 },
-    [[-0.26, -0.96, -0.02], 0.36, -0.05, [1, 0, -0.15], 0.10], [[0.24, -0.97, 0.03], 0.34, -0.10, [-1, 0, -0.15], 0.10], [[-0.05, -1, 0.05], 0.12, 0.3, 0], [[0.05, -1, 0.1], 0.16, 0.2, 0]),
-  // chạy: tay thấp và mềm, khuỷu lui về sau
+    [[-0.24, -0.97, 0.02], 0.36, -0.16, [1, 0, -0.18], 0.12], [[0.24, -0.97, 0.02], 0.34, -0.16, [-1, 0, -0.18], 0.12], [[-0.05, -1, 0.05], 0.12, 0.3, 0], [[0.05, -1, 0.1], 0.16, 0.2, 0]),
+  // chạy: khuỷu gập, cẳng tay ngang hông, hai tay đánh so le ngược chân (nhịp đánh do Gait cộng thêm)
   run: figure({ ik: 1, pitch: 0.22, spX: 0.04, lkX: 0.0 },
-    [[-0.38, -0.88, -0.30], 0.74, 0.05, [0.75, -0.6, 0.0], 0.14], [[0.38, -0.88, -0.30], 0.74, 0.05, [-0.75, -0.6, 0.0], 0.14], [[-0.05, -1, 0.15], 0.5, 0, 0], [[0.05, -1, 0.15], 0.5, 0, 0]),
-  // cưỡi gió: người đổ dài, hai tay vuốt về sau như vạt áo, cao thấp lệch nhau
+    [[-0.32, -0.93, -0.12], 1.36, -0.12, [0.95, -0.30, 0.10], 0.12], [[0.32, -0.93, -0.12], 1.36, -0.12, [-0.95, -0.30, 0.10], 0.12], [[-0.05, -1, 0.15], 0.5, 0, 0], [[0.05, -1, 0.15], 0.5, 0, 0]),
+  // cưỡi gió: người đổ dài, khuỷu gập gọn, tay đánh dài và mạnh theo sải chân
   sprint: figure({ ik: 1, pitch: 0.46, hpY: 0.05, spX: 0.06, spY: 0.05, lkX: 0.0 },
-    [[-0.44, -0.66, -0.60], 0.36, 0.35, [0.2, -0.2, -1], -0.15], [[0.52, -0.50, -0.69], 0.34, 0.45, [-0.2, -0.3, -1], -0.15], [[-0.05, -1, 0.15], 0.6, 0, 0], [[0.05, -1, 0.15], 0.6, 0, 0]),
+    [[-0.34, -0.92, -0.16], 1.45, -0.10, [0.95, -0.25, 0.10], 0.06], [[0.34, -0.92, -0.16], 1.45, -0.10, [-0.95, -0.25, 0.10], 0.06], [[-0.05, -1, 0.15], 0.6, 0, 0], [[0.05, -1, 0.15], 0.6, 0, 0]),
   // chạy ngang vách (vách bên trái): tay ngoài dang ra sau như cánh, tay phía vách co mềm trước ngực
   wall: figure({ ik: 1, pitch: 0.26, spX: 0.03, spY: -0.16, spZ: 0.08, lkX: -0.04 },
     [[-0.84, -0.22, -0.50], 0.40, 0.80, [0, -0.95, -0.3], 0.16], [[0.42, -0.82, 0.40], 0.95, 0.20, [-0.4, -0.9, 0.1], 0.2], [[-0.05, -1, 0.15], 0.5, 0, 0], [[0.05, -1, 0.15], 0.5, 0, 0]),
@@ -201,7 +200,7 @@ export function posture(p: Player, g: Mood): [Pose, number] {
   }
   if (p.mode === 'glide') {
     const v = p.speed, gp = p.glidePitch, fast = sstep(27, 46, v), up = sstep(0.08, 0.42, gp) * (1 - fast * 0.5), dn = sstep(0.14, 0.60, -gp) * (1 - fast * 0.7), slow = 1 - sstep(10, 17, v), b = (1 - fast) * (1 - up) * (1 - dn), turn = sstep(0.25, 0.85, Math.abs(g.bank));
-    const P = blend({ swift: fast, soar: up * (1 - fast), stoop: dn * (1 - fast), float: b * slow, glide: b * (1 - slow) }); lay(P, FIG.veer, turn * (1 - fast * 0.6)); const near = 1 - sstep(0.08, 0.55, p.eta); touch(P, h, near); swing(P, g);
+    const P = blend({ swift: fast, soar: up * (1 - fast), stoop: dn * (1 - fast), float: b * slow, glide: b * (1 - slow) }); lay(P, FIG.veer, turn * (1 - fast * 0.6)); if (p.urge < 0) { lay(P, FIG.float, 0.55 * (1 - turn)); P.pitch -= 0.20; P.spX -= 0.06; } /* bấm lui: ưỡn người, xoè tay hãm gió */ const near = 1 - sstep(0.08, 0.55, p.eta); touch(P, h, near); swing(P, g);
     // vừa buông cú lao hay cú rơi thì người còn đang trượt xuống: thân nằm theo đường bay thật, ưỡn lưng kéo dần lên chứ không bật ngang ngay giữa luồng gió
     const under = clamp(gp - Math.atan2(vy, h) - 0.14, 0, 1.15) * (1 - near) * sstep(12, 26, v); P.pitch += under * 0.95; P.spX -= under * 0.24; P.hpX -= under * 0.06;
     P.pitch -= gp * 0.45 * (1 - near); P.lkX = 0.04 + near * 0.2 - clamp(gp * 0.85, -0.6, 0.45) - under * 0.45; P.bank = g.bank + g.side * 0.20 * (1 - turn);

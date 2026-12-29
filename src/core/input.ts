@@ -1,3 +1,5 @@
+/** Phím theo vị trí trên bàn phím; bộ gõ nào không báo vị trí thì suy từ chữ. */
+const name = (e: KeyboardEvent) => e.code || (e.key === ' ' ? 'Space' : /^[a-z]$/i.test(e.key) ? `Key${e.key.toUpperCase()}` : e.key);
 /** Bàn phím + chuột. Khoá chuột nếu trình duyệt cho phép, nếu không thì giữ chuột trái để xoay. */
 export class Input {
   down = new Set<string>();
@@ -10,13 +12,14 @@ export class Input {
   onLockLost: () => void = () => {};
 
   constructor(private el: HTMLElement) {
+    // phím đang giữ được ghi lại cả lúc còn ở bảng mở đầu hay đang tạm dừng: vào game là đi ngay, khỏi đợi máy lặp phím
     addEventListener('keydown', e => {
-      if (!this.active) return;
-      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
-      if (!e.repeat) this.pressed.add(e.code);
-      this.down.add(e.code);
-    });
-    addEventListener('keyup', e => this.down.delete(e.code));
+      const c = name(e); if (e.metaKey || e.ctrlKey) { this.down.clear(); return; } // giữ Cmd thì máy Mac không báo lúc nhả các phím khác
+      if (c.startsWith('Arrow') && e.target instanceof HTMLInputElement) return; // đang chỉnh thanh trượt bằng phím mũi tên
+      if (!e.repeat && this.active) this.pressed.add(c); this.down.add(c);
+      if (this.active && /^(Key.|Arrow.*|Space|Tab)$/.test(c)) e.preventDefault(); // ô tìm nhanh hay thanh cuộn của trình duyệt đừng giành phím của game
+    }, true);
+    addEventListener('keyup', e => this.down.delete(name(e)), true);
     addEventListener('blur', () => this.down.clear());
     el.addEventListener('mousedown', e => {
       if (!this.active) return;
@@ -41,7 +44,8 @@ export class Input {
   get locked() { return document.pointerLockElement === this.el; }
   lock() { try { (this.el.requestPointerLock() as any)?.catch?.(() => {}); } catch { /* không hỗ trợ: dùng kéo chuột */ } }
   hit(code: string) { return this.pressed.has(code); }
-  held(...c: string[]) { return c.some(k => this.down.has(k)); }
+  /** Chạm rồi nhả ngay trong một khung hình vẫn tính là có bấm. */
+  held(...c: string[]) { return c.some(k => this.down.has(k) || this.pressed.has(k)); }
   axis() {
     return {
       f: (this.held('KeyW', 'ArrowUp') ? 1 : 0) - (this.held('KeyS', 'ArrowDown') ? 1 : 0),

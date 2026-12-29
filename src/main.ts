@@ -56,7 +56,7 @@ function tune(on: boolean) {
   input.free = on; tuning.show(on); $('keys').hidden = on;
   if (on) { if (input.locked) document.exitPointerLock(); } else if (playing) input.lock();
 }
-function pause() { if (!playing) return; playing = input.active = false; input.down.clear(); $('menu').hidden = false; $('hud').hidden = true; $('go').textContent = finished ? 'Bay lại từ đầu' : 'Bay tiếp'; sound.suspend(); tune(false); if (input.locked) document.exitPointerLock(); }
+function pause() { if (!playing) return; playing = input.active = false; $('menu').hidden = false; $('hud').hidden = true; $('go').textContent = finished ? 'Bay lại từ đầu' : 'Bay tiếp'; sound.suspend(); tune(false); if (input.locked) document.exitPointerLock(); }
 input.onLockLost = pause;
 
 const proj = new THREE.Vector3();
@@ -84,6 +84,7 @@ function step(dt: number) {
     if (input.hit('KeyR')) restart();
     if (input.hit('KeyT')) tune(!tuning.open);
     if (input.hit('KeyH')) $('keys').classList.toggle('off');
+    if (input.hit('KeyZ')) toast(player.walk ? 'Chạy' : 'Đi bộ', 1.2);
     if (input.hit('KeyM')) toast(sound.toggle() ? 'Tắt tiếng' : 'Bật tiếng', 1.2);
     // chia nhỏ bước vật lý khi khung hình chậm; phím vừa nhấn chỉ tính ở bước đầu
     const n = Math.ceil(dt / 0.0175);

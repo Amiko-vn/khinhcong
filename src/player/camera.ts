@@ -38,7 +38,7 @@ export class Follow {
     // chuột rê tới đâu góc nhìn trôi theo tới đó trong vài khung hình, nên nét xoay liền chứ không nhảy nấc
     const s = this.sens * FEEL.sens, k = damp(42, dt); this.mx += input.mx * s; this.my += input.my * s; const x = this.mx * k, y = this.my * k; this.mx -= x; this.my -= y;
     // đang lượn thì A, D bẻ lái cả vòng bay
-    this.helm = mix(this.helm, p.mode === 'glide' ? input.axis().r : 0, damp(5, dt));
+    this.helm = mix(this.helm, p.mode === 'glide' ? input.axis().r : 0, damp(9, dt));
     this.yaw -= x + this.helm * 1.25 * FEEL.turn * dt; this.pitch = clamp(this.pitch - y * (this.invert ? -1 : 1), -1.35, 1.1);
     this.dist = clamp(this.dist + input.wheel * 0.5, 3, 11);
   }
