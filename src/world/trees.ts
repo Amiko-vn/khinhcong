@@ -106,7 +106,7 @@ class Tree {
     // tán lá
     const NX = low ? 1 : 2, grow = low ? this.grow : 1;
     for (const c of this.cards) {
-      if (low && c.id > this.keep) continue;
+      if (low && c.id % 1 > this.keep) continue; // dây leo đánh số từ 2 trở lên, chỉ xét phần lẻ
       const path = c.path && (low ? c.path.filter((_, j) => j % 2 === 0 || j === c.path!.length - 1) : c.path), NY = path ? path.length - 1 : low ? 1 : c.droop > 0.5 ? 4 : 2; s.crossVectors(c.n, c.d).normalize(); const [u0, v0, u1, v1] = rect(c.cell), b0 = pos.length / 3, w = c.w * grow, h = c.h * grow * tall(c.cell);
       for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
         const x = (i / NX) * 2 - 1, y = j / NY;
@@ -224,7 +224,7 @@ export function vine(seed: number, cells: Cell[], prof: [number, number][], drop
   for (const s of sides) for (let i = 0; i < n; i++) {
     const x = ((i + r()) / n - 0.5) * wide, mid = 1 - Math.abs(x) / wide, L = between(r, ...drop) * (0.45 + 0.8 * mid), k = r() * (prof.length - 1.01), i0 = Math.floor(k), f = k - i0, at = (a: [number, number]) => new V(x + (r() - 0.5) * 0.1, a[1] + 0.05 + r() * 0.05, s * (a[0] + 0.03 + r() * 0.12)), P = [at([mix(prof[i0][0], prof[i0 + 1][0], f), mix(prof[i0][1], prof[i0 + 1][1], f)]), ...prof.slice(i0 + 1).map(at)], e = P[P.length - 1];
     for (let j = 1; j <= 3; j++) P.push(new V(e.x + (r() - 0.5) * 0.08, e.y - (L * j) / 3, e.z - s * 0.05 * j)); let len = 0; for (let j = 1; j < P.length; j++) len += P[j].distanceTo(P[j - 1]);
-    t.cards.push({ p: P[0], d: new V(0, -1, 0), n: new V((r() - 0.5) * 0.9, 0.3, s).normalize(), w: len * between(r, 0.72, 0.95), h: len, cell: cells[Math.floor(r() * cells.length)], c, droop: 0, id: r(), flip: r() < 0.5, body, hang: true, path: P });
+    t.cards.push({ p: P[0], d: new V(0, -1, 0), n: new V((r() - 0.5) * 0.9, 0.3, s).normalize(), w: len * between(r, 0.72, 0.95), h: len, cell: cells[Math.floor(r() * cells.length)], c, droop: 0, id: 2 + r(), flip: r() < 0.5, body, hang: true, path: P });
   }
   return t.build(edge[1] + 0.5, wide * 0.6);
 }

@@ -16,7 +16,7 @@ import { buildSea, buildWaterfall } from './water';
 import { bakeSky, skyDome } from './sky';
 import { buildButterflies, buildCranes } from './life';
 
-export interface Hit { point: THREE.Vector3; normal: THREE.Vector3; distance: number }
+export interface Hit { point: THREE.Vector3; normal: THREE.Vector3; distance: number; /** Đất đá, không phải nhà cửa. */ earth: boolean }
 
 export class World {
   scene = new THREE.Scene();
@@ -29,7 +29,7 @@ export class World {
   private treeGrid = new Map<string, TreeTop[]>();
   private ray = new THREE.Ray();
   /** Gờ mái, bậc thềm, lưng ngói: nhìn thấy mà không va chạm. Từ đỉnh thứ `ghost` trong khối va chạm trở đi là các tấm vô hình. */
-  private treads!: MeshBVH; private ghost = 0;
+  private treads!: MeshBVH; private ghost = 0; /** Trước đỉnh này là đất và đá, từ đó trở đi là công trình. */ private built = 0;
 
   async build(progress: (p: number, label: string) => void) {
     const tick = (p: number, l: string) => { progress(p, l); return new Promise<void>(r => setTimeout(r, 16)); };
@@ -55,7 +55,7 @@ export class World {
     this.sky = skyDome(); s.add(this.sky, buildSea(this.ground));
     const wf = buildWaterfall(art.flora); s.add(wf.group, buildMist(), buildUpdrafts(), buildPetals(), buildCranes(), buildButterflies(veg.blooms));
     await tick(0.88, 'Vận khí');
-    const seen = [...terrain.geos, ...rocks.colliders, ...b.colliders.filter(g => !b.ghosts.has(g))]; this.ghost = seen.reduce((n, g) => n + g.getAttribute('position').count, 0);
+    const seen = [...terrain.geos, ...rocks.colliders, ...b.colliders.filter(g => !b.ghosts.has(g))]; const count = (l: THREE.BufferGeometry[]) => l.reduce((n, g) => n + g.getAttribute('position').count, 0); this.ghost = count(seen); this.built = count([...terrain.geos, ...rocks.colliders]);
     this.bvh = new MeshBVH(merge([...seen, ...b.ghosts])); this.treads = new MeshBVH(merge(b.treads));
 
     this.sun.castShadow = true;
@@ -125,8 +125,11 @@ export class World {
     if (!h || h.distance > far) return null;
     const n = h.face!.normal.clone();
     if (n.dot(d) > 0) n.negate();
-    return { point: h.point, normal: n, distance: h.distance };
+    return { point: h.point, normal: n, distance: h.distance, earth: h.face!.a < this.built };
   }
+
+  /** Từ `o` nhìn về hướng `d` thấy gì chắn: 0 là thoáng, 1 đất đá, 2 nhà cửa. Chỉ kể mặt ngoảnh về phía người nhìn: đứng trong lòng tường hay lòng núi nhìn ra thì mặt trong không vẽ, coi như thoáng. */
+  facing(o: THREE.Vector3, d: THREE.Vector3, far: number) { this.ray.origin.copy(o); this.ray.direction.copy(d); const h = this.bvh.raycastFirst(this.ray, THREE.FrontSide, 0, far); return !h || h.distance > far ? 0 : h.face!.a < this.built ? 1 : 2; }
 
   /** Mặt nhìn thấy ngay dưới điểm (x, z), dò từ cao độ `top` xuống một quãng `far`: đất, đá, ngói, gờ mái, bậc thềm. Trả về cao độ, không có thì -Infinity; hướng ngửa của mặt ghi vào `n`. */
   floor(x: number, top: number, z: number, far: number, n?: THREE.Vector3) {

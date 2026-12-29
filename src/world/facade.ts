@@ -28,10 +28,17 @@ float lum(vec3 c){ return dot(c, vec3(0.3, 0.6, 0.1)); }
 `;
 /** Nhìn xuyên qua phần nhà che mất người. Mái, tường, bệ đá, đồ đồng chỉ mở lỗ khi camera thật sự bị chắn (`uVeil`). */
 const HOLE = NOISE_GLSL + CLEAR_GLSL + /* glsl */ `uniform float uVeil;
-float thick(vec3 v){
+uniform vec4 uWall[2]; uniform vec2 uLedge;
+/** Lưng sát tường, máy quay lùi vào lòng nhà: bức tường sau lưng và mọi phần nhà nằm sau mặt phẳng của nó, cao hơn chân, đều nhường hẳn; sàn và những gì ở phía người thì giữ. */
+float cutaway(vec3 v, float c){
+  if (uPress.x < 0.01) return c; vec3 p = cameraPosition - v * mat3(viewMatrix); vec2 b = vec2(dot(p, uWall[0].xyz) - uWall[0].w, dot(p, uWall[1].xyz) - uWall[1].w) - uLedge * smoothstep(uHeroV.z + 5.0, uHeroV.z + 3.0, v.z);
+  b = smoothstep(0.03, -0.05, b) * uPress.zw; return c * (1.0 - max(b.x, b.y) * smoothstep(0.08, 0.22, p.y - uPress.y) * smoothstep(12.0, 9.0, length(v - uHeroV)));
+}
+float veil(vec3 v){
   if (uVeil < 0.01) return 1.0; float k = clamp(v.z / max(uHeroV.z, 0.1), 0.0, 1.0), d = length(v.xy - uHeroV.xy * k) / mix(0.6, 1.5, k);
   return mix(1.0, (v.z > uHeroV.z - 0.5 ? 1.0 : smoothstep(0.8, 1.35, d)) * smoothstep(0.5, 2.2, v.z), uVeil);
 }
+float thick(vec3 v){ return cutaway(v, veil(v)); }
 float solid(float c){ return c >= 0.999 ? 1.0 : clamp(c * 1.12 - 0.06 + (ign(gl_FragCoord.xy) - 0.5) * 0.24, 0.0, 1.0); }
 `;
 /** Bờ nóc, đầu rồng (`thin`), xà vẽ và đèn lồng (`slim`) không có va chạm nên lúc nào cũng có thể xen vào giữa, có khi ống kính chui thẳng qua: phần nào che thân người thì tự mờ đi như lá cây. Phần nằm dưới chân thì giữ nguyên, vì người đang đứng trên đó. */
@@ -39,9 +46,9 @@ const SEE_PARS = HOLE + /* glsl */ `uniform vec3 uHero;
 float thin(vec3 v){
   float k = clamp(v.z / max(uHeroV.z, 0.1), 0.0, 1.0), up = vWP.y - uHero.y; vec2 q = (v.xy - (uHeroV.xy - vec2(0.0, 0.15)) * k) / (vec2(0.62, 1.0) * mix(0.4, 1.0, k)); // khung ngắm lấy từ ống chân lên tới búi tóc
   float c = mix(1.0, smoothstep(0.75, 1.25, length(q)), smoothstep(0.35, 0.7, max(up, uHeroV.z - 1.2 - v.z)) * smoothstep(0.5, 0.0, v.z - uHeroV.z));
-  return c * smoothstep(0.8, 2.8, v.z);
+  return cutaway(v, c * smoothstep(0.8, 2.8, v.z));
 }
-float slim(vec3 v){ return clearView(v) * smoothstep(0.5, 1.6, v.z); }
+float slim(vec3 v){ return cutaway(v, clearView(v) * smoothstep(0.5, 1.6, v.z)); }
 `;
 const tiles = (l: number, look: string) => /* glsl */ `
   float tube = step(256.0, vT.y); vec2 t = vec2(vT.x, -(vT.y - tube * 512.0)) * 0.431; vec4 c = texture(uB, vec3(t, ${l}.0)); vec3 k = texture(uBN, vec3(t, ${l}.0)).xyz;
@@ -99,7 +106,7 @@ const LOOK: Partial<Record<MatName, string>> = {
 function facade(art: Art, kind: MatName, side: THREE.Side = THREE.FrontSide) {
   const see = kind === 'teal' || kind === 'ridge' ? 'thin' : kind === 'painted' || kind === 'lamp' ? 'slim' : 'thick', m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side }); m.alphaToCoverage = true;
   m.onBeforeCompile = (s: any) => {
-    Object.assign(s.uniforms, { uB: { value: art.build }, uBN: { value: art.buildN }, uNoise: U.uNoise, uHeroV: U.uHeroV, uHero: U.uHero, uVeil: U.uVeil, uSN: { value: art.statueN }, uSM: { value: art.statueM } });
+    Object.assign(s.uniforms, { uB: { value: art.build }, uBN: { value: art.buildN }, uNoise: U.uNoise, uHeroV: U.uHeroV, uPress: U.uPress, uWall: U.uWall, uLedge: U.uLedge, uHero: U.uHero, uVeil: U.uVeil, uSN: { value: art.statueN }, uSM: { value: art.statueM } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying vec2 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(position, 1.0)).xyz; vWN = mat3(modelMatrix) * normal; vT = uv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS + SEE_PARS)
       .replace('#include <map_fragment>', `
@@ -132,7 +139,7 @@ export function buildMaterials(art: Art, outdoors: <T extends THREE.Material>(m:
   const D = THREE.DoubleSide, map = sign(), std = (o: THREE.MeshStandardMaterialParameters) => {
     const m = outdoors(new THREE.MeshStandardMaterial({ ...o, alphaToCoverage: true })), old = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.onBeforeCompile = (s, r) => {
-      old.call(m, s, r); Object.assign(s.uniforms, { uHeroV: U.uHeroV, uVeil: U.uVeil });
+      old.call(m, s, r); Object.assign(s.uniforms, { uHeroV: U.uHeroV, uPress: U.uPress, uWall: U.uWall, uLedge: U.uLedge, uVeil: U.uVeil });
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HOLE).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a = solid(thick(vViewPosition)); if (diffuseColor.a <= 0.001) discard;');
     };
     m.customProgramCacheKey = () => 'xuyen-' + key; return m;

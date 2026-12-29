@@ -9,6 +9,8 @@ import { clamp, mix, sstep } from '../core/noise';
  */
 const V = THREE.Vector3;
 const NODES = 16;
+/** Đầu nhích bao nhiêu so với khối vật lý thì tóc đi theo ngay chừng ấy phần, còn lại là quán tính. */
+const CARRY = 0.6;
 
 /** Một tấm sợi dẫn. `rest`: dáng gốc trong hệ toạ độ của đầu; cột tăng theo chiều sao cho (ngang × dọc) hướng ra ngoài, nút 0 ở gốc tóc. */
 export interface Sheet {
@@ -90,7 +92,7 @@ function bend<T extends THREE.Material>(m: T, U: Record<string, any>): T {
 
 export class Mane {
   mesh: THREE.Mesh; private p: Float32Array; private o: Float32Array; private w: Float32Array; private rest: THREE.Vector3[] = []; private len: Float32Array; private side: Float32Array; private diag: Float32Array; private far: Float32Array; private room: Float32Array; private row0: number[] = [];
-  private tex: THREE.DataTexture; private flow = new V(); private sway = 0.7; private fresh = true; private v = new V(); private wind = new V(); private e = new THREE.Matrix4(); private h = new THREE.Matrix4(); private at = new V(); private one: Cap[] = [];
+  private tex: THREE.DataTexture; private flow = new V(); private sway = 0.7; private fresh = true; private v = new V(); private wind = new V(); private e = new THREE.Matrix4(); private h = new THREE.Matrix4(); private at = new V(); private kick = new V(); private one: Cap[] = [];
 
   /** `skull`: từ điểm `at` trong hệ của đầu nhìn theo một phương, mặt ngoài của đầu (da và tóc chải) cách bao xa. */
   constructor(private bone: THREE.Object3D, private spine: THREE.Object3D, private sheets: Sheet[], locks: Lock[], private body: Cap[], private arms: Cap[], private skull: { at: THREE.Vector3; r: (x: number, y: number, z: number) => number }, mat: THREE.MeshLambertMaterial) {
@@ -108,7 +110,9 @@ export class Mane {
     mat.userData.shade = bend(new THREE.MeshBasicMaterial({ ...cut, colorWrite: false, fog: false }), U); m.customDepthMaterial = bend(new THREE.MeshDepthMaterial(cut), U);
     m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.name = 'tóc dài';
   }
-  reset() { this.fresh = true; }
+  reset() { this.fresh = true; this.kick.set(0, 0, 0); }
+  /** Khối vật lý đổi tốc tức thì (chạm đất, bật nhảy, đạp vách) còn thân thì đi tiếp bằng đà cũ `x, y, z` rồi mới theo kịp: tóc cũng giữ đà ấy. Nhờ vậy đáp xuống thì tóc đổ theo người, bật lên thì tóc trễ lại phía dưới, chứ không bị bỏ lơ lửng trên đầu. */
+  jolt(x: number, y: number, z: number) { this.kick.x += x * (1 - CARRY); this.kick.y += y * (1 - CARRY); this.kick.z += z * (1 - CARRY); }
 
   /** `part`: phần đường đầu đi trong bước này trên quãng còn lại tới dáng của khung hình (1/2 rồi 1 khi chia hai bước). */
   step(dt: number, origin: THREE.Vector3, air: THREE.Vector3, floor: number, part = 1) {
@@ -116,7 +120,7 @@ export class Mane {
     const home = (i: number) => { const { x, y, z } = rest[i]; return v.set(B[0] * x + B[4] * y + B[8] * z + B[12] - origin.x, B[1] * x + B[5] * y + B[9] * z + B[13] - origin.y, B[2] * x + B[6] * y + B[10] * z + B[14] - origin.z); };
     if (this.fresh) { for (let i = 0; i < rest.length; i++) { home(i); p[i * 3] = o[i * 3] = v.x; p[i * 3 + 1] = o[i * 3 + 1] = v.y; p[i * 3 + 2] = o[i * 3 + 2] = v.z; } this.fresh = false; this.at.set(B[12], B[13], B[14]).sub(origin); part = 1; }
     // đầu nhún theo bước chạy thì cả mái tóc nhún theo quá nửa, phần còn lại mới là quán tính: tóc không quất như roi
-    { const { at } = this, x = (B[12] - origin.x - at.x) * part, y = (B[13] - origin.y - at.y) * part, z = (B[14] - origin.z - at.z) * part, k = 0.6; at.x += x; at.y += y; at.z += z; for (let i = 0; i < p.length; i += 3) { p[i] += x * k; p[i + 1] += y * k; p[i + 2] += z * k; o[i] += x * k; o[i + 1] += y * k; o[i + 2] += z * k; } }
+    { const { at } = this, x = (B[12] - origin.x - at.x) * part, y = (B[13] - origin.y - at.y) * part, z = (B[14] - origin.z - at.z) * part, k = CARRY; at.x += x; at.y += y; at.z += z; for (let i = 0; i < p.length; i += 3) { p[i] += x * k; p[i + 1] += y * k; p[i + 2] += z * k; o[i] += x * k; o[i + 1] += y * k; o[i + 2] += z * k; } }
     // gió lặng thì tóc buông thẳng như bản vẽ; gió từ sau lưng chỉ ép tóc vào lưng chứ không lùa ra trước mặt
     const fly = sstep(1.0, 3.6, air.length()); wind.copy(air).multiplyScalar(mix(0.14, 1, fly)); const f = wind.x * S[8] + wind.y * S[9] + wind.z * S[10]; if (f > 0) { wind.x -= S[8] * f * 0.85; wind.y -= S[9] * f * 0.85; wind.z -= S[10] * f * 0.85; }
     // rơi nhanh thì gió hất ngược từ dưới lên, nhưng vai và đầu chắn bớt: tóc chếch ra sau rồi lượn dần sang bên này bên kia như dải lụa, không dựng đứng trên đầu
@@ -126,11 +130,11 @@ export class Mane {
     }
     const sp = wind.length(), nx = wind.x / (sp + 1e-3), ny = wind.y / (sp + 1e-3), nz = wind.z / (sp + 1e-3), sn = S[4] * nx + S[5] * ny + S[6] * nz, ux = S[4] - nx * sn, uy = S[5] - ny * sn, uz = S[6] - nz * sn;
     this.flow.x += dt * (2.2 + sp * 1.0); this.flow.y = clamp(sp / 8, 0, 1); const T = this.flow.x;
-    const erect = sstep(0.2, 0.7, B[5]); // lộn vai xong đầu bật lên, đà quất tóc dựng ngược: đầu đã thẳng thì ghìm lại, tóc đổ về sau
+    const { x: kx, y: ky, z: kz } = this.kick; this.kick.set(0, 0, 0); const erect = sstep(0.2, 0.7, B[5]); // lộn vai xong đầu bật lên, đà quất tóc dựng ngược: đầu đã thẳng thì ghìm lại, tóc đổ về sau
     this.sheets.forEach((q, k) => {
       const a0 = this.row0[k], { cols, rows, pin } = q, d = q.drag;
       for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) { // vận tốc của từng nút; nút ghim đi theo đầu
-        const n = (a0 + c) * NODES + r, i = n * 3; if (r < pin) { home(n); const x = (v.x - p[i]) * part, y = (v.y - p[i + 1]) * part, z = (v.z - p[i + 2]) * part; w[i] = x / dt; w[i + 1] = y / dt; w[i + 2] = z / dt; o[i] = p[i] += x; o[i + 1] = p[i + 1] += y; o[i + 2] = p[i + 2] += z; } else { w[i] = (p[i] - o[i]) / dt; w[i + 1] = (p[i + 1] - o[i + 1]) / dt; w[i + 2] = (p[i + 2] - o[i + 2]) / dt; }
+        const n = (a0 + c) * NODES + r, i = n * 3; if (r < pin) { home(n); const x = (v.x - p[i]) * part, y = (v.y - p[i + 1]) * part, z = (v.z - p[i + 2]) * part; w[i] = x / dt; w[i + 1] = y / dt; w[i + 2] = z / dt; o[i] = p[i] += x; o[i + 1] = p[i + 1] += y; o[i + 2] = p[i + 2] += z; } else { w[i] = (p[i] - o[i]) / dt + kx; w[i + 1] = (p[i + 1] - o[i + 1]) / dt + ky; w[i + 2] = (p[i + 2] - o[i + 2]) / dt + kz; }
       }
       for (let c = 0; c < cols; c++) for (let r = pin; r < rows; r++) {
         // tóc kéo tóc: mỗi nút ngả theo vận tốc các nút quanh nó, nên cả khối trôi cùng nhau chứ không vò lại

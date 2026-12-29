@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import type { World } from '../world/world';
+import type { Hit, World } from '../world/world';
 import type { Input } from '../core/input';
 import { FEEL, type Player } from './controller';
 import { U } from '../world/plant';
-import { clamp, damp, mix } from '../core/noise';
+import { clamp, damp, mix, sstep } from '../core/noise';
 
 /** Bám một điểm đang chạy bằng lò xo tắt dần tới hạn. Nghiệm tính đúng cho mọi độ dài bước, và chỉ trễ khi điểm kia đổi tốc độ: bay đều thì người đứng yên trên màn hình dù khung hình lúc nhanh lúc chậm. */
 class Chase {
@@ -25,10 +25,12 @@ class Ease {
 }
 
 const A = new THREE.Vector3(), N = new THREE.Vector3(), P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3();
+/** Một bức tường sau lưng đang được cắt bỏ: mặt phẳng `n`·x = `d`, từ đó tới lưng người còn `out`, mức `k`. */
+interface Cut { n: THREE.Vector3; d: number; out: number; k: number }
 export class Follow {
   yaw = 0; pitch = -0.12; dist = 5.4; sens = 0.0023; invert = false;
   private d = new Ease(5.4); private shy = [new Ease(0), new Ease(0), new Ease(0)]; private roll = 0; private shake = 0; private first = true; private t = 0; private mx = 0; private my = 0; private helm = 0; private tx = 0; private ty = 0; private fly = 0; private ride = 0; private side = 0; private rise = 1.42; /** Lùi thêm mấy mét khi đang khoá yêu thú, cho cả hai cùng nằm trong khung hình. */ wide = 0; private wideK = 0; /** Lưng máy vướng đất đá tới đâu, 0 là thoáng: lúc khoá mục tiêu thì nâng máy lên thay vì chui xuống đất. */ tight = 0;
-  private at = [new Chase(9, 2.4), new Chase(10, 1.1), new Chase(9, 2.4)]; private room = new Ease(1); private head = new Ease(1); private spot = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 };
+  private at = [new Chase(9, 2.4), new Chase(10, 1.1), new Chase(9, 2.4)]; private deep = false; private step = false; private cuts: Cut[] = [0, 1].map(() => ({ n: new THREE.Vector3(1, 0, 0), d: 0, out: 0, k: 0 })); private room = new Ease(1); private head = new Ease(1); private spot = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 };
   constructor(public cam: THREE.PerspectiveCamera, private world: World) {}
   get forward() { return new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); }
   kick(k: number) { if (this.shake < 0.05) this.t = 0; this.shake = Math.max(this.shake, k); }
@@ -58,20 +60,45 @@ export class Follow {
     // bay thì lại gần cho thấy rõ dáng người; càng nhanh ống kính càng rộng nên máy càng sát
     this.wideK = mix(this.wideK, this.wide, damp(1.8, dt)); const want = this.wideK + this.dist * mix(mix(1, 0.86, fl), 1.06, this.ride) + fast * mix(1.1, -0.35, fl) + p.boost * 0.7;
     // ba tia xoè nhẹ ra sau, lấy tia ở giữa: vật mảnh như cột đèn, lan can chỉ chắn một tia thì kệ, máy khỏi giật vào giật ra; tường và mái thì chắn cả ba
-    const [, near] = [-0.55, 0, 0.55].map(s => { const d = back.clone().multiplyScalar(want).addScaledVector(right, s).normalize(); return W.raycast(open, d, want + 0.4)?.distance ?? 1e3; }).sort((a, b) => a - b), lim = Math.min(want, Math.max(0.9, near - 0.4));
+    const probe = (o: THREE.Vector3, d: THREE.Vector3) => { const h = W.raycast(o, d, want + 0.4); return { l: h?.distance ?? 1e3, h }; }, nearest = (a: { l: number }, b: { l: number }) => a.l - b.l;
+    const rays = [-0.55, 0, 0.55].map(s => probe(open, back.clone().multiplyScalar(want).addScaledVector(right, s).normalize())).sort(nearest); let near = rays[1];
+    // cột hiên đứng ngay sau lưng thì chắn cả ba tia, nhưng hai bên cột vẫn thoáng: máy cứ ở nguyên phía sau, cột tự mở lỗ nhìn xuyên
+    let post = false; if (near.h && near.l < 3.4) { const [side] = [-0.5, 0.5].map(s => probe(P0.copy(open).addScaledVector(right, s), back)).sort(nearest); if (side.l > near.l + 0.5) { near = side; post = true; } }
+    let lim = Math.min(want, Math.max(0.9, near.l - 0.4));
+    // Lưng sát tường mà cứ co cần máy theo thì cả màn hình là tóc. Máy lùi hẳn vào lòng tường, lòng núi: mặt trong không vẽ nên vẫn thấy trọn người. Lùi quá mà ló ra sau tảng đá thì chọn chỗ gần hơn còn nằm trong đá; nhà cửa còn chắn phía trước thì cắt bỏ (`uPress`). Nền dưới chân thì không chui.
+    // Đã lùi vào rồi thì đợi tường xa hẳn mới thôi, khỏi bật tắt liên hồi; mái thấp trên đầu thì chỉ chui khi chật quá
+    let inside = false, cut = false; if (near.h && near.h.normal.y < 0.5 && lim < (this.deep ? 2.9 : near.h.normal.y < -0.5 ? 1.3 : 2.1)) {
+      const free = (d: number) => { cut = !near.h!.earth; return [0, -0.5, 0.5].every(s => { const e = P0.copy(piv).addScaledVector(back, d), v = P1.copy(open).addScaledVector(right, s).sub(e), l = v.length(), h = W.facing(e, v.divideScalar(l), l - 0.25); cut ||= h === 2; return h !== 1; }); };
+      const deep = [3, 2.6, 2.2, 1.9, 1.6, 1.3].find(d => d <= want && free(d)) ?? 0; inside = deep > lim; cut &&= inside; lim = Math.max(lim, deep);
+    }
+    this.deep = inside;
+    // thềm cao ngang ngực: tia từ ngực đi lọt phía trên, mà từ thắt lưng trở xuống thì bị che hết. Máy đứng nguyên, chỉ thềm nhường chỗ; lan can (sau nó là khoảng trống) thì để yên
+    let step: Hit | null = null; if (!cut && !p.arc) {
+      const waist = y + (this.step ? 0.8 : 0.92), [, , w] = [-0.35, 0, 0.35].map(s => probe(P0.set(x, waist, z).addScaledVector(right, s), back)).sort(nearest);
+      if (w.h && !w.h.earth && w.h.normal.y < 0.5 && w.l < (this.step ? 4 : 3.4)) { P0.copy(w.h.point).addScaledVector(w.h.normal, -0.5); if (W.floor(P0.x, y + 2.2, P0.z, 1.6) > -Infinity) { step = w.h; cut = true; } }
+    }
+    this.step = !!step;
+    // góc tường, lối hẹp thì sau lưng có hai bức: mỗi bức một mặt cắt, đổi từ bức này sang bức kia thì mờ dần qua nhau
+    const behind: Hit[] = []; if (cut) for (const { h } of step ? [{ h: step }] : [near, ...rays]) if (h && !h.earth && h.normal.y < 0.5 && h.distance < 3.5 && !behind.some(b => b.normal.dot(h.normal) > 0.7)) behind.push(h);
+    const used = new Set<Cut>(); for (const h of behind.slice(0, 2)) {
+      const same = (c: Cut) => !used.has(c) && c.k > 0.02 && c.n.dot(h.normal) > 0.7, c = this.cuts.find(same) ?? this.cuts.filter(c => !used.has(c)).sort((a, b) => a.k - b.k)[0], q = h.normal.dot(h.point) + 0.12, k = same(c) ? damp(18, dt) : 1;
+      c.n.lerp(h.normal, k).normalize(); c.d = mix(c.d, q, k); const far = h.normal.dot(p.pos) - q, low = W.raycast(P0.set(x, y + 0.45, z), A.copy(h.normal).negate(), far + 0.1); // chân bệ có khi nhô ra xa hơn tường, dò ngang gối
+      c.out = mix(c.out, Math.max(clamp(far - 0.15, 0, 0.8), low && low.normal.dot(h.normal) > 0.7 ? far - Math.max(0.28, low.distance - 0.3) : 0), k); used.add(c);
+    }
+    const [c0, c1] = this.cuts.map((c, i) => { U.uWall.value[i].set(c.n.x, c.n.y, c.n.z, c.d); U.uLedge.value.setComponent(i, c.out); return c.k = mix(c.k, used.has(c) ? 1 : 0, first ? 1 : damp(used.has(c) ? 40 : 9, dt)); }); U.uPress.value.set(Math.max(c0, c1), y, c0, c1);
     // cần máy co duỗi có gia tốc chứ không giật cục; lọt sau vách trong chớp mắt cũng không sao, vì mặt trong của tường không vẽ ra. Nhào qua mép mái chỉ là một nhịp: giữ nguyên khoảng cách
     this.tight = mix(this.tight, 1 - Math.min(1, lim / want), damp(7, dt)); if (first) this.d.set(lim); this.d.to(lim, lim > this.d.x ? 3.6 : p.arc ? 2 : this.wide ? 34 : 13, dt);
     // sát mặt đá thì lách ra cho mép khung hình khỏi cắt vào; lỡ chui qua mặt ngói thì vẫn đẩy về phía có người, không đảo chiều
     const eye = this.cam.position.copy(piv).addScaledVector(back, this.d.x), hit = W.bvh.closestPointToPoint(eye, this.spot, 0, 0.36); A.set(0, 0, 0);
     if (hit && hit.distance < 0.36) {
       const g = W.bvh.geometry, q = g.getAttribute('position'), i = hit.faceIndex * 3, at = (v: THREE.Vector3, j: number) => v.fromBufferAttribute(q as THREE.BufferAttribute, g.index ? g.index.getX(j) : j);
-      at(P0, i); at(P1, i + 1); at(P2, i + 2); N.subVectors(P1, P0).cross(P2.sub(P0)).normalize(); if (N.dot(P1.subVectors(open, hit.point)) < 0) N.negate(); // mặt đá ngoảnh về phía người
-      A.subVectors(eye, hit.point); if (A.dot(N) > 1e-3) A.multiplyScalar(0.36 / hit.distance - 1); else A.copy(N).multiplyScalar(0.36 + hit.distance);
+      at(P0, i); at(P1, i + 1); at(P2, i + 2); N.subVectors(P1, P0).cross(P2.sub(P0)).normalize(); A.subVectors(eye, hit.point); const within = inside && A.dot(N) < 0; if (N.dot(P1.subVectors(open, hit.point)) < 0) N.negate(); // mặt đá ngoảnh về phía người
+      if (A.dot(N) > 1e-3) A.multiplyScalar(0.36 / hit.distance - 1); else A.copy(N).multiplyScalar(0.36 + hit.distance); if (inside) A.multiplyScalar(within ? 0 : 1 - sstep(0.3, 0.8, N.dot(f))); // đã nằm trong lòng tường thì ở yên đấy, mặt trong không vẽ
     }
     (['x', 'y', 'z'] as const).forEach((a, i) => { const q = this.shy[i]; if (first) q.set(A[a]); eye[a] += q.to(A[a], 15, dt); });
     if (eye.y < 0.5) eye.y = 0.5;
     // cần máy co vào mất chừng một phần năm giây; trong lúc ấy mái hay tường xen vào giữa thì mở lỗ nhìn xuyên, không để người chơi thấy cả màn hình là ngói
-    A.subVectors(chest, eye); const gap = A.length(), hid = W.raycast(eye, A.divideScalar(gap), gap - 0.3) || W.raycast(chest, A.negate(), gap - 0.05); U.uVeil.value = mix(U.uVeil.value, hid && !first ? 1 : 0, damp(hid ? 60 : 9, dt));
+    A.subVectors(chest, eye); const gap = A.length(), hid = post || (cut ? W.raycast(chest, A.divideScalar(-gap), Math.min(gap, step ? step.distance : near.l) - 0.15) : W.raycast(eye, A.divideScalar(gap), gap - 0.3) || W.raycast(chest, A.negate(), gap - 0.05)); U.uVeil.value = mix(U.uVeil.value, hid && !first ? 1 : 0, damp(hid ? 60 : 9, dt));
     // rung bắt đầu từ đúng chỗ đang đứng: chúi xuống trước rồi mới lắc, không nhảy cóc
     this.shake = Math.max(0, this.shake - dt * 2.6); const s = this.shake * this.shake * 0.14 * (1 - Math.exp(-this.t * 30)); eye.x += Math.sin(this.t * 41) * s * 0.7; eye.y -= Math.sin(this.t * 53) * s;
     this.cam.lookAt(this.cam.position.clone().add(f));

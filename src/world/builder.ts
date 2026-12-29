@@ -162,7 +162,7 @@ export class Builder {
         this.box(this.trim, ta * 2 + 0.6, 0.62, 0.34, 0, yy - 0.15, 0); this.treads.push(this.box(this.trim, ta * 2 + 0.7, 0.16, 0.52, 0, yy + 0.44, 0, false)); this.box(this.trim, ta * 2 + 0.7, 0.14, 0.56, 0, yy - 0.02, 0, false);
         for (const s of [-1, 1]) {
           const horn = [[0, 0], [0.25, 0.8], [0.1, 1.6], [-0.45, 2.15], [-1.0, 2.1]].map(p => new V(s * (ta + 0.1 + p[0]), yy + p[1] * (0.6 + 0.5 * k), 0));
-          this.add(this.trim, taperTube(horn, [0.5, 0.46, 0.36, 0.22, 0.06], 6), false);
+          this.sow.hide.add(this.add(this.trim, taperTube(horn, [0.5, 0.46, 0.36, 0.22, 0.06], 6))); // chạm được, nhưng vườn vẫn gieo như khi chưa có
         }
       } else this.lathe('gold', [[0.7, -0.3], [0.8, 0.2], [0.35, 0.5], [0.55, 1.0], [0.3, 1.5], [0.12, 2.0], [0, 3.0]].map(p => [p[0] * (0.6 + k), p[1] * (0.6 + k)]), 0, yy, 0, 8);
     }

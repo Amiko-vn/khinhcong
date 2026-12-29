@@ -30,6 +30,9 @@ function arch(meshes: THREE.SkinnedMesh[], spine: THREE.Object3D, chest: THREE.O
   }
 }
 /** Hiệp khách áo trắng: thân là khối 3D (`body.ts`) khoác lên bộ xương dựng bằng code, tư thế pha trộn theo trạng thái, váy và tóc dài mô phỏng vải. */
+/** Cổ chân `a` phải thấp hơn khớp háng `h` ít nhất chừng này thì chân mới gập nổi mà không lật. */
+const tight = (a: THREE.Vector3, h: THREE.Vector3) => Math.max(0.12, Math.sqrt(Math.max(0, 0.0625 - (a.x - h.x) ** 2 - (a.z - h.z) ** 2)));
+
 export class Character {
   root = new THREE.Group();
   
@@ -45,7 +48,7 @@ export class Character {
   /** Bật nhảy, lướt, đạp cây: thân tăng tốc dần như có chân đẩy (`lag` theo x, y, z). Chạm đất: hông còn chìm tiếp rồi mới dừng (`dip`). `vis`: vận tốc của hình vẽ. */
   private lag = [new Heft(), new Heft(), new Heft()]; private push = false; private dip = new Heft(); private dipK = 17; private vis = new V(); private stood = false; private lift0 = 0; private hit = 0; private arc0: object | null = null;
   /** Bàn chân dò mặt đất nhìn thấy (gờ mái, bậc thềm, ngói ống); `patch` là cùng mặt đất ấy cho vạt áo. */
-  private foot = new Footing(); private prop = [0, 0]; private hoist = [0, 0]; private patch = new Patch(); private wide = [new V(), new V()]; private wideV = [new V(), new V()]; private fold = [new V(), new V()]; private foldV = [new V(), new V()]; private tuck = [new V(), new V()]; private tuckV = [new V(), new V()]; private reach = [0, 1].map(() => [new V(), new V(), new V()]);
+  private foot = new Footing(); private bed = 0; private rest = 0; private crouch = 0; private prop = [0, 0]; private hoist = [0, 0]; private patch = new Patch(); private wide = [new V(), new V()]; private wideV = [new V(), new V()]; private fold = [new V(), new V()]; private foldV = [new V(), new V()]; private tuck = [new V(), new V()]; private tuckV = [new V(), new V()]; private skirt = [new V(), new V()]; private skirtV = [new V(), new V()]; private reach = [0, 1].map(() => [new V(), new V(), new V()]);
   /** Chỗ người đang đứng, đo tới đúng mặt nhìn thấy. */
   stand = new V();
   /** Mọi thứ thuộc nhân vật, gom một nhóm để dựng bóng riêng. */
@@ -88,7 +91,7 @@ export class Character {
   }
 
   /** Vào thẳng tư thế đúng và thả lại vải, dùng khi dịch chuyển tức thời. */
-  snap() { this.jumpPose = true; this.wallK = this.mood.brake = 0; for (const q of [...this.lag, this.dip]) q.reset(); for (const q of [this.flip, this.spin, this.roll]) q.left = 0; this.foot.reset(); for (const w of [...this.wide, ...this.wideV, ...this.fold, ...this.foldV, ...this.tuck, ...this.tuckV, ...this.reach.flat()]) w.set(0, 0, 0); this.gown.reset(); this.mane.reset(); }
+  snap() { this.jumpPose = true; this.wallK = this.mood.brake = 0; for (const q of [...this.lag, this.dip]) q.reset(); for (const q of [this.flip, this.spin, this.roll]) q.left = 0; this.foot.reset(); for (const w of [...this.wide, ...this.wideV, ...this.fold, ...this.foldV, ...this.tuck, ...this.tuckV, ...this.skirt, ...this.skirtV, ...this.reach.flat()]) w.set(0, 0, 0); this.gown.reset(); this.mane.reset(); }
 
   /** Dựng bóng riêng trước khi vẽ cảnh. */
   prepare(r: THREE.WebGLRenderer, view: THREE.Camera) { this.shadow.render(r, new V().copy(this.root.position).setY(this.root.position.y + 0.9), view); }
@@ -99,7 +102,7 @@ export class Character {
     else if (e === 'jump' || e === 'air1' || e === 'air2' || e === 'air3' || e === 'leap' || e === 'tree') g.lead = -g.lead; // mỗi lần đạp mây là một lần đổi chân
     if (e === 'jump' || e === 'air1' || e === 'air2' || e === 'air3' || e === 'leap' || e === 'dash' || e === 'tree' || e === 'vault') this.push = true;
     if (e === 'air1') this.spin.go(T, 0.74); if (e === 'leap') this.spin.go(T, 1.05); if (e === 'air3') this.spin.go(T * 2, 1.05); if (e === 'palm4') { this.spin.go(T, 0.62); this.twirl = this.stood; }
-    if (e === 'air2' || e === 'tree' || e === 'eave') this.flip.go(T, 0.76, 0.12);
+    if (e === 'air2' || e === 'tree') this.flip.go(T, 0.76, 0.12);
     if (e === 'mount') this.push = true; if (e === 'dash' || e === 'kick' || e === 'glide' || e === 'mount' || e === 'soar') { this.flip.stop(); this.spin.stop(); } if (e === 'kick' || e === 'lunge' || e.startsWith('hit')) this.push = true;
     if (e === 'land' || e === 'hardland') { this.flip.stop(); this.spin.stop(); g.impact = clamp((this.fallV - 5) / 26, 0.08, 1); this.gait.land(g.lead > 0 ? 0.52 : 0.02); if (e === 'hardland' && h > 7) this.roll.go(T, 0.64, 0.25); const v = Math.min(this.fallV, 30); this.hit = v; } // rơi mạnh mà đang có đà thì lộn vai cho tan lực
     if (e === 'drown') this.snap();
@@ -132,7 +135,7 @@ export class Character {
   private drift(dt: number, p: Player, snap: boolean) {
     const o = new V(this.lag[0].e, 0, this.lag[2].e), to = new V(), turn = this.flip.u || this.roll.u, lean = turn ? new V() : this.head.getWorldPosition(new V()).sub(this.root.position).setY(0).multiplyScalar(1 - Math.min(1, this.wallK * 4)), d = o.clone().add(lean), l = d.length();
     if (l > 0.04 && !p.arc) {
-      const h = p.world.raycast(A1.copy(p.pos).setY(p.pos.y + 1.15), d.divideScalar(l), l * 3 + 0.45); if (h && Math.abs(h.normal.y) < 0.6) { const n = h.normal.clone().setY(0).normalize(), c = -d.dot(n), x = l * c, room = Math.max(0.02, h.distance * c - 0.16); if (c > 0.05) to.copy(n).multiplyScalar(x - room * Math.tanh(x / room)); }
+      const h = p.world.raycast(A1.copy(p.pos).setY(p.pos.y + 1.15), d.divideScalar(l), l * 3 + 0.45); if (h && Math.abs(h.normal.y) < 0.6) { const n = h.normal.clone().setY(0).normalize(), c = -d.dot(n), x = l * c, room = Math.max(0.02, h.distance * c - 0.16 - 0.18 * this.palm.w /* ra chưởng thì chừa thêm một gang cho tay */); if (c > 0.05) to.copy(n).multiplyScalar(x - room * Math.tanh(x / room)); }
     }
     const f = to.lengthSq() > this.held.lengthSq() ? 44 : 15; if (snap) { this.held.copy(to); this.heldV.set(0, 0, 0); } else { this.heldV.addScaledVector(to.sub(this.held), f * f * dt).divideScalar(1 + 2 * f * dt + f * f * dt * dt); this.held.addScaledVector(this.heldV, dt); } // tia dò gặp mép cột rồi tới tường: chỗ cần lùi đổi đột ngột, người vẫn lùi êm
     return o.add(this.held);
@@ -199,12 +202,13 @@ export class Character {
   }
 
   /** Bàn chân nào thấp hơn mặt đất nhìn thấy thì tì ngay trên đất, gối gập đón sức nặng: lúc vừa chạm đất mà chân chưa vào nhịp, hay lúc sắp đáp xuống gờ mái nhô cao hơn khối va chạm. */
-  private brace(dt: number, p: Player, land: boolean) {
-    const at = new V(), knee = new V(), r = this.root.position, N = p.groundN; this.root.updateMatrixWorld(true);
+  private brace(dt: number, p: Player, land: boolean, w: number, slack = 0) {
+    const at = new V(), knee = new V(), r = this.root.position, N = p.groundN; this.root.updateMatrixWorld(true); this.rest = 0;
     for (const [i, [t, k, o]] of [[this.tL, this.kL, this.fL], [this.tR, this.kR, this.fR]].entries()) {
       o.getWorldPosition(at); let g = land ? r.y + ANKLE - (N.x * (at.x - r.x) + N.z * (at.z - r.z)) / Math.max(0.4, N.y) : -1e3, seen = false;
       if (!p.onWater) for (const q of SOLE) { const s = o.localToWorld(A2.set(0, -ANKLE, q)), top = (land ? Math.max(s.y, r.y) : s.y) + 0.8, y = p.world.floor(s.x, top, s.z, top - s.y); if (y > -1e3) { g = seen ? Math.max(g, y - s.y + at.y) : y - s.y + at.y; seen = true; } }
-      if (at.y >= g) { this.prop[i] = 0; continue; } g = at.y + (this.prop[i] = Math.min(g - at.y, this.prop[i] + 12 * dt)); // vướng mép gờ bất ngờ thì chân co lên nhanh, chứ không nhảy vọt trong một khung hình
+      t.getWorldPosition(A2); if (g > -1e2) this.rest = Math.max(this.rest, (g + tight(at, A2) - A2.y + this.crouch + 0.54) * mix(0.25, 1, (i ? this.gait.R : this.gait.L).plant)); g = Math.min(g, A2.y - tight(at, A2)); // gờ cao gần ngang hông (sống nóc bên cạnh) thì thôi, gập nữa là chân lật
+      const need = Math.max(0, g - at.y - slack) * w; this.prop[i] = clamp(need, this.prop[i] - 5 * dt, this.prop[i] + 14 * dt); if (this.prop[i] < 1e-3) continue; g = Math.min(at.y + this.prop[i], Math.max(at.y, A2.y - tight(at, A2))); // vướng mép gờ bất ngờ thì chân co lên nhanh, chứ không nhảy vọt trong một khung hình
       k.getWorldPosition(knee).addScaledVector(at, -0.5).addScaledVector(t.getWorldPosition(A2), -0.5).add(A2.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)).multiplyScalar(0.05)).normalize(); legIK(this.hips, t, k, o, at.setY(g), knee, o.getWorldQuaternion(Q2), 1);
     }
   }
@@ -214,15 +218,15 @@ export class Character {
     // gia tốc trong hệ của người: đổ người theo đà khi tăng tốc, ngả lại khi dừng, chân tay đuổi theo trên không
     const yw = p.yaw, land = p.mode === 'ground', down = land && !this.stood, snap = this.jumpPose, old = this.vis.clone(), vel = this.vis;
     // khối vật lý nhích tức thời khi lên xuống bậc, đổi vận tốc tức thời khi bật nhảy; hình vẽ nối liền cả chỗ đứng lẫn vận tốc rồi mới đuổi kịp
-    const went = A2.subVectors(p.pos, this.pos0), jump = A1.copy(went).addScaledVector(p.vel, -dt), far = snap || jump.length() > 1.6, was = this.vel0; if (p.arc && p.arc.t > 0 && p.arc !== this.arc0) { this.arc0 = p.arc; this.push = true; } if (this.push && this.eta0 < 9) was.y = Math.max(was.y, -30 * this.eta0 * this.fallV); // sát đất thì khỏi chìm tiếp
+    const went = A2.subVectors(p.pos, this.pos0), jump = A1.copy(went).addScaledVector(p.vel, -dt), far = snap || jump.length() > 1.6, was = this.vel0; if (p.arc && p.arc.t > 0 && p.arc !== this.arc0) { this.arc0 = p.arc; this.push = true; if (p.arc.way) this.flip.go(Math.PI * 2, p.arc.T * 1.04, 0.12); /* nhào quanh rìa mái: lộn đúng một vòng thì vừa tới mặt mái */ } if (this.push && this.eta0 < 9) was.y = Math.max(was.y, -30 * this.eta0 * this.fallV); // sát đất thì khỏi chìm tiếp
     // khối đá đẩy người ra một gang trong đúng một khung (hết cung nhào mà còn lấn vào áo tượng), hay vừa chạm gờ hẹp đã bị nâng lên: hình vẽ ở yên chỗ cũ rồi trôi theo
-    const shove = p.arc ? 0 : sstep(0.04, 0.09, Math.hypot(jump.x, land ? 0 : jump.y, jump.z)), heave = down && !far && !p.arc ? went.y - p.lift : 0; if (heave > 0.03) this.lag[1].e -= heave;
-    const hop = land && this.stood && !this.push && Math.abs(jump.y) > 0.03 ? jump.y : 0, climb = land && this.stood && dt > 0 ? (went.y - hop - p.lift + this.lift0) / dt : p.vel.y; /* mặt đứng dưới chân đang lên hay xuống nhanh cỡ nào */ this.lag[1].e -= hop; if (!land && this.stood) { this.lag[1].e -= this.lift0; this.push = true; } this.stood = land; this.lift0 = land ? p.lift : 0; const own = this.push, bump = Math.hypot(p.vel.x - was.x, land ? 0 : p.vel.y - was.y, p.vel.z - was.z), keep = own && p.mode !== 'wall' ? 1 : bump > 3 ? Math.min(1, (land && this.hit ? 13 : 5) / bump) : own ? 1 : 0; /* va vào vách hay ghìm lại lúc đáp: người còn trôi tới một chút rồi mới dừng; vào vách thì chỉ chừng một gang tay để không lún vào đá; phần dọc lúc chạm đất đã có cú nhún lo */ (['x', 'y', 'z'] as const).forEach((a, i) => { const q = this.lag[i]; if (far) q.reset(); else if (keep && (own || a !== 'y' || !land)) { q.e += (was[a] + q.v) * dt - went[a]; q.v -= (p.vel[a] - was[a]) * keep; } /* khung này vẫn đi tiếp bằng tốc độ cũ */ else { if (a !== 'y' || !land) q.e -= jump[a] * shove; q.step(19, dt); } vel[a] = p.vel[a] + q.v; });
+    const jolt = new V(), dip0 = this.dip.v, shove = p.arc ? 0 : sstep(0.04, 0.09, Math.hypot(jump.x, land ? 0 : jump.y, jump.z)), heave = down && !far && !p.arc ? went.y - p.lift : 0, sag = sstep(0.12, 0.2, heave); this.lag[1].e -= heave * sag; this.dip.e -= Math.max(0, heave) * (1 - sag); // nâng cỡ một gang (mái ngói, sườn đá) thì chân lên theo ngay, gối chùng xuống đỡ lấy, hông vẫn liền mạch
+    const hop = land && this.stood && !this.push && Math.abs(jump.y) > 0.03 ? jump.y : 0, climb = land && this.stood && dt > 0 ? (went.y - hop - p.lift + this.lift0) / dt : p.vel.y; /* mặt đứng dưới chân đang lên hay xuống nhanh cỡ nào */ this.lag[1].e -= hop; if (!land && this.stood) { this.lag[1].e -= this.lift0; this.push = true; } this.stood = land; this.lift0 = land ? p.lift : 0; const own = this.push, bump = Math.hypot(p.vel.x - was.x, land ? 0 : p.vel.y - was.y, p.vel.z - was.z), keep = own && p.mode !== 'wall' ? (p.arc?.way ? 0.8 : 1) : bump > 3 ? Math.min(1, (land && this.hit ? 13 : 5) / bump) : own ? 1 : 0; /* va vào vách hay ghìm lại lúc đáp: người còn trôi tới một chút rồi mới dừng; vào vách thì chỉ chừng một gang tay để không lún vào đá; phần dọc lúc chạm đất đã có cú nhún lo */ (['x', 'y', 'z'] as const).forEach((a, i) => { const q = this.lag[i]; if (far) q.reset(); else if (keep && (own || a !== 'y' || !land)) { q.e += (was[a] + q.v) * dt - went[a]; const k = a === 'y' && own && p.arc?.way ? 0.7 : keep; /* sắp đụng gầm mái: đà bay lên tan trong hai gang còn hở phía trên đầu, vừa kịp để không cộc vào mái mà cũng không khựng */ q.v -= (p.vel[a] - was[a]) * k; jolt[a] -= (p.vel[a] - was[a]) * k; } /* khung này vẫn đi tiếp bằng tốc độ cũ */ else { if (a !== 'y' || !land) q.e -= jump[a] * shove; q.step(19, dt); } vel[a] = p.vel[a] + q.v; });
     // chạm đất giữa khung hình: thân đã rơi được một phần quãng, phần thời gian còn lại mới là lúc nhún
     let rest = dt; if (this.hit) { const v = clamp(this.hit + Math.min(0, vel.y), 0.1, 30); /* đáp xuống dốc thì chỉ phần đâm vào mặt dốc mới thành cú nhún */ this.dip.v -= v; this.dipK = Math.max(17, v / (Math.E * 0.40)); rest *= 1 - clamp((this.pos0.y - p.pos.y) / Math.max(1e-4, this.fallV * dt), 0, 1); this.hit = 0; }
     else if (land && !down && !own && !far) { const q = climb - this.climb, l = Math.abs(q); if (l > 0.5) { this.dip.v -= q; this.dipK = Math.max(14, l / (Math.E * 0.13)); } } // đang chạy mà dốc đổi đột ngột (đầu và cuối bậc thềm, gờ đá): thân đi tiếp theo đà cũ, gối duỗi ra hay chùng xuống đỡ lấy, chứ cả người không gãy hướng trong một khung hình
     if (p.mode === 'wall') { const v = p.vel.dot(p.wallN) - was.dot(p.wallN); if (v > 3) { this.dip.v -= Math.min(v, 14) * 0.6; this.dipK = 17; } } // đạp vào vách: gối cũng chùng một nhịp rồi mới chạy lên
-    this.dip.step(this.dipK, rest); this.push = false; this.climb = climb; this.pos0.copy(p.pos); was.copy(p.vel);
+    if (!far) this.mane.jolt(jolt.x, jolt.y + this.dip.v - dip0, jolt.z); this.dip.step(this.dipK, rest); this.push = false; this.climb = climb; this.pos0.copy(p.pos); was.copy(p.vel);
     const ax = dt > 0 && !far ? (vel.x - old.x) / dt : 0, ay = dt > 0 && !far ? (vel.y - old.y) / dt : 0, az = dt > 0 && !far ? (vel.z - old.z) / dt : 0;
     const wall = p.mode === 'wall', wk = this.wallK = mix(this.wallK, wall ? 1 : 0, damp(wall ? 9 : 7, dt));
     this.acc.lerp(new V(clamp(ax * Math.cos(yw) - az * Math.sin(yw), -40, 40), clamp(ay, -40, 40), clamp(ax * Math.sin(yw) + az * Math.cos(yw), -40, 40)), damp(7, dt));
@@ -244,7 +248,7 @@ export class Character {
     const soon = p.palm && land && p.palmT < lungeAt(p.palm) && p.palmT > lungeAt(p.palm) - 0.06 ? LUNGE : 0, glide = (p.pos.x - at0.x + p.vel.x * 0.14) * Math.sin(yr) + (p.pos.z - at0.z + p.vel.z * 0.14) * Math.cos(yr) + soon * 0.14; // chân trước đặt đón chỗ người sẽ dừng
     const gt = land || wall ? this.gait.update(dt, land ? hv : vel.length(), land ? p.sprint : 1, this.time, land ? at0 : null, yr, glide, st, this.mood.brake, p.palm > 0 && !p.going, land ? this.way : 0, land ? this.skew - (this.twirl ? this.spin.left : 0) : 0, this.twirl ? this.spin.u : 0) : c.ik > 0.002 || this.armK > 0.01 ? this.gait.coast(dt, this.time) : this.gait.rest(), ik = clamp(c.ik, 0, 1), ak = this.armK = snap ? ik : mix(this.armK, ik, damp(ik < this.armK ? 8 : 16, dt)) /* nhịp tay tắt chậm hơn nhịp chân */, G = (k: string, w = ik) => (gt[k] ?? 0) * w;
     if (wall) { // đứng trên vách: người ngả ra ngoài, mặt hướng theo chiều chạy
-      const U = p.wallN.clone().multiplyScalar(0.80).add(new V(0, 0.60, 0)).normalize(), F = p.vel.clone().addScaledVector(p.wallN, -p.vel.dot(p.wallN)).addScaledVector(p.wallDir, 9) /* vừa chạm vách thì đà cũ còn chéo ngang: nhìn theo hướng sắp chạy, kẻo cả người ngoặt sang bên */; if (F.lengthSq() < 4) F.set(0, 1, 0); F.addScaledVector(U, -F.dot(U)).normalize();
+      const U = p.wallN.clone().multiplyScalar(0.80).add(new V(0, 0.60, 0)).normalize(), F = p.vel.clone().addScaledVector(p.wallN, -p.vel.dot(p.wallN)); F.addScaledVector(p.wallDir, 9 + Math.max(0, -F.dot(p.wallDir))); /* vừa chạm vách thì đà cũ còn chéo ngang, có khi còn đang rơi: nhìn theo hướng sắp chạy, kẻo cả người ngoặt sang bên hay chúc đầu xuống rồi lật lại */ if (F.lengthSq() < 4) F.set(0, 1, 0); F.addScaledVector(U, -F.dot(U)).normalize();
       Q1.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V().crossVectors(U, F), U, F)); if (wk < 0.12) { this.wallQ.copy(Q1); this.wallG.copy(Q1); } else this.wallQ.slerp(this.wallG.slerp(Q1, damp(16, dt)), damp(16, dt)); // đổi hướng chạy trên vách: xoay có lấy đà
     }
     // ngự kiếm: cả kiếm lẫn người xoay quanh bàn chân, nên đế giày luôn áp trên thân kiếm
@@ -254,7 +258,8 @@ export class Character {
     // pháp tuyến mặt đang giẫm, tính trong hệ của người: dùng chung cho mặt đất, mái dốc và vách; rời mặt đất thì giữ nguyên mặt vừa giẫm cho tới khi chân thả hết
     const n = this.sole; if (land || wall) n.lerp(A1.copy(wall ? p.wallN : p.groundN).applyQuaternion(Q1.copy(this.root.quaternion).invert()), ik < 0.1 ? 1 : damp(26, dt)).normalize();
     this.dip.e -= this.foot.step(dt, land && !p.onWater ? p.world : null, this.root, vel, n, [this.gait.L, this.gait.R], down || snap, 0.91 + Math.min(0, c.hipY + this.dip.e), land ? 1 - sstep(0.3, 2, hv) : 0); this.root.position.y += this.foot.rise; this.stand.copy(p.pos).y += this.foot.rise;
-    const roll = Math.sin(this.roll.u * Math.PI), af = clamp(this.acc.z * 0.010, -0.24, 0.20) * (1 - wk), as = clamp(this.acc.x * 0.008, -0.16, 0.16) * (1 - wk), air = 1 - ik, sink = c.hipY + this.dip.e - roll * 0.42, low = sink < -0.4 ? -0.4 - 0.14 * (1 - Math.exp((sink + 0.4) / 0.14)) : sink /* ngồi thấp hết cỡ thì ghìm lại */, lean = c.pitch + af * ik - (sword ? this.nose * 0.55 * rs : 0), bank = c.bank - as * ik;
+    { const h = land && !p.onWater ? Math.min(0.45, Math.max(0, this.rest, ...[this.gait.L, this.gait.R].map((f, i) => (slant(n, f.x, f.z) + this.foot.spots[i].e - this.foot.rise + tight(A1.set(f.x, 0, f.z), A2.set(i ? -0.082 : 0.082, 0, 0)) - 0.25) * mix(0.25, 1, f.plant)))) : 0; this.bed = down || snap ? h : mix(this.bed, h, damp(30, dt)); } // chỗ cao nhất dưới hai bàn chân: đáp xuống sườn dốc thì ngồi thấp tới đó là cùng, thấp nữa thì chân lút vào đất
+    const roll = Math.sin(this.roll.u * Math.PI), af = clamp(this.acc.z * 0.010, -0.24, 0.20) * (1 - wk), as = clamp(this.acc.x * 0.008, -0.16, 0.16) * (1 - wk), air = 1 - ik, sink = c.hipY + this.dip.e - roll * 0.42, seat = -0.4 + this.bed * (1 - roll), low = sink < seat ? seat - 0.14 * (1 - Math.exp((sink - seat) / 0.14)) : sink /* ngồi thấp hết cỡ thì ghìm lại */, lean = c.pitch + af * ik - (sword ? this.nose * 0.55 * rs : 0), bank = c.bank - as * ik;
     this.tilt.position.set(c.hipX + G('hipX') + this.gait.over.x * ik, 0.93 + low + G('hipY') - pm.sink * pw * ik, Math.abs(c.stp + pm.stance * ik) * 0.05 + this.gait.over.z * ik);
     this.tilt.rotation.set(lean - this.flip.left - this.roll.left, -this.spin.left, bank); /* ngả tới trước rồi mới nghiêng quanh đường bay, nên người nằm ngang vẫn nghiêng cánh đúng chiều */ this.hips.rotation.set(c.hpX, c.hpY * (1 - pw) + G('plY') + pm.hip * pw + this.skew * ik, c.hpZ + G('plZ'));
     const bx = c.spX * (1 - pw * 0.5) + pm.lean * pw + G('spX') - af * 0.3 * ik, by = c.spY * (1 - pw) + G('spY') + (pm.turn - pm.hip) * pw - this.skew * ik, bz = c.spZ + G('spZ'), up = 1 - WAIST;
@@ -274,22 +279,25 @@ export class Character {
     this.fL.rotation.set(c.fL, 0, 0); this.fR.rotation.set(c.fR, 0, 0);
     if (ik > 0.002) {
       this.root.updateMatrixWorld(true); const w = ik * (1 - sstep(0, 0.3, roll)) * (1 - sstep(0.3, 1.2, Math.acos(clamp(Math.min(this.twirl ? 1 : Math.cos(this.spin.left), Math.cos(this.flip.left)), -1, 1)))), at = new V(), knee = new V(), back = new THREE.Quaternion().copy(this.root.quaternion).invert(); // đang xoay dở trên không mà chạm đất thì chân theo người, xoay xong mới bám đất
-      if (land && w < 0.98 && !this.roll.u && !this.flip.u) this.brace(dt, p, true);
       ([[this.gait.L, this.tL, this.kL, this.fL], [this.gait.R, this.tR, this.kR, this.fR]] as [Foot, THREE.Object3D, THREE.Object3D, THREE.Object3D][]).forEach(([f, t, k2, o], i) => {
         const s = this.foot.spots[i], m = land ? A1.copy(s.n).applyQuaternion(back) : A1.copy(n); Q2.setFromUnitVectors(UP, m); const tip = 2 * Math.acos(clamp(Q2.w, -1, 1)); if (tip > 0.7) Q1.identity().slerp(Q2, 0.7 / tip); else Q1.copy(Q2);
         const turn = i ? -f.turn : f.turn, slope = slant(n, f.x, f.z) + s.e - this.foot.rise + ANKLE * (1 / Math.max(0.7, m.y) - 1) * f.plant, hi = this.tilt.position.y - 0.30 + 0.08 * f.plant * sstep(0.2, 0.45, s.e), y = hi - Math.log(1 + Math.exp((hi - f.y - slope) / 0.04)) * 0.04; this.root.localToWorld(at.set(f.x, y, f.z)); /* hạ thấp người thì chân vung cũng thấp theo, không vượt hông */ knee.set(Math.sin(turn), 0, Math.cos(turn)).applyQuaternion(this.root.quaternion);
         Q2.identity().slerp(Q1, f.plant).multiply(Q3.setFromEuler(E1.set(f.pitch, turn, 0, 'YXZ'))).premultiply(this.root.quaternion); const t0 = t.quaternion.clone(), k0 = k2.rotation.x, o0 = o.quaternion.clone(); legIK(this.hips, t, k2, o, at, knee, Q2, w);
         // cổ chân gập hết cỡ mà mũi giày vẫn cắm vào sườn gờ thì nhấc cả bàn chân lên, đứng bằng mũi
-        if (!land || p.onWater || f.plant <= 0.2) this.hoist[i] = 0; else { o.updateWorldMatrix(true, false); let d = 0; for (const q of SOLE) { const e = o.localToWorld(A2.set(0, -ANKLE, q)); d = Math.max(d, Math.min(0.4, p.world.floor(e.x, e.y + 0.5, e.z, 0.5) - e.y) - 0.035); } d = this.hoist[i] = clamp(d, this.hoist[i] - 6 * dt, this.hoist[i] + 9 * dt); if (d > 0) { at.y += d * sstep(0.2, 0.8, f.plant); t.quaternion.copy(t0); k2.rotation.x = k0; o.quaternion.copy(o0); /* đặt lại từ dáng gốc, kẻo pha hai lần làm bàn chân nháy tới lui */ legIK(this.hips, t, k2, o, at, knee, Q2, w); } }
+        if (!land || p.onWater || f.plant <= 0.2) this.hoist[i] = 0; else { o.updateWorldMatrix(true, false); let d = 0; for (const q of SOLE) { const e = o.localToWorld(A2.set(0, -ANKLE, q)); d = Math.max(d, Math.min(0.4, p.world.floor(e.x, e.y + 0.5, e.z, 0.5) - e.y) - 0.035); } t.getWorldPosition(A2); d = this.hoist[i] = Math.min(clamp(d, this.hoist[i] - 6 * dt, this.hoist[i] + 9 * dt), Math.max(0, A2.y - at.y - tight(at, A2))); /* cao tới sát háng thì thôi, nhấc nữa là cẳng chân lật ngược */ if (d > 0) { at.y += d * sstep(0.2, 0.8, f.plant); t.quaternion.copy(t0); k2.rotation.x = k0; o.quaternion.copy(o0); /* đặt lại từ dáng gốc, kẻo pha hai lần làm bàn chân nháy tới lui */ legIK(this.hips, t, k2, o, at, knee, Q2, w); } }
       });
+      const under = land ? sstep(0.7, 0.9, Math.cos(this.flip.left)) * (this.roll.u ? sstep(0, 0.25, Math.cos(this.roll.left)) : 1) : 0, firm = Math.max(1 - sstep(0.9, 0.98, w), sstep(0, 0.05, seat - sink)); this.crouch = low; if (under > 0.01 || this.prop[0] || this.prop[1]) this.brace(dt, p, land, under, 0.05 * (1 - firm)); // vừa chạm đất chân chưa vào nhịp, ngồi thấp quá, vừa chúi xuống lộn vai, hay đang vung chân trên sườn dốc đứng: bàn nào còn chìm thì kê lên mặt đất
     } else if (rk > 0) { // hai chân ghim trên thân kiếm: chân trái trước, mũi hơi xoè; chân sau xoay ngang
       this.root.updateMatrixWorld(true); const at = new V(), knee = new V();
       for (const [t, k, o, x, z, turn] of [[this.tL, this.kL, this.fL, 0.012, 0.25, -0.42], [this.tR, this.kR, this.fR, -0.012, -0.27, -1.02]] as [THREE.Object3D, THREE.Object3D, THREE.Object3D, number, number, number][]) {
         this.root.localToWorld(at.set(x, ANKLE, z)); knee.set(Math.sin(turn * 0.75), 0, Math.cos(turn * 0.75)).applyQuaternion(this.root.quaternion); legIK(this.hips, t, k, o, at, knee, Q2.copy(this.root.quaternion).multiply(Q3.setFromAxisAngle(UP, turn)), rs);
       }
-    } else if (p.mode === 'air' && p.vel.y < 0 && p.eta < 0.1 && !this.flip.u) this.brace(dt, p, false);
-    if (pw) { this.root.updateMatrixWorld(true); pm.apply(dt, yr - this.spin.left, Math.asin(clamp(p.palmDir.y, -1, 1)), this.chest, [[this.aL, this.eL, this.handL], [this.aR, this.eR, this.handR]]); this.clear(1, this.aL, this.eL, this.handL); this.clear(-1, this.aR, this.eR, this.handR); }
-    if (dt > 0) { this.chest.updateWorldMatrix(true, false); this.shy(dt, p, p.arc ? 0 : 1 - pw); this.aside(dt, ik); } this.limbs.update();
+    } else if (p.mode === 'air' && p.vel.y < 0 && p.eta < 0.12) this.brace(dt, p, false, (1 - sstep(0.09, 0.12, p.eta)) * sstep(0.7, 0.9, Math.cos(this.flip.left)));
+    if (pw) { this.root.updateMatrixWorld(true); pm.apply(dt, yr - this.spin.left, Math.asin(clamp(p.palmDir.y, -1, 1)), this.chest, [[this.aL, this.eL, this.handL], [this.aR, this.eR, this.handR]], (o, d, far) => (p.arc ? null : p.world.raycast(o, d, far))); ([[1, this.aL, this.eL, this.handL], [-1, this.aR, this.eR, this.handR]] as [number, THREE.Object3D, THREE.Object3D, THREE.Object3D][]).forEach(([s, a, e, h], i) => { // bàn tay vung sát ngực thì lách qua, có đà chứ không nảy ra
+      const b = a.quaternion.clone(), o = this.skirt[i], v = this.skirtV[i], f = 65; this.clear(s, a, e, h); Q3.copy(b).invert().premultiply(a.quaternion); if (Q3.w < 0) Q3.set(-Q3.x, -Q3.y, -Q3.z, -Q3.w); const l = 2 * Math.acos(Math.min(1, Q3.w)), to = A1.set(Q3.x, Q3.y, Q3.z); if (l > 1e-4) to.setLength(l);
+      v.addScaledVector(to.sub(o), f * f * dt).divideScalar(1 + 2 * f * dt + f * f * dt * dt); o.addScaledVector(v, dt); const r = o.length(); a.quaternion.copy(b); if (r > 1e-4) a.quaternion.premultiply(Q3.setFromAxisAngle(A1.copy(o).divideScalar(r), r));
+    }); }
+    if (dt > 0) { this.chest.updateWorldMatrix(true, false); this.shy(dt, p, p.arc || pm.held ? 0 : 1); /* vừa buông chưởng là né tường ngay, để kịp trên đường hạ tay */ this.aside(dt, ik); } this.limbs.update();
     this.fallV = land ? this.fallV * 0.9 : Math.max(0, -p.vel.y); this.eta0 = p.eta;
     this.root.updateMatrixWorld(true);
 

@@ -33,6 +33,13 @@ export type Feel = typeof FEEL;
 const hop = (k: number) => Math.sqrt(k / FEEL.float);
 const R = 0.36, HGT = 1.74;
 
+/** Một điểm trên đường nhào: chỗ, lúc nào tới (giây), vận tốc lúc đi qua. */
+interface Knot { p: THREE.Vector3; t: number; v: THREE.Vector3 }
+/** Chỗ trên đường trơn đi qua các điểm `way` lúc `t`. */
+function along(way: Knot[], t: number, to: THREE.Vector3) {
+  let i = 0; while (i < way.length - 2 && t > way[i + 1].t) i++; const a = way[i], b = way[i + 1], h = b.t - a.t, k = clamp((t - a.t) / h, 0, 1), q = k * k, c = q * k;
+  return to.set(0, 0, 0).addScaledVector(a.p, 2 * c - 3 * q + 1).addScaledVector(a.v, (c - 2 * q + k) * h).addScaledVector(b.p, 3 * q - 2 * c).addScaledVector(b.v, (c - q) * h);
+}
 export class Player {
   pos = new V(); vel = new V();
   yaw = 0; mode: Mode = 'air'; grounded = false; onWater = false;
@@ -46,7 +53,7 @@ export class Player {
   /** Đang đi bộ thong thả (phím Z để đổi). */
   walk = false;
   /** Đang nhào qua mép mái, hoặc nhún nhảy lên bệ (`v`: tốc độ chạy giữ lại lúc đáp), theo quỹ đạo định sẵn. */
-  arc: { a: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3; t: number; T: number; v?: number } | null = null;
+  arc: { a: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3; t: number; T: number; v?: number; /** Có thì đi theo đường trơn qua các điểm này. */ way?: Knot[]; grip?: THREE.Vector3 } | null = null;
   groundN = new V(0, 1, 0); private ceil = false; private bump = false; private arcCool = 0;
   /** Trên dốc, đáy viên nang nổi cao hơn mặt đất một chút; hình vẽ hạ xuống đúng khoảng này. */
   lift = 0;
@@ -256,6 +263,16 @@ export class Player {
     if (moving && this.wallCool <= 0) this.tryWall(wish);
     const v = Math.hypot(this.vel.x, this.vel.z); if (moving && v > 2.5 && this.mode === 'ground' && (this.vel.x * wish.x + this.vel.z * wish.z) > 0.6 * v && this.mount(this.b.set(this.vel.x / v, 0, this.vel.z / v), v, R + Math.max(0.12, v * 0.11))) return;
     if (v > 3 && this.mode === 'ground') this.brake(new V(this.vel.x / v, 0, this.vel.z / v), v);
+    if (moving && this.mode === 'ground') this.around(dt, wish, target); else this.skirt = 0;
+  }
+  private skirt = 0;
+  /** Vướng đúng giữa vật hẹp (cột, đèn đá, trụ lan can) mà bên cạnh còn trống thì lách sang bên ấy, đừng đứng khựng. Tường rộng thì vẫn đứng lại. */
+  private around(dt: number, d: THREE.Vector3, target: number) {
+    const W = this.world, ray = (s: number, y: number, far: number) => W.raycast(this.b.set(this.pos.x + d.z * s, this.pos.y + y, this.pos.z - d.x * s), d, far), see = R + 0.6 + Math.hypot(this.vel.x, this.vel.z) * 0.12, h = ray(0, 1.1, see) ?? ray(0, 0.6, see);
+    if (!h || Math.abs(h.normal.y) > 0.4 || -(h.normal.x * d.x + h.normal.z * d.z) < 0.4) { this.skirt = 0; return; }
+    const open = (s: number) => !W.raycast(this.b.set(this.pos.x, this.pos.y + 1.1, this.pos.z), this.a.set(d.z * s, 0, -d.x * s), 0.75 + R) && [0.6, 1.3].every(y => !ray(s * 0.75, y, h.distance + 1.1)), t = h.normal.x * d.z - h.normal.z * d.x, first = this.skirt || (Math.abs(t) > 0.02 ? Math.sign(t) : 1);
+    const s = this.skirt = open(first) ? first : open(-first) ? -first : 0; if (!s) return; // `t`: mặt cột nghiêng về bên nào thì trượt sang bên đó cho thuận
+    const v = (this.vel.x * d.z - this.vel.z * d.x) * s, want = Math.min(target, 4.5) * sstep(see, mix(see, R, 0.6), h.distance); if (v < want) { const k = (want - v) * damp(14, dt) * s; this.vel.x += d.z * k; this.vel.z -= d.x * k; }
   }
   /** Sắp đâm vào tường hay cột mà không trèo được: ghìm chân dần cho dừng êm sát vật, chứ đừng đập vào rồi khựng. */
   private brake(d: THREE.Vector3, v: number) {
@@ -380,7 +397,7 @@ export class Player {
     for (const s of [-0.5, 0.5]) if (!this.world.raycast(new V(this.pos.x - wish.z * s, this.pos.y + 0.95, this.pos.z + wish.x * s), wish, R + 1.3 + early)) return;
     // xà thấp ngay trên đầu, hoặc vừa trèo chỗ này mà vướng, lại không có mép mái để nhào ra: đứng lại chứ đừng nhảy vào tường mãi
     const n = new V(h.normal.x, 0, h.normal.z).normalize(), beam = this.world.raycast(this.b.copy(this.pos).setY(this.pos.y + 1.2), new V(0, 1, 0), 1.8);
-    if ((this.balkT > 0 && this.balk.distanceToSquared(this.pos) < 9) || (beam && !this.eave(n) && !this.eave(n, Math.max(0, beam.distance - 0.9)))) { this.wallCool = 0.3; return; }
+    if ((this.balkT > 0 && this.balk.distanceToSquared(this.pos) < 9) || (beam && !this.outlet(n, Math.max(0, beam.distance - 0.54)))) { this.wallCool = 0.3; return; }
     if (this.foot.distanceToSquared(this.pos) > 9) this.slips = 0; this.foot.copy(this.pos);
     this.wallN.copy(h.normal); this.wallDir.set(0, 1, 0); this.mode = 'wall'; this.aloft = false; this.stuck = 0; this.grounded = this.onWater = false; this.noSnap = 0.25; this.emit('kick');
   }
@@ -414,36 +431,70 @@ export class Player {
     this.stepAcc += dt; if (this.stepAcc > cycleTime(this.speed) * 0.5) { this.stepAcc = 0; this.emit('step'); }
   }
 
-  /** Tìm rìa mái hiên phía ngoài theo hướng `n`: điểm đáp trên mặt mái và đỉnh cung nhào ra; không có lối thì trả về null. `lift`: tính từ chỗ cao hơn chỗ đang đứng chừng ấy. */
-  private eave(n: THREE.Vector3, lift = 0) {
-    const up = new V(0, 1, 0), dn = new V(0, -1, 0), y = this.pos.y + lift, head = y + 1.2;
-    for (let d = 0.6; d < 6.6; d += 0.35) {
-      const o = this.pos.clone().addScaledVector(n, d).setY(head);
-      if (this.world.raycast(o, up, 7)) continue;
-      const wall = this.world.raycast(this.pos.clone().setY(y + 0.4), n, d + 0.3);
-      if (wall && Math.abs(wall.normal.y) < 0.3) return null; // có tường chắn phía ngoài
-      const h = this.world.raycast(o.clone().addScaledVector(n, -1.3).setY(head + 7), dn, 7);
-      if (!h || h.normal.y < 0.45) return null;
-      const land = h.point.clone(); land.y += 0.15;
-      const mid = o.clone().addScaledVector(n, 1.5); mid.y = land.y + 3.2; return { land, mid };
+  /** Tìm rìa mái hiên phía ngoài theo hướng `n`: lần theo gầm mái ra từng gang một, mái dốc tới đâu dò thấp theo tới đó. Trả về rìa cách bao xa (`rim`), mép dưới cao bao nhiêu (`low`), mặt cắt gầm mái và điểm đáp trên mặt mái; phía trên rìa mà dựng đứng (tay áo tượng, mỏm đá nhô) thì điểm đáp nằm trên vách ấy, `grip` là hướng ngửa của vách, `face` là mặt cắt của nó. Không có lối thì trả về null. `lift`: tính từ chỗ cao hơn chỗ đang đứng chừng ấy. */
+  private eave(n: THREE.Vector3, lift = 0): { land: THREE.Vector3; rim: number; low: number; under: number[][]; face?: number[][]; grip?: THREE.Vector3 } | null {
+    const W = this.world, up = new V(0, 1, 0), dn = new V(0, -1, 0), y = this.pos.y + lift, at = (d: number, h: number) => this.pos.clone().addScaledVector(n, d).setY(h);
+    let u = W.raycast(at(0, y + 1.2), up, 2.4)?.point.y ?? y + 1.8, rim = 0; const under = [[0, u]];
+    for (let d = 0.35; d < 6.7; d += 0.35) {
+      let h = W.raycast(at(d, u - 0.8), up, 2.8); if (h) { u = h.point.y; rim = d; under.push([d, u]); continue; } if (d - rim < 0.6) continue; // hở một khe giữa hai thanh xà thì chưa phải rìa
+      const wall = W.raycast(this.pos.clone().setY(y + 0.4), n, d); if (wall && Math.abs(wall.normal.y) < 0.3) return null; // có tường chắn phía ngoài
+      for (let k = 0.175; k > 0.02; k /= 2) { h = W.raycast(at(rim + k, u - 0.8), up, 2.8); if (h) { rim += k; u = h.point.y; } } under.push([rim, u]);
+      const g = W.raycast(at(rim - 1.25, u + 3), dn, 3.2); if (g && g.normal.y > 0.45) { const land = g.point.clone(); land.y += 0.15; return { land, rim, low: u, under }; }
+      const face: number[][] = []; let f: ReturnType<typeof W.raycast> = null; for (const k of [0.45, 0.8, 1.2, 1.9]) { const q = W.raycast(at(rim + 1.3, u + k), new V(-n.x, 0, -n.z), 2.6); if (!q || q.normal.y > 0.6 || q.normal.y < -0.35 || q.normal.dot(n) < 0.35) return null; face.push([rim + 1.3 - q.distance, u + k]); if (k === 1.2) f = q; }
+      const grip = f!.normal, land = f!.point.clone().addScaledVector(new V(grip.x, 0, grip.z).normalize(), R + 0.12); land.y -= 0.7; if (W.raycast(land.clone().setY(land.y + 0.9), up, 1.5)) return null; return { land, rim, low: u, under, face, grip };
     }
     return null;
   }
-  /** Đụng gầm mái thì nhào ra ngoài rìa mái hiên theo hướng `out` rồi đáp lên mặt mái. */
+  /** Các lối ra rìa mái quanh đây, lối gần nhất trước: thẳng hướng `n`, theo chiều mái dốc xuống, rồi chếch dần sang hai bên. Bay chéo vào gầm mái thì ngược lại đúng hướng cũ có khi cả chục mét mới tới rìa. `all`: xem đủ các hướng, dù đã thấy một lối gần. */
+  private exits(n: THREE.Vector3, lift = 0, all = false) {
+    const c = this.world.raycast(this.a.copy(this.pos).setY(this.pos.y + lift + 1.2), this.b.set(0, 1, 0), 2.4)?.normal, out: ({ n: THREE.Vector3; cost: number } & NonNullable<ReturnType<typeof this.eave>>)[] = [];
+    const see = (k: number) => { const d = n.clone().applyAxisAngle(this.b.set(0, 1, 0), k), e = this.eave(d, lift); if (e) out.push({ n: d, cost: e.rim + 1.2 * Math.abs(k), ...e }); return !all && !!e && e.rim < 3; };
+    if (see(0)) return out;
+    if (c && Math.hypot(c.x, c.z) > 0.12) { const k = Math.atan2(-c.x, -c.z) - Math.atan2(n.x, n.z), w = Math.atan2(Math.sin(k), Math.cos(k)); if (Math.abs(w) > 0.15 && Math.abs(w) < 1.9 && see(w)) return out; }
+    for (const k of [0.6, -0.6, 1.2, -1.2]) see(k);
+    return out.sort((a, b) => a.cost - b.cost);
+  }
+  /** Đường vòng từ gầm mái ra ngoài rìa rồi lộn lên mặt mái: hông luôn cách mái một quãng đủ cho cả người cuộn tròn. Phía ngoài vướng tường hay cây thì vòng hẹp lại, không vòng nổi thì trả về null. */
+  private round(n: THREE.Vector3, e: { land: THREE.Vector3; rim: number; low: number; under: number[][]; face?: number[][] }): Knot[] | null {
+    const W = this.world, dn = new V(0, -1, 0), HIP = 0.93, y0 = this.pos.y, { land, rim, low, face } = e, at = (x: number, h: number) => this.pos.clone().addScaledVector(n, rim + x).setY(h), top = face ? low + 0.35 : Math.max(low, W.raycast(at(-0.08, low + 1.6), dn, 1.6)?.point.y ?? low + 0.35), floor = Math.max(...[[rim + 0.4, low], ...e.under.filter((_, i) => i % 3 === 1)].map(([x, u]) => W.raycast(at(x - rim, u - 0.3), dn, 5)?.point.y ?? -1e3)); // mặt cao nhất dưới chân trên quãng này: nóc tường, lan can
+    const roof = [...e.under.map(([d, u]) => [d - rim, u]), ...(face ? face.map(([d, u]) => [d - rim, u]) : [[0, top], [-1.25, land.y - 0.15]])]; let best: Knot[] | null = null, wide = 0; const o = new V(), d = new V();
+    for (const r of [0.8, 0.95, 1.1, 0.65, 0.5]) {
+      const P = [[-rim, y0], [-0.12, Math.max(floor - 0.2, Math.min(y0, low - r - HIP))], [r, (low + top) / 2 + 0.1 - HIP], ...(face ? [] : [[-0.1, Math.max(top + 0.35, land.y + 0.75)], [-1.25, land.y]])]; if (rim < 0.6) P.splice(1, 1);
+      const way: Knot[] = P.map(([x, h]) => ({ p: at(x, h), t: 0, v: new V() })); if (face) way.push({ p: land.clone(), t: 0, v: new V() }); const N = way.length, long = rim < 0.6 ? 0 : 1, go = [13, 10.5, 9.5, 9.5].slice(1 - long);
+      way.forEach((k, i) => { if (i) k.t = way[i - 1].t + Math.max(0.06, k.p.distanceTo(way[i - 1].p) / go[i - 1]) + (i === 1 ? 0.05 : 0); });
+      // đạp gầm mái lấy đà, sát rìa thì đi ngang, ngang rìa thì đi thẳng lên, lên hết tầm thì lượn ngang vào trên mái
+      way[0].v.subVectors(way[1].p, way[0].p).setLength(7); if (long) way[1].v.copy(n).multiplyScalar(12); way[1 + long].v.set(0, 11, 0); if (face) way[N - 1].v.copy(n).multiplyScalar(-2).setY(7); else { way[N - 2].v.copy(n).multiplyScalar(-8.5); way[N - 1].v.copy(n).multiplyScalar(-6).setY(-4.5); }
+      let room = 9; const T = way[way.length - 1].t, q = new V();
+      for (let i = 1; i <= (face ? 15 : 20); i++) { // bám vào vách thì quãng cuối phải sát vách, không kể
+        along(way, T * i / 20, q); const x = d.subVectors(q, this.pos).dot(n) - rim, h = q.y + HIP;
+        for (let k = 0; k < roof.length - 1; k++) { const [ax, ay] = roof[k], ex = roof[k + 1][0] - ax, ey = roof[k + 1][1] - ay, w = clamp(((x - ax) * ex + (h - ay) * ey) / (ex * ex + ey * ey + 1e-6), 0, 1); room = Math.min(room, Math.hypot(x - ax - ex * w, h - ay - ey * w)); }
+      }
+      if (room <= wide) continue; let hit = 0; // 1: vướng cột hay tường ngay dưới mái, 2: vướng ở phía ngoài
+      for (const z of [0, 0.4, -0.4]) { const last = way[0].p.clone(); for (let i = 1; i <= (face ? 7 : 9) && !hit; i++) { along(way, T * i / 10, q); const out = d.subVectors(q, this.pos).dot(n) > rim, l = d.subVectors(q, last).length(); if (l > 1e-3 && W.raycast(o.set(last.x - n.z * z, last.y + HIP, last.z + n.x * z), d.divideScalar(l), l + (out ? 0.35 : 0.1))) hit = out ? 2 : 1; last.copy(q); } }
+      if (hit === 1) return best; const open = !hit;
+      if (open && room > wide) { best = way; wide = room; if (room > 0.72) break; }
+    }
+    return best;
+  }
+  /** Trèo cao thêm `lift` tới đụng gầm mái thì có thật sự nhào ra được không: có lối ra rìa mà vướng cột cũng như không. */
+  private outlet(n: THREE.Vector3, lift: number) { const y = this.pos.y; this.pos.y += lift; const ok = this.exits(n, 0, true).some(e => this.round(e.n, e)); this.pos.y = y; return ok; }
+  /** Đụng gầm mái thì nhào ra ngoài rìa mái hiên theo hướng `out` rồi đáp lên mặt mái, hoặc bám lên mặt ngoài nếu phía trên rìa là vách. */
   private overEave(out: THREE.Vector3) {
     if (this.arcCool > 0 || this.qi < 4) return;
-    const n = new V(out.x, 0, out.z).normalize(), e = this.eave(n); if (!e) { this.arcCool = 0.25; return; }
-    this.arc = { a: this.pos.clone(), b: e.mid, c: e.land, t: 0, T: 0.42 + this.pos.distanceTo(e.land) * 0.035 };
-    this.qi = Math.max(0, this.qi - 6); this.mode = 'air'; this.dash = 0; this.arcCool = 0.8; this.yaw = Math.atan2(-n.x, -n.z);
+    let e: ReturnType<typeof this.exits>[0] | undefined, way: Knot[] | null = null; for (const all of [false, true]) { for (e of this.exits(new V(out.x, 0, out.z).normalize(), 0, all)) if ((way = this.round(e.n, e))) break; if (way) break; }
+    if (!e || !way) { this.arcCool = 0.25; return; }
+    this.arc = { a: this.pos.clone(), b: e.land, c: e.land, t: 0, T: way[way.length - 1].t, way, grip: e.grip };
+    this.qi = Math.max(0, this.qi - 6); this.mode = 'air'; this.dash = 0; this.arcCool = 0.8; this.yaw = Math.atan2(-e.n.x, -e.n.z);
     this.emit('eave');
   }
   private follow(dt: number) {
     const q = this.arc!, p0 = this.pos.clone(), over = Math.max(0, q.t * q.T + dt - q.T); q.t = Math.min(1, q.t + dt / q.T);
     const s = q.t, u = 1 - s;
-    this.pos.set(0, 0, 0).addScaledVector(q.a, u * u).addScaledVector(q.b, 2 * u * s).addScaledVector(q.c, s * s);
+    if (q.way) along(q.way, s * q.T, this.pos); else this.pos.set(0, 0, 0).addScaledVector(q.a, u * u).addScaledVector(q.b, 2 * u * s).addScaledVector(q.c, s * s);
     this.vel.subVectors(this.pos, p0).divideScalar(Math.max(dt, 1e-3)); this.speed = this.vel.length(); this.airT += dt;
     this.eta = q.v ? u * q.T : 9;
-    if (q.t >= 1) { const e = new V().subVectors(q.c, q.b).multiplyScalar(2 / q.T), v = q.v ?? clamp(Math.hypot(e.x, e.z), 5, 9); this.arc = null; this.vel.set(Math.sin(this.yaw) * v, Math.min(-2, e.y), Math.cos(this.yaw) * v); this.noSnap = 0; this.jumps = 0; this.pos.addScaledVector(this.vel, over); } // rời cung với đúng vận tốc đang có
+    if (q.t >= 1 && q.grip) { this.arc = null; this.vel.copy(q.way![q.way!.length - 1].v); this.wallN.copy(q.grip); this.wallDir.set(0, 1, 0); this.wallSide = this.stuck = this.slips = 0; this.foot.copy(this.pos); this.mode = 'wall'; this.ceil = false; this.emit('kick'); return; } // nhào quanh mỏm nhô ra rồi đạp luôn lên mặt ngoài mà chạy tiếp
+    if (q.t >= 1) { const e = q.way ? q.way[q.way.length - 1].v : new V().subVectors(q.c, q.b).multiplyScalar(2 / q.T), v = q.v ?? clamp(Math.hypot(e.x, e.z), 5, 9); this.arc = null; this.vel.set(Math.sin(this.yaw) * v, Math.min(-2, e.y), Math.cos(this.yaw) * v); this.noSnap = 0; this.jumps = 0; this.pos.addScaledVector(this.vel, over); } // rời cung với đúng vận tốc đang có
   }
   /** Trước mặt là bệ cao quá gối: nhún chân nhảy lên, giữ nguyên đà chạy. `dir`: hướng chạy, `far`: nhìn trước bao xa. */
   private mount(dir: THREE.Vector3, v: number, far: number) {

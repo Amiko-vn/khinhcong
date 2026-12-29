@@ -8,7 +8,7 @@ export const U = {
   uGH: { value: null as THREE.Texture | null }, uGM: { value: null as THREE.Texture | null }, uGF: { value: null as THREE.Texture | null },
   uFarMap: { value: null as THREE.Texture | null }, uFarS: { value: new THREE.Vector3() }, uFarO: { value: new THREE.Vector3() }, uFarOn: { value: 0 }, uFarM: { value: new THREE.Matrix4() }, uCloudT: { value: new THREE.Vector2() },
   /** Vị trí nhân vật: trong thế giới (cỏ rạp quanh chân) và trong không gian camera (lá che khuất thì mờ đi). */
-  uHero: { value: new THREE.Vector3(0, -999, 0) }, uHeroV: { value: new THREE.Vector3(0, 0, -1) },
+  uHero: { value: new THREE.Vector3(0, -999, 0) }, uHeroV: { value: new THREE.Vector3(0, 0, -1) }, /** Lưng người sát tường, máy quay lùi hẳn vào lòng tường. x: mức chung (0 tới 1), y: cao độ chân người, z và w: mức của từng bức tường trong `uWall`. */ uPress: { value: new THREE.Vector4() }, /** Hai bức tường sau lưng: pháp tuyến hướng về phía người, và khoảng cách tới gốc toạ độ. */ uWall: { value: [new THREE.Vector4(), new THREE.Vector4()] }, /** Ở quãng từ máy tới người, mặt cắt nhích thêm chừng này ra phía lưng người, cho hết gờ đá, mép ngói nhô ra khỏi tường. */ uLedge: { value: new THREE.Vector2() },
   /** Lên 1 trong lúc mái, tường hay bệ đá đứng chắn giữa camera và nhân vật; khi ấy chỗ che khuất mở ra một lỗ nhìn xuyên. */
   uVeil: { value: 0 },
 };
@@ -84,10 +84,10 @@ vec3 treeWind(vec3 lp, vec3 ip, vec3 al){
 }
 `;
 /** Lá nằm giữa camera và nhân vật, hoặc sát ống kính, thì mờ đi để không che người chơi. */
-export const CLEAR_GLSL = /* glsl */ `uniform vec3 uHeroV;
+export const CLEAR_GLSL = /* glsl */ `uniform vec3 uHeroV; uniform vec4 uPress;
 float clearView(vec3 v){
-  float z = v.z, k = clamp(z / max(uHeroV.z, 0.1), 0.0, 1.0); if (z > uHeroV.z - 0.7) return smoothstep(0.35, 1.1, z);
-  float d = length(v.xy - uHeroV.xy * k) / mix(0.35, 1.25, k); return max(smoothstep(0.75, 1.25, d), 0.0) * smoothstep(0.35, 1.1, z);
+  float z = v.z, k = clamp(z / max(uHeroV.z, 0.1), 0.0, 1.0), near = mix(smoothstep(0.35, 1.1, z), smoothstep(0.75, 1.0, k), uPress.x); if (z > uHeroV.z - 0.7) return near; // lưng sát tường thì lá nào ở trước người cũng nhường
+  float d = length(v.xy - uHeroV.xy * k) / mix(0.35, 1.25, k); return max(smoothstep(0.75, 1.25, d), 0.0) * near;
 }
 `;
 /** Bù độ đặc của tán khi ảnh lá bị thu nhỏ ở xa. */
@@ -97,6 +97,8 @@ export const MIP_GLSL = 'float mipBoost(vec2 uv, vec2 size){ vec2 a = dFdx(uv * 
 export const FACING_GLSL = 'float facing(vec3 v){ vec3 g = cross(dFdx(v), dFdy(v)); return smoothstep(0.10, 0.42, abs(dot(normalize(g), normalize(v)))); }\n';
 
 export const FLORA_SIZE = new THREE.Vector2(4096, 2048);
+/** Dây leo (`aL.z` từ 2 trở lên) bám trên bức tường đang cắt bỏ thì đi cùng với tường. */
+const HUNG = /* glsl */ `if (aL.z > 1.5) { vec2 b = step(vec2(dot(ip, uWall[0].xyz), dot(ip, uWall[1].xyz)), vec2(uWall[0].w, uWall[1].w)) * uPress.zw; vI.a *= 1.0 - max(b.x, b.y); }`;
 const PROJECT = /* glsl */ `vec3 ip = instanceMatrix[3].xyz; vec4 wPos = instanceMatrix * vec4(transformed, 1.0); wPos.xyz += treeWind(wPos.xyz - ip, ip, aL);
   vec4 mvPosition = viewMatrix * wPos; gl_Position = projectionMatrix * mvPosition;`;
 
@@ -104,9 +106,9 @@ const PROJECT = /* glsl */ `vec3 ip = instanceMatrix[3].xyz; vec4 wPos = instanc
 export function treeMaterial() {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9, alphaTest: 0.4 }); m.alphaToCoverage = true;
   m.onBeforeCompile = (s: any) => {
-    Object.assign(s.uniforms, { uTime: U.uTime, uNoise: U.uNoise, uFlora: U.uFlora, uBark: U.uBark, uHeroV: U.uHeroV });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aL; attribute vec4 aI; varying vec3 vL; varying vec4 vI; varying vec2 vT;\n' + WIND_GLSL)
-      .replace('#include <project_vertex>', PROJECT + '\nvL = aL; vI = aI; vT = uv;').replace('#include <worldpos_vertex>', 'vec4 worldPosition = wPos;');
+    Object.assign(s.uniforms, { uTime: U.uTime, uNoise: U.uNoise, uFlora: U.uFlora, uBark: U.uBark, uHeroV: U.uHeroV, uPress: U.uPress, uWall: U.uWall });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aL; attribute vec4 aI; varying vec3 vL; varying vec4 vI; varying vec2 vT; uniform vec4 uPress; uniform vec4 uWall[2];\n' + WIND_GLSL)
+      .replace('#include <project_vertex>', PROJECT + '\nvL = aL; vI = aI; vT = uv;' + HUNG).replace('#include <worldpos_vertex>', 'vec4 worldPosition = wPos;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uFlora; uniform highp sampler2DArray uBark; varying vec3 vL; varying vec4 vI; varying vec2 vT;\n' + NOISE_GLSL + CLEAR_GLSL + MIP_GLSL + FACING_GLSL)
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + LEAF_LIGHT)
       .replace('#include <map_fragment>', `

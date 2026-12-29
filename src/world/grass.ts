@@ -110,7 +110,7 @@ export class Flowers {
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('aP', this.a); g.setAttribute('aQ', this.b); g.setIndex(idx); g.instanceCount = 0;
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9, alphaTest: 0.4 }); m.alphaToCoverage = true; const rc = new Float32Array(ORDER.length * 4); ORDER.forEach((c, i) => rc.set(rect(c), i * 4));
     m.onBeforeCompile = (s: any) => {
-      Object.assign(s.uniforms, { uTime: U.uTime, uNoise: U.uNoise, uFlora: U.uFlora, uHero: U.uHero, uGM: U.uGM, uGH: U.uGH, uGF: U.uGF, uHeroV: U.uHeroV, uCells: { value: rc } });
+      Object.assign(s.uniforms, { uTime: U.uTime, uNoise: U.uNoise, uFlora: U.uFlora, uHero: U.uHero, uGM: U.uGM, uGH: U.uGH, uGF: U.uGF, uHeroV: U.uHeroV, uPress: U.uPress, uCells: { value: rc } });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aP, aQ; uniform vec3 uHero; uniform vec4 uCells[${ORDER.length}]; varying vec2 vT; varying vec3 vTn; varying vec2 vS;\n` + WIND_GLSL + GROUND_GLSL)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(vec3(position.x * 0.5, 1.0, position.z * 0.5));')
         .replace('#include <begin_vertex>', `
