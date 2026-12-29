@@ -54,6 +54,21 @@ export class Sound {
   }
   /** Thiên lôi đang tụ: tiếng rít cao dần tới lúc đánh. */
   charge(dur: number) { const c = this.c; if (c?.state !== 'running') return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(1250, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + dur * 0.9); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + 0.02); }
+  /** Một giọng thú: `f` các mốc cao độ, `rough` độ khàn, qua hai khoang cộng hưởng `res`. */
+  private voice(f: number[], dur: number, v: number, type: OscillatorType, rough: number, res: number[]) {
+    const c = this.c; if (c?.state !== 'running' || v < 0.02) return; const t = c.currentTime, g = c.createGain(), o = c.createOscillator(), o2 = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain(), n = c.createBufferSource(), ng = c.createGain();
+    o.type = o2.type = type; const step = dur / (f.length - 1); f.forEach((x, i) => { if (i) { o.frequency.exponentialRampToValueAtTime(x, t + i * step); o2.frequency.exponentialRampToValueAtTime(x * 1.497, t + i * step); } else { o.frequency.setValueAtTime(x, t); o2.frequency.setValueAtTime(x * 1.497, t); } });
+    lfo.frequency.value = 27 + rough * 14; lg.gain.value = f[0] * rough * 0.35; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency); n.buffer = this.noise; ng.gain.value = 0.5 + rough;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + dur * 0.12); g.gain.setTargetAtTime(v * 0.75, t + dur * 0.15, dur * 0.2); g.gain.setTargetAtTime(0.0001, t + dur * 0.62, dur * 0.12);
+    for (const r of res) { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = r; b.Q.value = 1.6; o.connect(b); o2.connect(b); n.connect(ng).connect(b); b.connect(g); } g.connect(this.out); for (const s of [o, o2, lfo]) { s.start(t); s.stop(t + dur * 1.3); } n.start(t, Math.random(), dur * 1.3);
+  }
+  /** Tiếng điêu rít, `v` to nhỏ. */
+  screech(v: number) { const k = 0.94 + Math.random() * 0.14; this.voice([1750 * k, 2750 * k, 2350 * k, 1500 * k], 0.85, v * 0.16, 'sawtooth', 0.10, [2300, 3600]); }
+  /** Tiếng giao long gầm. */
+  roar(v: number) { const k = 0.92 + Math.random() * 0.16; this.voice([62 * k, 118 * k, 96 * k, 48 * k], 1.9, v * 0.75, 'sawtooth', 0.55, [210, 620, 1250]); this.burst(420, 90, 1.5, v * 0.45, 0.8); }
+  whoosh(v: number) { this.burst(320, 1500, 0.55, v * 0.6, 0.9); }
+  /** Tiếng va trầm: đòn trúng thân, đầu húc vào đá. */
+  thud(v = 0.9) { this.burst(210, 48, 0.34, v, 2); this.burst(1500, 380, 0.12, v * 0.35, 0.8); }
   /** Lên tầng: vài nốt đi lên; `big`: đột phá cảnh giới. */
   ascend(big: boolean) { if (this.c) (big ? [0, 2, 4, 5, 7, 9, 10, 12, 15] : [7, 9, 12]).forEach((k, i) => this.pluck(this.hz(k), this.c!.currentTime + i * (big ? 0.13 : 0.09), 0.85)); }
   update(speed: number, alt: number, fall: number) {

@@ -34,30 +34,31 @@ const mat = (mode: number) => new THREE.ShaderMaterial({
     }`,
 });
 
-interface Gust { m: THREE.Mesh; on: boolean; t: number; life: number; pos: THREE.Vector3; dir: THREE.Vector3; v: number; from: number; to: number; a: number; drip: number; big: boolean; kind: 'shell' | 'hand' | 'ring' }
+interface Gust { m: THREE.Mesh; on: boolean; t: number; life: number; pos: THREE.Vector3; dir: THREE.Vector3; v: number; from: number; to: number; a: number; drip: number; big: boolean; kind: 'shell' | 'hand' | 'ring'; /** Luồng này thuộc lần ra chưởng thứ mấy, thế nào. */ id: number; palm: PalmKind }
 
 export class QiArt {
-  private gusts: Gust[] = []; private orb: THREE.Mesh; private ray = new V(); private queue: { t: number; f: () => void }[] = []; /** Chưởng to và xa gấp mấy (`player.gift.palm`). */ private size = 1;
+  private gusts: Gust[] = []; private orb: THREE.Mesh; private ray = new V(); private queue: { t: number; f: () => void }[] = []; /** Chưởng to và xa gấp mấy (`player.gift.palm`). */ private size = 1; private id = 0; private palm: PalmKind = 1;
+  /** Yêu thú đang bị nhắm: luồng chưởng bẻ nhẹ theo. */ mark: THREE.Vector3 | null = null; /** Hỏi xem luồng chưởng có chạm yêu thú không; trả về chỗ trúng. */ touch: (id: number, p: THREE.Vector3, r: number, kind: PalmKind, dir: THREE.Vector3) => THREE.Vector3 | null = () => null;
   constructor(scene: THREE.Scene, private world: World, private fx: Effects) {
     const shell = new THREE.SphereGeometry(1, 64, 20, 0, Math.PI * 2, 0, 1.45).rotateX(Math.PI / 2).scale(1, 1, 0.55);
     // bàn tay mở, dựng đứng: ngón lên, lòng hướng +Z
     const hand = mergeGeometries(handGeometry(1, [0.10, 0.06, 0.08, 0.14]).map(g => { const o = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(o.attributes)) if (k !== 'position' && k !== 'normal') o.deleteAttribute(k); return o; }))!;
     const ring = new THREE.CylinderGeometry(1, 0.94, 1, 96, 6, true);
-    const add = (g: THREE.BufferGeometry, mode: number, kind: Gust['kind'], n: number) => { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(g, mat(mode)); m.visible = false; m.frustumCulled = false; m.renderOrder = 7; scene.add(m); this.gusts.push({ m, on: false, t: 0, life: 1, pos: new V(), dir: new V(0, 0, 1), v: 0, from: 1, to: 1, a: 1, drip: 0, big: false, kind }); } };
+    const add = (g: THREE.BufferGeometry, mode: number, kind: Gust['kind'], n: number) => { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(g, mat(mode)); m.visible = false; m.frustumCulled = false; m.renderOrder = 7; scene.add(m); this.gusts.push({ m, on: false, t: 0, life: 1, pos: new V(), dir: new V(0, 0, 1), v: 0, from: 1, to: 1, a: 1, drip: 0, big: false, kind, id: 0, palm: 1 }); } };
     add(shell, 0, 'shell', 7); add(hand, 1, 'hand', 2); add(ring, 2, 'ring', 3);
     this.orb = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), mat(3)); this.orb.visible = false; this.orb.renderOrder = 7; scene.add(this.orb);
   }
   private fire(kind: Gust['kind'], pos: THREE.Vector3, dir: THREE.Vector3, o: { v: number; life: number; from: number; to: number; a: number; big?: boolean; roll?: number }) {
     const s = this.size, far = Math.sqrt(this.size); const pool = this.gusts.filter(g => g.kind === kind), g = pool.find(q => !q.on) ?? pool.reduce((a, b) => (a.t / a.life > b.t / b.life ? a : b));
-    g.on = true; g.t = 0; g.life = o.life * far; g.pos.copy(pos); g.dir.copy(dir); g.v = o.v * far; g.from = o.from * far; g.to = o.to * s; g.a = o.a; g.big = !!o.big; g.drip = 0; g.m.visible = true;
+    g.on = true; g.t = 0; g.id = this.id; g.palm = this.palm; g.life = o.life * far; g.pos.copy(pos); g.dir.copy(dir); g.v = o.v * far; g.from = o.from * far; g.to = o.to * s; g.a = o.a; g.big = !!o.big; g.drip = 0; g.m.visible = true;
     if (kind === 'ring') g.m.rotation.set(0, Math.random() * 6, 0);
     else if (kind === 'hand') { const y = new V(0, -1, 0).addScaledVector(dir, dir.y).normalize(), x = dir.clone().negate(); g.m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new V().crossVectors(x, y))); }
     else { g.m.up.set(0, 1, 0); g.m.lookAt(pos.clone().add(dir)); g.m.rotateZ(o.roll ?? 0); }
   }
 
   onEvent(e: string, p: Player, ch: Character) {
-    if (!e.startsWith('hit')) return; this.size = p.gift.palm; const au = this.size > 1; uGold.value = au ? 1 : 0;
-    const k = +e[3] as PalmKind, d = p.palmDir, o = ch.palmAt.clone().addScaledVector(d, 0.35), w: [number, number, number] = au ? [1.5, 1.08, 0.5] : [0.9, 0.97, 1.0], foot = p.pos.clone().setY(p.pos.y + 0.08), low = p.mode === 'ground';
+    if (!e.startsWith('hit') || +e[3] > 5) return; this.size = p.gift.palm; const au = this.size > 1; uGold.value = au ? 1 : 0;
+    this.id++; this.palm = +e[3] as PalmKind; const k = this.palm, d = p.palmDir.clone(), o = ch.palmAt.clone().addScaledVector(d, 0.35), w: [number, number, number] = au ? [1.5, 1.08, 0.5] : [0.9, 0.97, 1.0], foot = p.pos.clone().setY(p.pos.y + 0.08), low = p.mode === 'ground';
     if (au) for (let i = 0; i < (k === 5 ? 40 : 12); i++) { const r = k === 4 ? new V(Math.random() - 0.5, 0.1, Math.random() - 0.5).normalize() : d; this.fx.mote(o, r.clone().multiplyScalar(6 + Math.random() * (k === 5 ? 30 : 16)).add(new V(Math.random() - 0.5, Math.random() - 0.4, Math.random() - 0.5).multiplyScalar(5)), 0.15, 0.7, [1.9, 1.3, 0.5]); }
     if (k <= 2) { this.fire('shell', o, d, { v: 24, life: 0.55, from: 0.22, to: 1.9, a: 0.95, roll: k * 2 }); this.fx.ring(o, 0.7 * this.size, d, au); this.fx.puff(o, 7, { v: 0.7, size: 0.3, a: 0.26, c: w, life: 0.5, dir: d.clone().multiplyScalar(9) }); if (low) this.fx.puff(foot, 4, { v: 1.4, size: 0.45, a: 0.18 }); }
     if (k === 3) {
@@ -83,7 +84,10 @@ export class QiArt {
       if (!g.on) continue;
       g.t += dt; const u = g.t / g.life; if (u >= 1) { g.on = false; g.m.visible = false; continue; }
       const e = 1 - (1 - u) ** 2.4, s = mix(g.from, g.to, e), M = g.m.material as THREE.ShaderMaterial, sp = g.v * (1 - u * 0.75) * dt;
+      const foe = g.kind === 'hand' || u > 0.8 ? null : this.touch(g.id, g.pos, g.kind === 'ring' ? s : s * 0.75 + 0.3, g.palm, g.dir);
+      if (foe) { this.fx.ring(foe, (g.big ? 4 : 1.9) * this.size, g.kind === 'ring' ? undefined : g.dir, this.size > 1); this.fx.puff(foe, g.big ? 20 : 8, { v: 3, size: 0.6, a: 0.28, c: [0.9, 0.97, 1], life: 0.6 }); kick = Math.max(kick, g.big ? 0.8 : 0.35); if (g.kind === 'shell' && !g.big) { g.on = false; g.m.visible = false; continue; } }
       if (g.v) {
+        if (this.mark && u < 0.7) { const w = this.ray.subVectors(this.mark, g.pos), l = w.length(); if (l > 1.5) { w.divideScalar(l); const a = g.dir.angleTo(w); if (a > 1e-3 && a < 0.7) { g.dir.lerp(w, Math.min(1, (2.4 * dt) / a)).normalize(); if (g.kind === 'shell') g.m.lookAt(g.pos.clone().add(g.dir)); } } }
         const hit = this.world.raycast(g.pos, g.dir, sp + 0.25);
         if (hit) { // chạm vách: khí vỡ ra thành vòng, bụi bắn ngược
           g.on = false; g.m.visible = false; const n = hit.normal.clone(); if (n.dot(g.dir) > 0) n.negate(); const q = hit.point.clone().addScaledVector(n, 0.12);

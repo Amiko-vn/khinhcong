@@ -1,0 +1,42 @@
+import * as THREE from 'three';
+import type { World } from '../world/world';
+import type { Player } from '../player/controller';
+import type { Effects } from '../core/fx';
+import type { Sound } from '../core/audio';
+import type { PalmKind } from '../player/palm';
+import type { Shots } from './shots';
+import { damp } from '../core/noise';
+
+const V = THREE.Vector3, DOWN = new V(0, -1, 0);
+/** Những thứ yêu thú cần để đánh nhau. `hit`: đánh vào người chơi, trả về true nếu trúng. */
+export interface Arena { world: World; player: Player; fx: Effects; sound: Sound; shots: Shots; chest: THREE.Vector3; hit(dmg: number, from: THREE.Vector3, push: number): boolean }
+/** Một chỗ yêu thú ở: tên, loài, toạ độ mặt đất, cảnh giới tối thiểu nên có, tu vi cho khi hạ, và mấy giây thì có con khác tới. */
+export interface Lair { kind: 'dieu' | 'giao'; at: [number, number, number]; realm: number; gain: number; back: number }
+
+/** Phần chung của mọi yêu thú: máu, choáng, tan xác, bay tránh núi. */
+export abstract class Foe {
+  abstract readonly name: string; abstract readonly group: THREE.Object3D; pos = new V(); vel = new V(); dir = new V(0, 0, 1);
+  hp = 1; max = 1; state = 'nghi'; t = 0; wait = 0; /** Đã phát hiện người chơi. */ angry = false; /** Đang lấy đà hoặc đang ra đòn: màn hình báo hướng. */ danger = false; dead = false; gone = false; private marks = new Set<number>();
+  constructor(readonly lair: Lair, readonly home: THREE.Vector3, protected a: Arena) {}
+  /** Vừa trúng chỗ hiểm hay lúc đang lấy đà. */ soft = false;
+  protected go(s: string, wait = 0) { this.state = s; this.t = 0; this.wait = wait; }
+  /** Các hình cầu để xét trúng chưởng: tâm, bán kính, sát thương nhân mấy. */
+  abstract balls(): [THREE.Vector3, number, number][];
+  /** Chỗ pháp thuật nhắm vào. */
+  get heart() { return this.balls()[0][0].clone(); }
+  abstract think(dt: number): void; abstract show(dt: number, near: boolean): void; abstract calm(): void;
+  protected abstract flinch(kind: PalmKind, dir: THREE.Vector3, weak: boolean): void; protected abstract fall(): void;
+  /** Luồng chưởng số `id` lướt qua `p`, bán kính `r`. Mỗi luồng chỉ trúng một lần. */
+  touch(id: number, p: THREE.Vector3, r: number, dmg: number, kind: PalmKind, dir: THREE.Vector3): THREE.Vector3 | null {
+    if (this.dead || this.marks.has(id)) return null; let b: [THREE.Vector3, number, number] | null = null;
+    for (const q of this.balls()) if (q[0].distanceTo(p) < q[1] + r && (!b || q[2] > b[2])) b = q; if (!b) return null;
+    this.marks.add(id); const k = kind > 5 ? 1 : b[2]; /* pháp thuật tự tìm tới đầu nên không được nhân chỗ hiểm */ this.soft = k > 1 || this.danger; if (this.marks.size > 40) this.marks.clear(); this.hp -= dmg * k; this.angry = true; const at = b[0].clone().lerp(p, Math.min(0.9, b[1] / Math.max(0.01, b[0].distanceTo(p))));
+    if (this.hp <= 0) { this.hp = 0; this.dead = true; this.danger = false; this.go('chet'); this.fall(); } else this.flinch(kind, dir, b[2] > 1); return at;
+  }
+  /** Bẻ dần vận tốc về phía muốn bay, tránh đất và vách. */
+  protected steer(want: THREE.Vector3, turn: number, dt: number, low = 3.5) {
+    const w = this.a.world, h = w.raycast(new V(this.pos.x, this.pos.y + 2, this.pos.z), DOWN, 40), floor = Math.max(1, h ? h.point.y : -99); if (this.pos.y < floor + low) want.y = Math.max(want.y, (floor + low - this.pos.y) * 4);
+    const sp = this.vel.length(); if (sp > 1) { const f = w.raycast(this.pos, this.vel.clone().divideScalar(sp), 5 + sp * 0.7); if (f) { const n = f.normal.clone(); if (n.dot(this.vel) > 0) n.negate(); const k = 1 - f.distance / (5 + sp * 0.7); want.addScaledVector(n, sp * 1.8 * k); want.y += sp * 1.2 * k; } }
+    this.vel.lerp(want, damp(turn, dt)); this.pos.addScaledVector(this.vel, dt); if (this.pos.y < floor + low * 0.4) this.pos.y = floor + low * 0.4;
+  }
+}

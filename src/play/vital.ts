@@ -1,0 +1,25 @@
+import { save } from './save';
+import type { Player } from '../player/controller';
+
+/** Khí huyết theo cảnh giới, và chưởng nặng gấp mấy so với Luyện Khí. */
+export const BODY = [{ hp: 100, might: 1 }, { hp: 170, might: 1.7 }, { hp: 280, might: 3 }];
+/** `calm`: mấy giây không trúng đòn thì bắt đầu hồi; `heal`: mỗi giây hồi mấy phần; `safe`: vừa trúng xong thì mấy giây không trúng thêm; `stay`: gượng dậy với mấy phần khí huyết. */
+export const VITAL = { calm: 4, heal: 0.06, sit: 0.2, safe: 0.8, stay: 0.7 };
+
+/** Khí huyết của người chơi. Đang lướt thì đòn nào cũng xuyên qua. */
+export class Vital {
+  hp = BODY[0].hp; private quiet = 9; private safe = 0;
+  constructor(private player: Player) { this.hp = this.max; }
+  get max() { return BODY[Math.min(save.realm, BODY.length - 1)].hp; }
+  get might() { return BODY[Math.min(save.realm, BODY.length - 1)].might; }
+  get part() { return Math.max(0, this.hp / this.max); }
+  get dodging() { return this.player.dash > 0; }
+  /** Trúng một đòn; trả về 'miss' khi né được, 'down' khi gục. */
+  hurt(n: number): 'miss' | 'hit' | 'down' {
+    if (this.dodging || this.safe > 0 || this.hp <= 0) return 'miss';
+    this.hp -= n; this.quiet = 0; this.safe = VITAL.safe; return this.hp <= 0 ? 'down' : 'hit';
+  }
+  revive() { this.hp = this.max * VITAL.stay; this.safe = 3; this.quiet = 9; }
+  full() { this.hp = this.max; }
+  step(dt: number) { this.safe -= dt; if ((this.quiet += dt) > VITAL.calm && this.hp > 0) this.hp = Math.min(this.max, this.hp + this.max * (this.player.sitting ? VITAL.sit : VITAL.heal) * dt); if (this.hp > this.max) this.hp = this.max; }
+}

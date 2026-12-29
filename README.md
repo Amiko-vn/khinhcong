@@ -20,6 +20,8 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 | Chuột trái / J | liên hoàn ba chưởng: Thôi Vân, Phất Liễu, Song Hạc (dùng được khi lượn, khi đang nhảy) |
 | Q | Hồi Phong Chưởng: xoay người, khí quét quanh |
 | E | Phá Vân Chưởng: tụ khí rồi đẩy một chưởng lớn bay xa |
+| 1 · 2 · 3 | pháp thuật: Vạn Kiếm Quyết (Luyện Khí), Cửu Thiên Lôi Quyết (Trúc Cơ), Kình Thiên Chưởng (Kim Đan) |
+| V | khoá mắt vào yêu thú, bấm lần nữa để bỏ |
 | Chạy vào vách | chạy tường; gặp mái hiên thì tự lộn lên nóc |
 | T | bảng chỉnh cảm giác bay (nhớ cho lần sau) |
 | B | ngự kiếm: gọi phi kiếm, bay theo hướng nhìn; Shift bay nhanh, Space lên, C xuống (sát đất thì đáp), B lần nữa để thu kiếm |
@@ -41,17 +43,19 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 | LB | L1 | lao xuống |
 | X | □ | liên hoàn ba chưởng |
 | B · Y | ○ · △ | Hồi Phong Chưởng · Phá Vân Chưởng |
-| ↓ · ↑ | ↓ · ↑ | tĩnh toạ · ẩn bảng phím |
-| ← → | ← → | kéo camera xa, gần; ở luống trống thì đổi hạt giống |
-| Nhấn cần trái | Nhấn cần trái | ngự kiếm (A lên, LB xuống, RT nhanh) |
+| ↑ · ← · → | ↑ · ← · → | ba pháp thuật; ở luống trống thì ← → đổi hạt giống |
+| ↓ | ↓ | tĩnh toạ |
+| Nhấn cần trái · cần phải | L3 · R3 | ngự kiếm (A lên, LB xuống, RT nhanh) · khoá yêu thú |
 | View · Menu | Create · Options | bản đồ lớn, trong đó X để về chùa (ở màn tập: bỏ qua) · tạm dừng |
 
 ## Chơi
 
 - Bay tự do khắp quần đảo. Mười ba linh mạch (vòng trận và cột sáng vàng) nằm rải rác, thêm sáu linh nhãn ánh tím đặc hơn mà từ Trúc Cơ mới hút nổi; vào vòng, đứng yên, nhấn G để tĩnh toạ hút linh khí. Linh mạch cạn thì khoảng 7 phút sau đầy lại, kể cả lúc tắt game.
-- Quanh quần đảo cũ có bốn vùng: Vạn Thú Lâm (rừng già, các trảng trống dành cho yêu thú), Linh Dược Cốc (linh điền, dược lư, hồ sen), Vạn Kiếm Phong (rừng trụ đá, kiếm đài) và Phù Không Tiên Đảo (chín đảo treo, tiên cung, cầu treo, thác đổ xuống biển).
+- Quanh quần đảo cũ có bốn vùng: Vạn Thú Lâm (rừng già, sáu trảng trống), Linh Dược Cốc (linh điền, dược lư, hồ sen), Vạn Kiếm Phong (rừng trụ đá, kiếm đài) và Phù Không Tiên Đảo (chín đảo treo, tiên cung, cầu treo, thác đổ xuống biển).
 - Ngự kiếm dùng được ngay từ đầu. Luyện Khí thì tốn khí, Trúc Cơ bay rất lâu, Kim Đan không còn hao khí và nhanh hơn.
 - Năm loài tiên thảo mọc dại ở các vùng. Hái một khóm được hai hạt giống, đem gieo ở 24 luống trong Linh Dược Cốc; cây lớn theo giờ thật (3 đến 20 phút), kể cả lúc tắt game. Thu hoạch được 3 đến 14 tu vi, đầy khí và có hạt gieo tiếp. Khóm dại mọc lại sau 15 phút.
+- Yêu thú canh linh mạch. Xích Vũ Điêu (sáu ổ) bổ nhào và phóng lông lửa; Bích Thuỷ Giao (bốn linh nhãn) húc, phun thuỷ châu, quấn vòng siết, nên có Trúc Cơ rồi hãy đánh. Chấm đỏ báo con sắp ra đòn: lướt (Shift) đúng lúc thì đòn xuyên qua, chưởng trúng lúc điêu đang lấy đà thì hỏng đòn, Phá Vân Chưởng (E) trúng lúc giao đang gầm thì nó choáng. Đầu giao là chỗ hiểm. Hạ được thì yêu đan tự bay về, luyện thành tu vi; ổ đầy lại sau 4 đến 7 phút.
+- Khí huyết là vạch đỏ dưới thanh khí, chỉ hiện khi bị thương; yên 4 giây thì tự hồi, tĩnh toạ hồi nhanh hơn. Cạn thì tỉnh lại ở chùa, không mất tu vi.
 - Mỗi Phong Linh là một lần ngộ đạo, thêm 3 tu vi.
 - Luyện Khí có chín tầng, đủ 100 tu vi là viên mãn. Lúc ấy lên sân tháp chuông trên đỉnh núi, tĩnh toạ để dẫn thiên kiếp.
 - Độ kiếp: chín đạo thiên lôi. Cột sáng bám theo người, chuyển đỏ là đã chốt chỗ đánh: lướt hoặc đổi hướng để thoát. Né được thì hồi khí, trúng ba lần thì thất bại nhưng không mất tu vi. Qua được là Trúc Cơ: bay lâu hơn, lướt xa hơn, đạp nước rất lâu.
@@ -65,6 +69,10 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Linh mạch (chỗ đặt, dày mỏng, cảnh giới nào hút được, thời gian đầy lại): `VEINS`, `VEIN` trong `src/world/veins.ts`
 - Độ kiếp: từng đạo sét đánh kiểu gì, báo trước bao lâu ở `TRIALS`; bán kính, số lần chịu được ở `TRIAL`, đều trong `src/play/storm.ts`. Lúc phát triển gõ `trial('dodge', 0.25)` ở console để máy độ kiếp thử, thêm `, 99, 1` là kiếp lên Kim Đan
 - Viên kim đan lúc kết đan và lúc tĩnh toạ: `src/play/core.ts`; màu vàng của chưởng: `uGold` trong `src/core/qi.ts`
+- Yêu thú: ổ ở đâu, cho bao nhiêu tu vi, bao lâu có con khác ở `LAIRS`, sát thương từng chiêu ở `BITE`, tầm tự ngắm ở `LOCK`, đều trong `src/beast/beasts.ts`; máu, tốc độ, sát thương từng loài: `DIEU` (`src/beast/dieu.ts`), `GIAO` (`src/beast/giao.ts`). Khí huyết người chơi: `src/play/vital.ts`
+- Ba pháp thuật: số kiếm, số tia sét, cỡ lôi trận, bàn tay rơi nhanh chậm ở `ARTS` trong `src/play/arts.ts`; khí tốn, hồi chiêu ở `PALMS` trong `src/player/palm.ts`. Hiệu ứng trúng đòn, trận đồ, tia sét, cánh hoa: `src/core/burst.ts`. Khựng hình lúc trúng, chậm lại lúc kết liễu: `struck()` trong `src/main.ts`
+- Hình yêu thú trong `public/beast/`: thân giao dựng bằng code (`src/beast/dragon.ts`), đầu và chân là khối 3D; cánh điêu gập, đập ở `src/beast/eagle.ts`
+- Cho máy đánh thử: `duel(ổ, cảnh giới, { skill, arts })` trong console trả về mất mấy giây, trúng mấy đòn
 - Màn tập: `STEPS` trong `src/play/lesson.ts`; lưu tiến độ: `src/play/save.ts`
 - Cảm giác bay (trọng lực, lực nhảy, tốc độ lượn, khí): `TUNE` trong `src/player/controller.ts`
 - Bản đồ (vị trí chùa, đỉnh núi, đảo, cầu): `src/world/layout.ts`
