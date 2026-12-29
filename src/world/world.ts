@@ -107,6 +107,18 @@ export class World {
     this.sun.position.set(x, y, z).addScaledVector(SUN_DIR, 260);
   }
 
+  private near = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }; private way = new THREE.Vector3();
+  /** Giữ điểm `p` cách đất đá ít nhất `r` mét, biết trước đó nó ở `from` (chỗ trống): đi xuyên mặt nào thì đặt lại trước mặt ấy, gần quá thì đẩy ra. Trả về khoảng trống quanh nó, dò xa nhất `far` mét. */
+  keep(from: THREE.Vector3, p: THREE.Vector3, r: number, far = r) {
+    let gap = far;
+    for (let i = 0; i < 3; i++) {
+      const l = this.way.subVectors(p, from).length(); if (l > 1e-5) { const h = this.raycast(from, this.way.divideScalar(l), l); if (h) p.copy(h.point).addScaledVector(h.normal, 0.04); }
+      const q = this.bvh.closestPointToPoint(p, this.near, 0, far); if (!q) return far; gap = q.distance; if (gap >= r - 1e-3 || gap < 1e-5) return gap;
+      from = this.held.copy(p); p.addScaledVector(this.way.subVectors(p, q.point), (r - gap) / gap); gap = r; // đẩy ra có thể lại đụng vách bên kia khe: dò thêm lượt nữa
+    }
+    return gap;
+  }
+  private held = new THREE.Vector3();
   raycast(o: THREE.Vector3, d: THREE.Vector3, far: number): Hit | null {
     this.ray.origin.copy(o); this.ray.direction.copy(d);
     const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);

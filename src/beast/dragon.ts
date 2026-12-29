@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { clamp, damp, mix, sstep } from '../core/noise';
 import { enchant, glow } from './skin';
+import type { World } from '../world/world';
 
 const V = THREE.Vector3;
 /** Thân giao long: dài bao nhiêu mét, mấy đốt, mặt cắt mấy cạnh, mấy vòng, và chỗ to nhất bán kính bao nhiêu. */
 export const LONG = { len: 30, joints: 52, sides: 22, rings: 132, girth: 0.92 };
 const J = LONG.joints, S = LONG.sides, R = LONG.rings, STEP = LONG.len / (J - 1);
+/** Hai đốt liền nhau gập quá chừng này (cô-sin của góc) thì kéo khúc ấy về giữa hai đốt bên cạnh, cho thân cong chứ không gãy. */
+const BEND = Math.cos(0.32);
 /** Thân to nhỏ theo chiều dài: cổ thon, bụng nở, đuôi vuốt nhọn. */
 const girth = (k: number) => LONG.girth * (0.62 + 0.38 * sstep(0, 0.26, k)) * (1 - 0.93 * sstep(0.36, 1, k) ** 1.15);
 
@@ -22,10 +25,12 @@ export class Dragon {
   chain: THREE.Vector3[] = []; joints: THREE.Vector3[] = [];
   private T: THREE.Vector3[] = []; private N: THREE.Vector3[] = []; private B: THREE.Vector3[] = [];
   private body: THREE.Mesh; private mane: THREE.Mesh; private legs: { m: THREE.Mesh; k: number; s: number }[] = []; private locks: Lock[] = []; private whisk: THREE.Mesh; private wp: THREE.Vector3[][] = [[], []];
+  /** Chỗ mỗi đốt nằm ở khung hình trước khi uốn, luôn ở ngoài đá; hướng uốn ngang; và biên độ uốn còn được phép. */
+  private kept: THREE.Vector3[] = []; private side: THREE.Vector3[] = []; private room = new Float32Array(J);
   private t = Math.random() * 20; private look = new THREE.Quaternion();
-  constructor(art: DragonArt) {
+  constructor(art: DragonArt, private world: World) {
     const tone = 'vec3(0.25, 1.5, 1.2)', own = (m: THREE.MeshStandardMaterial) => enchant(m.clone(), this.glow, tone);
-    for (let i = 0; i < J; i++) { this.chain.push(new V(0, 0, -i * STEP)); this.joints.push(new V()); this.T.push(new V()); this.N.push(new V(0, 1, 0)); this.B.push(new V()); }
+    for (let i = 0; i < J; i++) { this.chain.push(new V(0, 0, -i * STEP)); this.joints.push(new V()); this.kept.push(new V()); this.side.push(new V()); this.T.push(new V()); this.N.push(new V(0, 1, 0)); this.B.push(new V()); }
     const g = new THREE.BufferGeometry(), I: number[] = [], uv = new Float32Array((R + 1) * (S + 1) * 2), turn = 2 * Math.PI * LONG.girth;
     for (let r = 0; r <= R; r++) for (let s = 0; s <= S; s++) { const o = r * (S + 1) + s; uv[o * 2] = s / S; uv[o * 2 + 1] = -(r / R) * LONG.len / turn; if (r < R && s < S) I.push(o, o + S + 1, o + 1, o + 1, o + S + 1, o + S + 2); }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(uv.length / 2 * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(uv.length / 2 * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(I);
@@ -48,16 +53,24 @@ export class Dragon {
     this.group.add(this.body, this.head, this.mane, this.whisk, ...this.legs.map(l => l.m));
     this.group.traverse(o => { if ((o as THREE.Mesh).isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
   }
-  /** Đặt cả thân nằm thành vòng xoắn quanh `at`, đầu ở phía `yaw`. */
-  coil(at: THREE.Vector3, yaw: number, r = 8) { for (let i = 0; i < J; i++) { const a = yaw - (i * STEP) / r; this.chain[i].set(at.x + Math.sin(a) * r, at.y - i * 0.05, at.z + Math.cos(a) * r); } this.pose(0.016, new V(Math.cos(yaw), 0, -Math.sin(yaw)), 0, true); }
+  /** Đặt cả thân nằm thành vòng xoắn quanh `at`, đầu ở phía `yaw`, đang lượn theo chiều `way`; chỗ nào vướng đất đá thì nằm vắt lên trên. */
+  coil(at: THREE.Vector3, yaw: number, r = 8, way = 1) { for (let i = 0; i < J; i++) { const a = yaw - (way * i * STEP) / r, x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r; this.chain[i].set(x, Math.max(at.y - i * 0.05, this.world.floor(x, at.y + 40, z, 80) + 2.4), z); } this.pose(0.016, new V(Math.cos(yaw) * way, 0, -Math.sin(yaw) * way), 0, true); }
 
   /** `dir`: đầu nhìn về đâu; `speed`: tốc độ, để biết uốn mạnh hay nhẹ. */
   pose(dt: number, dir: THREE.Vector3, speed: number, snap = false) {
     const C = this.chain, P = this.joints, { T, N, B } = this, d = new V(), up = new V(0, 1, 0); this.t += dt * (0.8 + Math.min(1.4, speed * 0.05)); const t = this.t;
-    for (let i = 1; i < J; i++) { d.subVectors(C[i], C[i - 1]); const l = d.length() || 1; C[i].copy(C[i - 1]).addScaledVector(d, STEP / l); }
-    const hy = new V(0, 1, 0).applyQuaternion(this.look), fore = new V().subVectors(C[0], C[1]).normalize(); // cổ đi xuống rồi mới ngả ra sau, khớp với mặt cắt của khối đầu
+    const hy = new V(0, 1, 0).applyQuaternion(this.look), low = (i: number) => -0.95 * (1 - Math.exp(-i * STEP / 1.1)), K = this.kept, q0 = new V(), e0 = new V(); // cổ đi xuống rồi mới ngả ra sau, khớp với mặt cắt của khối đầu
+    // đốt sau trườn theo đốt trước; vướng đất đá thì vòng qua mặt đá, và chỗ chật thì uốn ít lại
+    for (let i = 0; i < J; i++) {
+      if (i) { d.subVectors(C[i], C[i - 1]); C[i].copy(C[i - 1]).addScaledVector(d, STEP / (d.length() || 1)); }
+      const w = girth(i / (J - 1)), a = 1.35 * sstep(0.02, 0.42, i / (J - 1)), o = low(i); q0.copy(C[i]).addScaledVector(hy, o); if (snap) K[i].copy(q0);
+      const gap = this.world.keep(K[i], q0, w + 0.15, w + 0.3 + a * 1.18); K[i].copy(q0); if (i) C[i].copy(q0).addScaledVector(hy, -o); this.room[i] = Math.min(a, Math.max(0, gap - w - 0.15) / 1.18);
+    }
+    for (let i = 1; i < J; i++) this.room[i] = Math.min(this.room[i], this.room[i - 1] + 0.11); for (let i = J - 2; i >= 0; i--) this.room[i] = Math.min(this.room[i], this.room[i + 1] + 0.11);
+    const fore = new V().subVectors(C[0], C[1]).normalize();
     // sóng uốn chạy từ cổ xuống đuôi: ngang là chính, thêm chút lên xuống
-    for (let i = 0; i < J; i++) { const k = i / (J - 1); d.subVectors(C[Math.max(0, i - 1)], C[Math.min(J - 1, i + 1)]).normalize(); const side = new V().crossVectors(up, d); if (side.lengthSq() < 0.02) side.set(1, 0, 0); side.normalize(); const a = 1.35 * sstep(0.02, 0.42, k); P[i].copy(C[i]).addScaledVector(side, Math.sin(k * 15 - t * 2.6) * a); P[i].y += Math.sin(k * 11 - t * 2.1 + 1) * a * 0.62; P[i].addScaledVector(hy, -0.95 * (1 - Math.exp(-i * STEP / 1.1))); }
+    for (let i = 0; i < J; i++) { const k = i / (J - 1); d.subVectors(C[Math.max(0, i - 1)], C[Math.min(J - 1, i + 1)]).normalize(); const side = this.side[i], e = new V().crossVectors(up, d); if (e.lengthSq() > 0.03) { e.normalize(); if (snap) side.copy(e); else side.lerp(e, damp(9, dt)); } const a = this.room[i]; P[i].copy(C[i]).addScaledVector(side, Math.sin(k * 15 - t * 2.6) * a); P[i].y += Math.sin(k * 11 - t * 2.1 + 1) * a * 0.62; P[i].addScaledVector(hy, low(i)); }
+    for (let n = 0; n < 6; n++) for (let i = 2; i < J - 1; i++) { const u = d.subVectors(P[i], P[i - 1]).normalize().dot(e0.subVectors(P[i + 1], P[i]).normalize()); if (u < BEND) P[i].lerp(d.addVectors(P[i - 1], P[i + 1]).multiplyScalar(0.5), clamp((BEND - u) * 2.2, 0, 0.6)); }
     for (let i = 0; i < J; i++) {
       T[i].subVectors(P[Math.max(0, i - 1)], P[Math.min(J - 1, i + 1)]).normalize(); const n = N[i]; if (i) n.copy(N[i - 1]);
       d.copy(up).addScaledVector(T[i], -T[i].y); n.addScaledVector(d, i ? 0.22 : 0.08); n.addScaledVector(T[i], -n.dot(T[i])); if (n.lengthSq() < 1e-4) n.set(0, 0, 1).addScaledVector(T[i], -T[i].z); n.normalize(); B[i].crossVectors(n, T[i]);

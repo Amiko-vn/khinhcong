@@ -10,7 +10,16 @@ export const GIAO = { hp: 980, see: 58, leash: 170, roar: 1.05, rush: 31, horn: 
 
 export class Giao extends Foe {
   readonly name = 'Bích Thuỷ Giao'; readonly body: Dragon; private a0 = Math.random() * 6.28; private way = 1; private hitYet = false; private n = 0; private bag: string[] = []; private mid = new V(); private seen = new V(0, 0, 1);
-  constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: DragonArt) { super(lair, home, a); this.body = new Dragon(art); this.max = this.hp = GIAO.hp; this.pos.copy(home).add(new V(Math.sin(this.a0) * 15, 9, Math.cos(this.a0) * 15)); this.body.coil(this.pos.clone().add(new V(-Math.sin(this.a0) * 15, 0, -Math.cos(this.a0) * 15)), this.a0, 15); this.go('canh'); }
+  constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: DragonArt) { super(lair, home, a); this.body = new Dragon(art, a.world); this.max = this.hp = GIAO.hp; this.pos.copy(home).add(new V(Math.sin(this.a0) * 15, 9, Math.cos(this.a0) * 15)); this.rest(); this.go('canh'); }
+  /** Nằm cuộn quanh ổ, từ chỗ cái đầu đang ở. */
+  private rest() { const h = this.home, y = Math.atan2(this.pos.x - h.x, this.pos.z - h.z); this.body.coil(new V(h.x, this.pos.y, h.z), y, 15, this.way); this.pos.copy(this.body.chain[0]); this.was.copy(this.pos); }
+  private was = new V(); private wide = 1.6; private shown = true;
+  /** Giữ cái đầu ở ngoài đất đá: vướng vách thì trượt theo mặt vách chứ không chui vào. */
+  private clear(dt: number) {
+    const W = this.a.world, p = this.pos, o = p.clone(), low = this.state === 'choang' || this.state === 'chet'; this.wide = mix(this.wide, low ? 0.95 : 1.6, damp(3, dt)); W.keep(this.was, p, this.wide);
+    const n = new V(0, 0, 1).applyQuaternion(this.body.head.quaternion).multiplyScalar(2.1).add(p), m = n.clone(); W.keep(p, n, 0.75); n.sub(m).clampLength(0, 9 * dt); if (n.lengthSq() > 1e-8) { const f = p.clone(); p.add(n); W.keep(f, p, Math.min(this.wide, 0.95)); } // mõm cũng không cắm vào đá
+    this.was.copy(p); o.subVectors(p, o); const l = o.length(); if (l > 1e-4) { const k = this.vel.dot(o.divideScalar(l)); if (k < 0) this.vel.addScaledVector(o, -k); }
+  }
   get group() { return this.body.group; }
   private get wild() { return this.hp < this.max * 0.5; }
   balls(): [THREE.Vector3, number, number][] { const J = this.body.joints, o: [THREE.Vector3, number, number][] = [[J[0].clone().addScaledVector(this.seen, 1.6), 1.9, 1.6]]; for (let i = 3; i < J.length; i += 3) o.push([J[i], 1.15, 1]); return o; }
@@ -54,11 +63,11 @@ export class Giao extends Foe {
       case 'choang': this.vel.multiplyScalar(1 - 2.2 * dt); this.steer(this.vel.clone().add(new V(0, -1.4, 0)), 2, dt, 2.5); this.seen.lerp(this.vel.clone().setY(-1).normalize(), damp(2, dt)).normalize(); if (this.t > this.wait) this.go('luon', 1.2); break;
       case 'chet': { this.vel.multiplyScalar(1 - 1.2 * dt); this.vel.y -= 3 * dt; this.pos.addScaledVector(this.vel, dt); g.uDie.value = clamp((this.t - 0.6) / 2.4, 0, 1); if (g.uDie.value > 0) for (let i = 0; i < 3; i++) { const j = this.body.joints[Math.floor(Math.random() * LONG.joints)]; A.fx.mote(j.clone().add(new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(1.8)), new V(Math.random() - 0.5, 1.5 + Math.random() * 3.5, Math.random() - 0.5), 0.24, 1.3, [0.35, 1.7, 1.5]); } if (this.t > 3.1) this.gone = true; break; }
     }
-    g.uRage.value += (rage - g.uRage.value) * damp(8, dt); g.uHit.value *= 1 - damp(9, dt); this.body.chain[0].copy(this.pos);
+    g.uRage.value += (rage - g.uRage.value) * damp(8, dt); g.uHit.value *= 1 - damp(9, dt); this.clear(dt); this.body.chain[0].copy(this.pos);
   }
   protected flinch(kind: PalmKind, dir: THREE.Vector3, head: boolean) {
     this.body.glow.uHit.value = kind === 5 || kind > 6 ? 1 : 0.6; if (kind === 8) { this.a.sound.roar(0.8); this.vel.set(0, -14, 0); this.go('choang', 3); } else if (this.state === 'gam' && ((kind === 5) || (kind === 3 && head))) { this.a.sound.roar(0.7); this.vel.copy(dir).multiplyScalar(9); this.go('choang', 2.4); } else this.vel.addScaledVector(dir, kind === 5 ? 5 : 1.5);
   }
   protected fall() { this.body.glow.uHit.value = 1.2; this.a.sound.roar(1); this.vel.multiplyScalar(0.5); }
-  show(dt: number, near: boolean) { this.body.group.visible = near; if (near) this.body.pose(dt, this.seen, this.vel.length()); }
+  show(dt: number, near: boolean) { if (near && !this.shown && !this.angry && !this.dead) this.rest(); /* nãy giờ ở xa nên thân không trườn theo */ this.shown = near; this.body.group.visible = near; if (near) this.body.pose(dt, this.seen, this.vel.length()); }
 }
