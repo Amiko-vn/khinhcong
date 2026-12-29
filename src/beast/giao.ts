@@ -10,7 +10,7 @@ export const GIAO = { hp: 980, see: 58, leash: 170, roar: 1.05, rush: 31, horn: 
 
 export class Giao extends Foe {
   readonly name = 'Bích Thuỷ Giao'; readonly body: Dragon; private a0 = Math.random() * 6.28; private way = 1; private hitYet = false; private n = 0; private bag: string[] = []; private mid = new V(); private seen = new V(0, 0, 1);
-  constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: DragonArt, k: number) { super(lair, home, a); this.body = new Dragon(art); this.max = this.hp = GIAO.hp * k; this.pos.copy(home).add(new V(Math.sin(this.a0) * 15, 9, Math.cos(this.a0) * 15)); this.body.coil(this.pos.clone().add(new V(-Math.sin(this.a0) * 15, 0, -Math.cos(this.a0) * 15)), this.a0, 15); this.go('canh'); }
+  constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: DragonArt) { super(lair, home, a); this.body = new Dragon(art); this.max = this.hp = GIAO.hp; this.pos.copy(home).add(new V(Math.sin(this.a0) * 15, 9, Math.cos(this.a0) * 15)); this.body.coil(this.pos.clone().add(new V(-Math.sin(this.a0) * 15, 0, -Math.cos(this.a0) * 15)), this.a0, 15); this.go('canh'); }
   get group() { return this.body.group; }
   private get wild() { return this.hp < this.max * 0.5; }
   balls(): [THREE.Vector3, number, number][] { const J = this.body.joints, o: [THREE.Vector3, number, number][] = [[J[0].clone().addScaledVector(this.seen, 1.6), 1.9, 1.6]]; for (let i = 3; i < J.length; i += 3) o.push([J[i], 1.15, 1]); return o; }
@@ -35,7 +35,7 @@ export class Giao extends Foe {
         if (this.t > GIAO.roar / hot) { const lead = p.clone().addScaledVector(P.vel, Math.min(0.7, d / GIAO.rush) * 0.85); this.vel.subVectors(lead, this.pos).normalize().multiplyScalar(GIAO.rush * hot); this.hitYet = false; A.sound.whoosh(1); this.go('huc', clamp(d / (GIAO.rush * hot) + 0.5, 0.8, 1.9)); } break;
       case 'huc': {
         this.danger = true; rage = 1; const v = this.vel.clone().normalize(), n = to.clone().divideScalar(d || 1), a = v.angleTo(n); if (d > 9 && a < 0.9) v.lerp(n, Math.min(1, (0.7 * dt) / Math.max(a, 1e-3))).normalize(); this.vel.copy(v).multiplyScalar(GIAO.rush * hot); this.seen.copy(v); const h = A.world.raycast(this.pos, v, this.vel.length() * dt + 2.2);
-        if (!this.hitYet && d < 3.1) { this.hitYet = true; A.hit(GIAO.horn, this.pos, 18); }
+        if (!this.hitYet && d < 3.1) { this.hitYet = true; A.hit(GIAO.horn * this.fierce, this.pos, 18); }
         if (h) { A.fx.puff(h.point, 40, { v: 8, up: 4, size: 1.2, a: 0.3, life: 1.2 }); A.fx.ring(h.point, 6, h.normal); this.vel.reflect(h.normal).multiplyScalar(0.25); A.sound.thud(); this.go('choang', 2.2); break; } // dụ cho húc vào vách thì nó choáng
         this.pos.addScaledVector(this.vel, dt); if (this.t > this.wait || (d > 8 && to.dot(v) < 0)) { if (this.wild && this.n++ < 1) this.go('vong', 0.8); else this.go('met', GIAO.rest); } break;
       }
@@ -43,13 +43,13 @@ export class Giao extends Foe {
       case 'met': this.steer(this.vel.clone().normalize().multiplyScalar(6), 1.6, dt); this.seen.copy(this.vel).normalize(); if (this.t > this.wait) this.go('luon', 1.6 + Math.random() * 1.2); break;
       case 'phun': { // phun thuỷ châu bám theo người
         const N = this.wild ? 8 : 5, gap = this.wild ? 0.24 : 0.32; this.danger = this.t < 0.8; rage = 0.55; this.steer(new V(-to.z, 0, to.x).normalize().multiplyScalar(6 * this.way).addScaledVector(P.vel, 0.55).add(new V(0, d > 30 ? 0 : 1, 0)).addScaledVector(to, d > 26 ? 0.4 : 0), 2.6, dt); this.seen.copy(to).normalize();
-        if (this.n < N && this.t > 0.75 + this.n * gap) { const m = this.body.mouth(), v = to.clone().normalize().applyAxisAngle(new V(0, 1, 0), (this.n % 2 ? 1 : -1) * (0.25 + 0.12 * (this.n >> 1))); v.y += 0.12; this.n++; A.shots.fire('thuy', m, v.normalize().multiplyScalar(14.5 * hot), GIAO.pearl); A.sound.whoosh(0.4); }
+        if (this.n < N && this.t > 0.75 + this.n * gap) { const m = this.body.mouth(), v = to.clone().normalize().applyAxisAngle(new V(0, 1, 0), (this.n % 2 ? 1 : -1) * (0.25 + 0.12 * (this.n >> 1))); v.y += 0.12; this.n++; A.shots.fire('thuy', m, v.normalize().multiplyScalar(14.5 * hot), GIAO.pearl * this.fierce); A.sound.whoosh(0.4); }
         if (this.t > 0.75 + N * gap + 0.7) this.go('luon', 1.6 + Math.random()); break;
       }
       case 'quan': { // quấn vòng quanh người rồi siết lại: phải nhảy vọt lên hoặc lướt ra trước khi khép
         this.danger = true; const k = this.t / (GIAO.tight + 0.7), r = mix(GIAO.coil + 3, GIAO.coil - 1.5, k); rage = k; this.mid.lerp(p, damp(k < 0.6 ? 2.4 : 0, dt)); this.orbit(this.mid, r, Math.sin(this.t * 2.4) * 1.4, 26, dt, 5);
         if (this.t > 0.6 && Math.random() < dt * 70) { const a = Math.random() * 6.283; A.fx.mote(this.mid.clone().add(new V(Math.cos(a) * r, (Math.random() - 0.5) * 3, Math.sin(a) * r)), new V(-Math.cos(a) * 9, 0, -Math.sin(a) * 9), 0.19, 0.5, [0.3, 1.5, 1.7]); }
-        if (this.t > GIAO.tight + 0.7) { const near = Math.hypot(p.x - this.mid.x, p.z - this.mid.z) < GIAO.coil && Math.abs(p.y - this.mid.y) < 6; for (const q of [GIAO.coil, GIAO.coil * 0.6]) A.fx.ring(this.mid.clone(), q); A.fx.puff(this.mid, 40, { v: 9, up: 3, size: 0.7, a: 0.4, c: [0.75, 0.95, 1], life: 0.8 }); A.sound.thud(); if (near) A.hit(GIAO.crush, this.mid.clone().setY(this.mid.y - 3), 12); this.go('met', 1.5); } break;
+        if (this.t > GIAO.tight + 0.7) { const near = Math.hypot(p.x - this.mid.x, p.z - this.mid.z) < GIAO.coil && Math.abs(p.y - this.mid.y) < 6; for (const q of [GIAO.coil, GIAO.coil * 0.6]) A.fx.ring(this.mid.clone(), q); A.fx.puff(this.mid, 40, { v: 9, up: 3, size: 0.7, a: 0.4, c: [0.75, 0.95, 1], life: 0.8 }); A.sound.thud(); if (near) A.hit(GIAO.crush * this.fierce, this.mid.clone().setY(this.mid.y - 3), 12); this.go('met', 1.5); } break;
       }
       case 'choang': this.vel.multiplyScalar(1 - 2.2 * dt); this.steer(this.vel.clone().add(new V(0, -1.4, 0)), 2, dt, 2.5); this.seen.lerp(this.vel.clone().setY(-1).normalize(), damp(2, dt)).normalize(); if (this.t > this.wait) this.go('luon', 1.2); break;
       case 'chet': { this.vel.multiplyScalar(1 - 1.2 * dt); this.vel.y -= 3 * dt; this.pos.addScaledVector(this.vel, dt); g.uDie.value = clamp((this.t - 0.6) / 2.4, 0, 1); if (g.uDie.value > 0) for (let i = 0; i < 3; i++) { const j = this.body.joints[Math.floor(Math.random() * LONG.joints)]; A.fx.mote(j.clone().add(new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(1.8)), new V(Math.random() - 0.5, 1.5 + Math.random() * 3.5, Math.random() - 0.5), 0.24, 1.3, [0.35, 1.7, 1.5]); } if (this.t > 3.1) this.gone = true; break; }

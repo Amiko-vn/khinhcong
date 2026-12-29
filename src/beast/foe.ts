@@ -11,13 +11,16 @@ const V = THREE.Vector3, DOWN = new V(0, -1, 0);
 /** Những thứ yêu thú cần để đánh nhau. `hit`: đánh vào người chơi, trả về true nếu trúng. */
 export interface Arena { world: World; player: Player; fx: Effects; sound: Sound; shots: Shots; chest: THREE.Vector3; hit(dmg: number, from: THREE.Vector3, push: number): boolean }
 /** Một chỗ yêu thú ở: tên, loài, toạ độ mặt đất, cảnh giới tối thiểu nên có, tu vi cho khi hạ, và mấy giây thì có con khác tới. */
-export interface Lair { kind: 'dieu' | 'giao'; at: [number, number, number]; realm: number; gain: number; back: number }
+export interface Lair { kind: 'dieu' | 'giao'; at: [number, number, number]; realm: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number }
 
 /** Phần chung của mọi yêu thú: máu, choáng, tan xác, bay tránh núi. */
 export abstract class Foe {
   abstract readonly name: string; abstract readonly group: THREE.Object3D; pos = new V(); vel = new V(); dir = new V(0, 0, 1);
   hp = 1; max = 1; state = 'nghi'; t = 0; wait = 0; /** Đã phát hiện người chơi. */ angry = false; /** Đang lấy đà hoặc đang ra đòn: màn hình báo hướng. */ danger = false; dead = false; gone = false; private marks = new Set<number>();
   constructor(readonly lair: Lair, readonly home: THREE.Vector3, protected a: Arena) {}
+  /** Đòn nặng gấp mấy, theo cảnh giới người chơi. */ fierce = 1;
+  /** Đặt lại máu và sức đánh; đang đánh dở thì giữ nguyên phần máu đã mất. */
+  scale(hp: number, fierce: number) { const part = this.hp / this.max; this.max = hp; this.hp = hp * part; this.fierce = fierce; }
   /** Vừa trúng chỗ hiểm hay lúc đang lấy đà. */ soft = false;
   protected go(s: string, wait = 0) { this.state = s; this.t = 0; this.wait = wait; }
   /** Các hình cầu để xét trúng chưởng: tâm, bán kính, sát thương nhân mấy. */

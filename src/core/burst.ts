@@ -105,7 +105,7 @@ export class Burst {
   }
   update(dt: number, cam: THREE.PerspectiveCamera) {
     this.arcs.update(dt, cam.position); for (const s of this.all) if (s.on) {
-      s.t += dt; const k = s.t / s.life; if (k >= 1) { s.on = s.m.visible = false; continue; } s.u.uK.value = k; s.u.uT.value = s.t; const d = cam.position.distanceTo(s.m.position), near = clamp((d - 0.8) / 2.5, 0, 1);
+      s.t += dt; const k = s.t / s.life; if (k >= 1) { s.on = s.m.visible = false; continue; } s.u.uK.value = k; s.u.uT.value = s.t; const d = cam.position.distanceTo(s.m.position), near = clamp((d - 0.8) / 2.5, 0, 1) * (s.mode === 2 ? 1 : clamp(d / (s.size * 1.1), 0.12, 1)); /* chớp to mà nổ ngay trước mặt thì dịu lại */
       if (s.mode < 2) { s.m.quaternion.copy(cam.quaternion); s.m.rotateZ(s.roll); s.m.scale.setScalar(s.size * (s.mode === 0 ? 0.55 + 0.6 * k : 1)); s.u.uA.value = (1 - k * k) * near; }
       else if (s.mode === 2) { const h = s.hold?.(); if (h) s.m.position.copy(h); s.m.rotateZ(s.spin * dt); s.u.uA.value = sstep(0, 0.08, k) * (1 - sstep(0.75, 1, k)); }
       else { s.m.rotation.set(0, Math.atan2(cam.position.x - s.m.position.x, cam.position.z - s.m.position.z), 0); s.u.uA.value = sstep(0, 0.1, k) * (1 - sstep(0.4, 1, k)) * near; }

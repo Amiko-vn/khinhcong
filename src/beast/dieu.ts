@@ -10,7 +10,7 @@ export const DIEU = { hp: 130, see: 46, leash: 130, aim: 0.85, dive: 33, claw: 2
 
 export class Dieu extends Foe {
   readonly name = 'Xích Vũ Điêu'; private e: Eagle; private a0 = Math.random() * 6.28; private way = Math.random() < 0.5 ? 1 : -1; private hitYet = false; private shot = 0; private spin = 0; private turn = 0; private last = '';
-  constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: EagleArt, k: number) { super(lair, home, a); this.e = new Eagle(art); this.max = this.hp = DIEU.hp * k; this.pos.copy(home).add(new V(Math.cos(this.a0) * 18, 17, Math.sin(this.a0) * 18)); this.go('tuan'); }
+  constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: EagleArt) { super(lair, home, a); this.e = new Eagle(art); this.max = this.hp = DIEU.hp; this.pos.copy(home).add(new V(Math.cos(this.a0) * 18, 17, Math.sin(this.a0) * 18)); this.go('tuan'); }
   get group() { return this.e.group; }
   balls(): [THREE.Vector3, number, number][] { const s = new V(this.dir.z, 0, -this.dir.x).normalize(); return [[this.pos, 1.5, 1], [this.pos.clone().addScaledVector(s, SPAN * 0.5), 1.1, 1], [this.pos.clone().addScaledVector(s, -SPAN * 0.5), 1.1, 1]]; }
   calm() { if (this.dead) return; this.angry = this.danger = false; this.hp = this.max; this.go('tuan'); }
@@ -34,14 +34,14 @@ export class Dieu extends Foe {
       case 'bo': { // cụp cánh bổ nhào
         this.danger = true; rage = 1; const v = this.vel.clone().normalize(); if (d > 7) { const n = to.clone().divideScalar(d), a = v.angleTo(n); if (a < 0.9) v.lerp(n, Math.min(1, (0.75 * dt) / Math.max(a, 1e-3))).normalize(); } this.vel.copy(v).multiplyScalar(DIEU.dive); const h = this.a.world.raycast(this.pos, v, DIEU.dive * dt + 1.6); this.dir.copy(v); w.beat = 0.05; w.rate = 3; w.fold = 0.9; w.rear = 0;
         if (Math.random() < dt * 50) this.a.fx.mote(this.pos.clone().add(new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(3)), v.clone().multiplyScalar(6), 0.2, 0.6, [2.2, 0.7, 0.12]);
-        if (!this.hitYet && d < 2.3) { this.hitYet = true; this.a.hit(DIEU.claw, this.pos, 13); }
+        if (!this.hitYet && d < 2.3) { this.hitYet = true; this.a.hit(DIEU.claw * this.fierce, this.pos, 13); }
         if (h) { this.vel.reflect(h.normal).multiplyScalar(0.3).setY(6); this.a.fx.puff(h.point, 22, { v: 5, size: 0.8, a: 0.25, life: 1 }); this.go('choang', 1.1); } else { this.pos.addScaledVector(this.vel, dt); if (this.pos.y < 1.5) this.go('duoi', DIEU.rest); else if (this.t > this.wait || (d > 6 && to.dot(v) < 0)) this.go('duoi', DIEU.rest); } break;
       }
       case 'duoi': // bổ hụt: lướt là là, đập cánh nặng nhọc, dễ bị đánh nhất
         this.steer(this.vel.clone().setY(0).normalize().multiplyScalar(6.5).setY(1.2), 2.2, dt, 2.2); this.dir.lerp(this.vel.lengthSq() > 1 ? this.vel.clone().normalize() : this.dir, damp(5, dt)); w.beat = 0.7; w.rate = 5.5; w.fold = 0; w.rear = 0.25; if (this.t > this.wait) this.go('rinh', 1.5 + Math.random() * 1.4); break;
       case 'phun': { // quạt ba chiếc lông lửa
         this.danger = this.t < 0.7; rage = clamp(this.t / 0.4, 0, 1) * 0.8; this.steer(new V(0, 0.8, 0).addScaledVector(this.a.player.vel, 0.6), 4, dt); this.dir.copy(to); w.beat = 0.9; w.rate = 10; w.rear = 0.6; w.fold = 0;
-        if (this.shot < 3 && this.t > 0.6 + this.shot * 0.24) { this.shot++; const v = p.clone().addScaledVector(this.a.player.vel, Math.min(0.9, d / 25) * 0.75).sub(this.pos).normalize(); v.applyAxisAngle(new V(0, 1, 0), (this.shot - 2) * 0.09); this.a.shots.fire('lua', this.pos.clone().addScaledVector(v, 1.6), v.multiplyScalar(25), DIEU.flame); this.a.sound.whoosh(0.35); }
+        if (this.shot < 3 && this.t > 0.6 + this.shot * 0.24) { this.shot++; const v = p.clone().addScaledVector(this.a.player.vel, Math.min(0.9, d / 25) * 0.75).sub(this.pos).normalize(); v.applyAxisAngle(new V(0, 1, 0), (this.shot - 2) * 0.09); this.a.shots.fire('lua', this.pos.clone().addScaledVector(v, 1.6), v.multiplyScalar(25), DIEU.flame * this.fierce); this.a.sound.whoosh(0.35); }
         if (this.t > 1.7) this.go('rinh', 1.2 + Math.random() * 1.4); break;
       }
       case 'choang': // choáng: rơi chao đảo rồi gượng bay lại
