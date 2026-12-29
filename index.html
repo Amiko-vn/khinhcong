@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Đạp Vân – Khinh công trên đảo</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 20c8-1 12-5 24-14-4 9-8 15-15 17-4 1-7 0-9-3z' fill='%2386a9c0'/></svg>" />
-  <script type="module" crossorigin src="./assets/index-i9ToJ_EN.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DtT7rWpg.css">
+  <script type="module" crossorigin src="./assets/index-F3ZK_GZ4.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BJA-4s66.css">
 </head>
 <body>
   <canvas id="view"></canvas>
@@ -16,10 +16,29 @@
     <div class="lesson" id="lesson" hidden><p class="at"><span id="l-step"></span></p><p class="how"><span id="l-keys"></span><span id="l-say"></span></p><div class="meter"><i id="l-fill"></i></div><p class="skip"><span class="for-keys"><kbd>Enter</kbd></span><span class="for-pad"><kbd data-pad="PadBack"></kbd></span> bỏ qua bài tập</p></div>
     <div class="guide gold" id="guide" hidden><i></i><span></span></div>
     <div class="guide" id="bell" hidden><i></i><span></span></div>
+    <div class="guide threat" id="threat" hidden><i></i><span></span></div>
+    <div class="wound" id="wound"></div>
+    <div class="foe" id="foe" hidden><b id="foe-name"></b><div class="hp"><i id="foe-was"></i><i id="foe-hp"></i></div></div>
+    <div class="arts" id="arts">
+      <div class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5l3 6v17h-6V11zM16 28h16v3H16zM22.5 31h3v9h-3z"/><path d="M10 14l2 4v11h-4V18zM38 14l2 4v11h-4V18z" opacity=".6"/></svg><i></i><kbd class="for-keys">1</kbd><kbd class="for-pad" data-pad="Digit1"></kbd><span>Vạn Kiếm</span></div>
+      <div class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M28 5L13 26h9l-3 17 16-23h-9z"/></svg><i></i><kbd class="for-keys">2</kbd><kbd class="for-pad" data-pad="Digit2"></kbd><span>Thiên Lôi</span></div>
+      <div class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M15 22V11a2.5 2.5 0 015 0V7a2.5 2.5 0 015 0v3a2.5 2.5 0 015 0v4a2.5 2.5 0 015 0v17c0 7-5 12-11 12-5 0-8-3-10-7l-6-10c-1.5-3 2-5 4-3z"/></svg><i></i><kbd class="for-keys">3</kbd><kbd class="for-pad" data-pad="Digit3"></kbd><span>Kình Thiên</span></div>
+    </div>
     <div class="near" id="near" hidden><kbd id="near-key">G</kbd> <span id="near-say"></span></div>
+    <div class="bag" id="bag" hidden></div>
+    <div class="map" id="map" hidden>
+      <div class="sheet"><canvas id="map-ink"></canvas><div id="map-pins"></div><b class="altar" id="map-altar" hidden>Đài độ kiếp</b><div class="me" id="map-me"></div></div>
+      <div class="legend">
+        <h2 id="map-where"></h2>
+        <p><i class="vein"></i> linh mạch còn linh khí</p><p><i class="vein dry"></i> linh mạch đang cạn</p><p><i class="vein shut"></i> linh nhãn, Trúc Cơ mới hút nổi</p>
+        <p class="for-keys"><kbd>Tab</kbd> đóng bản đồ</p><p class="for-keys"><kbd>R</kbd> về chùa</p>
+        <p class="for-pad"><kbd data-pad="PadBack"></kbd> đóng bản đồ</p><p class="for-pad"><kbd data-pad="KeyJ"></kbd> về chùa</p>
+      </div>
+    </div>
     <svg class="qi" viewBox="0 0 320 70" aria-hidden="true">
       <path class="base" d="M20 60 Q160 -18 300 60" pathLength="100" />
       <path class="fill" id="qi" d="M20 60 Q160 -18 300 60" pathLength="100" />
+      <path class="base red" d="M48 63 Q160 6 272 63" pathLength="100" /><path class="fill red" id="blood" d="M48 63 Q160 6 272 63" pathLength="100" />
       <g id="pips"><circle cx="146" cy="40" r="3.2" /><circle cx="160" cy="40" r="3.2" /><circle cx="174" cy="40" r="3.2" /></g>
     </svg>
     <div class="read"><span id="spd">0</span> km/h <em>·</em> cao <span id="alt">0</span> m</div>
@@ -29,11 +48,14 @@
       <p><kbd>W A S D</kbd> chạy <kbd>Shift</kbd> tăng tốc <kbd>Z</kbd> đi bộ</p>
       <p><kbd>Chuột trái</kbd> liên hoàn chưởng</p>
       <p><kbd>Q</kbd> Hồi Phong Chưởng <kbd>E</kbd> Phá Vân Chưởng</p>
+      <p><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> pháp thuật <kbd>V</kbd> khoá yêu thú</p>
       <p><kbd>Space</kbd> nhảy, trên không nhảy thêm 3 đoạn</p>
       <p><kbd>Giữ Space</kbd> lượn theo hướng nhìn, <kbd>A D</kbd> vòng trái phải</p>
       <p><kbd>Shift</kbd> trên không: lướt</p>
       <p><kbd>F</kbd> / chuột phải: đại khinh công</p>
-      <p><kbd>G</kbd> tĩnh toạ</p>
+      <p><kbd>B</kbd> ngự kiếm, <kbd>Space</kbd> lên <kbd>C</kbd> xuống</p>
+      <p><kbd>G</kbd> tĩnh toạ, hái và gieo tiên thảo</p>
+      <p><kbd>Tab</kbd> bản đồ</p>
       <p><kbd>C</kbd> lao xuống <kbd>H</kbd> ẩn bảng này</p>
       <p><kbd>T</kbd> chỉnh cảm giác bay</p>
       </div>
@@ -41,11 +63,13 @@
       <p><kbd>Cần trái</kbd> đi, chạy <kbd>Cần phải</kbd> nhìn quanh</p>
       <p><kbd data-pad="KeyJ"></kbd> liên hoàn chưởng</p>
       <p><kbd data-pad="KeyQ"></kbd> Hồi Phong Chưởng <kbd data-pad="KeyE"></kbd> Phá Vân Chưởng</p>
+      <p><kbd data-pad="Digit1"></kbd><kbd data-pad="Digit2"></kbd><kbd data-pad="Digit3"></kbd> pháp thuật <kbd data-pad="KeyV"></kbd> khoá yêu thú</p>
       <p><kbd data-pad="Space"></kbd> nhảy, trên không nhảy thêm 3 đoạn</p>
       <p><kbd>Giữ <span data-pad="PadGlide"></span></kbd> lượn theo hướng nhìn</p>
       <p><kbd data-pad="ShiftLeft"></kbd> chạy nhanh, trên không: lướt</p>
       <p><kbd data-pad="KeyF"></kbd> đại khinh công <kbd data-pad="KeyC"></kbd> lao xuống</p>
-      <p><kbd data-pad="KeyG"></kbd> tĩnh toạ <kbd data-pad="KeyH"></kbd> ẩn bảng này</p>
+      <p><kbd data-pad="KeyB"></kbd> ngự kiếm <kbd data-pad="PadBack"></kbd> bản đồ</p>
+      <p><kbd data-pad="KeyG"></kbd> tĩnh toạ</p>
       </div>
     </div>
     <div class="tune" id="tune" hidden><h2>Cảm giác bay</h2><p>Vừa bay vừa chỉnh. Kéo chuột trên cảnh để xoay, bấm T để đóng.</p></div>
@@ -53,7 +77,7 @@
   <main id="menu">
     <div class="card">
       <h1>Đạp Vân</h1>
-      <p class="sub">Mượn gió mà đi, hút linh khí trời đất mà tu. Linh mạch nằm rải rác khắp quần đảo; tu vi viên mãn thì lên đỉnh núi độ kiếp.</p>
+      <p class="sub">Mượn gió mà đi, hút linh khí trời đất mà tu. Linh mạch nằm rải rác khắp quần đảo, có yêu thú canh giữ; tu vi viên mãn thì lên đỉnh núi độ kiếp.</p>
       <button id="go" disabled>Đang mài mực…</button>
       <div class="bar"><i id="bar"></i></div>
       <dl class="for-keys">
@@ -63,8 +87,13 @@
         <div><dt>Shift</dt><dd>dưới đất chạy nhanh, trên không lướt</dd></div>
         <div><dt>Chuột trái / J</dt><dd>liên hoàn ba chưởng, đánh được cả trên không</dd></div>
         <div><dt>Q · E</dt><dd>Hồi Phong Chưởng quét quanh người · Phá Vân Chưởng tụ khí đẩy xa</dd></div>
+        <div><dt>1 · 2 · 3</dt><dd>pháp thuật: Vạn Kiếm Quyết, rồi thêm hai chiêu khi lên cảnh giới</dd></div>
+        <div><dt>V</dt><dd>khoá mắt vào yêu thú; Shift lướt đúng lúc thì né được đòn</dd></div>
         <div><dt>F / chuột phải</dt><dd>đại khinh công, tốn nhiều khí</dd></div>
+        <div><dt>B</dt><dd>ngự kiếm: bay theo hướng nhìn, Shift bay nhanh, Space lên, C xuống</dd></div>
         <div><dt>G</dt><dd>tĩnh toạ: ngồi ở linh mạch để tăng tu vi</dd></div>
+        <div><dt>G</dt><dd>cạnh tiên thảo: hái; ở luống đất Linh Dược Cốc: gieo hạt, chín thì thu hoạch</dd></div>
+        <div><dt>Tab</dt><dd>bản đồ lớn</dd></div>
         <div><dt>C · Z · R · M · T</dt><dd>lao xuống · đi bộ · về chùa · tắt tiếng · chỉnh cảm giác bay</dd></div>
       </dl>
       <dl class="for-pad">
@@ -76,9 +105,11 @@
         <div><dt><span data-pad="KeyF"></span> · <span data-pad="KeyC"></span></dt><dd>đại khinh công, tốn nhiều khí · lao xuống</dd></div>
         <div><dt><span data-pad="KeyJ"></span></dt><dd>liên hoàn ba chưởng, đánh được cả trên không</dd></div>
         <div><dt><span data-pad="KeyQ"></span> · <span data-pad="KeyE"></span></dt><dd>Hồi Phong Chưởng quét quanh người · Phá Vân Chưởng tụ khí đẩy xa</dd></div>
-        <div><dt><span data-pad="KeyG"></span></dt><dd>tĩnh toạ: ngồi ở linh mạch để tăng tu vi</dd></div>
-        <div><dt><span data-pad="PadFar"></span> <span data-pad="PadNear"></span></dt><dd>kéo camera ra xa, lại gần</dd></div>
-        <div><dt><span data-pad="PadStart"></span> · <span data-pad="PadBack"></span></dt><dd>tạm dừng · về chùa</dd></div>
+        <div><dt><span data-pad="KeyB"></span></dt><dd>ngự kiếm: bay theo hướng nhìn, <span data-pad="Space"></span> lên, <span data-pad="KeyC"></span> xuống</dd></div>
+        <div><dt><span data-pad="Digit1"></span> <span data-pad="Digit2"></span> <span data-pad="Digit3"></span></dt><dd>pháp thuật: Vạn Kiếm Quyết, rồi thêm hai chiêu khi lên cảnh giới; ở luống trống thì hai nút sau đổi hạt giống</dd></div>
+        <div><dt><span data-pad="KeyV"></span></dt><dd>khoá mắt vào yêu thú; lướt đúng lúc thì né được đòn</dd></div>
+        <div><dt><span data-pad="KeyG"></span></dt><dd>tĩnh toạ: ngồi ở linh mạch để tăng tu vi; cạnh tiên thảo hay luống đất thì hái, gieo, thu hoạch</dd></div>
+        <div><dt><span data-pad="PadStart"></span> · <span data-pad="PadBack"></span></dt><dd>tạm dừng · bản đồ (về chùa cũng ở đó)</dd></div>
       </dl>
       <p class="pad-note for-keys" id="pad-note">Có tay cầm thì kết nối rồi nhấn một nút bất kỳ để dùng.</p>
       <p class="more"><button class="link" id="m-lesson" hidden>Tập bay lại từ đầu</button><button class="link" id="m-orbs" hidden>Nhặt lại Phong Linh từ đầu</button><button class="link" id="m-again" hidden></button></p>
