@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Đạp Vân – Khinh công trên đảo</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 20c8-1 12-5 24-14-4 9-8 15-15 17-4 1-7 0-9-3z' fill='%2386a9c0'/></svg>" />
-  <script type="module" crossorigin src="./assets/index-CPUCs0L8.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-wjwelYfs.css">
+  <script type="module" crossorigin src="./assets/index-i9ToJ_EN.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DtT7rWpg.css">
 </head>
 <body>
   <canvas id="view"></canvas>
   <div id="hud" hidden>
     <div class="path" id="path"><b id="realm"></b><div class="meter"><i id="power"></i></div><p><span id="tuvi"></span><span>Phong Linh <span id="got">0</span>/<span id="all"></span></span></p></div>
     <div class="storm" id="storm" hidden><p>Thiên lôi <b id="bolts"></b></p><p>Hộ thể <span id="guard"></span></p></div>
-    <div class="lesson" id="lesson" hidden><p class="at"><span id="l-step"></span></p><p class="how"><span id="l-keys"></span><span id="l-say"></span></p><div class="meter"><i id="l-fill"></i></div><p class="skip"><kbd>Enter</kbd> bỏ qua bài tập</p></div>
+    <div class="lesson" id="lesson" hidden><p class="at"><span id="l-step"></span></p><p class="how"><span id="l-keys"></span><span id="l-say"></span></p><div class="meter"><i id="l-fill"></i></div><p class="skip"><span class="for-keys"><kbd>Enter</kbd></span><span class="for-pad"><kbd data-pad="PadBack"></kbd></span> bỏ qua bài tập</p></div>
     <div class="guide gold" id="guide" hidden><i></i><span></span></div>
     <div class="guide" id="bell" hidden><i></i><span></span></div>
     <div class="near" id="near" hidden><kbd id="near-key">G</kbd> <span id="near-say"></span></div>
@@ -25,6 +25,7 @@
     <div class="read"><span id="spd">0</span> km/h <em>·</em> cao <span id="alt">0</span> m</div>
     <div class="toast" id="toast"></div>
     <div class="keys" id="keys">
+      <div class="for-keys">
       <p><kbd>W A S D</kbd> chạy <kbd>Shift</kbd> tăng tốc <kbd>Z</kbd> đi bộ</p>
       <p><kbd>Chuột trái</kbd> liên hoàn chưởng</p>
       <p><kbd>Q</kbd> Hồi Phong Chưởng <kbd>E</kbd> Phá Vân Chưởng</p>
@@ -35,6 +36,17 @@
       <p><kbd>G</kbd> tĩnh toạ</p>
       <p><kbd>C</kbd> lao xuống <kbd>H</kbd> ẩn bảng này</p>
       <p><kbd>T</kbd> chỉnh cảm giác bay</p>
+      </div>
+      <div class="for-pad">
+      <p><kbd>Cần trái</kbd> đi, chạy <kbd>Cần phải</kbd> nhìn quanh</p>
+      <p><kbd data-pad="KeyJ"></kbd> liên hoàn chưởng</p>
+      <p><kbd data-pad="KeyQ"></kbd> Hồi Phong Chưởng <kbd data-pad="KeyE"></kbd> Phá Vân Chưởng</p>
+      <p><kbd data-pad="Space"></kbd> nhảy, trên không nhảy thêm 3 đoạn</p>
+      <p><kbd>Giữ <span data-pad="PadGlide"></span></kbd> lượn theo hướng nhìn</p>
+      <p><kbd data-pad="ShiftLeft"></kbd> chạy nhanh, trên không: lướt</p>
+      <p><kbd data-pad="KeyF"></kbd> đại khinh công <kbd data-pad="KeyC"></kbd> lao xuống</p>
+      <p><kbd data-pad="KeyG"></kbd> tĩnh toạ <kbd data-pad="KeyH"></kbd> ẩn bảng này</p>
+      </div>
     </div>
     <div class="tune" id="tune" hidden><h2>Cảm giác bay</h2><p>Vừa bay vừa chỉnh. Kéo chuột trên cảnh để xoay, bấm T để đóng.</p></div>
   </div>
@@ -44,7 +56,7 @@
       <p class="sub">Mượn gió mà đi, hút linh khí trời đất mà tu. Linh mạch nằm rải rác khắp quần đảo; tu vi viên mãn thì lên đỉnh núi độ kiếp.</p>
       <button id="go" disabled>Đang mài mực…</button>
       <div class="bar"><i id="bar"></i></div>
-      <dl>
+      <dl class="for-keys">
         <div><dt>W A S D</dt><dd>chạy, đẩy vào vách để chạy lên tường</dd></div>
         <div><dt>Space</dt><dd>nhảy, thêm 3 đoạn trên không; chạm ngọn cây thì đạp lá bật tiếp</dd></div>
         <div><dt>Giữ Space</dt><dd>lượn: nhìn xuống để lấy tốc độ, ngửa lên để vọt cao, A D để vòng trái phải</dd></div>
@@ -55,6 +67,20 @@
         <div><dt>G</dt><dd>tĩnh toạ: ngồi ở linh mạch để tăng tu vi</dd></div>
         <div><dt>C · Z · R · M · T</dt><dd>lao xuống · đi bộ · về chùa · tắt tiếng · chỉnh cảm giác bay</dd></div>
       </dl>
+      <dl class="for-pad">
+        <div><dt>Cần trái</dt><dd>đẩy nhẹ thì đi bộ, đẩy hết thì chạy; đẩy vào vách để chạy lên tường</dd></div>
+        <div><dt>Cần phải</dt><dd>nhìn quanh, đổi hướng lúc lượn</dd></div>
+        <div><dt><span data-pad="Space"></span></dt><dd>nhảy, thêm 3 đoạn trên không; chạm ngọn cây thì đạp lá bật tiếp</dd></div>
+        <div><dt>Giữ <span data-pad="PadGlide"></span></dt><dd>lượn: nhìn xuống để lấy tốc độ, ngửa lên để vọt cao</dd></div>
+        <div><dt><span data-pad="ShiftLeft"></span></dt><dd>dưới đất giữ để chạy nhanh, trên không lướt</dd></div>
+        <div><dt><span data-pad="KeyF"></span> · <span data-pad="KeyC"></span></dt><dd>đại khinh công, tốn nhiều khí · lao xuống</dd></div>
+        <div><dt><span data-pad="KeyJ"></span></dt><dd>liên hoàn ba chưởng, đánh được cả trên không</dd></div>
+        <div><dt><span data-pad="KeyQ"></span> · <span data-pad="KeyE"></span></dt><dd>Hồi Phong Chưởng quét quanh người · Phá Vân Chưởng tụ khí đẩy xa</dd></div>
+        <div><dt><span data-pad="KeyG"></span></dt><dd>tĩnh toạ: ngồi ở linh mạch để tăng tu vi</dd></div>
+        <div><dt><span data-pad="PadFar"></span> <span data-pad="PadNear"></span></dt><dd>kéo camera ra xa, lại gần</dd></div>
+        <div><dt><span data-pad="PadStart"></span> · <span data-pad="PadBack"></span></dt><dd>tạm dừng · về chùa</dd></div>
+      </dl>
+      <p class="pad-note for-keys" id="pad-note">Có tay cầm thì kết nối rồi nhấn một nút bất kỳ để dùng.</p>
       <p class="more"><button class="link" id="m-lesson" hidden>Tập bay lại từ đầu</button><button class="link" id="m-orbs" hidden>Nhặt lại Phong Linh từ đầu</button><button class="link" id="m-again" hidden></button></p>
     </div>
   </main>
