@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Đạp Vân – Khinh công trên đảo</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 20c8-1 12-5 24-14-4 9-8 15-15 17-4 1-7 0-9-3z' fill='%2386a9c0'/></svg>" />
-  <script type="module" crossorigin src="./assets/index-C9ns5vto.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CW_WU2hn.css">
+  <script type="module" crossorigin src="./assets/index-FNrXpU5O.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-wjwelYfs.css">
 </head>
 <body>
   <canvas id="view"></canvas>
   <div id="hud" hidden>
-    <div class="count"><b id="got">0</b><span>/ <i id="all"></i></span></div>
-    <div class="timer"><span id="timer">0:00</span><small id="goal" hidden></small><small id="delta"></small></div>
-    <div class="tick" id="count" aria-live="assertive"></div>
+    <div class="path" id="path"><b id="realm"></b><div class="meter"><i id="power"></i></div><p><span id="tuvi"></span><span>Phong Linh <span id="got">0</span>/<span id="all"></span></span></p></div>
+    <div class="storm" id="storm" hidden><p>Thiên lôi <b id="bolts"></b></p><p>Hộ thể <span id="guard"></span></p></div>
     <div class="lesson" id="lesson" hidden><p class="at"><span id="l-step"></span></p><p class="how"><span id="l-keys"></span><span id="l-say"></span></p><div class="meter"><i id="l-fill"></i></div><p class="skip"><kbd>Enter</kbd> bỏ qua bài tập</p></div>
-    <div class="near" id="near" hidden><kbd>G</kbd> <span></span></div>
-    <div class="guide" id="guide"><i></i><span></span></div>
+    <div class="guide gold" id="guide" hidden><i></i><span></span></div>
+    <div class="guide" id="bell" hidden><i></i><span></span></div>
+    <div class="near" id="near" hidden><kbd id="near-key">G</kbd> <span id="near-say"></span></div>
     <svg class="qi" viewBox="0 0 320 70" aria-hidden="true">
       <path class="base" d="M20 60 Q160 -18 300 60" pathLength="100" />
       <path class="fill" id="qi" d="M20 60 Q160 -18 300 60" pathLength="100" />
@@ -32,16 +32,17 @@
       <p><kbd>Giữ Space</kbd> lượn theo hướng nhìn, <kbd>A D</kbd> vòng trái phải</p>
       <p><kbd>Shift</kbd> trên không: lướt</p>
       <p><kbd>F</kbd> / chuột phải: đại khinh công</p>
+      <p><kbd>G</kbd> tĩnh toạ</p>
       <p><kbd>C</kbd> lao xuống <kbd>H</kbd> ẩn bảng này</p>
-      <p><kbd>Tab</kbd> thử thách <kbd>T</kbd> chỉnh cảm giác bay</p>
+      <p><kbd>T</kbd> chỉnh cảm giác bay</p>
     </div>
     <div class="tune" id="tune" hidden><h2>Cảm giác bay</h2><p>Vừa bay vừa chỉnh. Kéo chuột trên cảnh để xoay, bấm T để đóng.</p></div>
   </div>
   <main id="menu">
-    <div class="card" id="v-home">
+    <div class="card">
       <h1>Đạp Vân</h1>
-      <p class="sub">Mượn gió mà đi. Mười bốn chiếc Phong Linh treo rải rác trên mái chùa, đỉnh núi và trụ đá giữa biển.</p>
-      <div class="acts"><button id="go" disabled>Đang mài mực…</button><button class="ghost" id="m-trials" hidden>Thử thách</button><button class="ghost" id="m-quit" hidden>Bỏ thử thách</button></div>
+      <p class="sub">Mượn gió mà đi, hút linh khí trời đất mà tu. Mười linh mạch nằm rải rác khắp quần đảo; tu vi viên mãn thì lên đỉnh núi độ kiếp.</p>
+      <button id="go" disabled>Đang mài mực…</button>
       <div class="bar"><i id="bar"></i></div>
       <dl>
         <div><dt>W A S D</dt><dd>chạy, đẩy vào vách để chạy lên tường</dd></div>
@@ -51,23 +52,10 @@
         <div><dt>Chuột trái / J</dt><dd>liên hoàn ba chưởng, đánh được cả trên không</dd></div>
         <div><dt>Q · E</dt><dd>Hồi Phong Chưởng quét quanh người · Phá Vân Chưởng tụ khí đẩy xa</dd></div>
         <div><dt>F / chuột phải</dt><dd>đại khinh công, tốn nhiều khí</dd></div>
+        <div><dt>G</dt><dd>tĩnh toạ: ngồi ở linh mạch để tăng tu vi</dd></div>
         <div><dt>C · Z · R · M · T</dt><dd>lao xuống · đi bộ · về chùa · tắt tiếng · chỉnh cảm giác bay</dd></div>
-        <div><dt>Tab</dt><dd>mở bảng thử thách; đang thi thì R là bay lại</dd></div>
       </dl>
-      <p class="more"><button class="link" id="m-lesson" hidden>Tập bay lại từ đầu</button><button class="link" id="m-orbs" hidden>Nhặt lại Phong Linh từ đầu</button></p>
-    </div>
-    <div class="card wide" id="v-trials" hidden>
-      <h2>Thử thách</h2>
-      <p class="sub">Bay qua lần lượt các vòng gió, càng nhanh hạng càng cao. Trong thử thách, cảm giác bay trở về mức chuẩn để giờ bay so được với nhau.</p>
-      <div class="list" id="list"></div>
-      <button class="ghost" id="t-back">Quay lại</button>
-    </div>
-    <div class="card" id="v-result" hidden>
-      <p class="r-head" id="r-name"></p>
-      <p class="r-time" id="r-time"></p>
-      <p class="r-medal"><span class="disc" id="r-disc"></span><b id="r-medal"></b></p>
-      <p class="sub" id="r-note"></p>
-      <div class="acts"><button id="r-again">Bay lại</button><button class="ghost" id="r-list">Thử thách khác</button><button class="ghost" id="r-free">Bay tự do</button></div>
+      <p class="more"><button class="link" id="m-lesson" hidden>Tập bay lại từ đầu</button><button class="link" id="m-orbs" hidden>Nhặt lại Phong Linh từ đầu</button><button class="link" id="m-again" hidden></button></p>
     </div>
   </main>
 </body>
