@@ -29,6 +29,10 @@ import { Lesson, YARD, YARD_YAW } from './play/lesson';
 import { BELL, Path } from './play/realm';
 import { ALTAR, atAltar, Storm, TRIAL } from './play/storm';
 import { Core } from './play/core';
+import { FlySword } from './play/flysword';
+import { Herbs, HERBS, type Spot } from './play/herbs';
+import { Atlas } from './ui/map';
+import { region } from './world/lands';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 installFog();
@@ -41,7 +45,8 @@ const START = new THREE.Vector3(9, 72, 49), START_YAW = Math.PI + 0.12;
 
 const world = new World(), input = new Input(canvas), sound = new Sound(), orbs = new Orbs(), tuning = new Tuning();
 let player: Player, hero: Character, follow: Follow, post: Post, fx: Effects, art: QiArt;
-const core = new Core();
+const core = new Core(), blade = new FlySword();
+let atlas: Atlas, herbs: Herbs, reach: { s: Spot; t: number } | null = null, land = '', landT = 0, windT = 0;
 let veins: Veins, path: Path, storm: Storm, sat = 0, here = -1, glory = 0, savedT = 0;
 let lesson: Lesson, playing = false, finished = false, dim = 0;
 const most = Math.min(devicePixelRatio, 1.5), pace = new Pace(most, most, () => resize());
@@ -68,7 +73,7 @@ function tune(on: boolean) {
   input.free = on; tuning.show(on); $('keys').hidden = on || lesson.on;
   if (on) { if (input.locked) document.exitPointerLock(); } else if (playing) input.lock();
 }
-function pause() { if (!playing) return; playing = input.active = false; input.endFrame(); $('menu').hidden = false; $('hud').hidden = true; sound.suspend(); tune(false); menu(); keep(); if (input.locked) document.exitPointerLock(); }
+function pause() { if (!playing) return; if (atlas.open) chart(false); playing = input.active = false; input.endFrame(); $('menu').hidden = false; $('hud').hidden = true; sound.suspend(); tune(false); menu(); keep(); if (input.locked) document.exitPointerLock(); }
 input.onLockLost = input.onPadLost = pause;
 input.onDevice = () => { document.body.classList.toggle('pad', input.pad.on); document.querySelectorAll<HTMLElement>('[data-pad]').forEach(e => { e.textContent = input.pad.label(e.dataset.pad!); }); if (lesson?.on) lesson.label(); };
 input.onPadOdd = () => { $('pad-note').textContent = 'Trình duyệt chưa nhận đúng sơ đồ nút của tay cầm này. Thử Chrome hoặc Edge, hoặc chuyển tay cầm sang chế độ Xbox (XInput).'; };
@@ -97,6 +102,7 @@ function hud(dt: number) {
 /** Dòng nhắc phía trên thanh khí; bắt đầu bằng "G " thì hiện kèm phím. */
 function hint() {
   const altar = path.ripe && atAltar(player.pos);
+  const herb = player.sitting || player.mode !== 'ground' ? '' : herbs.say(); if (herb) return herb;
   if (!player.sitting) return player.mode !== 'ground' || player.onWater || player.speed > 9 ? '' : altar ? 'G Tĩnh toạ để dẫn thiên kiếp' : here >= 0 && !path.full && veins.left[here] > 0.04 ? (veins.open(here, save.realm) ? 'G Tĩnh toạ hút linh khí' : 'Linh khí ở đây quá đặc, Trúc Cơ mới hút nổi') : '';
   if (altar) return 'Đang dẫn thiên kiếp…'; if (path.ripe) return 'Tu vi viên mãn, lên đài độ kiếp trên đỉnh núi'; if (path.full) return 'Đã tới cảnh giới cao nhất của bản này';
   if (here < 0) return 'Chỗ này không có linh khí'; if (!veins.open(here, save.realm)) return 'Linh khí ở đây quá đặc, Trúc Cơ mới hút nổi'; return veins.left[here] > 0.01 ? `Linh khí còn ${Math.ceil(veins.left[here] * 100)}%` : 'Linh mạch đã cạn, vài phút nữa sẽ đầy lại';
@@ -108,6 +114,28 @@ function point(id: string, p: THREE.Vector3 | null, name: string) {
   const m = Math.max(Math.abs(x) / 0.88, Math.abs(y) / 0.76, 1); x /= m; y /= m;
   g.style.transform = `translate(${((x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-y * 0.5 + 0.5) * innerHeight - 30).toFixed(1)}px) translate(-50%, -100%)`;
   g.lastElementChild!.textContent = `${name} ${Math.round(p.distanceTo(player.pos))} m`;
+}
+/** Tên vùng vừa bay tới thì hiện lên một lần, và lời nhắc khi chạm rìa biển hay sắp hết khí trên kiếm. */
+function roam(dt: number) {
+  const r = region(player.pos.x, player.pos.y, player.pos.z); landT = r === land ? 0 : landT + dt; windT -= dt;
+  if (landT > 0.6) { const first = !land; land = r; landT = 0; if (r && !first && !lesson.on && !storm.on && toastT < 0) toast(r, 2.8); }
+  if (player.outside && windT < 0) { windT = 8; toast('Cuồng phong ngoài khơi đẩy ngược trở lại', 2.4); }
+  if (player.mode === 'sword' && player.qi < 18 && player.gift.sword[0] && windT < 0) { windT = 8; toast('Khí sắp cạn, tìm chỗ đáp kiếm', 2.2); }
+}
+/** Bản đồ lớn: đang mở thì cảnh đứng yên; nhấn R để về chùa. */
+function chart(on: boolean) { atlas.show(on, player, land, save.realm, path.ripe ? ALTAR : null); if (on) $('toast').classList.remove('on'); }
+/** Tiên thảo: G để hái, gieo, thu hoạch; ở luống trống thì phím số hay chữ thập trái phải để đổi hạt. Gọi trước bước vật lý, phím đã dùng ở đây thì không thành tĩnh toạ nữa. */
+function garden(dt: number) {
+  herbs.update(dt, player.pos, !lesson.on && !storm.on && player.mode === 'ground' && !player.onWater && !player.sitting); const s = herbs.spot, sow = !!s && s.kind < 0;
+  if (sow && herbs.seed >= 0) { /* bảng hạt đang mở: phím số chỉ để chọn hạt, ngoài ra thì để nguyên cho việc khác */ HERBS.forEach((_, i) => { if (input.take(`Digit${i + 1}`)) herbs.choose(i); }); const by = +input.hit('PadNear') - +input.hit('PadFar'); if (by) herbs.turn(by); }
+  if (herbs.ready && !reach && input.take('KeyG')) { reach = { s: s!, t: 0.34 }; player.gather(s!.at); }
+  // tay chạm tới gốc cây thì cây mới rời đất; bỏ đi giữa chừng thì vẫn tính là đã hái
+  if (reach && ((reach.t -= dt) <= 0 || player.pick <= 0)) {
+    const was = reach.s, r = herbs.act(was); reach = null; if (!r) return; const h = HERBS[r.kind], at = r.at.clone().setY(r.at.y + 0.35); sound.herb(r.gain > 0);
+    for (let i = 0; i < (r.gain ? 34 : 14); i++) { const a = Math.random() * 6.283, d = Math.random() * (was.wild ? 0.5 : 2.2), p = new THREE.Vector3(Math.cos(a) * d, Math.random() * 0.5, Math.sin(a) * d).add(at); fx.mote(p, r.gain ? new THREE.Vector3().subVectors(player.pos, p).setY(1.1 + Math.random()).multiplyScalar(0.9) : new THREE.Vector3(0, 0.5 + Math.random() * 0.6, 0), 0.05 + Math.random() * 0.06, 0.9, h.glow); }
+    if (r.gain) { player.qi = 100; const up = path.add(r.gain); if (up) sound.ascend(false); toast(`${h.name}: ${path.full && !up ? '' : `tu vi thêm ${r.gain}, `}${r.seeds} hạt giống${up ? `. ${path.ripe ? 'Tu vi viên mãn' : path.title}` : ''}`, 2.8); } keep();
+  }
+  $('bag').hidden = !sow || herbs.seed < 0; if (sow) document.querySelectorAll('#bag > div').forEach((e, i) => { const n = save.seeds[i], b = e.lastElementChild!; e.classList.toggle('none', !n); e.classList.toggle('on', i === herbs.seed); if (b.textContent !== String(n)) b.textContent = String(n); });
 }
 const drinking = () => here >= 0 && !path.full && !storm.on && veins.open(here, save.realm);
 /** Tĩnh toạ: hút linh khí ở linh mạch, hoặc dẫn thiên kiếp ở đài độ kiếp. */
@@ -131,25 +159,29 @@ function judged(won: boolean) {
 const hits: string[] = [];
 function step(dt: number) {
   uTime.value += dt;
-  if (playing) {
-    follow.look(input, dt, player); let drowned = false;
+  if (playing && atlas.open) { // đang xem bản đồ: chỉ nghe phím đóng và phím về chùa
+    if (input.hit('PadStart')) { pause(); return; } const home = input.hit('KeyR') || input.hit('KeyJ'); if (home) restart();
+    if (home || ['Tab', 'PadBack', 'KeyQ', 'Escape'].some(k => input.hit(k))) chart(false); input.endFrame();
+  } else if (playing) {
+    follow.look(input, dt, player); let drowned = false; if (!lesson.on && (input.hit('Tab') || input.hit('PadBack'))) { chart(true); input.endFrame(); return; }
     if (input.hit('PadStart')) { pause(); return; }
-    if (input.hit('KeyR') || (input.hit('PadBack') && !lesson.on)) restart();
+    if (input.hit('KeyR')) restart();
     if (input.hit('KeyT')) tune(!tuning.open);
     if (lesson.on && (input.hit('Enter') || input.hit('PadBack'))) lesson.stop(true);
     if (input.hit('KeyH')) $('keys').classList.toggle('off');
     if (input.hit('KeyZ')) toast(player.walk ? 'Chạy' : 'Đi bộ', 1.2);
     if (input.hit('KeyM')) toast(sound.toggle() ? 'Tắt tiếng' : 'Bật tiếng', 1.2);
+    garden(dt);
     // chia nhỏ bước vật lý khi khung hình chậm; phím vừa nhấn chỉ tính ở bước đầu
     const n = Math.ceil(dt / 0.0175);
     for (let i = 0; i < n; i++) { player.update(dt / n, input, follow.yaw, follow.pitch); if (i === 0) input.endFrame(); }
     for (const e of player.events) {
-      hero.onEvent(e); fx.onEvent(e, player); sound.event(e); if (e.startsWith('hit')) hits.push(e); if (e === 'hit5' && storm.parry(cam.position)) follow.kick(1); if (e === 'palm3' || e === 'palm4' || e === 'palm5') toast(PALMS[+e[4] as PalmKind].name, 1.1);
+      hero.onEvent(e); fx.onEvent(e, player); blade.event(e); sound.event(e); if (e.startsWith('hit')) hits.push(e); if (e === 'hit5' && storm.parry(cam.position)) follow.kick(1); if (e === 'palm3' || e === 'palm4' || e === 'palm5') toast(PALMS[+e[4] as PalmKind].name, 1.1);
       if (e === 'dash') follow.kick(0.5); if (e === 'leap') follow.kick(0.8 * player.gift.leap); if (e === 'hardland') follow.kick(1);
       if (e === 'drown') { drowned = true; dim = 1; if (!storm.on) toast('Hết khí, rơi xuống biển', 1.6); follow.snap(); }
     }
     lesson.step(dt, player.events); player.events.length = 0;
-    cultivate(dt, drowned);
+    cultivate(dt, drowned); roam(dt);
     const f = lesson.on ? -1 : orbs.update(uTime.value, player.pos, cam.position);
     if (f >= 0) {
       sound.chime(orbs.got.size); player.qi = 100; player.jumps = 0; fx.ring(player.pos.clone().setY(player.pos.y + 1), 5);
@@ -159,7 +191,7 @@ function step(dt: number) {
   storm.update(dt, cam.position); post.dark = storm.dark; post.flash = storm.flash; post.gold = Math.max(0, post.gold - dt * 0.45);
   if (glory > 0) { glory -= dt; for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = 0.6 + Math.random() * 1.2; fx.mote(new THREE.Vector3(Math.cos(a) * r, Math.random() * 0.6, Math.sin(a) * r).add(player.pos), new THREE.Vector3(-Math.sin(a) * 3, 5 + Math.random() * 6, Math.cos(a) * 3), 0.16, 1.3, [1.7, 1.3, 0.6]); } }
   veins.update(dt, playing && sat > 1 && drinking() ? here : -1, cam.position, player.pos);
-  hero.update(dt, player); core.update(dt, player.sitting && save.realm >= 2, player.pos, player.yaw, player.vel, fx);
+  hero.update(dt, player); blade.update(dt, player, hero.base, cam.position, fx); core.update(dt, player.sitting && save.realm >= 2, player.pos, player.yaw, player.vel, fx);
   // hiệu ứng chưởng sinh ra sau khi tay đã vào vị trí của khung hình này
   for (const e of hits) { art.onEvent(e, player, hero); follow.kick(({ hit1: 0.22, hit2: 0.22, hit3: 0.45, hit4: 0.4, hit5: 0.9 } as Record<string, number>)[e]); } hits.length = 0;
   if (playing || !ready) follow.update(dt, player, hero.side);
@@ -185,7 +217,8 @@ async function boot() {
   await world.build((p, l) => { $('bar').style.width = `${p * 100}%`; $('go').textContent = `${l}…`; });
   world.bakeEnvironment(renderer); world.scene.add(orbs.group);
   player = new Player(world); hero = new Character(world.scene, await body); follow = new Follow(cam, world); fx = new Effects(world.scene); art = new QiArt(world.scene, world, fx); post = new Post(renderer, world.scene, cam);
-  veins = new Veins(world); world.scene.add(veins.group, core.group); veins.restore(save.veins, save.at || Date.now()); path = new Path(player);
+  veins = new Veins(world); world.scene.add(veins.group, core.group, blade.group); atlas = new Atlas(world, veins); herbs = new Herbs(world, world.herbs, veins.at); world.scene.add(herbs.group);
+  $('bag').append(...herbs.icons().map((c, i) => { const d = document.createElement('div'), k = document.createElement('kbd'), n = document.createElement('b'); k.className = 'for-keys'; k.textContent = String(i + 1); d.title = HERBS[i].name; d.append(c, k, n); return d; })); veins.restore(save.veins, save.at || Date.now()); path = new Path(player);
   storm = new Storm(world, player, fx, sound, judged, () => { dim = 0.35; follow.kick(1); }, s => toast(s, 5));
   lesson = new Lesson(player, sound, input.pad, skipped => { dress(); toast(`${skipped ? '' : 'Thành thạo rồi. '}Theo dấu vàng tới linh mạch, nhấn [G] để tĩnh toạ`, 6); });
   orbs.restore(save.orbs); finished = orbs.got.size === ORB_SITES.length;
@@ -200,11 +233,11 @@ async function boot() {
   $<HTMLButtonElement>('go').disabled = false; menu();
   $('go').onclick = () => { if (!started && !save.lesson) teach(); else { if (!started && !save.realm && !save.power) toast('Theo dấu vàng tới linh mạch, nhấn [G] để tĩnh toạ', 6); started = true; play(); } };
   $('m-lesson').onclick = teach; $('m-orbs').onclick = () => { finished = false; orbs.reset(); keep(); restart(); play(); };
-  $('m-again').onclick = () => { const b = $('m-again'); if (b.textContent === AGAIN) { b.textContent = 'Xoá hết tu vi? Nhấn lần nữa'; return; } storm.stop(); path.reset(); veins.left.fill(1); keep(); restart(); play(); };
+  $('m-again').onclick = () => { const b = $('m-again'); if (b.textContent === AGAIN) { b.textContent = 'Xoá hết tu vi? Nhấn lần nữa'; return; } storm.stop(); path.reset(); herbs.reset(); veins.left.fill(1); keep(); restart(); play(); };
   addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-  addEventListener('keydown', e => { if (e.code === 'Escape' && playing) pause(); });
+  addEventListener('keydown', e => { if (e.code === 'Escape' && playing) { if (atlas.open) chart(false); else pause(); } });
   for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => { if (playing) sound.start(); }); // vào game bằng tay cầm thì có trình duyệt còn khoá tiếng tới khi chạm phím hay chuột
   renderer.setAnimationLoop(frame);
-  if (import.meta.env.DEV) { const kit = { core, lesson, veins, path, storm, place, save, world, player, hero, follow, input, orbs, renderer, cam, step, post, fx, THREE, draw: () => draw(0.016), loop: (on: boolean) => renderer.setAnimationLoop(on ? frame : null), pace }; (await import('./debug')).installDebug(kit); }
+  if (import.meta.env.DEV) { const kit = { herbs, blade, chart, core, lesson, veins, path, storm, place, save, world, player, hero, follow, input, orbs, renderer, cam, step, post, fx, THREE, draw: () => draw(0.016), loop: (on: boolean) => renderer.setAnimationLoop(on ? frame : null), pace }; (await import('./debug')).installDebug(kit); }
 }
 boot().catch(e => { console.error(e); $('go').textContent = 'Trình duyệt không dựng được cảnh 3D (cần WebGL 2)'; });

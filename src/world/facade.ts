@@ -58,6 +58,9 @@ const LOOK: Partial<Record<MatName, string>> = {
   column: `vec2 t = vec2(0.150 + 0.07 * abs(fract(vT.x * 2.0) * 2.0 - 1.0), vWP.y * 0.35); float g = lum(texture(uB, vec3(t, 2.0)).rgb); col = vec3(0.345, 0.040, 0.022) * mix(0.74, 1.22, smoothstep(0.03, 0.10, g)) * mix(0.82, 1.1, n2.g); bR = mix(0.34, 0.5, n2.g);`,
   painted: `vec4 c = texture(uB, vec3(vT.x, 1.0 - vT.y, 6.0)); vec3 k = texture(uBN, vec3(vT.x, 1.0 - vT.y, 6.0)).xyz; col = c.rgb; float au = smoothstep(0.02, 0.16, c.r - c.b) * smoothstep(0.10, 0.25, c.r); bM = au * 0.65; col = mix(col, vec3(0.86, 0.56, 0.18), au * 0.45); bR = mix(0.62, 0.36, au); bA = mix(0.75, 1.0, k.z); bN = bend(N, vec2(vT.x, 1.0 - vT.y), k, 0.7);`,
   wall: `Px a = cube(1.0, vWP, w, 0.22); col = a.c * vec3(0.98, 0.90, 0.76) * mix(0.82, 1.06, n1.b); float st = texture2D(uNoise, vec2((vWP.x + vWP.z) * 0.035, vWP.y * 0.012)).g; col *= mix(vec3(0.84, 0.82, 0.77), vec3(1.0), smoothstep(0.34, 0.60, st * 0.7 + n2.b * 0.35)); bN = normalize(N + a.n * 0.35); bR = 0.93;`,
+  // sắt cổ của cự kiếm: thớ rèn dọc thân, gỉ đồng xanh chảy từ chắn tay xuống, hai mép lưỡi còn sáng
+  steel: `Px a = cube(0.0, vWP.yxz, w.yxz, 0.20), b = cube(0.0, vWP, w, 0.75); float g = lum(a.c) * 0.6 + lum(b.c) * 0.4, e = fract(vT.x * 10.0), sd = floor(vT.x * 10.0 + 0.001), edge = max((1.0 - step(0.5, sd)) * smoothstep(0.22, 0.0, e), max((1.0 - step(0.5, abs(sd - 4.0))) * smoothstep(0.78, 1.0, e), max((1.0 - step(0.5, abs(sd - 5.0))) * smoothstep(0.22, 0.0, e), (1.0 - step(0.5, abs(sd - 9.0))) * smoothstep(0.78, 1.0, e))));
+    col = mix(vec3(0.085,0.098,0.110), vec3(0.260,0.285,0.305), smoothstep(0.10, 0.45, g)) * mix(0.75, 1.15, n1.b); float run = texture2D(uNoise, vec2((vWP.x + vWP.z) * 0.11, vWP.y * 0.012)).g, pat = smoothstep(0.60, 0.92, run * 0.7 + n2.b * 0.4 + (0.5 - g) * 0.3); col = mix(col, vec3(0.075,0.205,0.180) * mix(0.7, 1.25, g * 2.0), pat * 0.75); col = mix(col, vec3(0.42,0.45,0.47), edge * 0.7 * (1.0 - pat * 0.6)); bM = mix(0.75, 0.15, pat); bR = mix(mix(0.42, 0.85, pat), 0.28, edge * (1.0 - pat)); bN = normalize(N + a.n.yxz * 0.35 + b.n * 0.25); bA = mix(1.0, b.ao, 0.6);`,
   // đá trắng ngả xám của lan can, bệ cột
   stone: `Px a = cube(0.0, vWP, w, 0.55); float g = lum(a.c); col = vec3(0.47, 0.455, 0.42) * mix(0.84, 1.10, smoothstep(0.08, 0.46, g)) * mix(0.78, 1.08, n1.b) * mix(0.88, 1.06, n2.g); col = mix(col, vec3(0.095, 0.115, 0.040), smoothstep(0.54, 0.76, n1.g * 0.45 + n2.b * 0.55 + max(N.y, 0.0) * 0.06) * 0.6); bN = normalize(N + a.n * 0.30); bA = mix(0.8, 1.0, a.ao); bR = 0.82;`,
   pave: `Px a; if (w.y > 0.6) a = cube(8.0, vWP, vec3(0.0, 1.0, 0.0), 0.150); else { a = cube(8.0, vWP.yxz, vec3(w.y, w.x, w.z), 0.19); a.n = a.n.yxz; } float g = lum(a.c); col = a.c * vec3(1.42, 1.38, 1.28) * mix(0.72, 1.10, n1.b);
@@ -113,6 +116,9 @@ function facade(art: Art, kind: MatName, side: THREE.Side = THREE.FrontSide) {
   m.customProgramCacheKey = () => 'nha-' + kind + side; return m;
 }
 
+/** Chữ khắc phát sáng dọc sống cự kiếm. */
+const runes = () => canvasTexture(256, 1024, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 256, 1024); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 218px "Kaiti SC","STKaiti","KaiTi","Songti SC","Noto Serif CJK SC",serif'; g.shadowColor = '#fff'; for (const [k, c] of [[34, '#666'], [8, '#fff']] as const) { g.shadowBlur = k; g.fillStyle = c; [...'萬劍歸宗'].forEach((s, i) => g.fillText(s, 128, 128 + i * 256)); } });
+
 /** Hoành phi: chữ vàng trên nền sơn thẫm. Mỗi tấm là một nửa ảnh. */
 function sign() {
   const map = canvasTexture(1024, 768, g => ['踏雲', '凌霄殿'].forEach((s, i) => {
@@ -136,5 +142,6 @@ export function buildMaterials(art: Art, outdoors: <T extends THREE.Material>(m:
     pave: facade(art, 'pave', D), relief: facade(art, 'relief'), door: facade(art, 'door'), teal: facade(art, 'teal'), ridge: facade(art, 'ridge'), statue: facade(art, 'statue'),
     bronze: std({ color: 0x7a6238, roughness: 0.42, metalness: 0.85, side: D }), gold: std({ color: 0xd9a441, roughness: 0.32, metalness: 0.9 }), rope: std({ color: 0x4a3a28, roughness: 1 }),
     lantern: facade(art, 'lantern'), lamp: facade(art, 'lamp'), stair: facade(art, 'stair', D), sign: std({ map, roughness: 0.5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16 }),
+    steel: facade(art, 'steel', D), rune: new THREE.MeshBasicMaterial({ map: runes(), color: new THREE.Color(0.55, 1.5, 1.9), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: D }),
   };
 }

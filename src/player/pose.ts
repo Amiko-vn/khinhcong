@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Player } from './controller';
 import { clamp, mix, sstep } from '../core/noise';
+import { PICK } from './motion';
 
 /** Tư thế nền theo trạng thái: góc của từng khớp (radian). Lò xo, nhịp bước và chưởng cộng thêm ở `character.ts`. */
 export type Pose = Record<string, number>;
@@ -133,6 +134,14 @@ export const FIG: Record<string, Pose> = {
   // chạy ngang vách (vách bên trái): tay ngoài dang ra sau như cánh, tay phía vách co mềm trước ngực
   wall: figure({ ik: 1, pitch: 0.26, spX: 0.03, spY: -0.16, spZ: 0.08, lkX: -0.04 },
     [[-0.84, -0.22, -0.50], 0.40, 0.80, [0, -0.95, -0.3], 0.16], [[0.42, -0.82, 0.40], 0.95, 0.20, [-0.4, -0.9, 0.1], 0.2], [[-0.05, -1, 0.15], 0.5, 0, 0], [[0.05, -1, 0.15], 0.5, 0, 0]),
+  // ngự kiếm: đứng nghiêng người trên thân kiếm, chân trái trước chân phải sau (chân do IK đặt), hai tay thả mềm giữ thăng bằng
+  ride: figure({ hipY: -0.05, pitch: 0.03, hpY: -0.72, hpZ: 0.03, spX: -0.04, spY: 0.40, spZ: 0.03, lkX: 0.02 },
+    [[-0.44, -0.86, -0.22], 0.42, 0.10, [0.5, -0.8, -0.2], 0.12], [[0.42, -0.86, 0.22], 0.46, 0.05, [-0.5, -0.8, 0.1], 0.10],
+    [[-0.05, -0.95, -0.3], 0.35, 0.3, 0.1], [[0.05, -0.95, 0.3], 0.35, 0.1, 0.1]),
+  // ngự kiếm bay nhanh: hạ tấn, người đổ tới trước, tay trước mở lối, tay sau buông theo gió
+  surge: figure({ hipY: -0.17, pitch: 0.30, hpY: -0.62, hpZ: 0.05, spX: -0.06, spY: 0.30, spZ: 0.05, lkX: 0.0 },
+    [[-0.60, -0.42, -0.66], 0.30, 0.50, [0.1, -0.9, -0.4], 0.10], [[0.62, -0.50, 0.30], 0.44, 0.45, [-0.2, -0.95, 0.1], 0.12],
+    [[-0.05, -0.95, -0.3], 0.6, 0.3, 0.1], [[0.05, -0.95, 0.3], 0.7, 0.1, 0.1]),
   // tĩnh toạ: xếp bằng lơ lửng trên mặt đất, lưng thẳng, hai tay ngửa đặt trên gối
   lotus: rest(rest(figure({ hipY: -0.42, pitch: 0.02, hpX: -0.10, spX: 0.06, lkX: 0.10 }, NONE, NONE,
     [[-0.74, -0.14, 0.66], 2.30, 1.30, 0.7], [[0.74, -0.14, 0.66], 2.30, 1.22, 0.7]), 1, [0.31, -0.02, 0.29], [0.9, -0.6, -0.5], [-0.25, 1, 0.15], 0.25), -1, [-0.31, -0.02, 0.29], [-0.9, -0.6, -0.5], [0.25, 1, 0.15], 0.25),
@@ -142,6 +151,9 @@ export const FIG: Record<string, Pose> = {
   // chạm đất nhẹ: chùng gối, hai tay còn lơ lửng rồi mới lắng xuống
   light: figure({ ik: 1, stp: 0.85, hipY: -0.17, pitch: 0.06, hpY: 0.12, spX: 0.10, spY: 0.08, spZ: -0.05, lkX: 0.12 },
     [[-0.74, -0.46, 0.48], 0.50, 0.60, [0.1, -1, 0.1], 0.30], [[0.84, -0.42, -0.34], 0.50, 0.65, [-0.1, -1, 0], 0.28], [[-0.08, -0.85, 0.5], 0.9, 0.1, 0], [[0.08, -0.95, 0.1], 0.8, 0.1, 0]),
+  // hái, gieo tiên thảo: khuỵu một gối, tay dẫn vươn xuống gốc cây, tay kia tựa đùi
+  pick: figure({ ik: 1, stp: 1.1, hipY: -0.52, pitch: 0.42, hpY: 0.16, spX: 0.50, spY: 0.14, lkX: 0.20 },
+    [[-0.14, -0.86, 0.50], 0.18, 0.10, [0.35, -0.2, -0.9], 0.25], [[0.34, -0.80, 0.42], 1.05, -0.35, [-0.3, -0.9, 0.1], 0.1], [[-0.10, -0.4, 0.9], 1.9, 0.1, 0], [[0.06, -0.9, -0.2], 1.6, 0.05, 0.5]),
   // đáp mạnh: hạ tấn sát đất, tay trước chống nhẹ, tay sau vút lên như cánh
   heavy: figure({ ik: 1, stp: 1.15, hipY: -0.47, pitch: 0.34, hpY: 0.22, spX: 0.34, spY: 0.16, lkX: 0.02 },
     [[-0.20, -0.86, 0.47], 0.30, 0.10, [0.1, -1, 0.1], -0.6], [[0.60, 0.42, -0.68], 0.34, 0.70, [-0.1, -0.6, -0.8], -0.15], [[-0.10, -0.4, 0.9], 1.9, 0.1, 0], [[0.06, -0.9, -0.2], 1.6, 0.05, 0.5]),
@@ -196,6 +208,7 @@ export function posture(p: Player, g: Mood): [Pose, number] {
     const I = g.impact, T = mix(0.30, 1.0, I), q = p.landT / T, w = I > 0 ? mix(1, 0.55, r) : 0, l = (1 - sstep(0.24, 1, q)) * w, a = (1 - sstep(0.32, 1.3, q)) * w, d = sstep(0.45, 0.8, I);
     if (a > 0) { const F = blend({ light: 1 - d, heavy: d }); side(F, g.lead); const s = mix(0.55, 1, sstep(0.05, 0.4, I)); lay(P, F, l * s, a * s); }
     lay(P, FIG.ball, Math.sin(g.roll * Math.PI) ** 0.7);
+    if (p.pick > 0) { const q = 1 - p.pick / PICK, k = sstep(0, 0.18, q) * (1 - sstep(0.58, 0.95, q)); lay(P, FIG.pick, k); return [P, 14]; }
     if (g.sit > 0) { lay(P, FIG.lotus, g.sit); P.ik = 1 - sstep(0.05, 0.4, g.sit); const b = S(t * 1.1); P.hipY += g.sit * 0.05 * S(t * 0.9); P.spX -= g.sit * 0.03 * b; P.aLz += g.sit * 0.02 * b; P.aRz += g.sit * 0.02 * b; return [P, 5]; } // người bồng lên hạ xuống theo hơi thở
     return [P, l > 0.05 ? mix(17, 9, sstep(0.3, 1, q)) : mix(a > 0.05 ? 6.5 : mix(6, 10, r), 13, g.brake)];
   }
@@ -210,6 +223,12 @@ export function posture(p: Player, g: Mood): [Pose, number] {
     P.pitch -= gp * 0.45 * (1 - near); P.lkX = 0.04 + near * 0.2 - clamp(gp * 0.85, -0.6, 0.45) - under * 0.45; P.bank = g.bank + g.side * 0.20 * (1 - turn);
     breathe(P, g, mix(1, 0.6, fast)); sag(P, g);
     return [P, mix(5.2, 10, near)];
+  }
+  if (p.mode === 'sword') { // thân kiếm (và cả người) đã nghiêng theo cua ở `character.ts`; ở đây người chỉ giữ thăng bằng
+    const v = p.speed, k = sstep(6, 38, v), turn = clamp(g.bank, -0.8, 0.8), P = blend({ ride: 1 - k, surge: k }), b = S(t * 1.25), c = S(t * 0.8 + 1);
+    P.pitch += clamp(g.load.z * 0.010, -0.14, 0.20) - p.glidePitch * 0.10; P.bank = -turn * 0.22; P.hipY -= Math.abs(turn) * 0.10; P.hipX += turn * 0.05; P.spY += clamp(p.helm * 0.14, -0.35, 0.35); P.lkY = clamp(p.helm * 0.22, -0.55, 0.55) + (1 - k) * 0.12 * S(t * 0.4); P.lkX -= p.glidePitch * 0.5;
+    P.spX += 0.02 * b; P.hipY += 0.012 * b; P.aLz += 0.05 * b + Math.max(0, turn) * 0.45 + 0.03 * c; P.aRz += 0.05 * c + Math.max(0, -turn) * 0.45; P.aLx += 0.04 * c; P.aRx += 0.05 * b; P.eL -= 0.05 * b; P.eR -= 0.05 * c; P.wLz += 0.10 * S(t * 1.25 - 0.9); P.wRz += 0.10 * S(t * 0.8 + 0.1); sag(P, g);
+    return [P, mix(6.5, 8.5, k)];
   }
   if (p.mode === 'dive') { // mới nhào thì còn co, càng lao nhanh càng duỗi thành một đường
     const s = sstep(5, 32, -vy), P = blend({ dive: 1 }), d1 = S(t * 2.3), d2 = S(t * 2.3 - 1.1);

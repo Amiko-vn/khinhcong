@@ -43,10 +43,12 @@ vec4 clouds(vec3 d, float jit){
   if (d.y < 0.004) return vec4(0.0, 0.0, 0.0, 1.0); float t0 = shell(d, H0), t1 = shell(d, H1), far = 46000.0; if (t0 > far) return vec4(0.0, 0.0, 0.0, 1.0); t1 = min(t1, far);
   const int N = 150; float gr = pow(t1 / t0, 1.0 / float(N)), T = 1.0, mu = dot(d, SUN_DIR); vec3 L = vec3(0.0); float ph0 = min(mix(hg(mu, 0.66), hg(mu, -0.18), 0.45), 0.34), ph1 = mix(hg(mu, 0.42), hg(mu, -0.10), 0.45), ph2 = 0.0796, wd = 0.0, ws = 0.0;
   for (int i = 0; i < N; i++) {
-    float ti = t0 * pow(gr, float(i)), dt = ti * (gr - 1.0), t = ti + jit * dt; vec3 p = d * t; float alt = length(vec3(p.x, p.y + RE, p.z)) - RE, h = (alt - H0) / (H1 - H0); vec2 pp = p.xz + OFF; float cv = cover(pp); if (cv < 0.02) continue;
+    float ti = t0 * pow(gr, float(i)), dt = ti * (gr - 1.0), t = ti + jit * dt; vec3 p = d * t; float alt = length(vec3(p.x, p.y + RE, p.z)) - RE, h = (alt - H0) / (H1 - H0); vec2 pp = p.xz + OFF; float yon = smoothstep(8000.0, 16000.0, t);
+    if (yon > 0.0) { vec3 b = vec3(pp.x, alt, pp.y); pp += ((textureLod(uVol, b * 0.00021 + 0.4, 0.0).rb - 0.5) * 3400.0 + (textureLod(uVol, b * 0.0007, 0.0).gr - 0.5) * 1300.0) * yon; } // mây xa: xô lệch theo độ cao, để rìa không dựng đứng như bức tường
+    float cv = cover(pp); if (cv < 0.02) continue;
     vec3 q = vec3(pp.x, alt, pp.y); float s = dens(q, h, cv, true); if (s < 0.004) continue;
     float tau = 0.0, st = 90.0; vec3 o = q; for (int k = 0; k < 6; k++) { o += SUN_DIR * st; float hh = (o.y - H0) / (H1 - H0); if (hh > 1.0) break; tau += dens(o, hh, cover(o.xz), k < 2) * st; st *= 1.55; }
-    float ext = s * 0.022, a = 1.0 - exp(-ext * dt); tau *= 0.0150;
+    float ext = s * 0.022 * mix(1.0, 0.30, yon), a = 1.0 - exp(-ext * dt); tau *= 0.0150;
     vec3 sun = vec3(1.0, 0.89, 0.75) * 10.5 * (exp(-tau) * ph0 + 0.52 * exp(-tau * 0.38) * ph1 + 0.30 * exp(-tau * 0.12) * ph2) * (1.0 - exp(-s * 7.0) * 0.55);
     vec3 sky = mix(vec3(0.50, 0.55, 0.64), vec3(0.62, 0.76, 0.98), smoothstep(0.0, 0.8, h)) * (0.62 + 0.38 * (1.0 - s));
     L += T * a * (sun + sky * 0.52); wd += T * a * t; ws += T * a; T *= 1.0 - a; if (T < 0.01) break;

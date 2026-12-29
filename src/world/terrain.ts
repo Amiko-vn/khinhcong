@@ -3,6 +3,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ISLETS, islandHeight, walkDist, PADS, padWeight } from './layout';
 import { fbm2, noise3, ridged2, rng, sstep, clamp } from '../core/noise';
 import type { Patch } from './ground';
+import { FIELDS, FLOATS, GLADES, LANDS, LODGE, POND, STEPS, DAIS, floatTop, rim, type Float } from './lands';
 
 function patch(cx: number, cz: number, half: number, cell: number, hf: (x: number, z: number) => number) {
   const n = Math.round((half * 2) / cell) + 1;
@@ -31,13 +32,30 @@ export function buildTerrain(mat: THREE.Material) {
   const group = new THREE.Group();
   const all = [patch(0, 0, 286, 1.75, islandHeight)];
   for (const i of ISLETS) all.push(patch(i.x, i.z, i.R * 1.25, i.R < 40 ? 1.1 : 1.9, islandHeight));
-  const geos = all.map(a => a.g);
+  for (const i of STEPS) all.push(patch(i.x, i.z, i.R * 1.25, 1.1, islandHeight));
+  for (const l of Object.values(LANDS)) all.push(patch(l.x, l.z, l.R * 1.3, l.cell, islandHeight));
+  const geos = [...all.map(a => a.g), ...FLOATS.map(floating)];
   for (const g of geos) {
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = m.castShadow = true;
     group.add(m);
   }
   return { group, geos, patches: all.map(a => a.info) };
+}
+
+/** Một hòn đảo treo: mặt trên lấy đúng độ cao của `floatTop`, dưới là khối đá thắt dần thành nhiều mũi nhọn. */
+function floating(f: Float) {
+  const A = Math.round(clamp(f.R * 3.2, 90, 240)), T = Math.round(f.R / 1.5), B = 30, P: number[] = [f.x, floatTop(f, f.x, f.z), f.z], I: number[] = [], w = (i: number) => i % A;
+  for (let j = 1; j <= T + B; j++) for (let i = 0; i < A; i++) {
+    const a = (i / A) * 6.28318530718, c = Math.cos(a), s = Math.sin(a), r0 = rim(f, a), under = j > T, t = under ? (j - T) / B : 0; let r = r0 * (under ? 1 : (j / T) * 0.9995), y: number;
+    if (!under) y = floatTop(f, f.x + c * r, f.z + s * r); else {
+      const n = ridged2(c * 2.6 + f.x, s * 2.6 + t * 1.3, 4), m = noise3(c * 1.8 + f.z, t * 3.2, s * 1.8); r = r0 * Math.pow(1 - t, 0.62) * (1 + (n - 0.5) * 0.34 * sstep(0, 0.25, t) + m * 0.16 * sstep(0, 0.3, t)) + (t < 0.12 ? sstep(0, 0.05, t) * 0.9 : 0.9 * (1 - t)); // ngay dưới mép cỏ đá phình ra một chút
+      y = f.top - f.R * 0.05 - f.deep * (Math.pow(t, 1.25) * (0.72 + 0.42 * n) + 0.02 * Math.min(1, t * 20)); if (j === T + B) { r = 0.01; y = f.top - f.deep * 1.02; }
+    }
+    P.push(f.x + c * r, y, f.z + s * r);
+  }
+  for (let i = 0; i < A; i++) I.push(0, 1 + w(i + 1), 1 + i); for (let j = 0; j < T + B - 1; j++) for (let i = 0; i < A; i++) { const a = 1 + j * A + i, b = 1 + j * A + w(i + 1), c = a + A, d = b + A; I.push(a, b, c, b, d, c); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1)); g.computeVertexNormals(); return g;
 }
 
 /** Dãy núi xa: những chỏm đá dựng đứng kiểu Quế Lâm, Hoàng Sơn xếp nhiều lớp; chỉ để nhìn, không va chạm. */
@@ -136,12 +154,21 @@ export function buildRocks(mat: THREE.Material) {
   const arch = new THREE.CatmullRomCurve3([[368, 0, 60], [372, 48, 52], [388, 84, 34], [408, 92, 12], [424, 72, -8]].map(p => new THREE.Vector3(...(p as [number, number, number]))));
   for (let k = 0; k <= 20; k++) { const p = arch.getPoint(k / 20); add(p.x, p.y - 4, p.z, 9 + Math.sin((k / 20) * 3.14) * -1.5 + r() * 2.5, 1.0); }
 
+  // đá ở các vùng đất mới: quanh bờ, giữa rừng thú, dưới chân núi kiếm
+  for (const i of STEPS) for (let k = 0; k < 7; k++) { const a = r() * 6.28, d = i.R * (0.75 + r() * 0.42), x = i.x + Math.cos(a) * d, z = i.z + Math.sin(a) * d; add(x, Math.max(-3, islandHeight(x, z) - 3), z, 2.5 + r() * 2.5, 1 + r()); }
+  const open = (x: number, z: number) => GLADES.some(g => Math.hypot(x - g.x, z - g.z) < g.r + 3) || [...FIELDS, LODGE].some(p => Math.abs(x - p.x) < p.hw + 7 && Math.abs(z - p.z) < p.hd + 7) || Math.hypot(x - POND.x, z - POND.z) < POND.r + 5 || Math.hypot(x - DAIS.x, z - DAIS.z) < DAIS.r + 6;
+  for (const [l, n] of [[LANDS.thu, 120], [LANDS.thuoc, 60], [LANDS.kiem, 90]] as const) {
+    for (let k = 0; k < 40; k++) { const a = r() * 6.28, d = l.R * (0.86 + r() * 0.2), x = l.x + Math.cos(a) * d, z = l.z + Math.sin(a) * d; add(x, Math.max(-3, islandHeight(x, z) - 3), z, 4 + r() * 9, 0.9 + r()); }
+    for (let k = 0, t = 0; k < n && t < 3000; t++) { const a = r() * 6.28, d = Math.sqrt(r()) * l.R * 0.85, x = l.x + Math.cos(a) * d, z = l.z + Math.sin(a) * d, h = islandHeight(x, z); if (h < 4 || h > 90 || open(x, z)) continue; const sl = Math.hypot(islandHeight(x + 2, z) - h, islandHeight(x, z + 2) - h) / 2; if (l === LANDS.kiem ? sl > 2.2 : sl < 0.45 && r() < 0.6) continue; const s = 1.6 + r() ** 2 * 6; add(x, h - s * 0.35, z, s, 0.9 + r() * 0.9); k++; }
+  }
+
+  // chia đá theo ô 420 m: ô nào ngoài khung nhìn hay ngoài vùng bóng thì khỏi vẽ, ô ở xa thì vẽ bản thưa
+  const at = new THREE.Vector3(), rough = [1, 2, 3].map(s => rockGeo(s, 3)), cellsAll: [THREE.InstancedMesh, THREE.InstancedMesh][] = [];
   lists.forEach((l, i) => {
-    const m = new THREE.InstancedMesh(variants[i], mat, l.length);
-    l.forEach((mm, k) => { m.setMatrixAt(k, mm); colliders.push(variants[i].clone().applyMatrix4(mm)); });
-    m.castShadow = m.receiveShadow = true;
-    m.computeBoundingSphere();
-    group.add(m);
+    const cells = new Map<string, THREE.Matrix4[]>();
+    for (const mm of l) { at.setFromMatrixPosition(mm); const k = `${Math.round(at.x / 420)},${Math.round(at.z / 420)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(mm); colliders.push(variants[i].clone().applyMatrix4(mm)); }
+    for (const c of cells.values()) { const two = [variants[i], rough[i]].map(g => { const m = new THREE.InstancedMesh(g, mat, c.length); c.forEach((mm, k) => m.setMatrixAt(k, mm)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); group.add(m); return m; }); two[1].visible = false; cellsAll.push(two as [THREE.InstancedMesh, THREE.InstancedMesh]); }
   });
-  return { group, colliders };
+  const update = (p: THREE.Vector3) => { for (const [a, b] of cellsAll) { const s = a.boundingSphere!, far = s.center.distanceTo(p) - s.radius > 170; a.visible = !far; b.visible = far; } };
+  return { group, colliders, update };
 }

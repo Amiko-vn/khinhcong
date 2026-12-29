@@ -9,7 +9,8 @@ import { landMaterial } from './land';
 import { buildMaterials } from './facade';
 import { loadArt } from './art';
 import { loadStatue } from './statue';
-import { U, outdoors } from './plant';
+import { FLOATS } from './lands';
+import { FAR_HALF, U, outdoors } from './plant';
 import { buildMist, buildPetals, buildUpdrafts } from './environment';
 import { buildSea, buildWaterfall } from './water';
 import { bakeSky, skyDome } from './sky';
@@ -22,7 +23,7 @@ export class World {
   sun = new THREE.DirectionalLight(0xffe2b8, 3.6);
   bvh!: MeshBVH;
   sky!: THREE.Mesh;
-  ground!: Ground;
+  private rocks: (p: THREE.Vector3) => void = () => {}; ground!: Ground; /** Ảnh tiên thảo. */ herbs!: THREE.Texture;
   veg!: ReturnType<typeof buildVegetation>;
   private detail: (p: THREE.Vector3) => void = () => {};
   private treeGrid = new Map<string, TreeTop[]>();
@@ -36,13 +37,13 @@ export class World {
     s.fog = new THREE.FogExp2(0xffffff, 0.001);
     await tick(0.05, 'Mài mực');
     const detail = makeDetailTexture(), [art, old] = await Promise.all([loadArt(), loadStatue()]);
-    U.uNoise.value = detail; U.uFlora.value = art.flora; U.uBark.value = art.bark;
+    U.uNoise.value = detail; U.uFlora.value = art.flora; this.herbs = art.herbs; U.uBark.value = art.bark;
     await tick(0.18, 'Dựng núi');
     const terrain = buildTerrain(landMaterial(art, 'terrain')); s.add(terrain.group);
     s.add(buildFarMountains(landMaterial(art, 'far')));
-    this.ground = new Ground(terrain.patches);
+    this.ground = new Ground(terrain.patches, FLOATS);
     await tick(0.42, 'Xếp đá');
-    const rocks = buildRocks(landMaterial(art, 'rock')); s.add(rocks.group);
+    const rocks = buildRocks(landMaterial(art, 'rock')); s.add(rocks.group); this.rocks = rocks.update;
     await tick(0.52, 'Cất chùa');
     const b = buildStructures(old);
     const mats = buildMaterials(art, outdoors); s.add(b.build(mats)); const fine = b.details(mats); s.add(fine.group); this.detail = fine.update;
@@ -51,7 +52,7 @@ export class World {
     U.uGH.value = this.ground.hTex; U.uGM.value = this.ground.mTex; U.uGF.value = this.ground.fTex;
     for (const t of veg.tops) { const k = `${Math.floor(t.x / 8)},${Math.floor(t.z / 8)}`; (this.treeGrid.get(k) ?? this.treeGrid.set(k, []).get(k)!).push(t); }
     await tick(0.78, 'Thả thác');
-    this.sky = skyDome(); s.add(this.sky, buildSea());
+    this.sky = skyDome(); s.add(this.sky, buildSea(this.ground));
     const wf = buildWaterfall(art.flora); s.add(wf.group, buildMist(), buildUpdrafts(), buildPetals(), buildCranes(), buildButterflies(veg.blooms));
     await tick(0.88, 'Vận khí');
     const seen = [...terrain.geos, ...rocks.colliders, ...b.colliders.filter(g => !b.ghosts.has(g))]; this.ghost = seen.reduce((n, g) => n + g.getAttribute('position').count, 0);
@@ -76,9 +77,9 @@ export class World {
   }
   /** Chụp bóng đổ của cả quần đảo một lần; vùng quanh người chơi vẫn dùng bóng nét tính theo từng khung hình. */
   private bakeFarShadow(r: THREE.WebGLRenderer) {
-    const sh = this.sun.shadow, c = sh.camera, keep = [c.left, c.right, c.bottom, c.top, c.near, c.far, sh.normalBias, sh.bias], H = 560, cam = new THREE.PerspectiveCamera(), at = new THREE.Vector3(0, 20, 40);
-    c.left = c.bottom = -H; c.right = c.top = H; c.near = 1; c.far = 1700; sh.normalBias = 0.3; c.updateProjectionMatrix();
-    this.sun.target.position.copy(at); this.sun.position.copy(at).addScaledVector(SUN_DIR, 850); this.veg.forest.shadows(); this.scene.updateMatrixWorld(true);
+    const sh = this.sun.shadow, c = sh.camera, keep = [c.left, c.right, c.bottom, c.top, c.near, c.far, sh.normalBias, sh.bias], H = FAR_HALF, cam = new THREE.PerspectiveCamera(), at = new THREE.Vector3(0, 20, 40);
+    c.left = c.bottom = -H; c.right = c.top = H; c.near = 1; c.far = 3300; sh.normalBias = 0.5; c.updateProjectionMatrix();
+    this.sun.target.position.copy(at); this.sun.position.copy(at).addScaledVector(SUN_DIR, 1650); this.veg.forest.shadows(); this.scene.updateMatrixWorld(true);
     const t = new THREE.WebGLRenderTarget(4, 4), old = r.getRenderTarget(); cam.position.set(0, 5000, 0); cam.lookAt(0, 9000, 0); cam.updateMatrixWorld(true);
     r.setRenderTarget(t); r.render(this.scene, cam); r.setRenderTarget(old); t.dispose();
     const far = sh.map!, M = sh.matrix.clone(); sh.map = null;
@@ -90,7 +91,7 @@ export class World {
   gloom(k: number, f: number) { this.sun.intensity = 3.6 * (1 - 0.82 * k) + f * 2.5 * k; this.scene.environmentIntensity = 0.62 * (1 - 0.35 * k) + f * 0.9 * k; }
   /** Gọi mỗi khung hình trước khi vẽ: chọn cây, cỏ quanh camera và nối bóng gần với bóng xa. */
   update(cam: THREE.PerspectiveCamera, hero: THREE.Vector3) {
-    cam.updateMatrixWorld(); U.uCloudT.value.set(U.uTime.value * 0.0052, U.uTime.value * 0.0024); U.uHero.value.copy(hero); U.uHeroV.value.set(hero.x, hero.y + 1, hero.z).applyMatrix4(cam.matrixWorldInverse).negate();
+    this.rocks(cam.position); cam.updateMatrixWorld(); U.uCloudT.value.set(U.uTime.value * 0.0052, U.uTime.value * 0.0024); U.uHero.value.copy(hero); U.uHeroV.value.set(hero.x, hero.y + 1, hero.z).applyMatrix4(cam.matrixWorldInverse).negate();
     const v = this.veg, sh = this.sun.shadow; v.forest.update(cam); v.forest.shadows(this.sun.target.position); v.grass.update(cam); v.flowers.update(cam); this.detail(cam.position);
     this.sun.updateMatrixWorld(); this.sun.target.updateMatrixWorld(); sh.updateMatrices(this.sun);
     const n = sh.matrix.elements, f = this.farM.elements, S = U.uFarS.value, O = U.uFarO.value, p = this.sun.target.position, at = (e: number[], i: number) => e[i] * p.x + e[4 + i] * p.y + e[8 + i] * p.z + e[12 + i];

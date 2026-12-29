@@ -15,9 +15,11 @@ export const U = {
 type Shader = { uniforms: Record<string, any>; vertexShader: string; fragmentShader: string };
 export const NOISE_GLSL = 'float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }\n';
 
+/** Nửa bề rộng (mét) của bản đồ bóng tầm xa; phải trùm hết mọi vùng đất. */
+export const FAR_HALF = 1090;
 export const CLOUD_GLSL = /* glsl */ `uniform sampler2D uCloudTex; uniform vec2 uCloudT;
 /** Bóng mây trôi: tính theo toạ độ chiếu dọc tia nắng nên phủ đều lên cây, đất, mái. */
-float cloudShade(vec2 q){ q = q * 1.15 + uCloudT; return 1.0 - 0.60 * smoothstep(0.50, 0.68, texture2D(uCloudTex, q).b * 0.72 + texture2D(uCloudTex, q * 2.3 + 0.31).b * 0.28); }
+float cloudShade(vec2 q){ q = ((q - 0.5) * ${(FAR_HALF / 560).toFixed(5)} + 0.5) * 1.15 + uCloudT; return 1.0 - 0.60 * smoothstep(0.50, 0.68, texture2D(uCloudTex, q).b * 0.72 + texture2D(uCloudTex, q * 2.3 + 0.31).b * 0.28); }
 `;
 /** Bóng đổ tầm xa: bản đồ bóng của cả quần đảo, chụp một lần, dùng khi ra ngoài vùng bóng nét quanh người chơi. */
 export const FAR_PARS = /* glsl */ `uniform highp sampler2DShadow uFarMap; uniform vec3 uFarS, uFarO; uniform float uFarOn; ${CLOUD_GLSL}float farShadow(vec3 c){

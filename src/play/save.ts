@@ -1,13 +1,16 @@
 /** Tiến độ người chơi, nằm trong bộ nhớ của trình duyệt. Hỏng hay bị chặn thì coi như người chơi mới, game vẫn chạy.
- *  `realm`: cảnh giới thứ mấy; `power`: tu vi trong cảnh giới ấy; `veins`: linh mạch thứ i còn mấy phần linh khí, tính ở thời điểm `at` (mili giây). */
-export interface Save { v: 1; lesson: boolean; orbs: number[]; realm: number; power: number; veins: number[]; at: number }
+ *  `realm`: cảnh giới thứ mấy; `power`: tu vi trong cảnh giới ấy; `veins`: linh mạch thứ i còn mấy phần linh khí, tính ở thời điểm `at` (mili giây).
+ *  `seeds`: số hạt từng loài tiên thảo; `beds`: luống thứ i trồng loài nào, gieo lúc nào (0 là trống); `wild`: khóm dại thứ i bị hái lúc nào. */
+export interface Save { v: 1; lesson: boolean; orbs: number[]; realm: number; power: number; veins: number[]; at: number; seeds: number[]; beds: [number, number][]; wild: number[] }
 
 const KEY = 'dapvan.save', num = (x: unknown, lo: number, hi: number) => (typeof x === 'number' && isFinite(x) ? Math.min(hi, Math.max(lo, x)) : lo);
-export const save: Save = { v: 1, lesson: false, orbs: [], realm: 0, power: 0, veins: [], at: 0 };
+export const save: Save = { v: 1, lesson: false, orbs: [], realm: 0, power: 0, veins: [], at: 0, seeds: [3, 0, 0, 0, 0], beds: [], wild: [] };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) ?? '{}');
   save.lesson = s.lesson === true; if (Array.isArray(s.orbs)) save.orbs = s.orbs.filter((x: unknown) => Number.isInteger(x));
   save.realm = Math.floor(num(s.realm, 0, 9)); save.power = num(s.power, 0, 1e4); save.at = num(s.at, 0, 1e15); if (Array.isArray(s.veins)) save.veins = s.veins.map((x: unknown) => (typeof x === 'number' ? num(x, 0, 1) : 1));
+  const now = Date.now(); if (Array.isArray(s.seeds)) save.seeds = save.seeds.map((_, i) => Math.floor(num(s.seeds[i], 0, 999)));
+  if (Array.isArray(s.beds)) save.beds = Array.from({ length: Math.min(s.beds.length, 99) }, (_, i) => [Math.floor(num(s.beds[i]?.[0], 0, save.seeds.length - 1)), num(s.beds[i]?.[1], 0, now)]); if (Array.isArray(s.wild)) save.wild = Array.from({ length: Math.min(s.wild.length, 999) }, (_, i) => num(s.wild[i], 0, now));
   indexedDB.deleteDatabase('dapvan'); // bóng mờ của bản có đường bay (29-12-2026), nay không dùng nữa
 } catch { /* dữ liệu cũ hỏng: chơi lại từ đầu */ }
 export function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* trình duyệt chặn lưu trữ */ } }

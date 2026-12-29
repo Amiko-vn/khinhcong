@@ -143,6 +143,7 @@ export class Effects {
     if (e.startsWith('air')) { this.ring(f, 1.8 + p.jumps * 0.7); this.puff(f, 8, { v: 2.2, size: 0.6, a: 0.28, c: w, life: 0.6 }); }
     if (e === 'tree') { this.puff(f, 30, { v: 3, up: 3, size: 0.17, a: 0.95, c: leaf, g: 3.4, life: 1.7 }); this.ring(f, 2.4); }
     if (e === 'dash') this.ring(p.pos.clone().setY(p.pos.y + 0.9).addScaledVector(p.dashDir, 2.2), 1.5, p.dashDir);
+    if (e === 'mount') { this.ring(f, 3.2); this.puff(f, 12, { v: 2.6, size: 0.7, a: 0.2, c: w, life: 0.7 }); }
     if (e === 'leap') { const k = p.gift.leap, au = k > 1; this.ring(f, 6.5 * k, undefined, au); this.ring(f, 3.8 * k, undefined, au); if (au) { this.ring(f, 13, undefined, true); for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, s = 2 + Math.random() * 5; this.mote(f, new V(Math.cos(a) * s + p.vel.x * 0.5, p.vel.y * Math.random() * 0.9, Math.sin(a) * s + p.vel.z * 0.5), 0.17, 1.2, [1.9, 1.3, 0.5]); } } this.puff(f, 44, { v: 6.5, up: 2, size: 1.2, a: 0.34, life: 1.1, dir: back }); }
   }
 

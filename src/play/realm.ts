@@ -4,11 +4,11 @@ import { clamp } from '../core/noise';
 
 /** Cảnh giới. Thêm cảnh giới mới hay đổi con số thì sửa ở đây. `need`: tu vi cần để viên mãn; `steps`: các tầng nhỏ bên trong;
  *  `pull`: hút linh khí nhanh cỡ nào (tu vi mỗi giây); `cost`: hao khí từ tầng đầu tới tầng cuối (1 là mức chuẩn, nhỏ hơn thì bay lâu hơn); `water`: hao khí riêng lúc đạp nước; `dash`: lướt dài gấp mấy; `leap`: đại khinh công vút cao gấp mấy; `palm`: chưởng to và xa gấp mấy, từ hơn 1 thì chưởng ánh vàng; `gain`: câu báo khi vừa đột phá. */
-export interface Realm { name: string; need: number; steps: string[]; pull: number; cost: [number, number]; water: number; dash: number; leap: number; palm: number; gain: string }
+export interface Realm { name: string; need: number; steps: string[]; pull: number; cost: [number, number]; water: number; dash: number; leap: number; palm: number; /** Ngự kiếm: hao khí bao nhiêu phần (0 là bay mãi), nhanh gấp mấy. */ sword: [number, number]; gain: string }
 export const REALMS: Realm[] = [
-  { name: 'Luyện Khí', need: 100, steps: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `tầng ${i}`), pull: 1.5, cost: [1.2, 1], water: 1, dash: 1, leap: 1, palm: 1, gain: '' },
-  { name: 'Trúc Cơ', need: 300, steps: ['sơ kỳ', 'trung kỳ', 'hậu kỳ'], pull: 2.5, cost: [0.6, 0.45], water: 0.35, dash: 1.35, leap: 1, palm: 1, gain: 'Khí dày gần gấp đôi, lướt xa hơn, đạp nước rất lâu' },
-  { name: 'Kim Đan', need: 800, steps: ['sơ kỳ', 'trung kỳ', 'hậu kỳ'], pull: 4, cost: [0.42, 0.34], water: 0.2, dash: 1.5, leap: 1.45, palm: 1.7, gain: 'Đại khinh công vút cao hơn hẳn, chưởng to và xa gần gấp đôi' },
+  { name: 'Luyện Khí', need: 100, steps: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `tầng ${i}`), pull: 1.5, cost: [1.2, 1], water: 1, dash: 1, leap: 1, palm: 1, sword: [1, 1], gain: '' },
+  { name: 'Trúc Cơ', need: 300, steps: ['sơ kỳ', 'trung kỳ', 'hậu kỳ'], pull: 2.5, cost: [0.6, 0.45], water: 0.35, dash: 1.35, leap: 1, palm: 1, sword: [0.4, 1.15], gain: 'Khí dày gần gấp đôi, lướt xa hơn, ngự kiếm rất lâu' },
+  { name: 'Kim Đan', need: 800, steps: ['sơ kỳ', 'trung kỳ', 'hậu kỳ'], pull: 4, cost: [0.42, 0.34], water: 0.2, dash: 1.5, leap: 1.45, palm: 1.7, sword: [0, 1.35], gain: 'Ngự kiếm không còn hao khí, đại khinh công vút cao, chưởng mạnh gần gấp đôi' },
 ];
 /** Mỗi chiếc Phong Linh là một lần ngộ đạo nhỏ. */
 export const BELL = 3;
@@ -29,5 +29,5 @@ export class Path {
   }
   rise() { if (!this.ripe) return; save.realm++; save.power = 0; this.apply(); store(); }
   reset() { save.realm = save.power = 0; save.veins = []; this.apply(); store(); }
-  private apply() { const r = this.realm, g = this.player.gift; g.cost = r.cost[0] + (r.cost[1] - r.cost[0]) * (this.step / (r.steps.length - 1)); g.water = r.water; g.dash = r.dash; g.leap = r.leap; g.palm = r.palm; }
+  private apply() { const r = this.realm, g = this.player.gift; g.cost = r.cost[0] + (r.cost[1] - r.cost[0]) * (this.step / (r.steps.length - 1)); g.water = r.water; g.dash = r.dash; g.leap = r.leap; g.palm = r.palm; g.sword = r.sword; }
 }

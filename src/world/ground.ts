@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { clamp } from '../core/noise';
+import { floatTop, type Float } from './lands';
 
 /** Bản đồ mặt đất dùng chung cho CPU (đặt cây) và GPU (cỏ, địa hình): mỗi ô 1 m. */
-export const GX = -500, GZ = -320, GW = 1040, GH = 816;
+export const GX = -1028, GZ = -1024, GW = 2048, GH = 2048;
 export interface Patch { cx: number; cz: number; half: number; cell: number; n: number; H: Float32Array }
 
 export class Ground {
@@ -14,7 +15,10 @@ export class Ground {
   private fallW = new Float32Array(GW * GH);
   hTex!: THREE.DataTexture; mTex!: THREE.DataTexture; fTex!: THREE.DataTexture;
 
-  constructor(patches: Patch[]) {
+  /** Đáy biển quanh các đảo, mỗi điểm 2 m, để tô nước nông và bọt sóng; không tính đảo treo. */
+  depth = new Uint8Array((GW / 2) * (GH / 2));
+
+  constructor(patches: Patch[], floats: Float[] = []) {
     for (const p of patches) {
       const i0 = Math.max(0, Math.ceil(p.cx - p.half - GX)), i1 = Math.min(GW - 1, Math.floor(p.cx + p.half - GX));
       const j0 = Math.max(0, Math.ceil(p.cz - p.half - GZ)), j1 = Math.min(GH - 1, Math.floor(p.cz + p.half - GZ));
@@ -23,6 +27,8 @@ export class Ground {
         if (y > this.h[k]) this.h[k] = y;
       }
     }
+    for (let j = 0; j < GH / 2; j++) for (let i = 0; i < GW / 2; i++) this.depth[(j * GW) / 2 + i] = clamp((this.h[j * 2 * GW + i * 2] + 28) * 8.5, 0, 255);
+    for (const f of floats) { const R = Math.ceil(f.R * 1.35), ci = Math.round(f.x - GX), cj = Math.round(f.z - GZ); for (let j = cj - R; j <= cj + R; j++) for (let i = ci - R; i <= ci + R; i++) { const y = floatTop(f, GX + i, GZ + j), k = j * GW + i; if (y > this.h[k]) this.h[k] = y; } }
   }
   idx(x: number, z: number) { return clamp(Math.round(z - GZ), 0, GH - 1) * GW + clamp(Math.round(x - GX), 0, GW - 1); }
   /** Độ cao nội suy, khớp với cách đọc trong shader cỏ. */

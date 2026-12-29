@@ -1,7 +1,7 @@
 /** Nút trên tay cầm (thứ tự chuẩn của trình duyệt) ứng với phím nào của game. Đổi nút thì sửa ở đây, nhãn trên màn hình tự theo. */
 export const PAD: Record<number, string> = {
   0: 'Space', 1: 'KeyQ', 2: 'KeyJ', 3: 'KeyE', 4: 'KeyC', 5: 'KeyF', 6: 'PadGlide', 7: 'ShiftLeft', 8: 'PadBack', 9: 'PadStart',
-  12: 'KeyH', 13: 'KeyG', 14: 'PadFar', 15: 'PadNear',
+  10: 'KeyB', 12: 'KeyH', 13: 'KeyG', 14: 'PadFar', 15: 'PadNear',
 };
 /** Tên nút in trên từng loại tay cầm, cùng thứ tự với `PAD`. */
 const REST = ['L3', 'R3', '↑', '↓', '←', '→'], NAMES = {

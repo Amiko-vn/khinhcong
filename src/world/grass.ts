@@ -98,7 +98,7 @@ export class Flowers {
   private frustum = new THREE.Frustum(); private pv = new THREE.Matrix4(); private ball = new THREE.Sphere(); private C = 12; private cap: number; n = 0;
   constructor(list: Clump[], private reach = 86) {
     const by = new Map<number, number[]>(), C = this.C;
-    for (const c of list) { const k = Math.floor((c.z + 600) / C) * 1000 + Math.floor((c.x + 600) / C); let l = by.get(k); if (!l) by.set(k, (l = [])); l.push(c.x, c.y - (c.sink ?? 0.04), c.z, c.s, c.yaw, ORDER.indexOf(c.cell), Math.round(c.tint[0] * 100) + c.tint[1] * 0.4, c.tint[2]); const y = this.ys.get(k) ?? [1e9, -1e9]; y[0] = Math.min(y[0], c.y); y[1] = Math.max(y[1], c.y + c.s); this.ys.set(k, y); }
+    for (const c of list) { const k = Math.floor((c.z + 1200) / C) * 1000 + Math.floor((c.x + 1200) / C); let l = by.get(k); if (!l) by.set(k, (l = [])); l.push(c.x, c.y - (c.sink ?? 0.04), c.z, c.s, c.yaw, ORDER.indexOf(c.cell), Math.round(c.tint[0] * 100) + c.tint[1] * 0.4, c.tint[2]); const y = this.ys.get(k) ?? [1e9, -1e9]; y[0] = Math.min(y[0], c.y); y[1] = Math.max(y[1], c.y + c.s); this.ys.set(k, y); }
     by.forEach((l, k) => this.cells.set(k, new Float32Array(l)));
     this.cap = Math.min(list.length, 14000) + 1; const g = new THREE.InstancedBufferGeometry(), P: number[] = [], T: number[] = [], idx: number[] = [];
     for (let k = 0; k < 3; k++) { // tấm hơi ngả ra ngoài để nhìn từ trên vẫn dày
@@ -128,9 +128,9 @@ export class Flowers {
   }
   update(cam: THREE.PerspectiveCamera) {
     this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.pv);
-    const p = cam.position, C = this.C, R = Math.ceil(this.reach / C), ci = Math.floor((p.x + 600) / C), cj = Math.floor((p.z + 600) / C), A = this.a.array as Float32Array, B = this.b.array as Float32Array; let n = 0;
+    const p = cam.position, C = this.C, R = Math.ceil(this.reach / C), ci = Math.floor((p.x + 1200) / C), cj = Math.floor((p.z + 1200) / C), A = this.a.array as Float32Array, B = this.b.array as Float32Array; let n = 0;
     for (let j = cj - R; j <= cj + R; j++) for (let i = ci - R; i <= ci + R; i++) {
-      const k = j * 1000 + i, l = this.cells.get(k); if (!l) continue; const y = this.ys.get(k)!, x = i * C - 600, z = j * C - 600, dx = Math.max(x - p.x, 0, p.x - x - C), dz = Math.max(z - p.z, 0, p.z - z - C), dy = Math.max(y[0] - p.y, 0, p.y - y[1]); if (dx * dx + dy * dy + dz * dz > this.reach * this.reach) continue;
+      const k = j * 1000 + i, l = this.cells.get(k); if (!l) continue; const y = this.ys.get(k)!, x = i * C - 1200, z = j * C - 1200, dx = Math.max(x - p.x, 0, p.x - x - C), dz = Math.max(z - p.z, 0, p.z - z - C), dy = Math.max(y[0] - p.y, 0, p.y - y[1]); if (dx * dx + dy * dy + dz * dz > this.reach * this.reach) continue;
       this.ball.center.set(x + C / 2, (y[0] + y[1]) / 2, z + C / 2); this.ball.radius = Math.hypot(C * 0.75, (y[1] - y[0]) / 2) + 0.6; if (!this.frustum.intersectsSphere(this.ball)) continue;
       for (let q = 0; q < l.length && n < this.cap; q += 8, n++) { for (let w = 0; w < 4; w++) { A[n * 4 + w] = l[q + w]; B[n * 4 + w] = l[q + 4 + w]; } }
     }

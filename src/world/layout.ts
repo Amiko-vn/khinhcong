@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { fbm2, ridged2, noise2, sstep, clamp, mix } from '../core/noise';
+import { landHeight, STEPS } from './lands';
 
 /** Toàn bộ sơ đồ đảo nằm ở đây: đổi số là đổi bản đồ. Đơn vị mét, bắc là -Z, mặt biển ở y = 0. */
 export interface Pad { x: number; z: number; hw: number; hd: number; h: number; fall: number }
@@ -28,6 +29,7 @@ export const ISLETS: Islet[] = [
   { x: -270, z: 335, R: 50, top: 40, steep: 0.62 },
   { x: 130, z: 330, R: 20, top: 66, steep: 0.28 },
 ];
+const ALL = [...ISLETS, ...STEPS];
 const PEAKS = [
   { x: -40, z: -170, r: 135, h: 150 },
   { x: -178, z: -110, r: 125, h: 105 },
@@ -89,7 +91,8 @@ export function islandHeight(x: number, z: number) {
       }
     }
   }
-  for (const i of ISLETS) {
+  if (r0 > 380) h = Math.max(h, landHeight(x, z)); // các vùng đất mới, ở `lands.ts`
+  for (const i of r0 > 380 ? ALL : ISLETS) {
     const dx = x - i.x, dz = z - i.z;
     if (Math.abs(dx) > i.R * 1.6 || Math.abs(dz) > i.R * 1.6) continue;
     const f = 9 / i.R;

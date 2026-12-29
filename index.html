@@ -15,6 +15,16 @@
     <div class="guide gold" id="guide" hidden><i></i><span></span></div>
     <div class="guide" id="bell" hidden><i></i><span></span></div>
     <div class="near" id="near" hidden><kbd id="near-key">G</kbd> <span id="near-say"></span></div>
+    <div class="bag" id="bag" hidden></div>
+    <div class="map" id="map" hidden>
+      <div class="sheet"><canvas id="map-ink"></canvas><div id="map-pins"></div><b class="altar" id="map-altar" hidden>Đài độ kiếp</b><div class="me" id="map-me"></div></div>
+      <div class="legend">
+        <h2 id="map-where"></h2>
+        <p><i class="vein"></i> linh mạch còn linh khí</p><p><i class="vein dry"></i> linh mạch đang cạn</p><p><i class="vein shut"></i> linh nhãn, Trúc Cơ mới hút nổi</p>
+        <p class="for-keys"><kbd>Tab</kbd> đóng bản đồ</p><p class="for-keys"><kbd>R</kbd> về chùa</p>
+        <p class="for-pad"><kbd data-pad="PadBack"></kbd> đóng bản đồ</p><p class="for-pad"><kbd data-pad="KeyJ"></kbd> về chùa</p>
+      </div>
+    </div>
     <svg class="qi" viewBox="0 0 320 70" aria-hidden="true">
       <path class="base" d="M20 60 Q160 -18 300 60" pathLength="100" />
       <path class="fill" id="qi" d="M20 60 Q160 -18 300 60" pathLength="100" />
@@ -31,7 +41,9 @@
       <p><kbd>Giữ Space</kbd> lượn theo hướng nhìn, <kbd>A D</kbd> vòng trái phải</p>
       <p><kbd>Shift</kbd> trên không: lướt</p>
       <p><kbd>F</kbd> / chuột phải: đại khinh công</p>
-      <p><kbd>G</kbd> tĩnh toạ</p>
+      <p><kbd>B</kbd> ngự kiếm, <kbd>Space</kbd> lên <kbd>C</kbd> xuống</p>
+      <p><kbd>G</kbd> tĩnh toạ, hái và gieo tiên thảo</p>
+      <p><kbd>Tab</kbd> bản đồ</p>
       <p><kbd>C</kbd> lao xuống <kbd>H</kbd> ẩn bảng này</p>
       <p><kbd>T</kbd> chỉnh cảm giác bay</p>
       </div>
@@ -43,6 +55,7 @@
       <p><kbd>Giữ <span data-pad="PadGlide"></span></kbd> lượn theo hướng nhìn</p>
       <p><kbd data-pad="ShiftLeft"></kbd> chạy nhanh, trên không: lướt</p>
       <p><kbd data-pad="KeyF"></kbd> đại khinh công <kbd data-pad="KeyC"></kbd> lao xuống</p>
+      <p><kbd data-pad="KeyB"></kbd> ngự kiếm <kbd data-pad="PadBack"></kbd> bản đồ</p>
       <p><kbd data-pad="KeyG"></kbd> tĩnh toạ <kbd data-pad="KeyH"></kbd> ẩn bảng này</p>
       </div>
     </div>
@@ -62,7 +75,10 @@
         <div><dt>Chuột trái / J</dt><dd>liên hoàn ba chưởng, đánh được cả trên không</dd></div>
         <div><dt>Q · E</dt><dd>Hồi Phong Chưởng quét quanh người · Phá Vân Chưởng tụ khí đẩy xa</dd></div>
         <div><dt>F / chuột phải</dt><dd>đại khinh công, tốn nhiều khí</dd></div>
+        <div><dt>B</dt><dd>ngự kiếm: bay theo hướng nhìn, Shift bay nhanh, Space lên, C xuống</dd></div>
         <div><dt>G</dt><dd>tĩnh toạ: ngồi ở linh mạch để tăng tu vi</dd></div>
+        <div><dt>G</dt><dd>cạnh tiên thảo: hái; ở luống đất Linh Dược Cốc: gieo hạt, chín thì thu hoạch</dd></div>
+        <div><dt>Tab</dt><dd>bản đồ lớn</dd></div>
         <div><dt>C · Z · R · M · T</dt><dd>lao xuống · đi bộ · về chùa · tắt tiếng · chỉnh cảm giác bay</dd></div>
       </dl>
       <dl class="for-pad">
@@ -74,9 +90,10 @@
         <div><dt><span data-pad="KeyF"></span> · <span data-pad="KeyC"></span></dt><dd>đại khinh công, tốn nhiều khí · lao xuống</dd></div>
         <div><dt><span data-pad="KeyJ"></span></dt><dd>liên hoàn ba chưởng, đánh được cả trên không</dd></div>
         <div><dt><span data-pad="KeyQ"></span> · <span data-pad="KeyE"></span></dt><dd>Hồi Phong Chưởng quét quanh người · Phá Vân Chưởng tụ khí đẩy xa</dd></div>
+        <div><dt><span data-pad="KeyB"></span></dt><dd>ngự kiếm: bay theo hướng nhìn, <span data-pad="Space"></span> lên, <span data-pad="KeyC"></span> xuống</dd></div>
         <div><dt><span data-pad="KeyG"></span></dt><dd>tĩnh toạ: ngồi ở linh mạch để tăng tu vi</dd></div>
         <div><dt><span data-pad="PadFar"></span> <span data-pad="PadNear"></span></dt><dd>kéo camera ra xa, lại gần</dd></div>
-        <div><dt><span data-pad="PadStart"></span> · <span data-pad="PadBack"></span></dt><dd>tạm dừng · về chùa</dd></div>
+        <div><dt><span data-pad="PadStart"></span> · <span data-pad="PadBack"></span></dt><dd>tạm dừng · bản đồ (về chùa cũng ở đó)</dd></div>
       </dl>
       <p class="pad-note for-keys" id="pad-note">Có tay cầm thì kết nối rồi nhấn một nút bất kỳ để dùng.</p>
       <p class="more"><button class="link" id="m-lesson" hidden>Tập bay lại từ đầu</button><button class="link" id="m-orbs" hidden>Nhặt lại Phong Linh từ đầu</button><button class="link" id="m-again" hidden></button></p>

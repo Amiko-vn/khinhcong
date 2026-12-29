@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const V = THREE.Vector3;
-export type MatName = 'timber' | 'column' | 'wall' | 'stone' | 'pave' | 'roof' | 'glaze' | 'under' | 'teal' | 'ridge' | 'door' | 'painted' | 'relief' | 'sign' | 'bronze' | 'gold' | 'statue' | 'lantern' | 'lamp' | 'rope' | 'stair';
+export type MatName = 'timber' | 'column' | 'wall' | 'stone' | 'pave' | 'roof' | 'glaze' | 'under' | 'teal' | 'ridge' | 'door' | 'painted' | 'relief' | 'sign' | 'bronze' | 'gold' | 'statue' | 'lantern' | 'lamp' | 'rope' | 'stair' | 'steel' | 'rune';
 /** Khoảng cách hai hàng ngói ống, khớp với ảnh ngói. */
 const ROW = 0.3625;
 
@@ -349,7 +349,7 @@ export class Builder {
     const g = new THREE.Group();
     for (const [name, list] of this.buckets) {
       const m = new THREE.Mesh(mergeGeometries(list, false)!, mats[name]);
-      m.castShadow = m.receiveShadow = true; m.name = name;
+      m.castShadow = m.receiveShadow = name !== 'rune'; m.name = name;
       g.add(m);
     }
     return g;

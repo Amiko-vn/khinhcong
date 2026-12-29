@@ -12,6 +12,8 @@ const curve = (pts: [number, number][]) => (x: number) => {
   return pts[pts.length - 1][1];
 };
 /** Thời gian một chu kỳ hai bước (giây) theo tốc độ (m/s). Chạy càng nhanh thì sải càng dài chứ không guồng chân nhanh hơn. */
+/** Cúi hái một gốc cây rồi đứng lên mất chừng này giây. */
+export const PICK = 0.85;
 export const cycleTime = curve([[0, 1.12], [1.5, 0.96], [4, 0.66], [8, 0.54], [17, 0.52]]);
 const reach = curve([[0, 0.3], [1.5, 0.82], [8, 0.88], [17, 0.90]]);
 const drop = curve([[0, -0.012], [1.5, -0.035], [8, -0.095], [17, -0.15]]);

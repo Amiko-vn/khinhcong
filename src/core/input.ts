@@ -64,6 +64,8 @@ export class Input {
   get locked() { return document.pointerLockElement === this.el; }
   lock() { try { (this.el.requestPointerLock() as any)?.catch?.(() => {}); } catch { /* không hỗ trợ: dùng kéo chuột */ } }
   hit(code: string) { return this.pressed.has(code); }
+  /** Nhận lấy một phím vừa nhấn, không cho việc khác dùng nữa. */
+  take(code: string) { return this.pressed.delete(code); }
   /** Chạm rồi nhả ngay trong một khung hình vẫn tính là có bấm. */
   held(...c: string[]) { return c.some(k => this.down.has(k) || this.pressed.has(k) || this.pad.down.has(k)); }
   /** Hướng đi: phím cho -1, 0, 1; cần trái cho cả khoảng giữa. */

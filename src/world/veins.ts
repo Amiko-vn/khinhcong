@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { uTime } from '../core/shading';
 import type { World } from './world';
 import { haloTex } from './orbs';
+import { DAIS, FLOATS, GLADES, gladeY, landHeight, LODGE } from './lands';
 
 /** Linh mạch: tên, chỗ đặt, tổng tu vi hút được khi đầy, và cảnh giới thấp nhất hút được (không ghi thì ai cũng hút được). Chỗ càng khó tới càng dày. Bốn chỗ cuối là linh nhãn, ánh tím, từ Trúc Cơ mới hút nổi.
  *  Thêm chỗ mới thì viết vào cuối, vì phần đã hút được lưu theo thứ tự. */
@@ -9,6 +10,7 @@ export const VEINS: [string, number, number, number, number, number?][] = [
   ['Sân chùa', 0, 42.2, 104.5, 10], ['Mặt hồ chân thác', -165, 27.4, 68, 12], ['Đỉnh thác', -151.5, 75, 2, 14], ['Chân tượng đá', 193, 38.8, 81, 12], ['Vườn bảo tháp', -33.5, 47, 313, 14],
   ['Vòm đá phía đông', 405, 96.5, 11.5, 18], ['Thuỷ đình phía tây', -338.5, 64, 91.5, 18], ['Đỉnh núi phía đông', 81, 148.6, -154.5, 18], ['Đảo tây bắc', -354.5, 92.5, -173, 20], ['Đảo đông nam', 315, 59.7, 369, 20],
   ['Linh nhãn trụ đá tây', -409, 103.7, 20, 40, 1], ['Linh nhãn trụ đá nam', 228, 102.6, 236, 40, 1], ['Linh nhãn cột đá giữa biển', 130, 69.9, 332, 40, 1], ['Linh nhãn đảo tây nam', -246, 40.9, 335, 40, 1],
+  ['Linh Dược Cốc', LODGE.x - 24, landHeight(LODGE.x - 24, LODGE.z + 26), LODGE.z + 26, 26], ['Vạn Thú Lâm', GLADES[0].x + 15, gladeY(0), GLADES[0].z + 12, 30], ['Tiên cung trên mây', FLOATS[0].x, FLOATS[0].top + 0.2, FLOATS[0].z + 18, 34], ['Kiếm đài', DAIS.x + 11, DAIS.h + 0.8, DAIS.z, 60, 1], ['Đình đón gió', FLOATS[6].x, FLOATS[6].top, FLOATS[6].z, 60, 1],
 ];
 /** Bán kính vòng linh khí, số giây để linh mạch cạn đầy lại. Hút nhanh hay chậm là theo cảnh giới: `REALMS` trong `src/play/realm.ts`. */
 export const VEIN = { r: 4.2, refill: 420 };

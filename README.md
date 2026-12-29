@@ -22,7 +22,10 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 | E | Phá Vân Chưởng: tụ khí rồi đẩy một chưởng lớn bay xa |
 | Chạy vào vách | chạy tường; gặp mái hiên thì tự lộn lên nóc |
 | T | bảng chỉnh cảm giác bay (nhớ cho lần sau) |
-| G | tĩnh toạ (đi, nhảy hay ra chưởng thì đứng dậy) |
+| B | ngự kiếm: gọi phi kiếm, bay theo hướng nhìn; Shift bay nhanh, Space lên, C xuống (sát đất thì đáp), B lần nữa để thu kiếm |
+| G | cạnh tiên thảo thì hái, ở luống đất thì gieo hoặc thu hoạch; chỗ khác thì tĩnh toạ (đi, nhảy hay ra chưởng thì đứng dậy) |
+| 1 đến 5 | chọn hạt giống khi đứng ở luống trống |
+| Tab | bản đồ lớn |
 | R / H / M / Esc | về chùa / ẩn bảng phím / tắt tiếng / tạm dừng |
 
 Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất kỳ. Chữ hướng dẫn tự đổi theo thứ đang cầm và theo loại tay cầm.
@@ -39,12 +42,16 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 | X | □ | liên hoàn ba chưởng |
 | B · Y | ○ · △ | Hồi Phong Chưởng · Phá Vân Chưởng |
 | ↓ · ↑ | ↓ · ↑ | tĩnh toạ · ẩn bảng phím |
-| ← → | ← → | kéo camera xa, gần |
-| View · Menu | Create · Options | về chùa (ở màn tập: bỏ qua) · tạm dừng |
+| ← → | ← → | kéo camera xa, gần; ở luống trống thì đổi hạt giống |
+| Nhấn cần trái | Nhấn cần trái | ngự kiếm (A lên, LB xuống, RT nhanh) |
+| View · Menu | Create · Options | bản đồ lớn, trong đó X để về chùa (ở màn tập: bỏ qua) · tạm dừng |
 
 ## Chơi
 
-- Bay tự do khắp quần đảo. Mười linh mạch (vòng trận và cột sáng vàng) nằm rải rác, thêm bốn linh nhãn ánh tím đặc hơn mà từ Trúc Cơ mới hút nổi; vào vòng, đứng yên, nhấn G để tĩnh toạ hút linh khí. Linh mạch cạn thì khoảng 7 phút sau đầy lại, kể cả lúc tắt game.
+- Bay tự do khắp quần đảo. Mười ba linh mạch (vòng trận và cột sáng vàng) nằm rải rác, thêm sáu linh nhãn ánh tím đặc hơn mà từ Trúc Cơ mới hút nổi; vào vòng, đứng yên, nhấn G để tĩnh toạ hút linh khí. Linh mạch cạn thì khoảng 7 phút sau đầy lại, kể cả lúc tắt game.
+- Quanh quần đảo cũ có bốn vùng: Vạn Thú Lâm (rừng già, các trảng trống dành cho yêu thú), Linh Dược Cốc (linh điền, dược lư, hồ sen), Vạn Kiếm Phong (rừng trụ đá, kiếm đài) và Phù Không Tiên Đảo (chín đảo treo, tiên cung, cầu treo, thác đổ xuống biển).
+- Ngự kiếm dùng được ngay từ đầu. Luyện Khí thì tốn khí, Trúc Cơ bay rất lâu, Kim Đan không còn hao khí và nhanh hơn.
+- Năm loài tiên thảo mọc dại ở các vùng. Hái một khóm được hai hạt giống, đem gieo ở 24 luống trong Linh Dược Cốc; cây lớn theo giờ thật (3 đến 20 phút), kể cả lúc tắt game. Thu hoạch được 3 đến 14 tu vi, đầy khí và có hạt gieo tiếp. Khóm dại mọc lại sau 15 phút.
 - Mỗi Phong Linh là một lần ngộ đạo, thêm 3 tu vi.
 - Luyện Khí có chín tầng, đủ 100 tu vi là viên mãn. Lúc ấy lên sân tháp chuông trên đỉnh núi, tĩnh toạ để dẫn thiên kiếp.
 - Độ kiếp: chín đạo thiên lôi. Cột sáng bám theo người, chuyển đỏ là đã chốt chỗ đánh: lướt hoặc đổi hướng để thoát. Né được thì hồi khí, trúng ba lần thì thất bại nhưng không mất tu vi. Qua được là Trúc Cơ: bay lâu hơn, lướt xa hơn, đạp nước rất lâu.
@@ -61,6 +68,10 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Màn tập: `STEPS` trong `src/play/lesson.ts`; lưu tiến độ: `src/play/save.ts`
 - Cảm giác bay (trọng lực, lực nhảy, tốc độ lượn, khí): `TUNE` trong `src/player/controller.ts`
 - Bản đồ (vị trí chùa, đỉnh núi, đảo, cầu): `src/world/layout.ts`
+- Bốn vùng mới (tâm, bán kính, trảng, linh điền, hồ, kiếm đài, đảo treo, rìa bản đồ `EDGE`): `src/world/lands.ts`; công trình ở đó: `src/world/sites.ts`; hình thanh kiếm: `src/world/sword.ts`
+- Ngự kiếm: tốc độ `TUNE.sword`, khí tốn `TUNE.qi.sword` và hàm `sword()` trong `src/player/controller.ts`; lợi thế theo cảnh giới: `sword` trong `REALMS`; phi kiếm, dải sáng: `src/play/flysword.ts`; thế đứng: `ride`, `surge` trong `src/player/pose.ts`
+- Tiên thảo (loài, thời gian lớn, tu vi, chỗ mọc dại): `HERBS`, `WILD`, `HOMES` trong `src/play/herbs.ts`; ảnh `thao.jpg`, `thao-a.jpg` đóng gói bằng `tools/bake-world/thao.py`; động tác hái: `pick` trong `src/player/pose.ts`
+- Bản đồ lớn: `src/ui/map.ts`
 - Vị trí Phong Linh: `src/world/orbs.ts`; cột gió: `UPDRAFTS` trong `src/world/environment.ts`
 - Dáng nhân vật (đứng, nhảy, lượn, lao, lướt, đáp đất) và gió thổi khi bay (`WIND`): `src/player/pose.ts`. Mỗi dáng vẽ một lần cho bên phải dẫn, bên trái tự soi gương
 - Độ trễ, độ nảy của tay chân, xoay, lộn, nghiêng khi vào cua: `update()` trong `src/player/character.ts`. Sức nặng của người (lấy đà bật lên, chùng gối khi đáp, bước lên bậc không giật): `lag` và `dip` cũng ở đó, lò xo `Heft` ở `src/player/motion.ts`
@@ -85,6 +96,6 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Chùa, tháp, cầu, hành lang: bố cục ở `src/world/structures.ts`, chi tiết mái ngói, đấu củng, lan can ở `src/world/builder.ts`, chất liệu ở `LOOK` trong `src/world/facade.ts`
 - Tượng tiên ông: hình ở `public/world/tuong.bin`, nét đục và vết nước ở `tuong-n.jpg`, `tuong-m.jpg`, nạp ở `src/world/statue.ts`; ông quay mặt về đâu (`SAGE`) và khoảng sân không trồng cây trước tượng (`clearing`) ở `src/world/structures.ts`; màu đá, rêu, mạch ghép ở `LOOK.statue` trong `src/world/facade.ts`
 - Tầm vẽ cây (giảm nếu máy yếu): `REACH` trong `src/world/forest.ts`; tầm vẽ cỏ: `REACH`, `FULL` trong `src/world/grass.ts`
-- Ảnh trong `public/world/`: chạy `flora.py`, `land.py`, `facade.py` trong `tools/bake-world/` với hai tham số là thư mục ảnh gốc và thư mục xuất (cần Python có numpy và OpenImageIO, dùng được bản đi kèm Blender)
+- Ảnh trong `public/world/`: chạy `flora.py`, `land.py`, `facade.py`, `thao.py` trong `tools/bake-world/` với hai tham số là thư mục ảnh gốc và thư mục xuất (cần Python có numpy và OpenImageIO, dùng được bản đi kèm Blender)
 
 Khi chạy `npm run dev`, console có sẵn `put(x,y,z)`, `keys(...)`, `run(giây)`, `view(...)` để thử nhanh (xem `src/debug.ts`).
