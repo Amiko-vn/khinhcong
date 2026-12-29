@@ -22,21 +22,24 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 | E | Phá Vân Chưởng: tụ khí rồi đẩy một chưởng lớn bay xa |
 | Chạy vào vách | chạy tường; gặp mái hiên thì tự lộn lên nóc |
 | T | bảng chỉnh cảm giác bay (nhớ cho lần sau) |
-| Tab | bảng thử thách; đứng ở chỗ xuất phát của một đường bay thì bấm G để thi luôn |
-| R / H / M / Esc | về chùa (đang thi: bay lại từ đầu) / ẩn bảng phím / tắt tiếng / tạm dừng |
+| G | tĩnh toạ (đi, nhảy hay ra chưởng thì đứng dậy) |
+| R / H / M / Esc | về chùa / ẩn bảng phím / tắt tiếng / tạm dừng |
 
-## Luật chơi
+## Chơi
 
+- Bay tự do khắp quần đảo. Mười linh mạch (vòng trận và cột sáng vàng) nằm rải rác; vào vòng, đứng yên, nhấn G để tĩnh toạ hút linh khí. Linh mạch cạn thì khoảng 7 phút sau đầy lại, kể cả lúc tắt game.
+- Mỗi Phong Linh là một lần ngộ đạo, thêm 3 tu vi.
+- Luyện Khí có chín tầng, đủ 100 tu vi là viên mãn. Lúc ấy lên sân tháp chuông trên đỉnh núi, tĩnh toạ để dẫn thiên kiếp.
+- Độ kiếp: chín đạo thiên lôi. Cột sáng bám theo người, chuyển đỏ là đã chốt chỗ đánh: lướt hoặc đổi hướng để thoát. Né được thì hồi khí, trúng ba lần thì thất bại nhưng không mất tu vi. Qua được là Trúc Cơ: bay lâu hơn, lướt xa hơn, đạp nước rất lâu.
 - Lần đầu vào game có màn tập bảy bước ở sân chùa, bấm Enter để bỏ qua.
-- Bay tự do: nhặt 14 Phong Linh; đã nhặt chiếc nào thì lần sau vào vẫn còn.
-- Thử thách: 6 đường bay qua vòng gió, chấm hạng Vàng, Bạc, Đồng theo giờ. Lần bay nhanh nhất được giữ lại làm bóng mờ để đua cùng. Rơi xuống biển thì trở lại vòng vừa qua, đồng hồ vẫn chạy. Lúc thi, các hệ số chỉnh bằng phím T tạm về 100% (trừ độ nhạy chuột và độ nhòe).
-- Tiến độ nằm trong trình duyệt của từng máy (localStorage `dapvan.save`, bóng mờ ở IndexedDB `dapvan`), xoá dữ liệu trang là mất.
+- Tiến độ nằm trong trình duyệt của từng máy (localStorage `dapvan.save`), xoá dữ liệu trang là mất.
 
 ## Sửa ở đâu
 
-- Đường bay: chỗ đặt vòng, chỗ xuất phát, mốc hạng ở `src/play/courses.ts`; đổi chỗ vòng thì tăng `rev`. Luật thi: `src/play/trials.ts`; hình vòng gió: `src/play/rings.ts`; bóng mờ: `src/play/ghost.ts`
-- Màn tập: `STEPS` trong `src/play/lesson.ts`; lưu tiến độ: `src/play/save.ts`; ba trang của màn hình chờ: `show()` trong `src/main.ts`
-
+- Cảnh giới, tu vi cần, mỗi cảnh giới cho thêm gì: `REALMS` trong `src/play/realm.ts`
+- Linh mạch (chỗ đặt, dày mỏng, tốc độ hút, thời gian đầy lại): `VEINS`, `VEIN` trong `src/world/veins.ts`
+- Độ kiếp (nhịp sét, thời gian báo trước, số lần chịu được): `TRIAL` trong `src/play/storm.ts`. Lúc phát triển gõ `trial('dodge', 0.25)` ở console để máy độ kiếp thử
+- Màn tập: `STEPS` trong `src/play/lesson.ts`; lưu tiến độ: `src/play/save.ts`
 - Cảm giác bay (trọng lực, lực nhảy, tốc độ lượn, khí): `TUNE` trong `src/player/controller.ts`
 - Bản đồ (vị trí chùa, đỉnh núi, đảo, cầu): `src/world/layout.ts`
 - Vị trí Phong Linh: `src/world/orbs.ts`; cột gió: `UPDRAFTS` trong `src/world/environment.ts`
@@ -63,4 +66,4 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 - Tầm vẽ cây (giảm nếu máy yếu): `REACH` trong `src/world/forest.ts`; tầm vẽ cỏ: `REACH`, `FULL` trong `src/world/grass.ts`
 - Ảnh trong `public/world/`: chạy `flora.py`, `land.py`, `facade.py` trong `tools/bake-world/` với hai tham số là thư mục ảnh gốc và thư mục xuất (cần Python có numpy và OpenImageIO, dùng được bản đi kèm Blender)
 
-Khi chạy `npm run dev`, console có sẵn `put(x,y,z)`, `keys(...)`, `run(giây)`, `view(...)` để thử nhanh (xem `src/debug.ts`). Thêm đường bay mới thì gõ `rings()` để xem vòng nào vướng đá, `pilot('gio-nam')` để máy tự bay thử và lấy giờ (`src/play/pilot.ts`).
+Khi chạy `npm run dev`, console có sẵn `put(x,y,z)`, `keys(...)`, `run(giây)`, `view(...)` để thử nhanh (xem `src/debug.ts`).

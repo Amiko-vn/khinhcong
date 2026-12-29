@@ -21,12 +21,13 @@ import { QiArt } from './core/qi';
 import { PALMS, type PalmKind } from './player/palm';
 import { Sound } from './core/audio';
 import { Orbs, ORB_SITES } from './world/orbs';
+import { Veins, VEINS } from './world/veins';
 import { clamp, damp } from './core/noise';
 import { Tuning } from './ui/tuning';
 import { save, store } from './play/save';
-import { COURSES } from './play/courses';
-import { Trials, listCourses, showResult, type Result } from './play/trials';
 import { Lesson, YARD, YARD_YAW } from './play/lesson';
+import { BELL, Path } from './play/realm';
+import { ALTAR, atAltar, Storm, TRIAL } from './play/storm';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 installFog();
@@ -39,95 +40,112 @@ const START = new THREE.Vector3(9, 72, 49), START_YAW = Math.PI + 0.12;
 
 const world = new World(), input = new Input(canvas), sound = new Sound(), orbs = new Orbs(), tuning = new Tuning();
 let player: Player, hero: Character, follow: Follow, post: Post, fx: Effects, art: QiArt;
-let trials: Trials, lesson: Lesson, view: 'home' | 'trials' | 'result' = 'home', over = 0, result: Result | null = null, near: (typeof COURSES)[number] | null = null, savedAt = 0;
-/** Đang chờ đếm ngược: người vẫn đứng thở nhưng không nhận phím. */
-const IDLE = { axis: () => ({ f: 0, r: 0 }), hit: () => false, held: () => false } as unknown as Input;
-let playing = false, elapsed = save.orbTime, finished = false, dim = 0, best = 0;
+let veins: Veins, path: Path, storm: Storm, sat = 0, here = -1, glory = 0, savedT = 0;
+let lesson: Lesson, playing = false, finished = false, dim = 0;
 const most = Math.min(devicePixelRatio, 1.5), pace = new Pace(most, most, () => resize());
-try { best = +(localStorage.getItem('dapvan.best') ?? 0); } catch { /* trình duyệt chặn lưu trữ */ }
 
 function resize() {
   renderer.setPixelRatio(pace.pr); renderer.setSize(innerWidth, innerHeight, false);
   cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); post?.resize(innerWidth, innerHeight, pace.pr);
 }
-const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 let toastT = 0;
 function toast(s: string, t = 2.4) { const e = $('toast'); e.textContent = s; e.classList.add('on'); toastT = t; }
 
 function place(at: THREE.Vector3, yaw: number) { player.spawn(at, yaw); follow.yaw = yaw; follow.pitch = -0.1; follow.snap(); hero.snap(); }
-function restart() { if (lesson.on) place(YARD, YARD_YAW); else if (trials.on) trials.again(); else place(START, START_YAW); }
-function keep() { save.orbs = [...orbs.got]; save.orbTime = elapsed; savedAt = elapsed; store(); }
-/** Ba trang của màn hình chờ: mở đầu, bảng thử thách, kết quả. */
-function show(v: typeof view) {
-  view = v; for (const k of ['home', 'trials', 'result']) $(`v-${k}`).hidden = k !== v; if (v === 'trials') listCourses($('list'), c => fly(c)); if (v === 'result' && result) showResult(result);
-  const run = trials.on && trials.phase !== 'done'; $('go').textContent = started ? (run ? 'Bay tiếp' : lesson.on ? 'Tập tiếp' : 'Bay tiếp') : 'Xuất phát'; $('m-quit').hidden = !run; $('m-trials').hidden = $('m-lesson').hidden = false; $('m-orbs').hidden = !finished;
-  $<HTMLElement>(v === 'home' ? 'go' : v === 'result' ? 'r-again' : 't-back').focus({ preventScroll: true });
-}
-/** Bày lại màn hình chơi theo việc đang làm: bay tự do, tập hay thi. */
-function dress() { const t = trials.on; orbs.group.visible = !t && !lesson.on; $('goal').hidden = !t; $('keys').hidden = t || lesson.on; document.querySelector<HTMLElement>('.count')!.hidden = $('timer').hidden = lesson.on; $('all').textContent = `${ORB_SITES.length} Phong Linh`; $('near').hidden = true; }
-function fly(c: (typeof COURSES)[number]) { if (lesson.on) lesson.stop(true); over = 0; trials.start(c); toast(c.name, 1.6); started = true; play(); }
-function free() { if (trials.on) trials.quit(); over = 0; }
-function teach() { free(); lesson.start(); place(YARD, YARD_YAW); started = true; play(); }
+function restart() { if (storm.on) { storm.stop(); toast('Rời đài độ kiếp, thiên kiếp tan', 2.4); } if (lesson.on) place(YARD, YARD_YAW); else place(START, START_YAW); }
+function keep() { save.orbs = [...orbs.got]; save.veins = [...veins.left]; save.at = Date.now(); store(); }
+const AGAIN = 'Tu luyện lại từ đầu';
+function menu() { $('go').textContent = started ? (lesson.on ? 'Tập tiếp' : 'Bay tiếp') : 'Xuất phát'; $('m-lesson').hidden = false; $('m-orbs').hidden = !finished; const w = $('m-again'); w.hidden = !save.power && !save.realm; w.textContent = AGAIN; $('go').focus({ preventScroll: true }); }
+/** Bày lại màn hình chơi theo việc đang làm: bay tự do hay tập. */
+function dress() { orbs.group.visible = veins.group.visible = !lesson.on; $('keys').hidden = lesson.on; $('path').hidden = lesson.on; }
+function teach() { storm.stop(); lesson.start(); place(YARD, YARD_YAW); started = true; play(); }
 function play() { playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; dress(); canvas.focus(); input.lock(); sound.start(); }
 function tune(on: boolean) {
-  input.free = on; tuning.show(on); $('keys').hidden = on || trials.on || lesson.on;
+  input.free = on; tuning.show(on); $('keys').hidden = on || lesson.on;
   if (on) { if (input.locked) document.exitPointerLock(); } else if (playing) input.lock();
 }
-function pause(v: typeof view = 'home') { if (!playing) return; playing = input.active = false; input.endFrame(); $('menu').hidden = false; $('hud').hidden = true; sound.suspend(); tune(false); show(v); keep(); if (input.locked) document.exitPointerLock(); }
-input.onLockLost = () => pause();
+function pause() { if (!playing) return; playing = input.active = false; input.endFrame(); $('menu').hidden = false; $('hud').hidden = true; sound.suspend(); tune(false); menu(); keep(); if (input.locked) document.exitPointerLock(); }
+input.onLockLost = pause;
 
 const proj = new THREE.Vector3();
 function hud(dt: number) {
-  if (trials.on) trials.hud(); else { $('got').textContent = String(orbs.got.size); $('timer').textContent = fmt(elapsed); }
+  $('got').textContent = String(orbs.got.size);
   $('qi').style.strokeDasharray = `${player.qi.toFixed(1)} 200`;
   const q = document.querySelector('.qi')!; q.classList.toggle('low', player.qi < 25); q.classList.toggle('gust', player.inUpdraft);
   document.querySelectorAll('#pips circle').forEach((c, i) => c.classList.toggle('used', i < player.jumps));
   $('spd').textContent = String(Math.round(player.speed * (player.mode === 'ground' && player.speed < 3.5 ? 0 : 3.6))); $('alt').textContent = String(Math.max(0, Math.round(player.pos.y)));
   toastT -= dt; if (toastT < 0) $('toast').classList.remove('on');
-  const aim = trials.target ?? lesson.target, n = aim ? { p: aim, d: aim.distanceTo(player.pos) } : trials.on || lesson.on ? null : orbs.nearest(player.pos), g = $('guide'); g.hidden = !n; g.classList.toggle('gold', !!aim);
-  near = trials.on || lesson.on || player.mode !== 'ground' ? null : COURSES.find(c => Math.hypot(player.pos.x - c.start[0], player.pos.y - c.start[1], player.pos.z - c.start[2]) < 6) ?? null; $('near').hidden = !near; if (near) $('near').lastElementChild!.textContent = `Bay thử thách ${near.name}`;
-  if (n) {
-    proj.copy(n.p).project(cam); let { x, y } = proj; if (proj.z > 1) { x = -x; y = -Math.abs(y) - 1; }
-    const m = Math.max(Math.abs(x) / 0.88, Math.abs(y) / 0.76, 1); x /= m; y /= m;
-    g.style.transform = `translate(${((x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-y * 0.5 + 0.5) * innerHeight - 30).toFixed(1)}px) translate(-50%, -100%)`;
-    g.lastElementChild!.textContent = `${Math.round(n.d)} m`;
+  $('realm').textContent = path.title; $('power').style.width = `${path.part * 100}%`; $('path').classList.toggle('full', path.ripe); $('tuvi').textContent = path.ripe ? 'Viên mãn' : `Tu vi ${Math.floor(save.power)}/${path.realm.need}`;
+  // dấu vàng: linh mạch gần nhất còn linh khí, hoặc đài độ kiếp khi đã viên mãn; dấu xanh: Phong Linh ở quanh đây
+  const busy = lesson.on || storm.on || player.sitting, v = busy || path.full ? null : veins.nearest(player.pos), b = busy ? null : orbs.nearest(player.pos);
+  point('guide', busy || (path.full && !path.ripe) ? null : path.ripe ? ALTAR : !v || v.i === here ? null : v.p, path.ripe ? 'Đài độ kiếp' : v ? VEINS[v.i][0] : ''); point('bell', b && b.d < 140 ? b.p : null, 'Phong Linh');
+  const say = lesson.on || storm.on ? '' : hint(); $('near').hidden = !say; if (say) { const g = say[0] === 'G'; $('near-key').hidden = !g; $('near-say').textContent = g ? say.slice(2) : say; }
+  $('storm').hidden = !storm.on; if (storm.on) { $('bolts').textContent = `${storm.fired}/${storm.total}`; document.querySelectorAll('#guard i').forEach((e, i) => e.classList.toggle('lost', i >= TRIAL.guard - storm.hits)); }
+}
+/** Dòng nhắc phía trên thanh khí; bắt đầu bằng "G " thì hiện kèm phím. */
+function hint() {
+  const altar = path.ripe && atAltar(player.pos);
+  if (!player.sitting) return player.mode !== 'ground' || player.onWater || player.speed > 9 ? '' : altar ? 'G Tĩnh toạ để dẫn thiên kiếp' : here >= 0 && !path.full && veins.left[here] > 0.04 ? 'G Tĩnh toạ hút linh khí' : '';
+  if (altar) return 'Đang dẫn thiên kiếp…'; if (path.ripe) return 'Tu vi viên mãn, lên đài độ kiếp trên đỉnh núi'; if (path.full) return 'Đã tới cảnh giới cao nhất của bản này';
+  if (here < 0) return 'Chỗ này không có linh khí'; return veins.left[here] > 0.01 ? `Linh khí còn ${Math.ceil(veins.left[here] * 100)}%` : 'Linh mạch đã cạn, vài phút nữa sẽ đầy lại';
+}
+/** Dấu chỉ hướng trên màn hình; điểm ở ngoài khung hay sau lưng thì dấu nằm sát mép. */
+function point(id: string, p: THREE.Vector3 | null, name: string) {
+  const g = $(id); g.hidden = !p; if (!p) return;
+  proj.copy(p).setY(p.y + 1.5).project(cam); let { x, y } = proj; if (proj.z > 1) { x = -x; y = -Math.abs(y) - 1; }
+  const m = Math.max(Math.abs(x) / 0.88, Math.abs(y) / 0.76, 1); x /= m; y /= m;
+  g.style.transform = `translate(${((x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-y * 0.5 + 0.5) * innerHeight - 30).toFixed(1)}px) translate(-50%, -100%)`;
+  g.lastElementChild!.textContent = `${name} ${Math.round(p.distanceTo(player.pos))} m`;
+}
+/** Tĩnh toạ: hút linh khí ở linh mạch, hoặc dẫn thiên kiếp ở đài độ kiếp. */
+function cultivate(dt: number, drowned: boolean) {
+  here = lesson.on ? -1 : veins.here(player.pos); sat = player.sitting ? sat + dt : 0; const chest = player.pos.clone().setY(player.pos.y + 0.95);
+  if (sat > 1 && here >= 0 && !path.full && !storm.on) {
+    const got = veins.drain(here, dt); if (got > 0) {
+      if (path.add(got)) { sound.ascend(false); fx.ring(player.pos.clone().setY(player.pos.y + 0.2), 4); keep(); toast(path.ripe ? 'Tu vi viên mãn' : path.title, 2.6); }
+      if (Math.random() < dt * 42) { const a = Math.random() * 6.283, r = 1.8 + Math.random() * 2.6, p = new THREE.Vector3(Math.cos(a) * r, Math.random() * 2.2 - 0.8, Math.sin(a) * r).add(chest); fx.mote(p, new THREE.Vector3().subVectors(chest, p).multiplyScalar(1.35).add(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(1.6)), 0.12 + Math.random() * 0.10, 0.8, Math.random() < 0.6 ? [1.5, 1.2, 0.65] : [0.9, 1.4, 1.35]); }
+    }
   }
+  if (sat > 1.8 && path.ripe && !storm.on && atAltar(player.pos)) { storm.start(); toast('Thiên kiếp giáng xuống. Cột sáng đỏ lên thì lướt hoặc đổi hướng', 5); }
+  storm.step(dt, cam.position, drowned);
+  if ((savedT += dt) > 20) { savedT = 0; keep(); }
+}
+function judged(won: boolean) {
+  if (!won) { toast('Độ kiếp bất thành. Tu vi vẫn còn, tĩnh toạ lại để thử tiếp', 5); return; }
+  path.rise(); keep(); player.qi = 100; glory = 4; post.gold = 1; sound.ascend(true); for (const r of [4, 8, 13]) fx.ring(player.pos.clone().setY(player.pos.y + 0.9), r); follow.kick(0.8); toast(`Đột phá ${path.realm.name}. ${path.realm.gain}`, 7);
 }
 
 const hits: string[] = [];
 function step(dt: number) {
   uTime.value += dt;
   if (playing) {
-    if (!finished && !trials.on && !lesson.on) { elapsed += dt; if (elapsed - savedAt > 15) keep(); } follow.look(input, dt, player);
-    if (input.hit('KeyR') && trials.phase !== 'done') restart();
-    if (input.hit('KeyT')) { if (trials.on) toast('Đang thi, cảm giác bay giữ ở mức chuẩn', 1.6); else tune(!tuning.open); }
-    if (input.hit('Tab')) { pause('trials'); return; }
-    if (input.hit('KeyG') && near) fly(near);
+    follow.look(input, dt, player); let drowned = false;
+    if (input.hit('KeyR')) restart();
+    if (input.hit('KeyT')) tune(!tuning.open);
     if (lesson.on && input.hit('Enter')) lesson.stop(true);
     if (input.hit('KeyH')) $('keys').classList.toggle('off');
     if (input.hit('KeyZ')) toast(player.walk ? 'Chạy' : 'Đi bộ', 1.2);
     if (input.hit('KeyM')) toast(sound.toggle() ? 'Tắt tiếng' : 'Bật tiếng', 1.2);
     // chia nhỏ bước vật lý khi khung hình chậm; phím vừa nhấn chỉ tính ở bước đầu
     const n = Math.ceil(dt / 0.0175);
-    for (let i = 0; i < n; i++) { player.update(dt / n, trials.held ? IDLE : input, follow.yaw, follow.pitch); if (i === 0) input.endFrame(); }
+    for (let i = 0; i < n; i++) { player.update(dt / n, input, follow.yaw, follow.pitch); if (i === 0) input.endFrame(); }
     for (const e of player.events) {
       hero.onEvent(e); fx.onEvent(e, player); sound.event(e); if (e.startsWith('hit')) hits.push(e); if (e === 'palm3' || e === 'palm4' || e === 'palm5') toast(PALMS[+e[4] as PalmKind].name, 1.1);
       if (e === 'dash') follow.kick(0.5); if (e === 'leap') follow.kick(0.8); if (e === 'hardland') follow.kick(1);
-      if (e === 'drown') { dim = 1; if (trials.fell()) toast('Rơi xuống biển, trở lại vòng vừa qua', 1.6); else toast('Hết khí, rơi xuống biển', 1.6); follow.snap(); }
+      if (e === 'drown') { drowned = true; dim = 1; if (!storm.on) toast('Hết khí, rơi xuống biển', 1.6); follow.snap(); }
     }
-    lesson.step(dt, player.events); player.events.length = 0; trials.step(dt, cam.position); if (over > 0 && (over -= dt) <= 0) { pause('result'); return; }
-    const f = trials.on || lesson.on ? -1 : orbs.update(uTime.value, player.pos, cam.position);
+    lesson.step(dt, player.events); player.events.length = 0;
+    cultivate(dt, drowned);
+    const f = lesson.on ? -1 : orbs.update(uTime.value, player.pos, cam.position);
     if (f >= 0) {
       sound.chime(orbs.got.size); player.qi = 100; player.jumps = 0; fx.ring(player.pos.clone().setY(player.pos.y + 1), 5);
-      if (orbs.got.size < ORB_SITES.length) keep(); else {
-        finished = true; const rec = !best || elapsed < best;
-        if (rec) { best = elapsed; try { localStorage.setItem('dapvan.best', String(best)); } catch { /* bỏ qua */ } }
-        keep(); toast(`Đủ mười bốn Phong Linh trong ${fmt(elapsed)}${rec ? ', kỷ lục mới' : `, kỷ lục ${fmt(best)}`}`, 9);
-      }
-      if (!finished) toast(ORB_SITES[f][0]);
+      const up = path.add(BELL); keep(); finished = orbs.got.size === ORB_SITES.length; if (!storm.on) toast(finished ? 'Đủ mười bốn Phong Linh' : up ? `Ngộ đạo, ${path.ripe ? 'tu vi viên mãn' : path.title}` : path.full ? ORB_SITES[f][0] : `Ngộ đạo, tu vi thêm ${BELL}`, finished ? 6 : 2.4);
     }
   }
-  hero.update(dt, player); if (playing) trials.record();
+  storm.update(dt, cam.position); post.dark = storm.dark; post.flash = storm.flash; post.gold = Math.max(0, post.gold - dt * 0.45);
+  if (glory > 0) { glory -= dt; for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = 0.6 + Math.random() * 1.2; fx.mote(new THREE.Vector3(Math.cos(a) * r, Math.random() * 0.6, Math.sin(a) * r).add(player.pos), new THREE.Vector3(-Math.sin(a) * 3, 5 + Math.random() * 6, Math.cos(a) * 3), 0.16, 1.3, [1.7, 1.3, 0.6]); } }
+  veins.update(dt, playing && sat > 1 && !path.full ? here : -1, cam.position, player.pos);
+  hero.update(dt, player);
   // hiệu ứng chưởng sinh ra sau khi tay đã vào vị trí của khung hình này
   for (const e of hits) { art.onEvent(e, player, hero); follow.kick(({ hit1: 0.22, hit2: 0.22, hit3: 0.45, hit4: 0.4, hit5: 0.9 } as Record<string, number>)[e]); } hits.length = 0;
   if (playing || !ready) follow.update(dt, player, hero.side);
@@ -138,7 +156,7 @@ function step(dt: number) {
   dim *= 1 - damp(2.2, dt);
   if (playing) hud(dt);
   const fd = Math.hypot(player.pos.x + 165, player.pos.y - 45, player.pos.z - 25);
-  sound.update(player.speed, player.pos.y, clamp(1 - fd / 130, 0, 1) ** 2);
+  sound.mood(playing ? clamp(sat - 0.5, 0, 1) : 0, storm.dark); sound.update(player.speed, player.pos.y, clamp(1 - fd / 130, 0, 1) ** 2);
 }
 let ready = false, started = false, last = 0;
 const draw = (dt: number) => { world.update(cam, hero.stand); hero.prepare(renderer, cam); post.render(dt, player, dim); };
@@ -148,13 +166,14 @@ function frame(now: number) {
 }
 
 async function boot() {
-  resize();
+  resize(); $('all').textContent = String(ORB_SITES.length); $('guard').append(...Array.from({ length: TRIAL.guard }, () => document.createElement('i')));
   const body = loadBody(); body.catch(() => {}); // tải song song với lúc dựng cảnh
   await world.build((p, l) => { $('bar').style.width = `${p * 100}%`; $('go').textContent = `${l}…`; });
   world.bakeEnvironment(renderer); world.scene.add(orbs.group);
   player = new Player(world); hero = new Character(world.scene, await body); follow = new Follow(cam, world); fx = new Effects(world.scene); art = new QiArt(world.scene, world, fx); post = new Post(renderer, world.scene, cam);
-  trials = new Trials(world.scene, hero, player, sound, fx, { place, finish: r => { result = r; over = 1.5; toast(r.medal < 0 ? 'Về đích' : `Hạng ${['Vàng', 'Bạc', 'Đồng'][r.medal]}`, 1.4); } });
-  lesson = new Lesson(world.scene, player, sound, skipped => { dress(); toast(skipped ? 'Bay tự do' : 'Thành thạo rồi. Nhấn Tab để chọn thử thách', skipped ? 1.6 : 4.5); });
+  veins = new Veins(world); world.scene.add(veins.group); veins.restore(save.veins, save.at || Date.now()); path = new Path(player);
+  storm = new Storm(world, player, fx, sound, judged, () => { dim = 0.35; follow.kick(1); });
+  lesson = new Lesson(player, sound, skipped => { dress(); toast(`${skipped ? '' : 'Thành thạo rồi. '}Theo dấu vàng tới linh mạch, nhấn G để tĩnh toạ`, 6); });
   orbs.restore(save.orbs); finished = orbs.got.size === ORB_SITES.length;
   resize(); restart(); await pace.measure();
   for (let i = 0; i < 90; i++) { player.update(1 / 60, input, follow.yaw, follow.pitch); hero.update(1 / 60, player); } player.events.length = 0;
@@ -164,16 +183,13 @@ async function boot() {
   world.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cut.push(o); o.frustumCulled = false; } });
   post.render(0.016, player, 0); for (const o of hid) o.visible = false; for (const o of cut) o.frustumCulled = true;
   ready = true; $('bar').style.width = '100%'; $('bar').parentElement!.classList.add('done');
-  const press = (id: string, f: () => void) => { $(id).onclick = f; };
-  $<HTMLButtonElement>('go').disabled = false; show('home');
-  press('go', () => { if (!started && !save.lesson) teach(); else { if (trials.phase === 'done') free(); started = true; play(); } });
-  press('m-trials', () => show('trials')); press('m-lesson', teach); press('m-quit', () => { free(); restart(); play(); });
-  press('m-orbs', () => { finished = false; orbs.reset(); elapsed = 0; keep(); free(); restart(); play(); });
-  press('t-back', () => show(trials.phase === 'done' ? 'result' : 'home')); press('r-again', () => { trials.again(); play(); }); press('r-list', () => show('trials')); press('r-free', () => { free(); play(); });
-  addEventListener('keydown', e => { if (playing) return; if (view === 'result' && e.code === 'KeyR') $('r-again').click(); else if (e.code === 'Escape' && view !== 'home') show('home'); });
+  $<HTMLButtonElement>('go').disabled = false; menu();
+  $('go').onclick = () => { if (!started && !save.lesson) teach(); else { if (!started && !save.realm && !save.power) toast('Theo dấu vàng tới linh mạch, nhấn G để tĩnh toạ', 6); started = true; play(); } };
+  $('m-lesson').onclick = teach; $('m-orbs').onclick = () => { finished = false; orbs.reset(); keep(); restart(); play(); };
+  $('m-again').onclick = () => { const b = $('m-again'); if (b.textContent === AGAIN) { b.textContent = 'Xoá hết tu vi? Nhấn lần nữa'; return; } storm.stop(); path.reset(); veins.left.fill(1); keep(); restart(); play(); };
   addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   addEventListener('keydown', e => { if (e.code === 'Escape' && playing) pause(); });
   renderer.setAnimationLoop(frame);
-  if (import.meta.env.DEV) { const kit = { trials, lesson, fly, free, place, save, world, player, hero, follow, input, orbs, renderer, cam, step, post, fx, THREE, draw: () => draw(0.016), loop: (on: boolean) => renderer.setAnimationLoop(on ? frame : null), pace }; (await import('./debug')).installDebug(kit); (await import('./play/pilot')).installPilot(kit); }
+  if (import.meta.env.DEV) { const kit = { lesson, veins, path, storm, place, save, world, player, hero, follow, input, orbs, renderer, cam, step, post, fx, THREE, draw: () => draw(0.016), loop: (on: boolean) => renderer.setAnimationLoop(on ? frame : null), pace }; (await import('./debug')).installDebug(kit); }
 }
 boot().catch(e => { console.error(e); $('go').textContent = 'Trình duyệt không dựng được cảnh 3D (cần WebGL 2)'; });

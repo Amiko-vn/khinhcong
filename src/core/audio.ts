@@ -1,6 +1,6 @@
 /** Âm thanh tổng hợp hoàn toàn bằng WebAudio: gió, tiếng áo, đàn tranh ngũ cung ngẫu hứng. */
 export class Sound {
-  private c: AudioContext | null = null; private out!: GainNode; private music!: GainNode; private wind!: GainNode; private windF!: BiquadFilterNode; private fall!: GainNode; private noise!: AudioBuffer; private next = 0; private deg = 7; muted = false;
+  private c: AudioContext | null = null; private out!: GainNode; private music!: GainNode; private wind!: GainNode; private windF!: BiquadFilterNode; private fall!: GainNode; private noise!: AudioBuffer; private hum!: GainNode; private rumble!: GainNode; private next = 0; private deg = 7; muted = false;
 
   start() {
     if (this.c) { void this.c.resume(); return; }
@@ -8,6 +8,8 @@ export class Sound {
     this.noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const loop = (type: BiquadFilterType, f: number, q: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.out); s.start(); return [g, b] as const; };
     [this.wind, this.windF] = loop('bandpass', 420, 0.7); [this.fall] = loop('lowpass', 900, 0.3);
+    [this.rumble] = loop('lowpass', 95, 0.6);
+    this.hum = c.createGain(); this.hum.gain.value = 0; this.hum.connect(this.out); for (const [f, v] of [[73.4, 0.5], [110, 0.34], [146.9, 0.3], [147.5, 0.24], [220.4, 0.12]]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.value = v; o.connect(g).connect(this.hum); o.start(); }
     this.music = c.createGain(); this.music.gain.value = 0.34; this.music.connect(this.out);
     const dl = c.createDelay(1), fb = c.createGain(), lp = c.createBiquadFilter(); dl.delayTime.value = 0.41; fb.gain.value = 0.46; lp.frequency.value = 1900; this.music.connect(dl).connect(lp).connect(fb).connect(dl); lp.connect(this.out);
     this.next = c.currentTime + 1;
@@ -38,10 +40,19 @@ export class Sound {
     const t = this.c.currentTime; if (e.startsWith('air')) this.pluck(this.hz(9 + +e[3] * 2), t, 0.5); if (e === 'leap') [5, 7, 9, 12].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.05, 0.5));
   }
   chime(i: number) { if (this.c) [0, 2, 4, 7].forEach((k, j) => this.pluck(this.hz(10 + (i % 5) + k), this.c!.currentTime + j * 0.09, 0.85)); }
-  /** Nhịp đếm ngược trước khi xuất phát; `go` là tiếng cuối. */
-  beat(go: boolean) { if (this.c) for (const k of go ? [10, 12, 15] : [7]) this.pluck(this.hz(k), this.c.currentTime, go ? 0.8 : 0.6); }
-  /** Về đích: hạng càng cao chuỗi nốt càng dài. */
-  fanfare(medal: number) { if (this.c) [5, 7, 9, 10, 12, 14, 15].slice(0, medal < 0 ? 3 : 7 - medal).forEach((k, i) => this.pluck(this.hz(k), this.c!.currentTime + 0.1 + i * 0.11, 0.8)); }
+  /** Tiếng ngân lúc tĩnh toạ (`sit`) và tiếng trời gầm lúc độ kiếp (`dark`), 0 tới 1. */
+  mood(sit: number, dark: number) { const c = this.c; if (!c || c.state !== 'running') return; this.hum.gain.setTargetAtTime(sit * 0.20, c.currentTime, 0.6); this.rumble.gain.setTargetAtTime(dark * 0.9, c.currentTime, 0.5); }
+  /** Sấm: `v` to nhỏ, `late` chậm mấy giây sau tia chớp. */
+  thunder(v: number, late: number) {
+    const c = this.c; if (!c) return; const t = c.currentTime + late;
+    for (const [type, f0, f1, dur, k] of [['highpass', 2600, 900, 0.16, 0.5], ['lowpass', 1500, 160, 0.7, 1.1], ['lowpass', 320, 45, 2.6, 1.5]] as [BiquadFilterType, number, number, number, number][]) {
+      const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.001, v * k * 0.6), t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(b).connect(g).connect(this.out); s.start(t, Math.random() * 0.3, dur + 0.05);
+    }
+  }
+  /** Thiên lôi đang tụ: tiếng rít cao dần tới lúc đánh. */
+  charge(dur: number) { const c = this.c; if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(1250, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + dur * 0.9); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + 0.02); }
+  /** Lên tầng: vài nốt đi lên; `big`: đột phá cảnh giới. */
+  ascend(big: boolean) { if (this.c) (big ? [0, 2, 4, 5, 7, 9, 10, 12, 15] : [7, 9, 12]).forEach((k, i) => this.pluck(this.hz(k), this.c!.currentTime + i * (big ? 0.13 : 0.09), 0.85)); }
   update(speed: number, alt: number, fall: number) {
     const c = this.c; if (!c || c.state !== 'running') return; const t = c.currentTime, k = Math.min(1, speed / 46);
     this.wind.gain.setTargetAtTime(0.035 + Math.min(1, alt / 200) * 0.05 + k * k * 0.5, t, 0.12); this.windF.frequency.setTargetAtTime(300 + k * 1100, t, 0.15); this.fall.gain.setTargetAtTime(fall * 0.45, t, 0.3);

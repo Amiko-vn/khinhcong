@@ -12,7 +12,7 @@ const V = THREE.Vector3;
 const DX = new THREE.Vector2(1, 0), DY = new THREE.Vector2(0, 1), FLAT = 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 /** Cảnh vẽ vào một khung sáng rộng (HDR), rồi mọi thứ còn lại (loé sáng, tia nắng, nhoè theo tốc độ, chỉnh màu, đổi ra màu màn hình) gộp trong đúng một lượt cả màn hình. Loé và tia nắng tính ở khung nhỏ vì vốn đã mờ. */
 export class Post {
-  blur = 0; private first = true; private rt: THREE.WebGLRenderTarget; private low: THREE.WebGLRenderTarget; private bloom: UnrealBloomPass; private quad = new FullScreenQuad(); private rays: THREE.ShaderMaterial; private final: THREE.ShaderMaterial;
+  blur = 0; /** Trời giông tối tới đâu và chớp loé (0 tới 1). */ dark = 0; flash = 0; /** Ánh vàng lúc đột phá. */ gold = 0; private first = true; private rt: THREE.WebGLRenderTarget; private low: THREE.WebGLRenderTarget; private bloom: UnrealBloomPass; private quad = new FullScreenQuad(); private rays: THREE.ShaderMaterial; private final: THREE.ShaderMaterial;
   private sun = new V(); private fwd = new V();
   constructor(private r: THREE.WebGLRenderer, private scene: THREE.Scene, private cam: THREE.Camera) {
     const { x, y } = r.getDrawingBufferSize(new THREE.Vector2()), half = { type: THREE.HalfFloatType, depthBuffer: false };
@@ -25,7 +25,7 @@ export class Post {
           for (int i = 0; i < 18; i++) { vec2 q = vU + sd * (float(i) + j) / 18.0; s += clamp(texture2D(tHot, q).rgb - 1.05, 0.0, 2.2) * w * step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0); w *= 0.935; }
           gl_FragColor = vec4(s * vec3(1.0, 0.86, 0.66) * 0.024 * uSun.z, 1.0);
         }` });
-    this.final = new THREE.ShaderMaterial({ ...flat, uniforms: { tScene: { value: this.rt.texture }, tGlow: { value: this.bloom.renderTargetsHorizontal[0].texture }, tRays: { value: this.low.texture }, uPx: { value: new THREE.Vector2() }, uBlur: { value: 0 }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uDim: { value: 0 }, uSun: sun }, fragmentShader: `uniform sampler2D tScene, tGlow, tRays; uniform float uBlur, uDim; uniform vec2 uC, uPx; uniform vec3 uSun; varying vec2 vU;
+    this.final = new THREE.ShaderMaterial({ ...flat, uniforms: { tScene: { value: this.rt.texture }, tGlow: { value: this.bloom.renderTargetsHorizontal[0].texture }, tRays: { value: this.low.texture }, uPx: { value: new THREE.Vector2() }, uBlur: { value: 0 }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uDim: { value: 0 }, uMood: { value: new THREE.Vector3() }, uSun: sun }, fragmentShader: `uniform sampler2D tScene, tGlow, tRays; uniform float uBlur, uDim; uniform vec2 uC, uPx; uniform vec3 uSun, uMood; varying vec2 vU;
         void main(){
           vec2 d = vU - uC; float l = length(d * vec2(1.35, 1.0)), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           vec3 c = texture2D(tScene, vU).rgb;
@@ -34,7 +34,9 @@ export class Post {
             vec3 s = c; for (int i = 1; i < 9; i++) s += min(texture2D(tScene, vU - d * ((float(i) + j - 0.5) / 9.0) * k * 0.30).rgb, vec3(4.0));
             c = s / 9.0;
           }
-          c += texture2D(tGlow, vU).rgb;
+          if (uMood.x > 0.002) { float q = dot(c, vec3(0.2126, 0.7152, 0.0722)), keep = smoothstep(2.2, 5.0, q); vec3 n = mix(vec3(min(q, 1.4)), min(c, vec3(1.8)), 0.45) * vec3(0.36, 0.42, 0.56); c = mix(c, n * (1.0 + uMood.y * 1.8), uMood.x * 0.86 * (1.0 - keep)); }
+          c += texture2D(tGlow, vU).rgb * (1.0 - 0.45 * uMood.x);
+          c += uMood.y * vec3(0.10, 0.12, 0.20) + uMood.z * vec3(0.42, 0.30, 0.12) * (0.35 + smoothstep(0.7, 0.0, length(vU - 0.5)));
           if (uSun.z > 0.003) c += 0.25 * (texture2D(tRays, vU + uPx * vec2(0.5, 1.5)).rgb + texture2D(tRays, vU + uPx * vec2(-1.5, 0.5)).rgb + texture2D(tRays, vU + uPx * vec2(-0.5, -1.5)).rgb + texture2D(tRays, vU + uPx * vec2(1.5, -0.5)).rgb);
           float g = dot(c, vec3(0.2126, 0.7152, 0.0722));
           c = mix(vec3(g), c, 1.12);
@@ -52,7 +54,7 @@ export class Post {
   render(dt: number, p: Player, dim: number) {
     const r = this.r, b = this.bloom, U = this.final.uniforms, want = p.boost * 0.85 + (p.dash > 0 ? 0.5 : 0) + clamp((p.speed - 24) / 34, 0, 1) * 0.55;
     this.blur = mix(this.blur, want, damp(want > this.blur ? 16 : 5, dt)); U.uBlur.value = this.blur * FEEL.blur; U.uDim.value = dim;
-    this.cam.getWorldDirection(this.fwd); const a = this.fwd.dot(SUN_DIR); this.sun.copy(this.cam.position).addScaledVector(SUN_DIR, 1000).project(this.cam); (U.uSun.value as THREE.Vector3).set(this.sun.x * 0.5 + 0.5, this.sun.y * 0.5 + 0.5, a > 0.2 ? clamp((a - 0.2) / 0.5, 0, 1) : 0);
+    this.cam.getWorldDirection(this.fwd); const a = this.fwd.dot(SUN_DIR); this.sun.copy(this.cam.position).addScaledVector(SUN_DIR, 1000).project(this.cam); (U.uSun.value as THREE.Vector3).set(this.sun.x * 0.5 + 0.5, this.sun.y * 0.5 + 0.5, a > 0.2 ? clamp((a - 0.2) / 0.5, 0, 1) * (1 - this.dark) : 0); (U.uMood.value as THREE.Vector3).set(this.dark, this.flash, this.gold);
     r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam); const auto = r.autoClear; r.autoClear = false; // các lượt sau phủ kín khung nên không cần xoá
     // loé sáng: lọc chỗ sáng rồi làm mờ dần qua năm cỡ nhỏ (như UnrealBloomPass, chỉ bỏ lượt cộng ngược vào cảnh)
     const hi = b.materialHighPassFilter.uniforms; hi.tDiffuse.value = this.rt.texture; hi.luminosityThreshold.value = b.threshold; this.draw(b.materialHighPassFilter, b.renderTargetBright); let from = b.renderTargetBright;
@@ -124,8 +126,8 @@ export class Effects {
     }
   }
   /** Một hạt sáng nhỏ bay theo vận tốc cho trước. */
-  mote(p: THREE.Vector3, v: THREE.Vector3, size: number, life: number) {
-    const i = this.head = (this.head + 1) % this.N; this.pos.set([p.x, p.y, p.z], i * 3); this.vel.set([v.x, v.y, v.z], i * 3); this.life[i] = 1; this.max[i] = life; this.dat[i * 2] = size; this.dat[i * 2 + 1] = 0; this.grav[i] = 0; this.col.set([1.0, 1.25, 1.35], i * 3); (this.pts.userData.a ??= new Float32Array(this.N))[i] = 0.8;
+  mote(p: THREE.Vector3, v: THREE.Vector3, size: number, life: number, c?: number[]) { // có màu riêng thì là đốm linh khí: nhỏ gọn, không nở ra như khói
+    const i = this.head = (this.head + 1) % this.N; this.pos.set([p.x, p.y, p.z], i * 3); this.vel.set([v.x, v.y, v.z], i * 3); this.life[i] = 1; this.max[i] = life; this.dat[i * 2] = size; this.dat[i * 2 + 1] = 0; this.grav[i] = c ? 1e-4 : 0; this.col.set(c ?? [1.0, 1.25, 1.35], i * 3); (this.pts.userData.a ??= new Float32Array(this.N))[i] = 0.8;
   }
   ring(p: THREE.Vector3, size: number, normal?: THREE.Vector3) {
     const r = this.rings.find(q => q.t >= 1) ?? this.rings[0]; r.t = 0; r.s = size; r.m.visible = true; r.m.position.copy(p); r.m.lookAt(p.clone().add(normal ?? new V(0, 1, 0)));

@@ -7,7 +7,7 @@ export type Pose = Record<string, number>;
 /** ik: chân bám đất; stp: bước tấn (dương là chân phải ra trước); hip: hông dời ngang, dời dọc; hp: hông so với trục thân; sp: lưng so với hông; lk: hướng nhìn trong hệ đường bay; a, e, v, w: vai, khuỷu, vặn cẳng tay, cổ tay; t, k, f: đùi, gối, mũi chân. */
 export const KEYS = ['ik', 'stp', 'hipX', 'hipY', 'pitch', 'bank', 'hpX', 'hpY', 'hpZ', 'spX', 'spY', 'spZ', 'lkX', 'lkY', 'lkZ', 'aLx', 'aLy', 'aLz', 'aRx', 'aRy', 'aRz', 'eL', 'eR', 'vL', 'vR', 'wL', 'wR', 'wLz', 'wRz', 'tLx', 'tLy', 'tLz', 'tRx', 'tRy', 'tRz', 'kL', 'kR', 'fL', 'fR'];
 /** t: đồng hồ của nhân vật; lead: bên dẫn (1 phải, -1 trái), side: bên dẫn đang chuyển dần; impact: độ mạnh cú đáp gần nhất; air: đã lượn bao lâu; still: đã đứng hay dạo bước thong thả bao lâu; brake: đang hãm gấp cỡ nào; spin, flip, roll: đi được mấy phần vòng xoay, vòng lộn, vòng lăn. bank: đang nghiêng vào cua cỡ nào; wave: pha của nhịp gió nâng người lúc lượn; load: gia tốc đang chịu, trong hệ đã nghiêng theo cua (m/s²). */
-export interface Mood { t: number; lead: number; side: number; impact: number; air: number; still: number; brake: number; spin: number; flip: number; roll: number; bank: number; wave: number; dive: number; load: THREE.Vector3 }
+export interface Mood { t: number; lead: number; side: number; impact: number; air: number; still: number; brake: number; spin: number; flip: number; roll: number; bank: number; wave: number; dive: number; /** Đã ngồi xuống tĩnh toạ được mấy phần. */ sit: number; load: THREE.Vector3 }
 /** Gió lúc bay, tính theo phần của gió ngược: `side`: tạt về phía sau tay dẫn; `sway`, `gust`: đổi chiều chậm và nhanh; `lift`, `swell`: hất lên đều và theo đợt. */
 export const WIND = { side: 0.9, sway: 0.38, gust: 0.20, lift: 0.46, swell: 0.18 };
 /** Phần uốn của lưng nằm ở thắt lưng; còn lại ở giữa lưng. */
@@ -133,6 +133,9 @@ export const FIG: Record<string, Pose> = {
   // chạy ngang vách (vách bên trái): tay ngoài dang ra sau như cánh, tay phía vách co mềm trước ngực
   wall: figure({ ik: 1, pitch: 0.26, spX: 0.03, spY: -0.16, spZ: 0.08, lkX: -0.04 },
     [[-0.84, -0.22, -0.50], 0.40, 0.80, [0, -0.95, -0.3], 0.16], [[0.42, -0.82, 0.40], 0.95, 0.20, [-0.4, -0.9, 0.1], 0.2], [[-0.05, -1, 0.15], 0.5, 0, 0], [[0.05, -1, 0.15], 0.5, 0, 0]),
+  // tĩnh toạ: xếp bằng lơ lửng trên mặt đất, lưng thẳng, hai tay ngửa đặt trên gối
+  lotus: rest(rest(figure({ hipY: -0.42, pitch: 0.02, hpX: -0.10, spX: 0.06, lkX: 0.10 }, NONE, NONE,
+    [[-0.74, -0.14, 0.66], 2.30, 1.30, 0.7], [[0.74, -0.14, 0.66], 2.30, 1.22, 0.7]), 1, [0.31, -0.02, 0.29], [0.9, -0.6, -0.5], [-0.25, 1, 0.15], 0.25), -1, [-0.31, -0.02, 0.29], [-0.9, -0.6, -0.5], [0.25, 1, 0.15], 0.25),
   // hãm gấp: ngả lại, một chân chống trước, tay mở giữ thăng bằng
   halt: figure({ ik: 1, stp: 0.9, hipY: -0.13, pitch: -0.18, hpY: 0.12, spX: 0.14, spY: 0.10, lkX: 0.05 },
     [[-0.62, -0.52, 0.58], 0.50, 0.30, [0.1, -1, 0.2], -0.15], [[0.78, -0.42, -0.46], 0.42, 0.70, [-0.1, -1, 0], 0.15], [[-0.05, -0.9, 0.4], 0.5, 0, 0], [[0.05, -1, -0.1], 0.6, 0, 0]),
@@ -193,6 +196,7 @@ export function posture(p: Player, g: Mood): [Pose, number] {
     const I = g.impact, T = mix(0.30, 1.0, I), q = p.landT / T, w = I > 0 ? mix(1, 0.55, r) : 0, l = (1 - sstep(0.24, 1, q)) * w, a = (1 - sstep(0.32, 1.3, q)) * w, d = sstep(0.45, 0.8, I);
     if (a > 0) { const F = blend({ light: 1 - d, heavy: d }); side(F, g.lead); const s = mix(0.55, 1, sstep(0.05, 0.4, I)); lay(P, F, l * s, a * s); }
     lay(P, FIG.ball, Math.sin(g.roll * Math.PI) ** 0.7);
+    if (g.sit > 0) { lay(P, FIG.lotus, g.sit); P.ik = 1 - sstep(0.05, 0.4, g.sit); const b = S(t * 1.1); P.hipY += g.sit * 0.05 * S(t * 0.9); P.spX -= g.sit * 0.03 * b; P.aLz += g.sit * 0.02 * b; P.aRz += g.sit * 0.02 * b; return [P, 5]; } // người bồng lên hạ xuống theo hơi thở
     return [P, l > 0.05 ? mix(17, 9, sstep(0.3, 1, q)) : mix(a > 0.05 ? 6.5 : mix(6, 10, r), 13, g.brake)];
   }
   if (p.mode === 'wall') { // thân đã dựng theo mặt vách ở update(): chạy thẳng lên thì hai tay vuốt về sau, chạy ngang thì tay phía ngoài dang ra giữ thăng bằng

@@ -8,7 +8,7 @@ import { LUNGE, lungeAt, PALMS, type PalmKind } from './palm';
 
 const V = THREE.Vector3;
 export type Mode = 'ground' | 'air' | 'glide' | 'dive' | 'wall';
-export type Ev = 'jump' | 'air1' | 'air2' | 'air3' | 'dash' | 'leap' | 'land' | 'hardland' | 'step' | 'kick' | 'tree' | 'splash' | 'drown' | 'empty' | 'vault' | 'glide' | 'eave' | `palm${PalmKind}` | `hit${PalmKind}` | 'lunge';
+export type Ev = 'jump' | 'air1' | 'air2' | 'air3' | 'dash' | 'leap' | 'land' | 'hardland' | 'step' | 'kick' | 'tree' | 'splash' | 'drown' | 'empty' | 'vault' | 'glide' | 'eave' | `palm${PalmKind}` | `hit${PalmKind}` | 'lunge' | 'sit' | 'rise';
 
 /** Mọi con số quyết định cảm giác bay nằm ở đây. */
 export const TUNE = {
@@ -48,6 +48,11 @@ export class Player {
   /** Còn bao lâu nữa thì chạm đất nếu cứ bay thế này (giây): để chân kịp vươn ra đón. */
   eta = 9;
   events: Ev[] = [];
+  /** Cảnh giới cho thêm: `cost` hao khí bao nhiêu phần, `water` riêng lúc đạp nước, `dash` lướt dài gấp mấy. Đặt ở `src/play/realm.ts`. */
+  gift = { cost: 1, water: 1, dash: 1 };
+  /** Đang tĩnh toạ (phím G). */
+  sitting = false;
+  private get thrift() { return FEEL.qi * this.gift.cost; }
   private coyote = 0; private jumpBuf = 0; private dashBuf = 0; private spaceT = 0; private stepAcc = 0; private wallCool = 0; private noSnap = 0; private safeT = 0;
   private glideReady = false; private lastAir = new V();
   private seg = new THREE.Line3(); private box = new THREE.Box3(); private a = new V(); private b = new V(); private t = new V();
@@ -56,11 +61,11 @@ export class Player {
 
   spawn(p: THREE.Vector3, yaw: number) {
     this.pos.copy(p); this.safe.copy(p); this.yaw = this.safeYaw = yaw;
-    this.vel.set(0, 0, 0); this.qi = 100; this.jumps = 0; this.mode = 'air'; this.dash = 0; this.arc = null; this.palm = 0;
+    this.vel.set(0, 0, 0); this.qi = 100; this.jumps = 0; this.mode = 'air'; this.dash = 0; this.arc = null; this.palm = 0; this.sitting = false;
   }
   private emit(e: Ev) { this.events.push(e); }
   private spend(q: number) {
-    q *= FEEL.qi;
+    q *= this.thrift;
     if (this.qi < q) { this.emit('empty'); return false; }
     this.qi -= q; return true;
   }
@@ -78,7 +83,8 @@ export class Player {
     this.spaceT = hold ? this.spaceT + dt : 0;
     this.wallCool -= dt; this.balkT -= dt; this.curbT -= dt; this.noSnap -= dt; this.landT += dt; this.boost = Math.max(0, this.boost - dt * 1.6);
     const yaw0 = this.yaw; this.arcCool -= dt; if (input.hit('KeyZ')) this.walk = !this.walk;
-    if (this.arc?.v && (space || ((input.hit('KeyF') || input.hit('Mouse2')) && this.qi >= T.qi.leap * FEEL.qi))) { this.arc = null; this.coyote = 0.1; } // đang nhún qua bậc mà bấm nhảy thì bật đi luôn từ đó, không đợi đáp xong
+    this.rest(input, moving, space);
+    if (this.arc?.v && (space || ((input.hit('KeyF') || input.hit('Mouse2')) && this.qi >= T.qi.leap * this.thrift))) { this.arc = null; this.coyote = 0.1; } // đang nhún qua bậc mà bấm nhảy thì bật đi luôn từ đó, không đợi đáp xong
     if (this.arc) { if (this.arc.v) this.strike(dt, input, camYaw, camPitch); /* nhún qua bậc thì chưởng vẫn đi tiếp */ else this.palm = 0; if (space) this.jumpBuf = (1 - this.arc.t) * this.arc.T + 0.15; this.follow(dt); return; }
     this.strike(dt, input, camYaw, camPitch);
 
@@ -94,7 +100,7 @@ export class Player {
     if (this.dash > 0) {
       this.dash -= dt;
       // bung hết lực nửa đầu, nửa sau thả dần để nối mượt sang bay thường
-      const s = sstep(0.4, 1, 1 - Math.max(0, this.dash) / T.dashTime);
+      const s = sstep(0.4, 1, 1 - Math.max(0, this.dash) / (T.dashTime * this.gift.dash));
       this.vel.copy(this.dashDir).multiplyScalar(mix(T.dashSpeed, T.dashExit, s) * FEEL.dash);
       if (this.dash <= 0) this.vel.y = this.dashDir.y > 0 ? Math.max(this.vel.y, 3) : this.vel.y * 0.8;
       if (dashKey) this.dashBuf = 0.2;
@@ -107,7 +113,7 @@ export class Player {
         const p = clamp(camPitch + 0.18, -0.9, 0.75);
         const d = moving && ax.f <= 0 ? wish.clone() : new V(fwd.x, 0, fwd.z).addScaledVector(right, ax.r * 0.5).normalize();
         this.dashDir.set(d.x * Math.cos(p), Math.sin(p), d.z * Math.cos(p));
-        this.dashBuf = 0; this.dash = T.dashTime; this.vel.copy(this.dashDir).multiplyScalar(T.dashSpeed * FEEL.dash); this.boost = 1; this.yaw = Math.atan2(d.x, d.z); this.mode = 'air';
+        this.dashBuf = 0; this.dash = T.dashTime * this.gift.dash; this.vel.copy(this.dashDir).multiplyScalar(T.dashSpeed * FEEL.dash); this.boost = 1; this.yaw = Math.atan2(d.x, d.z); this.mode = 'air';
         this.emit('dash');
       } else if (space) {
         const tree = this.world.treeTopNear(this.pos);
@@ -153,6 +159,13 @@ export class Player {
       this.stepAcc += dt * Math.hypot(this.vel.x, this.vel.z);
       const h = Math.hypot(this.vel.x, this.vel.z); if (this.stepAcc > h * cycleTime(h) * 0.5) { this.stepAcc = 0; this.emit(this.onWater ? 'splash' : 'step'); }
     }
+  }
+
+  /** Phím G: ngồi xuống tĩnh toạ trên đất liền; đi, nhảy hay ra chưởng thì đứng dậy. */
+  private rest(input: Input, moving: boolean, space: boolean) {
+    const can = this.mode === 'ground' && !this.onWater && !this.arc, tap = input.hit('KeyG');
+    if (this.sitting) { if (tap || !can || moving || space || ['KeyF', 'Mouse2', 'KeyE', 'KeyQ', 'Mouse0', 'KeyJ'].some(k => input.hit(k))) { this.sitting = false; this.emit('rise'); } }
+    else if (tap && can && !this.palm && !moving) { this.sitting = true; this.emit('sit'); }
   }
 
   /** Chuột trái hoặc J: liên hoàn ba chưởng. Q: xoay người quét quanh. E: tụ khí rồi đẩy một chưởng lớn. */
@@ -254,7 +267,7 @@ export class Player {
   /** Lượn đổi độ cao lấy tốc độ: nhìn xuống thì lao nhanh, ngửa lên thì vọt cao rồi chậm lại. */
   private glide(dt: number, ax: { f: number; r: number }, camYaw: number, camPitch: number) {
     const T = TUNE;
-    this.qi = Math.max(0, this.qi - T.qi.glide * FEEL.qi * dt);
+    this.qi = Math.max(0, this.qi - T.qi.glide * this.thrift * dt);
     let d = camYaw - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     // bay chậm thì xoay gọn, bay nhanh thì vòng rộng
     const tr = T.glideTurn * FEEL.turn * mix(1.35, 0.85, clamp((this.gs - 10) / 35, 0, 1));
@@ -292,7 +305,7 @@ export class Player {
   }
   private wall(dt: number, wish: THREE.Vector3, moving: boolean, space: boolean, side: number, right: THREE.Vector3) {
     const T = TUNE, n = this.wallN;
-    this.qi = Math.max(0, this.qi - T.qi.wall * FEEL.qi * dt);
+    this.qi = Math.max(0, this.qi - T.qi.wall * this.thrift * dt);
     if (space) {
       const nh = new V(n.x, 0, n.z).normalize(), away = moving && wish.dot(nh) > 0.2 ? wish : nh;
       this.vel.copy(nh).multiplyScalar(7).addScaledVector(away, 5); this.vel.y = 15;
@@ -471,7 +484,7 @@ export class Player {
   private water(dt: number) {
     const w = 0; // mặt biển
     if (this.mode === 'ground' && this.onWater) {
-      this.pos.y = w; this.qi = Math.max(0, this.qi - TUNE.qi.water * FEEL.qi * dt);
+      this.pos.y = w; this.qi = Math.max(0, this.qi - TUNE.qi.water * this.thrift * this.gift.water * dt);
       if (this.qi <= 0 || Math.hypot(this.vel.x, this.vel.z) < 3.2) this.drown();
       return;
     }

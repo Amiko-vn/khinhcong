@@ -40,7 +40,7 @@ export class Character {
   private fL = new THREE.Group(); private fR = new THREE.Group();
   /** Khớp giữa lưng: `chest` mang ngực, vai, đầu và giữ nguyên toạ độ của `spine`, nên thân uốn thành đường cong chứ không gập một chỗ ở thắt lưng. */
   private bend = new THREE.Group(); private chest = new THREE.Group();
-  private cur: Pose = {}; private curV: Pose = {}; private goal: Pose = {}; private drag = [0, 0, 0, 0]; private sole = new V(0, 1, 0); private mood: Mood = { t: 0, lead: 1, side: 1, impact: 0, air: 0, still: 9, brake: 0, spin: 0, flip: 0, roll: 0, bank: 0, wave: 0, dive: 0, load: new V() }; private swap = 5; private lazy = 0; private veer = 0; private bankV = 0; private path = 0; private loft = 0; private flip = new Whirl(); private spin = new Whirl(); private roll = new Whirl();
+  private cur: Pose = {}; private curV: Pose = {}; private goal: Pose = {}; private drag = [0, 0, 0, 0]; private sole = new V(0, 1, 0); private mood: Mood = { t: 0, lead: 1, side: 1, impact: 0, air: 0, still: 9, brake: 0, spin: 0, flip: 0, roll: 0, bank: 0, wave: 0, dive: 0, sit: 0, load: new V() }; private swap = 5; private lazy = 0; private veer = 0; private bankV = 0; private path = 0; private loft = 0; private flip = new Whirl(); private spin = new Whirl(); private roll = new Whirl();
   private gait = new Gait(); private armK = 0; private palm = new PalmPose(); private vel0 = new V(); private acc = new V(); private wallK = 0; private yaw0 = 0; private veerBy = new Heft(); private wallQ = new THREE.Quaternion(); private wallG = new THREE.Quaternion(); private pos0 = new V(); private fallV = 0; private eta0 = 9; private time = 0;
   /** Bật nhảy, lướt, đạp cây: thân tăng tốc dần như có chân đẩy (`lag` theo x, y, z). Chạm đất: hông còn chìm tiếp rồi mới dừng (`dip`). `vis`: vận tốc của hình vẽ. */
   private lag = [new Heft(), new Heft(), new Heft()]; private push = false; private dip = new Heft(); private dipK = 17; private vis = new V(); private stood = false; private lift0 = 0; private hit = 0; private arc0: object | null = null;
@@ -113,6 +113,7 @@ export class Character {
   /** Nhịp riêng của người: bên nào đang dẫn, xoay hay lộn tới đâu. Lượn thẳng thì thong thả đổi bên như trượt băng trên mây; vào cua thì tay phía trong vòng lên dẫn. */
   private stir(dt: number, p: Player) {
     const g = this.mood, fly = p.mode === 'glide' && !p.palm, land = p.mode === 'ground', y = p.yawRate, into = y > 0.55 ? -1 : y < -0.55 ? 1 : 0; g.t = this.time; for (const q of [this.flip, this.spin, this.roll]) q.step(dt);
+    g.sit = clamp(g.sit + (p.sitting ? 1.1 : land ? -1.9 : -4) * dt, 0, 1);
     g.dive = clamp(g.dive + (p.mode === 'dive' ? 5 : -2.4) * dt, 0, 1); g.flip = this.flip.u; g.spin = this.spin.u; g.roll = this.roll.u; g.air = fly ? g.air + dt : 0; g.still = land && !p.palm && Math.hypot(p.vel.x, p.vel.z) < 2.4 ? g.still + dt : 0; g.brake = mix(g.brake, land ? sstep(10, 30, -this.acc.z) : 0, damp(12, dt));
     this.veer = fly && into && into !== g.lead ? this.veer + dt : 0; if (!fly) { this.swap = 4.5 + Math.random() * 2; this.lazy = 0; }
     else if (this.veer > 0.12) { this.veer = 0; this.swap = g.air + 5; g.lead = into; this.lazy = 1.1; }
@@ -266,6 +267,6 @@ export class Character {
     this.mane.sync(p.pos);
     // chớp mắt
     this.blink -= dt; if (this.blink < -0.16) this.blink = 1.8 + Math.random() * 3.6;
-    this.lids.value = this.blink < 0 ? sstep(0, 0.055, -this.blink) * sstep(0.16, 0.08, -this.blink) : 0; // khép nhanh, mở chậm hơn
+    this.lids.value = this.blink < 0 ? sstep(0, 0.055, -this.blink) * sstep(0.16, 0.08, -this.blink) : 0; this.lids.value = Math.max(this.lids.value, sstep(0.45, 1, this.mood.sit)); // khép nhanh, mở chậm hơn
   }
 }

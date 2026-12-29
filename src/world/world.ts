@@ -85,6 +85,8 @@ export class World {
     U.uFarMap.value = far.depthTexture; this.farM = M; U.uFarM.value.copy(M); U.uFarOn.value = 1; this.followSun(at);
   }
   private farM = new THREE.Matrix4();
+  /** Trời tối vì thiên kiếp (`k` từ 0 tới 1), `f`: đang loé chớp. */
+  gloom(k: number, f: number) { this.sun.intensity = 3.6 * (1 - 0.82 * k) + f * 2.5 * k; this.scene.environmentIntensity = 0.62 * (1 - 0.35 * k) + f * 0.9 * k; }
   /** Gọi mỗi khung hình trước khi vẽ: chọn cây, cỏ quanh camera và nối bóng gần với bóng xa. */
   update(cam: THREE.PerspectiveCamera, hero: THREE.Vector3) {
     cam.updateMatrixWorld(); U.uCloudT.value.set(U.uTime.value * 0.0052, U.uTime.value * 0.0024); U.uHero.value.copy(hero); U.uHeroV.value.set(hero.x, hero.y + 1, hero.z).applyMatrix4(cam.matrixWorldInverse).negate();
