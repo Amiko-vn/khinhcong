@@ -68,7 +68,8 @@ export class Veins {
   /** Cảnh giới `realm` hút được linh mạch `i` không. */
   open(i: number, realm: number) { return realm >= (VEINS[i][5] ?? 0); }
   /** Linh mạch gần nhất còn đáng ngồi. */
-  nearest(p: THREE.Vector3, realm: number) { let b = -1, d = 1e9; this.at.forEach((a, i) => { const q = a.distanceTo(p); if (this.left[i] > 0.3 && q < d && this.open(i, realm)) { d = q; b = i; } }); return b < 0 ? null : { i: b, d, p: this.at[b] }; }
+  /** `past`: bỏ qua linh mạch gần hơn chừng này mét, khi muốn chỉ sang chỗ khác. */
+  nearest(p: THREE.Vector3, realm: number, past = 0) { let b = -1, d = 1e9; this.at.forEach((a, i) => { const q = a.distanceTo(p); if (this.left[i] > 0.3 && q < d && q >= past && this.open(i, realm)) { d = q; b = i; } }); return b < 0 ? null : { i: b, d, p: this.at[b] }; }
   /** Hút linh khí ở linh mạch `i`, mỗi giây `pull`; trả về tu vi nhận được. */
   drain(i: number, dt: number, pull: number) { const cap = VEINS[i][4], q = Math.min(this.left[i] * cap, pull * dt); this.left[i] = Math.max(0, this.left[i] - q / cap); return q; }
   update(dt: number, on: number, cam: THREE.Vector3, hero: THREE.Vector3) {

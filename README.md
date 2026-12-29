@@ -26,7 +26,7 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 | Chạy vào vách | chạy tường; gặp mái hiên thì tự lộn lên nóc |
 | T | bảng chỉnh cảm giác bay (nhớ cho lần sau) |
 | B | ngự kiếm: gọi phi kiếm, bay theo hướng nhìn; Shift bay nhanh, Space lên, C xuống (sát đất thì đáp), B lần nữa để thu kiếm |
-| G | cạnh tiên thảo thì hái, ở luống đất thì gieo hoặc thu hoạch; chỗ khác thì tĩnh toạ (đi, nhảy hay ra chưởng thì đứng dậy) |
+| G | cạnh các nữ đạo hữu thì trò chuyện; cạnh tiên thảo thì hái, ở luống đất thì gieo hoặc thu hoạch; chỗ khác thì tĩnh toạ (đi, nhảy hay ra chưởng thì đứng dậy) |
 | 1 đến 5 | chọn hạt giống khi đứng ở luống trống |
 | Tab | bản đồ lớn |
 | R / H / M / Esc | về chùa / ẩn bảng phím / tắt tiếng / tạm dừng |
@@ -62,6 +62,12 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Độ kiếp: chín đạo thiên lôi. Cột sáng bám theo người, chuyển đỏ là đã chốt chỗ đánh: lướt hoặc đổi hướng để thoát. Né được thì hồi khí, trúng ba lần thì thất bại nhưng không mất tu vi. Qua được là Trúc Cơ: bay lâu hơn, lướt xa hơn, đạp nước rất lâu.
 - Trúc Cơ đủ 300 tu vi thì độ tử lôi kiếp, mười hai đạo đánh thành hàng, thành vòng. Đạo cuối rất to: lướt ra thật xa, hoặc tung Phá Vân Chưởng (E) lúc cột sắp đỏ để đánh tan nó. Qua được là Kim Đan: đại khinh công cao gần gấp rưỡi, chưởng ánh vàng to và xa gần gấp đôi, đang bay mà đẩy Phá Vân Chưởng xuống dưới thì tự hất mình lên.
 - Kim Đan đủ 800 tu vi thì độ cửu cửu thiên kiếp, mười lăm đạo sét vàng: có cột đuổi nối nhau, có hình chữ thập, ba lượt cuối là lôi long. Thấy vệt đỏ thì lướt sang bên, hoặc đón đầu rồng mà tung Phá Vân Chưởng (E) để đánh tan luôn cả các lượt còn lại. Qua được là Nguyên Anh: kim đan vỡ, nguyên anh ra đời, từ đó ngự không (bay hẳn, không rơi, không hao khí), ngự kiếm nhanh nhất.
+- Bốn nữ đạo hữu sống trên quần đảo, tới gần rồi nhấn G để trò chuyện (chấm hồng trên bản đồ):
+  - Vân Hạc ở sân chùa: chỉ linh mạch, truyền một ít tu vi
+  - Thanh Nhược ở Linh Dược Cốc: chữa thương, cho hạt giống
+  - Hồng Lăng ở Kiếm đài: chỉ điểm kiếm ý, bốn phút chưởng và pháp thuật mạnh thêm một phần tư
+  - Tử Huyền trên tiên cung: gảy Thanh Tâm Khúc, năm phút tĩnh toạ hút linh khí nhanh gấp rưỡi
+  - Mỗi người mười phút tặng một lần; các lời dặn đổi theo cảnh giới
 - Lần đầu vào game có màn tập bảy bước ở sân chùa, bấm Enter để bỏ qua.
 - Tiến độ nằm trong trình duyệt của từng máy (localStorage `dapvan.save`), xoá dữ liệu trang là mất.
 
@@ -77,6 +83,7 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Ba pháp thuật: số kiếm, số tia sét, cỡ lôi trận, bàn tay rơi nhanh chậm ở `ARTS` trong `src/play/arts.ts`; khí tốn, hồi chiêu ở `PALMS` trong `src/player/palm.ts`. Hiệu ứng trúng đòn, trận đồ, tia sét, cánh hoa: `src/core/burst.ts`. Khựng hình lúc trúng, chậm lại lúc kết liễu: `struck()` trong `src/main.ts`
 - Hình yêu thú trong `public/beast/`: thân giao dựng bằng code (`src/beast/dragon.ts`), đầu và chân là khối 3D; cánh điêu gập, đập ở `src/beast/eagle.ts`
 - Cho máy đánh thử: `duel(ổ, cảnh giới, { skill, arts })` trong console trả về mất mấy giây, trúng mấy đòn
+- Đạo hữu: tên, chỗ đứng, lời thoại ở `PEOPLE` trong `src/folk/people.ts`; bao lâu tặng quà một lần, lại gần bao xa mới tải ở `FOLK` trong `src/folk/folk.ts`; quà là gì ở `gift()` trong `src/main.ts`; thở, ngoái nhìn, chớp mắt, tà áo lay ở `src/folk/figure.ts`; khối và ảnh trong `public/daohuu/`
 - Màn tập: `STEPS` trong `src/play/lesson.ts`; lưu tiến độ: `src/play/save.ts`
 - Cảm giác bay (trọng lực, lực nhảy, tốc độ lượn, khí): `TUNE` trong `src/player/controller.ts`
 - Bản đồ (vị trí chùa, đỉnh núi, đảo, cầu): `src/world/layout.ts`

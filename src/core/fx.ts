@@ -13,7 +13,7 @@ const V = THREE.Vector3;
 const DX = new THREE.Vector2(1, 0), DY = new THREE.Vector2(0, 1), FLAT = 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 /** Cảnh vẽ vào một khung sáng rộng (HDR), rồi mọi thứ còn lại (loé sáng, tia nắng, nhoè theo tốc độ, chỉnh màu, đổi ra màu màn hình) gộp trong đúng một lượt cả màn hình. Loé và tia nắng tính ở khung nhỏ vì vốn đã mờ. */
 export class Post {
-  blur = 0; /** Trời giông tối tới đâu và chớp loé (0 tới 1). */ dark = 0; flash = 0; /** Ánh vàng lúc đột phá. */ gold = 0; private first = true; private rt: THREE.WebGLRenderTarget; private low: THREE.WebGLRenderTarget; private bloom: UnrealBloomPass; private quad = new FullScreenQuad(); private rays: THREE.ShaderMaterial; private final: THREE.ShaderMaterial;
+  blur = 0; /** Trời giông tối tới đâu và chớp loé (0 tới 1). */ dark = 0; flash = 0; /** Ánh vàng lúc đột phá. */ gold = 0; private first = true; /** Khung HDR mà cảnh được vẽ vào. */ readonly rt: THREE.WebGLRenderTarget; private low: THREE.WebGLRenderTarget; private bloom: UnrealBloomPass; private quad = new FullScreenQuad(); private rays: THREE.ShaderMaterial; private final: THREE.ShaderMaterial;
   private sun = new V(); private fwd = new V(); private full = new THREE.Vector2(1, 1); /** Mặt phủ màn hình mà chỉ lấy phần khung đang được vẽ. */ private part = new FullScreenQuad();
   constructor(private r: THREE.WebGLRenderer, private scene: THREE.Scene, private cam: THREE.Camera) {
     const { x, y } = r.getDrawingBufferSize(new THREE.Vector2()), half = { type: THREE.HalfFloatType, depthBuffer: false };
