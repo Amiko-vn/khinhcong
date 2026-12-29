@@ -27,7 +27,7 @@ export const LAIRS: Lair[] = [
   { kind: 'giao', at: glade(0), realm: 1, gain: 90, back: 600, k: 1.5 }, ...[1, 2, 3, 4, 5].map((i): Lair => ({ kind: 'dieu', at: glade(i), realm: 0, gain: 22, back: 300, k: 1.4 })),
 ];
 /** Yêu thú mạnh lên theo cảnh giới người chơi (Luyện Khí, Trúc Cơ, Kim Đan): máu gấp mấy, đòn nặng gấp mấy. */
-export const GROW = { dieu: { hp: [1, 2.8, 8], hit: [1, 1.5, 2.2] }, giao: { hp: [1, 1, 2.6], hit: [1, 1, 1.5] } };
+export const GROW = { dieu: { hp: [1, 2.8, 8, 15], hit: [1, 1.5, 2.2, 3] }, giao: { hp: [1, 1, 2.6, 5], hit: [1, 1, 1.5, 2.2] } };
 /** Sát thương từng thế chưởng ở Luyện Khí (6: mỗi thanh kiếm, 7: mỗi tia sét, 8: cú đè); cảnh giới sau nhân thêm `might` trong `src/play/vital.ts`. */
 export const BITE: Record<PalmKind, number> = { 1: 10, 2: 10, 3: 22, 4: 18, 5: 48, 6: 5, 7: 19, 8: 150 };
 /** Đòn nặng cỡ nào: chớp to, hình khựng và máy rung theo. */
@@ -45,7 +45,7 @@ export class Beasts {
     const halo = haloTex(); for (let i = 0; i < 5; i++) { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 18), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.5, 0.5), fog: false })), h = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: 0xffb35a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.scale.setScalar(2.4); g.add(m, h); g.visible = false; this.group.add(g); this.pills.push({ g, t: -1, v: new V(), gain: 0, name: '' }); }
   }
   private spawn(i: number) { const l = LAIRS[i], home = new V(...l.at), f = l.kind === 'dieu' ? new Dieu(l, home, this.arena, this.art.dieu) : new Giao(l, home, this.arena, this.art.giao); this.tune(f); this.foes[i] = f; this.group.add(f.group); f.show(0.016, true); f.group.visible = false; return f; }
-  private tune(f: Foe) { const l = f.lair, g = GROW[l.kind], r = Math.min(save.realm, 2); f.scale((l.kind === 'dieu' ? DIEU : GIAO).hp * g.hp[r] * (l.k ?? 1), g.hit[r]); }
+  private tune(f: Foe) { const l = f.lair, g = GROW[l.kind], r = Math.min(save.realm, 3); f.scale((l.kind === 'dieu' ? DIEU : GIAO).hp * g.hp[r] * (l.k ?? 1), g.hit[r]); }
   private hit(n: number, from: THREE.Vector3, push: number) {
     if (this.vital.dodging) { this.cb.dodged(); return false; } const p = this.player, r = this.vital.hurt(n); if (r === 'miss') return false;
     const d = new V().subVectors(this.chest, from).setY(0).normalize(); p.sitting = false; if (p.mode === 'ground') { p.vel.x += d.x * push; p.vel.z += d.z * push; } else p.vel.multiplyScalar(0.5).addScaledVector(d, push).setY(Math.max(p.vel.y * 0.5, 3)); if (p.palm && p.palm < 6) p.palm = 0; /* đang bắt quyết thì không bị ngắt */

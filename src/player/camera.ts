@@ -38,7 +38,7 @@ export class Follow {
     // chuột rê tới đâu góc nhìn trôi theo tới đó trong vài khung hình, nên nét xoay liền chứ không nhảy nấc
     const s = this.sens * FEEL.sens, k = damp(42, dt); this.mx += input.mx * s; this.my += input.my * s; const x = this.mx * k, y = this.my * k; this.mx -= x; this.my -= y;
     // đang lượn thì A, D bẻ lái cả vòng bay
-    this.helm = mix(this.helm, p.mode === 'glide' || p.mode === 'sword' ? input.axis().r : 0, damp(9, dt));
+    this.helm = mix(this.helm, p.mode === 'glide' || p.mode === 'sword' ? input.axis().r : p.mode === 'fly' ? input.axis().r * p.wing : 0, damp(9, dt));
     // cần phải: đẩy nhẹ thì xoay rất chậm để ngắm, đẩy hết thì xoay nhanh
     const r = input.pad.right, c = r.m ** 0.8 * FEEL.stick, q = damp(20, dt); this.tx = mix(this.tx, r.x * c * 3.1, q); this.ty = mix(this.ty, r.y * c * 2, q);
     const bank = this.helm * 1.25 * FEEL.turn, most = 1.9 * FEEL.turn; // đang lượn mà giữ cần thì góc nhìn không xoay nhanh hơn thân bẻ lái, kẻo vượt quá nửa vòng là người quay ngược lại
@@ -47,7 +47,7 @@ export class Follow {
   }
   /** `side`: bên tay đang dẫn lúc lượn (1 phải, -1 trái); máy quay nhích sang bên ấy để trước mặt người có khoảng thoáng. */
   update(dt: number, p: Player, side = 0) {
-    this.t += dt; const fast = clamp((p.speed - 12) / 34, 0, 1), fl = this.fly = mix(this.fly, p.mode === 'glide' || p.mode === 'dive' || p.mode === 'sword' ? 1 : 0, damp(2.4, dt)); this.ride = mix(this.ride, p.mode === 'sword' ? 1 : 0, damp(2.4, dt)); this.side = mix(this.side, side, damp(1.3, dt));
+    this.t += dt; const fast = clamp((p.speed - 12) / 34, 0, 1), fl = this.fly = mix(this.fly, p.mode === 'glide' || p.mode === 'dive' || p.mode === 'sword' ? 1 : p.aloft ? 0.35 + 0.65 * p.wing : 0, damp(2.4, dt)); this.ride = mix(this.ride, p.mode === 'sword' ? 1 : p.aloft ? 0.6 : 0, damp(2.4, dt)); this.side = mix(this.side, side, damp(1.3, dt));
     this.rise = mix(this.rise, mix(1.42, 1.66, fl), damp(6, dt)); const { x, y, z } = p.pos, [ax, ay, az] = this.at, first = this.first; if (first) { ax.reset(x); ay.reset(y); az.reset(z); this.first = false; }
     const W = this.world, f = this.forward, back = f.clone().negate(), right = new THREE.Vector3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     // điểm nhìn trôi trễ sau người nên có thể lọt vào tường hay sàn: dò từ ngực người ra, lên xuống trước rồi ngang, rút lại vừa đủ để còn ở ngoài

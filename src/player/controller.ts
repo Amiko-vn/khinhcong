@@ -8,8 +8,8 @@ import { cycleTime, PICK } from './motion';
 import { LUNGE, lungeAt, PALMS, type PalmKind } from './palm';
 
 const V = THREE.Vector3;
-export type Mode = 'ground' | 'air' | 'glide' | 'dive' | 'wall' | 'sword';
-export type Ev = 'jump' | 'air1' | 'air2' | 'air3' | 'dash' | 'leap' | 'land' | 'hardland' | 'step' | 'kick' | 'tree' | 'splash' | 'drown' | 'empty' | 'vault' | 'glide' | 'eave' | `palm${PalmKind}` | `hit${PalmKind}` | 'lunge' | 'sit' | 'rise' | 'mount' | 'unmount' | 'sealed' | 'cooling';
+export type Mode = 'ground' | 'air' | 'glide' | 'dive' | 'wall' | 'sword' | 'fly';
+export type Ev = 'jump' | 'air1' | 'air2' | 'air3' | 'dash' | 'leap' | 'land' | 'hardland' | 'step' | 'kick' | 'tree' | 'splash' | 'drown' | 'empty' | 'vault' | 'glide' | 'eave' | `palm${PalmKind}` | `hit${PalmKind}` | 'lunge' | 'sit' | 'rise' | 'mount' | 'unmount' | 'soar' | 'sealed' | 'cooling';
 
 /** Mọi con số quyết định cảm giác bay nằm ở đây. */
 export const TUNE = {
@@ -22,6 +22,8 @@ export const TUNE = {
   wallSpeed: 11.5, diveAccel: 46, diveMax: 62,
   /** Ngự kiếm: bay thong thả, bay nhanh (Shift), lùi, lên xuống bằng phím, tốc độ bẻ lái, tầm cao nhất. */
   sword: { cruise: 24, fast: 42, back: 6, climb: 13, turn: 2.7, top: 560 },
+  /** Ngự không (Nguyên Anh): bay thong thả, bay nhanh (Shift), lên xuống bằng phím, cú vọt lúc nhấn Shift và tốc độ còn lại sau cú vọt, tầm cao nhất, khí hồi mỗi giây. */
+  fly: { cruise: 21, fast: 50, climb: 14, zip: [66, 46], top: 560, regen: 12 },
   qi: { airJump: 7, dash: 14, leap: 30, glide: 2.6, wall: 13, water: 11, regen: 42, updraft: 45, /** Ngự kiếm mỗi giây: đứng lơ lửng, bay, bay nhanh. */ sword: [0.7, 2.5, 5.5] },
 };
 /** Hệ số người chơi tự chỉnh (phím T). 1 là mặc định. */
@@ -52,9 +54,12 @@ export class Player {
   eta = 9;
   events: Ev[] = [];
   /** Cảnh giới cho thêm: `cost` hao khí bao nhiêu phần, `water` riêng lúc đạp nước, `dash` lướt dài gấp mấy, `leap` đại khinh công cao gấp mấy, `palm` chưởng mạnh gấp mấy. Đặt ở `src/play/realm.ts`. */
-  gift = { cost: 1, water: 1, dash: 1, leap: 1, palm: 1, /** Dùng được mấy pháp thuật (phím 1 tới 3). */ arts: 1, /** Ngự kiếm hao khí bao nhiêu phần, bay nhanh gấp mấy. */ sword: [1, 1] }; /** Mỗi pháp thuật còn mấy giây mới hồi chiêu. */ cool = [0, 0, 0];
+  gift = { cost: 1, water: 1, dash: 1, leap: 1, palm: 1, /** Dùng được mấy pháp thuật (phím 1 tới 3). */ arts: 1, /** Ngự kiếm hao khí bao nhiêu phần, bay nhanh gấp mấy. */ sword: [1, 1], /** Ngự không được: bay hẳn, không rơi. */ fly: false }; /** Mỗi pháp thuật còn mấy giây mới hồi chiêu. */ cool = [0, 0, 0];
   /** Đang tĩnh toạ (phím G). */
   sitting = false; /** Đang cúi xuống hái hoặc gieo: còn bao nhiêu giây, và hướng tới cây. */ pick = 0; private pickYaw = 0;
+  /** Đang ở màn tập: học lượn như người mới, chưa ngự không. */ novice = false;
+  /** Còn đang ngự không, dù vừa lướt hay phóng vút lên: hết đà thì lại bay tiếp chứ không rơi. */ aloft = false; /** Bay nhanh tới đâu, 0 là lơ lửng, 1 là xé gió: càng nhanh thì A D càng là bẻ lái chứ không dạt ngang. */ wing = 0; private zip = [0, 0];
+  get skyborne() { return this.gift.fly && !this.novice; }
   private get thrift() { return FEEL.qi * this.gift.cost; }
   private coyote = 0; private jumpBuf = 0; private dashBuf = 0; private spaceT = 0; private stepAcc = 0; private wallCool = 0; private noSnap = 0; private safeT = 0;
   private glideReady = false; private lastAir = new V();
@@ -64,7 +69,7 @@ export class Player {
 
   spawn(p: THREE.Vector3, yaw: number) {
     this.pos.copy(p); this.safe.copy(p); this.yaw = this.safeYaw = yaw;
-    this.vel.set(0, 0, 0); this.qi = 100; this.jumps = 0; this.mode = 'air'; this.dash = 0; this.arc = null; this.palm = 0; this.sitting = false; this.pick = 0;
+    this.vel.set(0, 0, 0); this.qi = 100; this.jumps = 0; this.mode = 'air'; this.dash = 0; this.arc = null; this.palm = 0; this.sitting = false; this.pick = 0; this.aloft = false; this.wing = 0;
   }
   private emit(e: Ev) { this.events.push(e); }
   private spend(q: number) {
@@ -100,24 +105,28 @@ export class Player {
       this.emit('leap');
     }
 
+    if (this.mode === 'fly' && !this.skyborne) this.leave(); if (this.mode !== 'fly') this.wing = mix(this.wing, 0, damp(4, dt));
+    if (this.aloft && this.mode === 'air' && this.dash <= 0 && this.vel.y < 8) this.mode = 'fly'; // hết đà lướt hay đà phóng thì về lại thế bay
     if (this.dash > 0) {
       this.dash -= dt;
       // bung hết lực nửa đầu, nửa sau thả dần để nối mượt sang bay thường
       const s = sstep(0.4, 1, 1 - Math.max(0, this.dash) / (T.dashTime * this.gift.dash));
-      this.vel.copy(this.dashDir).multiplyScalar(mix(T.dashSpeed, T.dashExit, s) * FEEL.dash);
-      if (this.dash <= 0) this.vel.y = this.dashDir.y > 0 ? Math.max(this.vel.y, 3) : this.vel.y * 0.8;
+      this.vel.copy(this.dashDir).multiplyScalar(mix(this.zip[0], this.zip[1], s) * FEEL.dash);
+      if (this.dash <= 0 && !this.aloft) this.vel.y = this.dashDir.y > 0 ? Math.max(this.vel.y, 3) : this.vel.y * 0.8;
       if (dashKey) this.dashBuf = 0.2;
-      if (space && this.jumps < 3) { this.dash = 0; this.airJump(wish, moving); }
+      if (space && this.jumps < 3 && !this.aloft) { this.dash = 0; this.airJump(wish, moving); }
     } else if (this.mode === 'ground') this.ground(dt, wish, moving, space, shift);
     else if (this.mode === 'wall') this.wall(dt, wish, moving, space, ax.r, right);
     else if (this.mode === 'sword') this.sword(dt, ax, camYaw, camPitch, +hold - +input.held('KeyC', 'KeyX'), shift);
+    else if (this.mode === 'fly' && input.held('KeyX')) { this.aloft = false; this.mode = 'dive'; }
+    else if (this.mode === 'fly') this.soar(dt, ax, fwd, right, camPitch, +hold - +input.held('KeyC'), shift, dashKey || this.dashBuf > 0);
     else {
       this.airT += dt; this.coyote -= dt;
       if ((dashKey || this.dashBuf > 0) && this.spend(T.qi.dash)) {
         const p = clamp(camPitch + 0.18, -0.9, 0.75);
         const d = moving && ax.f < 0.3 ? wish.clone() : new V(fwd.x, 0, fwd.z).addScaledVector(right, ax.r * 0.5).normalize();
         this.dashDir.set(d.x * Math.cos(p), Math.sin(p), d.z * Math.cos(p));
-        this.dashBuf = 0; this.dash = T.dashTime * this.gift.dash; this.vel.copy(this.dashDir).multiplyScalar(T.dashSpeed * FEEL.dash); this.boost = 1; this.yaw = Math.atan2(d.x, d.z); this.mode = 'air';
+        this.dashBuf = 0; this.dash = T.dashTime * this.gift.dash; this.zip = [T.dashSpeed, T.dashExit]; this.vel.copy(this.dashDir).multiplyScalar(T.dashSpeed * FEEL.dash); this.boost = 1; this.yaw = Math.atan2(d.x, d.z); this.mode = 'air';
         this.emit('dash');
       } else if (space) {
         const tree = this.world.treeTopNear(this.pos);
@@ -126,13 +135,15 @@ export class Player {
         else if (this.jumps < 3) this.airJump(wish, moving);
         else this.jumpBuf = 0.15; // bấm hơi sớm trước khi chạm đất vẫn được tính
       }
-      const dive = input.held('KeyC') || input.held('KeyX');
+      const dive = input.held('KeyC') || input.held('KeyX'); if (dive) this.aloft = false;
       if (!hold) this.glideReady = true;
       const canGlide = hold && !dive && this.qi > 0 && (this.vel.y < 1.5 || this.mode === 'glide') && this.spaceT > 0.14;
       if (dive) this.mode = 'dive';
+      else if (this.skyborne && hold && (this.spaceT > 0.3 || (this.spaceT > 0.14 && this.vel.y < 1.5))) this.soarUp();
       else if (canGlide) { if (this.mode !== 'glide') { this.emit('glide'); this.enterGlide(); } }
       else this.mode = 'air';
       if (this.mode === 'glide') this.glide(dt, ax, camYaw, camPitch);
+      else if ((this.mode as Mode) === 'fly') { /* vừa cất mình lên: khung sau mới bay */ }
       else if (this.mode === 'dive') {
         this.vel.y = Math.max(-T.diveMax, this.vel.y - T.diveAccel * dt);
         const k = damp(1.4, dt), sp = 16;
@@ -152,7 +163,7 @@ export class Player {
     this.updraft(dt);
     this.move(dt); this.border(dt);
     if (this.mode === 'wall' && this.world.raycast(this.a.copy(this.pos).setY(this.pos.y + 1.2), this.b.set(0, 1, 0), 0.9)) this.ceil = true;
-    if (this.ceil && moving && this.mode !== 'ground' && this.mode !== 'sword') this.overEave(this.mode === 'wall' ? this.wallN : wish.clone().negate());
+    if (this.ceil && moving && this.mode !== 'ground' && this.mode !== 'sword' && !this.aloft) this.overEave(this.mode === 'wall' ? this.wallN : wish.clone().negate());
     if (this.bump && moving && this.mode === 'ground' && !this.onWater) this.stepUp(wish);
     this.water(dt);
     this.recover(dt); this.foresee();
@@ -304,7 +315,7 @@ export class Player {
 
   /** Phím B: gọi phi kiếm tới dưới chân, đang bay thì thu kiếm. */
   private summon() {
-    if (this.mode === 'sword') { this.leave(); this.vel.y = Math.max(this.vel.y, 5); this.jumps = 0; this.glideReady = false; this.emit('unmount'); return; }
+    if (this.mode === 'sword') { this.leave(); this.vel.y = Math.max(this.vel.y, 5); this.jumps = 0; this.glideReady = false; this.aloft = this.skyborne; this.emit('unmount'); return; }
     if (this.qi < 8) { this.emit('empty'); return; }
     const h = Math.hypot(this.vel.x, this.vel.z), low = this.mode === 'ground' || this.mode === 'wall'; this.leave(); this.mode = 'sword'; this.dash = 0; this.sink = false; this.noSnap = 0.3;
     if (h > 3) this.yaw = Math.atan2(this.vel.x, this.vel.z); this.gs = h; this.lifting = low ? 6 : clamp(this.vel.y, -14, 12); this.glidePitch = 0; this.turnV = clamp(this.yawRate, -1.5, 1.5); this.emit('mount');
@@ -329,6 +340,27 @@ export class Player {
     const c = Math.cos(this.glidePitch) * this.gs, k = damp(11, dt);
     this.vel.set(mix(this.vel.x, Math.sin(this.yaw) * c, k), mix(this.vel.y, Math.sin(this.glidePitch) * this.gs + this.lifting, k), mix(this.vel.z, Math.cos(this.yaw) * c, k));
   }
+  private soarUp() { this.mode = 'fly'; this.aloft = true; this.dash = 0; this.jumps = 0; this.sink = false; this.noSnap = 0.3; this.glidePitch = 0; this.emit('soar'); }
+  /** Ngự không: đẩy hướng nào bay hướng ấy, ngẩng lên cúi xuống thì bay chếch theo mắt nhìn; thả hết phím thì trôi theo đà rồi đứng lơ lửng. Nhấn Shift thì vọt đi, giữ thì bay nhanh. Thả tay lúc còn là là mặt đất thì tự đáp. */
+  private soar(dt: number, ax: { f: number; r: number }, fwd: THREE.Vector3, right: THREE.Vector3, camPitch: number, lift: number, fast: boolean, zip: boolean) {
+    const S = TUNE.fly, T = TUNE, on = Math.max(0, ax.f), tilt = camPitch + 0.10, up = clamp(Math.sign(tilt) * Math.max(0, Math.abs(tilt) - 0.05) * 1.12, -1.25, 1.1); this.qi = Math.min(100, this.qi + S.regen * dt); this.airT += dt;
+    this.wing = mix(this.wing, on * sstep(24, 42, this.speed), damp(3.5, dt));
+    const go = new V().addScaledVector(fwd, ax.f).addScaledVector(right, ax.r * (1 - 0.8 * this.wing)), m = Math.min(1, go.length()); if (m > 0) go.normalize(); const climb = up * (m > 0 ? on / Math.max(on, Math.abs(ax.f) + Math.abs(ax.r)) : 0); go.multiplyScalar(Math.cos(climb)).setY(Math.sin(climb));
+    if (zip && this.qi >= T.qi.dash * this.thrift && this.spend(T.qi.dash)) {
+      this.dashDir.copy(m > 0 ? go : lift ? new V(0, lift, 0) : new V(fwd.x * Math.cos(up), Math.sin(up), fwd.z * Math.cos(up))); if (lift && m > 0) this.dashDir.setY(this.dashDir.y + lift * 0.5).normalize();
+      this.dashBuf = 0; this.dash = T.dashTime * this.gift.dash * 0.8; this.zip = [S.zip[0], S.zip[1]]; this.vel.copy(this.dashDir).multiplyScalar(S.zip[0] * FEEL.dash); this.boost = 1; this.mode = 'air'; if (Math.hypot(this.dashDir.x, this.dashDir.z) > 0.2) this.yaw = Math.atan2(this.dashDir.x, this.dashDir.z); this.emit('dash'); return;
+    }
+    const want = go.clone().multiplyScalar((fast ? S.fast : S.cruise) * m * FEEL.glide); want.y += lift * S.climb * (fast ? 1.9 : 1);
+    const h = this.world.raycast(this.a.copy(this.pos).setY(this.pos.y + 0.6), this.b.set(0, -1, 0), 5.6), floor = h ? h.distance - 0.6 : 9, room = Math.min(floor, this.pos.y), rest = m === 0 && lift === 0 && floor < 1.9;
+    this.sink = (lift < 0 || rest) && !!h && this.pos.y > 1.2;
+    if (this.sink) want.y = rest ? -1.6 - floor * 1.8 : Math.max(want.y, -2.5 - floor * 4); // chạm đất êm
+    else { if (want.y < 0) want.y *= sstep(1.2, 5, room); if (room < 1.4) want.y = Math.max(want.y, (1.4 - room) * 7); }
+    if (this.pos.y > S.top - 40) want.y = Math.min(want.y, S.climb * clamp((S.top - this.pos.y) / 40, -0.5, 1));
+    // đạp gió vọt đi ngay, đang bay nhanh thì vòng rộng hơn, thả tay thì trôi êm rồi mới dừng
+    const k = damp(m > 0 || lift ? mix(3.6, 2.6, this.wing) : 2.2, dt); this.vel.x = mix(this.vel.x, want.x, k); this.vel.z = mix(this.vel.z, want.z, k); this.vel.y = mix(this.vel.y, want.y, damp(this.sink ? 7 : lift ? 4.5 : 3.4, dt));
+    if (m > 0 && !this.palm) this.turn(mix(0, 1, this.wing) > 0.5 && Math.hypot(this.vel.x, this.vel.z) > 6 ? Math.atan2(this.vel.x, this.vel.z) : Math.atan2(go.x, go.z), 6.5, dt);
+    this.glidePitch = mix(this.glidePitch, Math.atan2(this.vel.y, Math.max(9, Math.hypot(this.vel.x, this.vel.z))), damp(7, dt));
+  }
   /** Rìa biển: gió ngược đẩy người trở vào, càng ra xa càng mạnh. */
   private border(dt: number) {
     const r = Math.hypot(this.pos.x, this.pos.z); this.outside = r > EDGE; if (r <= EDGE) return;
@@ -350,7 +382,7 @@ export class Player {
     const n = new V(h.normal.x, 0, h.normal.z).normalize(), beam = this.world.raycast(this.b.copy(this.pos).setY(this.pos.y + 1.2), new V(0, 1, 0), 1.8);
     if ((this.balkT > 0 && this.balk.distanceToSquared(this.pos) < 9) || (beam && !this.eave(n) && !this.eave(n, Math.max(0, beam.distance - 0.9)))) { this.wallCool = 0.3; return; }
     if (this.foot.distanceToSquared(this.pos) > 9) this.slips = 0; this.foot.copy(this.pos);
-    this.wallN.copy(h.normal); this.wallDir.set(0, 1, 0); this.mode = 'wall'; this.stuck = 0; this.grounded = this.onWater = false; this.noSnap = 0.25; this.emit('kick');
+    this.wallN.copy(h.normal); this.wallDir.set(0, 1, 0); this.mode = 'wall'; this.aloft = false; this.stuck = 0; this.grounded = this.onWater = false; this.noSnap = 0.25; this.emit('kick');
   }
   private wall(dt: number, wish: THREE.Vector3, moving: boolean, space: boolean, side: number, right: THREE.Vector3) {
     const T = TUNE, n = this.wallN;
@@ -437,7 +469,7 @@ export class Player {
   }
 
   private foresee() {
-    const v = this.vel, l = v.length(); this.eta = 9; if (this.mode === 'ground' || this.mode === 'wall' || this.mode === 'sword' || v.y > -0.3) return;
+    const v = this.vel, l = v.length(); this.eta = 9; if (this.mode === 'ground' || this.mode === 'wall' || this.mode === 'sword' || (this.mode === 'fly' && !this.sink) || v.y > -0.3) return;
     const h = this.world.raycast(this.a.copy(this.pos).setY(this.pos.y + 0.3), this.b.copy(v).divideScalar(l), l * 0.6 + 0.6); if (h && h.normal.y > 0.5) this.eta = Math.max(0, h.distance / l - 0.3 / -v.y);
     if (this.pos.y > 0) this.eta = Math.min(this.eta, this.pos.y / -v.y); // mặt biển cũng đạp lên được
   }
@@ -447,7 +479,7 @@ export class Player {
     for (const u of UPDRAFTS) {
       const d = Math.hypot(this.pos.x - u.x, this.pos.z - u.z);
       if (d > u.r || this.pos.y > u.y1 || this.pos.y < u.y0 - 5) continue;
-      this.inUpdraft = true; if (this.mode === 'sword') { this.qi = Math.min(100, this.qi + TUNE.qi.updraft * dt); continue; }
+      this.inUpdraft = true; if (this.mode === 'sword' || this.aloft) { this.qi = Math.min(100, this.qi + TUNE.qi.updraft * dt); continue; }
       const top = clamp((u.y1 - this.pos.y) / 25, 0, 1);
       this.vel.y += (mix(3, 25, top) - this.vel.y) * damp(this.mode === 'dive' ? 0.6 : 3.2, dt);
       if (this.mode === 'glide') this.glidePitch = Math.max(this.glidePitch, 0.25);
@@ -478,7 +510,7 @@ export class Player {
         }
       }
     }
-    if (this.mode === 'wall' || (this.mode === 'sword' && !this.sink)) return;
+    if (this.mode === 'wall' || ((this.mode === 'sword' || this.mode === 'fly') && !this.sink)) return;
     if (this.noSnap <= 0 && (was || ground) && !this.onWater) {
       const at = this.pos.clone();
       const h = this.world.raycast(this.a.copy(this.pos).setY(this.pos.y + 0.75), this.b.set(0, -1, 0), 0.75 + (was ? 0.65 : 0.12));
@@ -493,7 +525,7 @@ export class Player {
     if (ground && this.noSnap <= 0) {
       if (this.mode === 'sword') this.emit('unmount');
       if (!was) this.landed(-vy);
-      this.mode = 'ground'; this.grounded = true; this.onWater = false; this.coyote = 0.12;
+      this.mode = 'ground'; this.aloft = false; this.grounded = true; this.onWater = false; this.coyote = 0.12;
     } else if (was && !this.onWater) { this.mode = 'air'; this.grounded = false; this.airT = 0; this.coyote = 0.14; this.vel.y = clamp(this.vel.y, -1, 5); }
   }
   /** Đi bộ chậm từ chỗ phẳng tới chân dốc, chân thềm (`n`: hướng bị đẩy ra): nhấc thẳng lên theo mặt dốc chứ đừng đẩy lùi, kẻo người đứng khựng mãi ở đó. Phải dò thấy đúng mặt dốc ấy ở phía trước, để khỏi nhầm với góc tường. */
@@ -540,16 +572,16 @@ export class Player {
       if (this.qi <= 0 || Math.hypot(this.vel.x, this.vel.z) < 3.2) this.drown();
       return;
     }
-    if (this.mode === 'sword') { if (this.pos.y < w + 0.75) { this.pos.y = mix(this.pos.y, w + 0.75, damp(18, dt)); this.vel.y = Math.max(this.vel.y, 0); this.lifting = Math.max(this.lifting, 0); } return; } // là là mặt biển
+    if (this.mode === 'sword' || this.aloft) { if (this.pos.y < w + 0.75) { this.pos.y = mix(this.pos.y, w + 0.75, damp(18, dt)); this.vel.y = Math.max(this.vel.y, 0); this.lifting = Math.max(this.lifting, 0); } return; } // là là mặt biển
     if (this.pos.y > w + 0.02 || this.mode === 'ground' || this.mode === 'wall') { if (this.pos.y < w - 0.6) this.drown(); return; }
     if (this.vel.y > 0) return;
     if (this.qi > 5 && Math.hypot(this.vel.x, this.vel.z) > 4 && this.vel.y > -45) {
-      this.landed(5); this.emit('splash'); this.mode = 'ground'; this.onWater = true; this.pos.y = w; this.vel.y = 0;
+      this.landed(5); this.emit('splash'); this.mode = 'ground'; this.aloft = false; this.onWater = true; this.pos.y = w; this.vel.y = 0;
     } else this.drown();
   }
   private drown() {
     this.emit('drown'); this.pos.copy(this.safe).y += 0.5; this.yaw = this.safeYaw; this.vel.set(0, 0, 0);
-    this.qi = 60; this.onWater = false; this.mode = 'air'; this.jumps = 0; this.dash = 0;
+    this.qi = 60; this.onWater = false; this.mode = 'air'; this.aloft = false; this.jumps = 0; this.dash = 0;
   }
   private recover(dt: number) {
     if (this.mode === 'ground' && !this.onWater) {

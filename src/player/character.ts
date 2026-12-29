@@ -100,7 +100,7 @@ export class Character {
     if (e === 'jump' || e === 'air1' || e === 'air2' || e === 'air3' || e === 'leap' || e === 'dash' || e === 'tree' || e === 'vault') this.push = true;
     if (e === 'air1') this.spin.go(T, 0.74); if (e === 'leap') this.spin.go(T, 1.05); if (e === 'air3') this.spin.go(T * 2, 1.05); if (e === 'palm4') { this.spin.go(T, 0.62); this.twirl = this.stood; }
     if (e === 'air2' || e === 'tree' || e === 'eave') this.flip.go(T, 0.76, 0.12);
-    if (e === 'mount') this.push = true; if (e === 'dash' || e === 'kick' || e === 'glide' || e === 'mount') { this.flip.stop(); this.spin.stop(); } if (e === 'kick' || e === 'lunge' || e.startsWith('hit')) this.push = true;
+    if (e === 'mount') this.push = true; if (e === 'dash' || e === 'kick' || e === 'glide' || e === 'mount' || e === 'soar') { this.flip.stop(); this.spin.stop(); } if (e === 'kick' || e === 'lunge' || e.startsWith('hit')) this.push = true;
     if (e === 'land' || e === 'hardland') { this.flip.stop(); this.spin.stop(); g.impact = clamp((this.fallV - 5) / 26, 0.08, 1); this.gait.land(g.lead > 0 ? 0.52 : 0.02); if (e === 'hardland' && h > 7) this.roll.go(T, 0.64, 0.25); const v = Math.min(this.fallV, 30); this.hit = v; } // rơi mạnh mà đang có đà thì lộn vai cho tan lực
     if (e === 'drown') this.snap();
   }
@@ -109,6 +109,8 @@ export class Character {
   get side() { return this.mood.side; }
   /** Chỗ hai bàn chân đứng và hướng của cả người: phi kiếm nằm đúng ở đây. */
   get base() { return this.root; }
+  /** Gốc cổ, và đỉnh búi tóc, tính từ chỗ đứng. */
+  get crown() { const y = this.head.getWorldPosition(new V()).y - this.root.position.y; return { y, top: y + 0.36 }; }
   /** Điểm giữa hai lòng bàn tay (toạ độ thế giới). */
   get palmAt() { return this.palm.mid; }
 
@@ -122,7 +124,7 @@ export class Character {
     else if (g.air > this.swap && Math.abs(y) < 0.35) { this.swap = g.air + 5.5 + Math.random() * 3; g.lead = -g.lead; this.lazy = 2.4; }
     g.side = this.lazy ? clamp(g.side + g.lead * dt * 2 / this.lazy, -1, 1) : g.lead;
     // nghiêng vào cua như chim: vòng càng gắt, bay càng nhanh thì càng nghiêng
-    const want = p.mode === 'glide' || p.mode === 'dive' ? -clamp(Math.atan(p.speed * mix(y, p.helm, 0.7) * 0.056), -0.95, 0.95) : p.mode === 'sword' ? -clamp(Math.atan((p.speed + 2) * mix(y, p.helm, 0.7) * 0.036), -0.72, 0.72) : 0; this.bankV = (this.bankV + (want - g.bank) * 56 * dt) / (1 + 14 * dt); g.bank += this.bankV * dt; // nghiêng trước rồi đường bay mới cong theo
+    const want = p.mode === 'glide' || p.mode === 'dive' ? -clamp(Math.atan(p.speed * mix(y, p.helm, 0.7) * 0.056), -0.95, 0.95) : p.mode === 'sword' ? -clamp(Math.atan((p.speed + 2) * mix(y, p.helm, 0.7) * 0.036), -0.72, 0.72) : p.mode === 'fly' ? -clamp(Math.atan(p.speed * y * 0.050), -0.85, 0.85) : 0; this.bankV = (this.bankV + (want - g.bank) * 56 * dt) / (1 + 14 * dt); g.bank += this.bankV * dt; // nghiêng trước rồi đường bay mới cong theo
     g.wave += dt * (1.9 + (p.mode === 'air' ? clamp(-p.vel.y, 0, 34) * 0.07 : 0)) * (1 + 0.18 * Math.sin(this.time * 0.37)); // rơi càng nhanh gió giật càng dày
     const c = Math.cos(g.bank), s = Math.sin(g.bank), a = this.acc; g.load.set(a.x * c + a.y * s, a.y * c - a.x * s, a.z);
   }
@@ -293,7 +295,7 @@ export class Character {
 
     // gió tương đối, nén lại để vải không bị kéo thẳng đơ ở tốc độ cao; lúc bay thì gió tạt xiên về phía sau tay dẫn và hất nhẹ lên, đổi chiều thong thả nên nhìn từ sau vẫn thấy tà và tóc uốn lượn
     const s = p.speed, m = s > 0.01 ? (9.5 * Math.tanh(s / 15)) / s : 0, gust = 0.9 + Math.sin(this.time * 0.7) * 0.5, t = this.time;
-    this.loft = mix(this.loft, p.mode === 'glide' ? 1 : p.mode === 'air' ? 0.35 : sword ? 0.5 : 0, damp(3, dt)); const cross = this.loft * m * s * (this.mood.side * WIND.side + WIND.sway * Math.sin(t * 0.95) + WIND.gust * Math.sin(t * 1.7 + 1)), lift = this.loft * m * s * (WIND.lift + WIND.swell * Math.sin(t * 1.23 + 0.6));
+    this.loft = mix(this.loft, p.mode === 'glide' ? 1 : p.mode === 'air' ? 0.35 : sword ? 0.5 : p.mode === 'fly' ? 0.75 : 0, damp(3, dt)); const cross = this.loft * m * s * (this.mood.side * WIND.side + WIND.sway * Math.sin(t * 0.95) + WIND.gust * Math.sin(t * 1.7 + 1)), lift = this.loft * m * s * (WIND.lift + WIND.swell * Math.sin(t * 1.23 + 0.6));
     this.air.lerp(new V(-vel.x * m + gust * 0.9 + Math.cos(yw) * cross, -vel.y * m * 0.85 + lift, -vel.z * m + gust * 0.35 - Math.sin(yw) * cross), damp(14, dt));
     for (const b of this.bodies) {
       b.a0.copy(b.a1); b.b0.copy(b.b1); b.a1.copy(b.pa).applyMatrix4(b.a.matrixWorld).sub(p.pos); b.b1.copy(b.pb).applyMatrix4(b.b.matrixWorld).sub(p.pos);

@@ -29,6 +29,7 @@ import { Lesson, YARD, YARD_YAW } from './play/lesson';
 import { BELL, Path } from './play/realm';
 import { ALTAR, atAltar, Storm, TRIAL } from './play/storm';
 import { Core } from './play/core';
+import { Infant } from './play/infant';
 import { FlySword } from './play/flysword';
 import { Herbs, HERBS, type Spot } from './play/herbs';
 import { Atlas } from './ui/map';
@@ -49,11 +50,11 @@ const START = new THREE.Vector3(9, 72, 49), START_YAW = Math.PI + 0.12;
 
 const world = new World(), input = new Input(canvas), sound = new Sound(), orbs = new Orbs(), tuning = new Tuning();
 let player: Player, hero: Character, follow: Follow, post: Post, fx: Effects, art: QiArt;
-const core = new Core(), blade = new FlySword();
+const core = new Core(), infant = new Infant(), blade = new FlySword();
 let atlas: Atlas, herbs: Herbs, reach: { s: Spot; t: number } | null = null, land = '', landT = 0, windT = 0;
 let veins: Veins, path: Path, storm: Storm, sat = 0, here = -1, glory = 0, savedT = 0;
 let beasts: Beasts, vital: Vital, arts: Arts, fell = false, /** Hình khựng lại lúc trúng đòn, và chậm lại lúc hạ được yêu thú. */ stop = 0, slow = 0, wound = 0, /** Vừa tự tay bỏ khoá thì một lúc không tự khoá lại; và bao lâu nữa thì lại báo bị phát hiện. */ freeT = 0, foeT = 0;
-let lesson: Lesson, playing = false, finished = false, dim = 0;
+let lesson: Lesson, /** Đã nhắc cách ngự không mấy lần. */ soared = 0, playing = false, finished = false, dim = 0;
 const most = Math.min(devicePixelRatio, 1.5), pace = new Pace(most, most, () => resize());
 
 function resize() {
@@ -61,7 +62,7 @@ function resize() {
   cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); post?.resize(innerWidth, innerHeight, pace.pr);
 }
 /** Trong lời nhắc, [G] là phím G, [2] là phím số 2, hoặc nút tương ứng khi đang cầm tay cầm. */
-const keyed = (s: string) => s.replace(/\[([A-Z1-3])\]/g, (_, k) => (input.pad.on ? input.pad.label(`${k < 'A' ? 'Digit' : 'Key'}${k}`) : k));
+const keyed = (s: string) => s.replace(/\[(Space|Shift|[A-Z1-3])\]/g, (_, k) => (input.pad.on ? input.pad.label(k === 'Space' ? k : k === 'Shift' ? 'ShiftLeft' : `${k < 'A' ? 'Digit' : 'Key'}${k}`) : k));
 let toastT = 0;
 function toast(s: string, t = 2.4) { const e = $('toast'); e.textContent = keyed(s); e.classList.add('on'); toastT = t; }
 
@@ -73,7 +74,7 @@ function keep() { save.orbs = [...orbs.got]; save.veins = [...veins.left]; save.
 const AGAIN = 'Tu luyện lại từ đầu';
 function menu() { $('go').textContent = started ? (lesson.on ? 'Tập tiếp' : 'Bay tiếp') : 'Xuất phát'; $('m-lesson').hidden = false; $('m-orbs').hidden = !finished; const w = $('m-again'); w.hidden = !save.power && !save.realm; w.textContent = AGAIN; $('go').focus({ preventScroll: true }); }
 /** Bày lại màn hình chơi theo việc đang làm: bay tự do hay tập. */
-function dress() { orbs.group.visible = veins.group.visible = beasts.group.visible = !lesson.on; $('arts').hidden = lesson.on; $('keys').hidden = lesson.on; $('path').hidden = lesson.on; }
+function dress() { player.novice = lesson.on; document.querySelectorAll<HTMLElement>('[data-fly]').forEach(e => { e.hidden = !player.gift.fly; }); orbs.group.visible = veins.group.visible = beasts.group.visible = !lesson.on; $('arts').hidden = lesson.on; $('keys').hidden = lesson.on; $('path').hidden = lesson.on; }
 function teach() { storm.stop(); arts.clear(); beasts.calm(); vital.full(); lesson.start(); place(YARD, YARD_YAW); started = true; play(); }
 function play() { playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; dress(); canvas.focus(); if (!input.pad.on) input.lock(); sound.start(); }
 function tune(on: boolean) {
@@ -168,7 +169,13 @@ function cultivate(dt: number, drowned: boolean) {
 }
 function judged(won: boolean) {
   if (!won) { toast('Độ kiếp bất thành. Tu vi vẫn còn, tĩnh toạ lại để thử tiếp', 5); return; }
-  path.rise(); keep(); player.qi = 100; glory = 4; if (save.realm === 2) core.begin(); post.gold = 1; sound.ascend(true); for (const r of [4, 8, 13]) fx.ring(player.pos.clone().setY(player.pos.y + 0.9), r); follow.kick(0.8); toast(`Đột phá ${path.realm.name}. ${path.realm.gain}`, 7);
+  path.rise(); keep(); player.qi = 100; glory = 4; if (save.realm > 1) core.begin(save.realm > 2); if (player.skyborne && player.mode !== 'ground') player.aloft = true; dress(); post.gold = 1; sound.ascend(true); for (const r of [4, 8, 13]) fx.ring(player.pos.clone().setY(player.pos.y + 0.9), r); follow.kick(0.8); toast(`Đột phá ${path.realm.name}. ${path.realm.gain}`, 7);
+}
+
+/** Phá đan thành anh: kim đan vỡ ra, nguyên anh hiện trong ánh vàng rồi nhập vào thân. */
+function hatch(dt: number) {
+  if (core.cracked) { const at = player.pos.clone().add(new THREE.Vector3(Math.sin(player.yaw) * 0.5, 2.5, Math.cos(player.yaw) * 0.5)); infant.begin(); post.gold = 0.9; glory = 3; follow.kick(0.9); sound.ascend(true); fx.burst.flash(at, 9, [2.4, 1.7, 0.7], 0.6); for (const r of [3, 7, 14]) fx.ring(at, r, undefined, true); for (let i = 0; i < 70; i++) { const d = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.4, Math.random() - 0.5).normalize(); fx.mote(at.clone().addScaledVector(d, 0.2), d.multiplyScalar(3 + Math.random() * 9).add(player.vel), 0.14, 1.3, [2, 1.4, 0.5]); } }
+  infant.update(dt, player.sitting && save.realm > 2 && sat > 0.9, player.pos, player.yaw, player.vel, hero.crown.top, fx);
 }
 
 const hits: string[] = [];
@@ -196,7 +203,7 @@ function step(dt: number) {
     for (let i = 0; i < n; i++) { player.update(dt / n, input, follow.yaw, follow.pitch); if (i === 0) input.endFrame(); }
     for (const e of player.events) {
       hero.onEvent(e); fx.onEvent(e, player); blade.event(e); sound.event(e); if (e.startsWith('hit')) hits.push(e); if (e === 'hit5' && storm.parry(cam.position)) follow.kick(1); arts.onEvent(e, look); if (/^palm\d$/.test(e) && !freeT && !lesson.on && !storm.on) { const n = beasts.grab(look); if (n) toast(`Khoá ${n}. [V] bỏ khoá`, 1.6); } if (e === 'sealed') toast('Cảnh giới chưa đủ để dùng pháp thuật này', 1.4); if (e === 'cooling') toast('Pháp thuật chưa hồi', 0.9); if (/^palm[3-8]$/.test(e)) toast(PALMS[+e[4] as PalmKind].name, 1.1);
-      if (e === 'dash') follow.kick(0.5); if (e === 'leap') follow.kick(0.8 * player.gift.leap); if (e === 'hardland') follow.kick(1);
+      if (e === 'dash') follow.kick(0.5); if (e === 'leap') follow.kick(0.8 * player.gift.leap); if (e === 'hardland') follow.kick(1); if (e === 'soar' && soared < 2 && !storm.on) { soared++; toast('Ngự không: thả ra vẫn đứng trên không. [Space] lên, [C] hạ xuống đất, giữ [Shift] bay nhanh', 5); }
       if (e === 'drown') { drowned = true; dim = 1; if (!storm.on) toast('Hết khí, rơi xuống biển', 1.6); follow.snap(); }
     }
     lesson.step(dt, player.events); player.events.length = 0;
@@ -212,7 +219,7 @@ function step(dt: number) {
   storm.update(dt, cam.position); post.dark = storm.dark; post.flash = storm.flash; post.gold = Math.max(0, post.gold - dt * 0.45);
   if (glory > 0) { glory -= dt; for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = 0.6 + Math.random() * 1.2; fx.mote(new THREE.Vector3(Math.cos(a) * r, Math.random() * 0.6, Math.sin(a) * r).add(player.pos), new THREE.Vector3(-Math.sin(a) * 3, 5 + Math.random() * 6, Math.cos(a) * 3), 0.16, 1.3, [1.7, 1.3, 0.6]); } }
   veins.update(dt, playing && sat > 1 && drinking() ? here : -1, cam.position, player.pos);
-  beasts.update(dt, cam.position); hero.update(dt, player); blade.update(dt, player, hero.base, cam.position, fx); arts.update(dt); core.update(dt, player.sitting && save.realm >= 2, player.pos, player.yaw, player.vel, fx);
+  beasts.update(dt, cam.position); hero.update(dt, player); blade.update(dt, player, hero.base, cam.position, fx); arts.update(dt); core.update(dt, player.sitting && save.realm === 2, player.pos, player.yaw, player.vel, fx); hatch(dt);
   // hiệu ứng chưởng sinh ra sau khi tay đã vào vị trí của khung hình này
   for (const e of hits) { art.onEvent(e, player, hero); follow.kick(({ hit1: 0.22, hit2: 0.22, hit3: 0.45, hit4: 0.4, hit5: 0.9, hit6: 0.3, hit7: 0.5, hit8: 0.4 } as Record<string, number>)[e]); } hits.length = 0;
   if (playing || !ready) follow.update(dt, player, hero.side);
@@ -239,7 +246,7 @@ async function boot() {
   await world.build((p, l) => { $('bar').style.width = `${p * 100}%`; $('go').textContent = `${l}…`; });
   world.bakeEnvironment(renderer); world.scene.add(orbs.group);
   player = new Player(world); hero = new Character(world.scene, await body); follow = new Follow(cam, world); fx = new Effects(world.scene); art = new QiArt(world.scene, world, fx); post = new Post(renderer, world.scene, cam);
-  veins = new Veins(world); world.scene.add(veins.group, core.group, blade.group); atlas = new Atlas(world, veins); herbs = new Herbs(world, world.herbs, veins.at); world.scene.add(herbs.group);
+  veins = new Veins(world); world.scene.add(veins.group, core.group, infant.group, blade.group); atlas = new Atlas(world, veins); herbs = new Herbs(world, world.herbs, veins.at); world.scene.add(herbs.group);
   $('bag').append(...herbs.icons().map((c, i) => { const d = document.createElement('div'), k = document.createElement('kbd'), n = document.createElement('b'); k.className = 'for-keys'; k.textContent = String(i + 1); d.title = HERBS[i].name; d.append(c, k, n); return d; })); veins.restore(save.veins, save.at || Date.now()); path = new Path(player);
   vital = new Vital(player); storm = new Storm(world, player, fx, sound, judged, () => { dim = 0.35; follow.kick(1); }, s => toast(s, 5));
   lesson = new Lesson(player, sound, input.pad, skipped => { dress(); toast(`${skipped ? '' : 'Thành thạo rồi. '}Theo dấu vàng tới linh mạch, nhấn [G] để tĩnh toạ`, 6); });
@@ -247,10 +254,11 @@ async function boot() {
     hurt: down => { wound = 1; follow.kick(0.9); if (down) fell = true; }, struck,
     dodged: () => { player.qi = Math.min(100, player.qi + 6); },
     feast: (gain, name) => { const up = path.add(gain); keep(); sound.ascend(false); fx.burst.flash(player.pos.clone().setY(player.pos.y + 1), 5, [2, 1.25, 0.42], 0.4); fx.ring(player.pos.clone().setY(player.pos.y + 0.3), 4, undefined, true); toast(path.full && !up ? `Hạ ${name}` : path.ripe ? 'Luyện hoá yêu đan, tu vi viên mãn' : up ? `Luyện hoá yêu đan, ${path.title}` : `Luyện hoá yêu đan, tu vi thêm ${gain}`, 3); },
-  }); world.scene.add(beasts.group); art.touch = (id, p, r, k, d) => beasts.touch(id, p, r, k, d); arts = new Arts(world.scene, world, player, fx, sound, storm, beasts);
+  }); world.scene.add(beasts.group); art.touch = (id, p, r, k, d) => beasts.touch(id, p, r, k, d); arts = new Arts(world.scene, world, player, fx, sound, storm, beasts); storm.summon((await wild).giao);
   orbs.restore(save.orbs); finished = orbs.got.size === ORB_SITES.length;
   resize(); restart(); await pace.measure();
   for (let i = 0; i < 90; i++) { player.update(1 / 60, input, follow.yaw, follow.pitch); hero.update(1 / 60, player); } player.events.length = 0;
+  player.sitting = true; for (let i = 0; i < 110; i++) hero.update(1 / 60, player); infant.bake(hero); player.sitting = false; for (let i = 0; i < 70; i++) hero.update(1 / 60, player); // ngồi xuống một lúc để lấy hình nguyên anh
   // vẽ thử một khung có đủ mọi thứ, kể cả vật đang ẩn, ở xa hay khuất sau lưng, để dịch sẵn chương trình vẽ, lúc chơi khỏi khựng
   world.update(cam, hero.stand); hero.prepare(renderer, cam);
   const hid: THREE.Object3D[] = [], cut: THREE.Object3D[] = [];
@@ -265,6 +273,6 @@ async function boot() {
   addEventListener('keydown', e => { if (e.code === 'Escape' && playing) { if (atlas.open) chart(false); else pause(); } });
   for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => { if (playing) sound.start(); }); // vào game bằng tay cầm thì có trình duyệt còn khoá tiếng tới khi chạm phím hay chuột
   renderer.setAnimationLoop(frame);
-  if (import.meta.env.DEV) { const kit = { beasts, vital, arts, herbs, blade, chart, core, lesson, veins, path, storm, place, save, world, player, hero, follow, input, orbs, renderer, cam, step, post, fx, THREE, draw: () => draw(0.016), loop: (on: boolean) => renderer.setAnimationLoop(on ? frame : null), pace }; (await import('./debug')).installDebug(kit); }
+  if (import.meta.env.DEV) { const kit = { infant, beasts, vital, arts, herbs, blade, chart, core, lesson, veins, path, storm, place, save, world, player, hero, follow, input, orbs, renderer, cam, step, post, fx, THREE, draw: () => draw(0.016), loop: (on: boolean) => renderer.setAnimationLoop(on ? frame : null), pace }; (await import('./debug')).installDebug(kit); }
 }
 boot().catch(e => { console.error(e); $('go').textContent = 'Trình duyệt không dựng được cảnh 3D (cần WebGL 2)'; });

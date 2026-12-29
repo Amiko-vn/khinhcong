@@ -2,7 +2,7 @@ import { save } from './save';
 import type { Player } from '../player/controller';
 
 /** Khí huyết theo cảnh giới, và chưởng nặng gấp mấy so với Luyện Khí. */
-export const BODY = [{ hp: 100, might: 1 }, { hp: 170, might: 1.7 }, { hp: 280, might: 3 }];
+export const BODY = [{ hp: 100, might: 1 }, { hp: 170, might: 1.7 }, { hp: 280, might: 3 }, { hp: 460, might: 5 }];
 /** `calm`: mấy giây không trúng đòn thì bắt đầu hồi; `heal`: mỗi giây hồi mấy phần; `safe`: vừa trúng xong thì mấy giây không trúng thêm; `stay`: gượng dậy với mấy phần khí huyết. */
 export const VITAL = { calm: 4, heal: 0.06, sit: 0.2, safe: 0.8, stay: 0.7 };
 

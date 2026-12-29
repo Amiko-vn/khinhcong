@@ -13,6 +13,7 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 | W A S D + chuột | di chuyển, xoay camera (cuộn chuột để kéo gần, xa) |
 | Space | nhảy; trên không nhảy thêm 3 đoạn; gần ngọn cây thì đạp lá bật tiếp |
 | Giữ Space | lượn: nhìn xuống để tăng tốc, ngửa lên để đổi tốc độ lấy độ cao; vòng trái phải bằng chuột hoặc A, D |
+| Giữ Space, từ Nguyên Anh | ngự không: thả ra vẫn lơ lửng, W A S D bay mọi hướng theo mắt nhìn, Space lên, C hạ xuống đất, Shift vọt đi rồi giữ để bay nhanh, X buông người lao xuống |
 | Shift | dưới đất chạy nhanh, trên không lướt |
 | F / chuột phải | đại khinh công |
 | C | lao xuống |
@@ -60,6 +61,7 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Luyện Khí có chín tầng, đủ 100 tu vi là viên mãn. Lúc ấy lên sân tháp chuông trên đỉnh núi, tĩnh toạ để dẫn thiên kiếp.
 - Độ kiếp: chín đạo thiên lôi. Cột sáng bám theo người, chuyển đỏ là đã chốt chỗ đánh: lướt hoặc đổi hướng để thoát. Né được thì hồi khí, trúng ba lần thì thất bại nhưng không mất tu vi. Qua được là Trúc Cơ: bay lâu hơn, lướt xa hơn, đạp nước rất lâu.
 - Trúc Cơ đủ 300 tu vi thì độ tử lôi kiếp, mười hai đạo đánh thành hàng, thành vòng. Đạo cuối rất to: lướt ra thật xa, hoặc tung Phá Vân Chưởng (E) lúc cột sắp đỏ để đánh tan nó. Qua được là Kim Đan: đại khinh công cao gần gấp rưỡi, chưởng ánh vàng to và xa gần gấp đôi, đang bay mà đẩy Phá Vân Chưởng xuống dưới thì tự hất mình lên.
+- Kim Đan đủ 800 tu vi thì độ cửu cửu thiên kiếp, mười lăm đạo sét vàng: có cột đuổi nối nhau, có hình chữ thập, ba lượt cuối là lôi long. Thấy vệt đỏ thì lướt sang bên, hoặc đón đầu rồng mà tung Phá Vân Chưởng (E) để đánh tan luôn cả các lượt còn lại. Qua được là Nguyên Anh: kim đan vỡ, nguyên anh ra đời, từ đó ngự không (bay hẳn, không rơi, không hao khí), ngự kiếm nhanh nhất.
 - Lần đầu vào game có màn tập bảy bước ở sân chùa, bấm Enter để bỏ qua.
 - Tiến độ nằm trong trình duyệt của từng máy (localStorage `dapvan.save`), xoá dữ liệu trang là mất.
 
@@ -67,7 +69,9 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 
 - Cảnh giới, tu vi cần, mỗi cảnh giới cho thêm gì: `REALMS` trong `src/play/realm.ts`
 - Linh mạch (chỗ đặt, dày mỏng, cảnh giới nào hút được, thời gian đầy lại): `VEINS`, `VEIN` trong `src/world/veins.ts`
-- Độ kiếp: từng đạo sét đánh kiểu gì, báo trước bao lâu ở `TRIALS`; bán kính, số lần chịu được ở `TRIAL`, đều trong `src/play/storm.ts`. Lúc phát triển gõ `trial('dodge', 0.25)` ở console để máy độ kiếp thử, thêm `, 99, 1` là kiếp lên Kim Đan
+- Độ kiếp: từng đạo sét đánh kiểu gì, báo trước bao lâu ở `TRIALS`; bán kính, số lần chịu được ở `TRIAL`, đều trong `src/play/storm.ts`. Lúc phát triển gõ `trial('dodge', 0.25)` ở console để máy độ kiếp thử, thêm `, 99, 1` là kiếp lên Kim Đan, `, 99, 2` là lên Nguyên Anh. Lôi long (to nhỏ, tốc độ lao, chốt đường trước bao lâu): `LOONG` trong `src/play/loong.ts`
+- Nguyên anh (cỡ, đầu to gấp mấy, hiện bao lâu): `INFANT` trong `src/play/infant.ts`; hình của nó chụp từ chính nhân vật lúc nạp game
+- Ngự không: tốc độ `TUNE.fly`, cách bay ở `soar()` trong `src/player/controller.ts`; dáng `aloft`, `waft`, `comet` trong `src/player/pose.ts`; cảnh giới nào bay được: `fly` trong `REALMS`
 - Viên kim đan lúc kết đan và lúc tĩnh toạ: `src/play/core.ts`; màu vàng của chưởng: `uGold` trong `src/core/qi.ts`
 - Yêu thú: ổ ở đâu, cho bao nhiêu tu vi, bao lâu có con khác ở `LAIRS`, mạnh lên theo cảnh giới ở `GROW`, sát thương từng chiêu ở `BITE`, tầm tự ngắm ở `LOCK`, đều trong `src/beast/beasts.ts`; máu, tốc độ, sát thương từng loài: `DIEU` (`src/beast/dieu.ts`), `GIAO` (`src/beast/giao.ts`). Khí huyết người chơi: `src/play/vital.ts`
 - Ba pháp thuật: số kiếm, số tia sét, cỡ lôi trận, bàn tay rơi nhanh chậm ở `ARTS` trong `src/play/arts.ts`; khí tốn, hồi chiêu ở `PALMS` trong `src/player/palm.ts`. Hiệu ứng trúng đòn, trận đồ, tia sét, cánh hoa: `src/core/burst.ts`. Khựng hình lúc trúng, chậm lại lúc kết liễu: `struck()` trong `src/main.ts`

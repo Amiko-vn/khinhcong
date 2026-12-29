@@ -23,10 +23,11 @@ export class Core {
     this.ball.renderOrder = 6; this.halo.renderOrder = 5; this.group.add(this.ball, this.halo); this.group.visible = false;
   }
   /** Bắt đầu kết đan. */
-  begin() { this.forge = 0; }
+  begin(hatch = false) { this.forge = 0; this.hatch = hatch; }
+  /** Lần này là phá đan thành anh: đan kết tới giữa chừng thì vỡ; `cracked` báo đúng khung hình ấy. */ private hatch = false; cracked = false;
   /** `sit`: đang tĩnh toạ và đã có kim đan. */
   update(dt: number, sit: boolean, pos: THREE.Vector3, yaw: number, vel: THREE.Vector3, fx: Effects) {
-    this.forge += dt; const making = this.forge < FORGE, k = this.forge / FORGE; this.show = mix(this.show, making ? 1 : sit ? 0.8 : 0, damp(making ? 6 : 2.2, dt)); this.group.visible = this.show > 0.01; if (!this.group.visible) return;
+    this.forge += dt; this.cracked = this.hatch && this.forge > FORGE * 0.56; if (this.cracked) { this.hatch = false; this.forge = 9; this.show = 0; } const making = this.forge < FORGE, k = this.forge / FORGE; this.show = mix(this.show, making ? 1 : sit ? 0.8 : 0, damp(making ? 6 : 2.2, dt)); this.group.visible = this.show > 0.01; if (!this.group.visible) return;
     const sink = making ? sstep(0.55, 0.96, k) : 1, up = making ? mix(2.55, 1.0, sink) : 0.80, out = making ? mix(0.62 * sstep(0.42, 0.62, k), 0.06, sstep(0.84, 1, k)) /* vòng ra trước mặt rồi mới vào bụng */ : 0.44, size = making ? 0.17 * sstep(0, 0.45, k) * mix(1, 0.35, sstep(0.8, 1, k)) : 0.068;
     this.at.set(pos.x + Math.sin(yaw) * out, pos.y + up + Math.sin(uTime.value * 1.6) * 0.03, pos.z + Math.cos(yaw) * out); this.group.position.copy(this.at);
     this.ball.scale.setScalar(Math.max(0.001, size * clamp(this.show * 1.4, 0, 1))); this.ball.rotation.y += dt * (making ? 3.2 : 1.1); this.bands.forEach((b, i) => { b.rotation.z += dt * (i ? -1.6 : 1.2); (b.material as THREE.MeshBasicMaterial).opacity = this.show * 0.6; });

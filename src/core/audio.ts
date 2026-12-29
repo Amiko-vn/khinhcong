@@ -38,7 +38,7 @@ export class Sound {
     if (m[e]) this.burst(...m[e]);
     if (e === 'hit3' || e === 'hit5') this.burst(130, 42, e === 'hit5' ? 0.7 : 0.35, 0.9, 2.5);
     if (e === 'empty') this.burst(260, 200, 0.12, 0.2, 5);
-    const t = this.c.currentTime; if (e.startsWith('air')) this.pluck(this.hz(9 + +e[3] * 2), t, 0.5); if (e === 'mount') [12, 16, 19].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.045, 0.5)); if (e === 'leap') [5, 7, 9, 12].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.05, 0.5));
+    const t = this.c.currentTime; if (e.startsWith('air')) this.pluck(this.hz(9 + +e[3] * 2), t, 0.5); if (e === 'mount') [12, 16, 19].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.045, 0.5)); if (e === 'soar') [7, 11, 14, 16].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.06, 0.4)); if (e === 'leap') [5, 7, 9, 12].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.05, 0.5));
   }
   /** Hái (`true`) hay gieo tiên thảo. */
   herb(got: boolean) { if (!this.c) return; this.burst(got ? 1700 : 500, got ? 3600 : 240, 0.16, 0.16); (got ? [9, 12, 14] : [5, 7]).forEach((k, j) => this.pluck(this.hz(k), this.c!.currentTime + 0.12 + j * 0.07, 0.55)); }

@@ -142,6 +142,18 @@ export const FIG: Record<string, Pose> = {
   surge: figure({ hipY: -0.17, pitch: 0.30, hpY: -0.62, hpZ: 0.05, spX: -0.06, spY: 0.30, spZ: 0.05, lkX: 0.0 },
     [[-0.60, -0.42, -0.66], 0.30, 0.50, [0.1, -0.9, -0.4], 0.10], [[0.62, -0.50, 0.30], 0.44, 0.45, [-0.2, -0.95, 0.1], 0.12],
     [[-0.05, -0.95, -0.3], 0.6, 0.3, 0.1], [[0.05, -0.95, 0.3], 0.7, 0.1, 0.1]),
+  // ngự không, đứng lơ lửng: người thẳng, một tay chắp sau lưng, tay kia buông mềm, mũi chân duỗi, một gối hơi co
+  aloft: rest(figure({ pitch: -0.03, hpY: -0.16, hpZ: 0.03, spX: -0.08, spY: 0.06, spZ: 0.02, lkX: 0.06, lkY: 0.04 }, NONE,
+    [[0.40, -0.90, 0.14], 0.42, 0.10, [-0.55, -0.75, 0.2], 0.16],
+    [[-0.10, -0.94, 0.26], 0.62, 0.16, 0.95], [[0.06, -0.995, -0.04], 0.12, 0.08, 1.05]), -1, [-0.05, 0.02, -0.215], [-1, -0.1, -0.55], [0.1, -0.2, -1], 0.10),
+  // bay thong thả: người ngả theo gió, tay vẫn chắp sau lưng, tay kia mở nhẹ như giữ thăng bằng, hai chân thả xuôi
+  waft: rest(figure({ pitch: 0.50, hpY: -0.22, hpZ: 0.05, spX: -0.20, spY: 0.02, spZ: 0.04, lkX: 0.0, lkY: -0.02 }, NONE,
+    [[0.66, -0.56, -0.22], 0.40, 0.45, [-0.2, -0.95, 0.1], 0.20],
+    [[-0.12, -0.80, 0.24], 0.95, 0.18, 1.0], [[0.07, -0.88, -0.42], 0.14, 0.05, 1.1]), -1, [-0.05, 0.02, -0.215], [-1, -0.1, -0.55], [0.1, -0.2, -1], 0.10),
+  // xé gió: người nằm dài theo đường bay, tay dẫn chỉ thẳng phía trước, tay kia vuốt xuôi thân
+  comet: figure({ pitch: 1.16, hpY: -0.24, hpZ: 0.06, spX: -0.26, spY: -0.12, spZ: 0.05, lkY: -0.05 },
+    [[-0.26, 0.10, 0.96], 0.14, 0.85, [0.2, -0.95, 0.1], 0.0], [[0.50, -0.22, -0.84], 0.26, 0.60, [-0.3, -0.9, -0.2], 0.05],
+    [[-0.14, -0.62, -0.62], 0.95, 0.15, 1.05], [[0.08, -0.30, -0.95], 0.08, 0.02, 1.12]),
   // tĩnh toạ: xếp bằng lơ lửng trên mặt đất, lưng thẳng, hai tay ngửa đặt trên gối
   lotus: rest(rest(figure({ hipY: -0.42, pitch: 0.02, hpX: -0.10, spX: 0.06, lkX: 0.10 }, NONE, NONE,
     [[-0.74, -0.14, 0.66], 2.30, 1.30, 0.7], [[0.74, -0.14, 0.66], 2.30, 1.22, 0.7]), 1, [0.31, -0.02, 0.29], [0.9, -0.6, -0.5], [-0.25, 1, 0.15], 0.25), -1, [-0.31, -0.02, 0.29], [-0.9, -0.6, -0.5], [0.25, 1, 0.15], 0.25),
@@ -197,7 +209,7 @@ const touch = (P: Pose, h: number, w: number) => lay(P, blend({ reach: sstep(1.5
 /** Trả về tư thế và tốc độ bám theo (càng lớn càng nhanh vào dáng). */
 export function posture(p: Player, g: Mood): [Pose, number] {
   const t = g.t, S = Math.sin, h = Math.hypot(p.vel.x, p.vel.z), vy = p.vel.y, y = clamp(p.yawRate, -1.6, 1.6);
-  if (p.dash > 0) { const P = blend({ dash: 1 }), a = Math.asin(clamp(p.dashDir.y, -0.8, 0.8)); P.pitch -= a * 0.85; P.lkX -= a; return [swing(P, g), 14]; }
+  if (p.dash > 0) { const P = blend(p.aloft ? { comet: 1 } : { dash: 1 }), a = Math.asin(clamp(p.dashDir.y, -0.8, 0.8)); P.pitch -= a * 0.85; P.lkX -= a; return [swing(P, g), p.aloft ? 8 : 14]; } // đang ngự không mà vọt: vào thẳng dáng xé gió
   if (p.mode === 'ground') {
     // dáng nền; nhịp chân, hông, vai do Gait cộng thêm sau lò xo
     const m = sstep(0.15, 1.2, h), r = sstep(2.2, 6.5, h), k = p.sprint, c = sstep(0.5, 1.3, g.still), P = blend({ stand: (1 - r) * c, loose: (1 - r) * (1 - c), run: r * (1 - k), sprint: r * k });
@@ -229,6 +241,12 @@ export function posture(p: Player, g: Mood): [Pose, number] {
     P.pitch += clamp(g.load.z * 0.010, -0.14, 0.20) - p.glidePitch * 0.10; P.bank = -turn * 0.22; P.hipY -= Math.abs(turn) * 0.10; P.hipX += turn * 0.05; P.spY += clamp(p.helm * 0.14, -0.35, 0.35); P.lkY = clamp(p.helm * 0.22, -0.55, 0.55) + (1 - k) * 0.12 * S(t * 0.4); P.lkX -= p.glidePitch * 0.5;
     P.spX += 0.02 * b; P.hipY += 0.012 * b; P.aLz += 0.05 * b + Math.max(0, turn) * 0.45 + 0.03 * c; P.aRz += 0.05 * c + Math.max(0, -turn) * 0.45; P.aLx += 0.04 * c; P.aRx += 0.05 * b; P.eL -= 0.05 * b; P.eR -= 0.05 * c; P.wLz += 0.10 * S(t * 1.25 - 0.9); P.wRz += 0.10 * S(t * 0.8 + 0.1); sag(P, g);
     return [P, mix(6.5, 8.5, k)];
+  }
+  if (p.mode === 'fly') {
+    const v = p.speed, gp = p.glidePitch, fast = sstep(28, 46, v), go = sstep(3, 17, h), up = sstep(4, 12, vy) * (1 - go), dn = sstep(3, 11, -vy) * (1 - go), near = 1 - sstep(0.08, 0.5, p.eta), P = blend({ aloft: (1 - go) * (1 - fast) + 1e-3, waft: go * (1 - fast), comet: fast });
+    P.pitch -= gp * mix(0.18, 0.55, fast) * go; P.lkX -= clamp(gp * 0.8, -0.6, 0.45) * go; P.spX -= up * 0.10; P.lkX -= up * 0.26; P.lkX += dn * 0.24; P.tRx -= dn * 0.16; P.kR += dn * 0.22; // bay lên thì ưỡn ngực ngẩng nhìn, hạ xuống thì nhìn chỗ đáp
+    P.lkY += clamp(p.yawRate * 0.10, -0.4, 0.4); touch(P, h, near); P.bank = g.bank; breathe(P, g, mix(0.34, 0.5, fast) * (1 - near)); P.hipX += g.side * 0.034 * (1 - fast); sag(P, g);
+    return [P, mix(mix(4.6, 6.2, go), 10, near)];
   }
   if (p.mode === 'dive') { // mới nhào thì còn co, càng lao nhanh càng duỗi thành một đường
     const s = sstep(5, 32, -vy), P = blend({ dive: 1 }), d1 = S(t * 2.3), d2 = S(t * 2.3 - 1.1);

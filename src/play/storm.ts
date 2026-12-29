@@ -6,36 +6,41 @@ import type { World } from '../world/world';
 import type { Player } from '../player/controller';
 import type { Effects } from '../core/fx';
 import type { Sound } from '../core/audio';
+import { Loong } from './loong';
+import type { DragonArt } from '../beast/dragon';
 import { clamp, damp, mix, sstep } from '../core/noise';
 
 const V = THREE.Vector3;
 /** Đài độ kiếp: sân đá quanh tháp chuông trên đỉnh núi cao nhất. */
 export const ALTAR = new V(PADS.bell.x, PADS.bell.h + 0.6, PADS.bell.z + 9);
 export const atAltar = (p: THREE.Vector3) => Math.hypot(p.x - PADS.bell.x, p.z - PADS.bell.z) < 15 && Math.abs(p.y - ALTAR.y) < 4;
-/** Một đạo thiên lôi đánh xuống theo thế nào. `one`: một cột bám theo người; `side`: thêm một cột chặn bên; `row`: hàng ngang ba cột, lướt lên trước hoặc quay lại; `line`: hàng dọc ba cột theo hướng bay, phải tránh sang bên; `ring`: vòng sáu cột vây quanh; `giant`: cột khổng lồ, lướt ra thật xa hoặc tung Phá Vân Chưởng đỡ. */
-export type Kind = 'one' | 'side' | 'row' | 'line' | 'ring' | 'giant';
-/** `strikes`: nghỉ mấy giây rồi đạo thứ i đánh theo thế nào; `warn`: cột sáng báo trước; `lock`: bao lâu trước khi đánh thì cột đứng yên một chỗ; `hue`: 0 là sét xanh, 1 là sét tím; `say`: câu báo lúc mây kéo tới. */
+/** Một đạo thiên lôi đánh xuống theo thế nào. `one`: một cột bám theo người; `side`: thêm một cột chặn bên; `row`: hàng ngang ba cột, lướt lên trước hoặc quay lại; `line`: hàng dọc ba cột theo hướng bay, phải tránh sang bên; `ring`: vòng sáu cột vây quanh; `giant`: cột khổng lồ, lướt ra thật xa hoặc tung Phá Vân Chưởng đỡ; `cross`: năm cột hình chữ thập, thoát theo đường chéo; `chase`: ba cột nối nhau đuổi theo, phải đổi hướng liên tục; `loong`: lôi long lao xuống (`loong.ts`). */
+export type Kind = 'one' | 'side' | 'row' | 'line' | 'ring' | 'giant' | 'cross' | 'chase' | 'loong';
+/** `strikes`: nghỉ mấy giây rồi đạo thứ i đánh theo thế nào; `warn`: cột sáng báo trước; `lock`: bao lâu trước khi đánh thì cột đứng yên một chỗ; `hue`: 0 là sét xanh, 1 là sét tím, 2 là sét vàng; `say`: câu báo lúc mây kéo tới. */
 export interface Trial { strikes: [number, Kind][]; warn: number; lock: number; hue: number; say: string }
 /** Thiên kiếp thứ i đưa từ cảnh giới thứ i lên cảnh giới kế tiếp. */
 export const TRIALS: Trial[] = [
   { warn: 1.7, lock: 0.62, hue: 0, say: 'Thiên kiếp giáng xuống. Cột sáng đỏ lên thì lướt hoặc đổi hướng', strikes: [[1.6, 'one'], [1.4, 'one'], [1.3, 'one'], [1.1, 'one'], [1.0, 'one'], [0.9, 'side'], [0.8, 'side'], [0.7, 'side'], [0.9, 'side']] },
   { warn: 1.75, lock: 0.74, hue: 1, say: 'Tử lôi kiếp, mười hai đạo. Sét đánh thành hàng, thành vòng, nhìn cột đỏ mà tìm khe', strikes: [[1.6, 'one'], [1.0, 'side'], [1.1, 'row'], [0.9, 'line'], [0.8, 'side'], [1.0, 'ring'], [0.9, 'row'], [0.8, 'line'], [0.7, 'side'], [0.9, 'ring'], [0.8, 'ring'], [1.6, 'giant']] },
+  { warn: 1.65, lock: 0.72, hue: 2, say: 'Cửu cửu thiên kiếp, mười lăm đạo. Kim lôi đuổi theo từng bước, cuối cùng lôi long giáng thế', strikes: [[1.6, 'side'], [1.0, 'row'], [1.1, 'chase'], [1.3, 'ring'], [0.9, 'line'], [1.0, 'cross'], [1.1, 'chase'], [1.2, 'row'], [0.8, 'ring'], [1.0, 'cross'], [1.1, 'chase'], [1.8, 'giant'], [2.2, 'loong'], [0.6, 'loong'], [0.6, 'loong']] },
 ];
-/** `r`: đứng trong bán kính này là trúng (`big`: của cột khổng lồ); `gap`: các cột trong một hàng cách nhau bao xa, `belt`: vòng vây rộng cỡ nào; `guard`: trúng mấy lần thì thất bại; `feed`: né được một đạo thì hấp thụ lôi khí, hồi bấy nhiêu khí; `slow`: cột khổng lồ báo trước bao lâu, `hold`: đứng yên bao lâu trước khi đánh. */
-export const TRIAL = { r: 4.6, big: 11, gap: 9.6, belt: 13, guard: 3, feed: 26, slow: 2.8, hold: 0.85 };
+/** `r`: đứng trong bán kính này là trúng (`big`: của cột khổng lồ); `gap`: các cột trong một hàng cách nhau bao xa, `belt`: vòng vây rộng cỡ nào; `guard`: trúng mấy lần thì thất bại; `feed`: né được một đạo thì hấp thụ lôi khí, hồi bấy nhiêu khí; `slow`: cột khổng lồ báo trước bao lâu, `hold`: đứng yên bao lâu trước khi đánh; `gait`: các cột đuổi cách nhau mấy giây (dài hơn `lock` thì mỗi lúc chỉ một cột đỏ), `thin`: bán kính của chúng. */
+export const TRIAL = { r: 4.6, big: 11, gap: 9.6, belt: 13, guard: 3, feed: 26, slow: 2.8, hold: 0.85, gait: 0.9, thin: 3.7 };
 /** Vị trí các cột của mỗi thế so với chỗ người sắp tới: [sang bên, ra trước]. Cột đầu là cột chính. */
 const SHAPE = (k: Kind, turn: number): [number, number][] => {
-  const g = TRIAL.gap; if (k === 'side') return [[0, 0], [turn * 10, 0]]; if (k === 'row') return [[0, 0], [g, 0], [-g, 0]]; if (k === 'line') return [[0, 0], [0, g], [0, -g]];
+  const g = TRIAL.gap; if (k === 'side') return [[0, 0], [turn * 10, 0]]; if (k === 'row') return [[0, 0], [g, 0], [-g, 0]]; if (k === 'line') return [[0, 0], [0, g], [0, -g]]; if (k === 'cross') return [[0, 0], [g, 0], [-g, 0], [0, g], [0, -g]]; if (k === 'chase') return [[0, 0], [0, 0], [0, 0]];
   if (k === 'ring') return [[0, 0], ...[0, 1, 2, 3, 4, 5].map((i): [number, number] => [Math.cos(i * 1.0472 + turn * 0.26) * TRIAL.belt, Math.sin(i * 1.0472 + turn * 0.26) * TRIAL.belt])]; return [[0, 0]];
 };
 
 interface Mark { m: THREE.Mesh; u: Record<string, { value: number }>; p: THREE.Vector3; t: number; off: [number, number]; r: number; warn: number; lock: number; on: boolean; main: boolean }
 interface Bolt { m: THREE.Mesh; t: number; u: { uA: { value: number }; uHue: { value: number } } }
 const N = 40, BR = 5;
+/** Màu sét theo `uHue`: 0 xanh, 1 tím, 2 vàng. */
+const tint = (a: string, b: string, c: string) => `mix(mix(vec3(${a}), vec3(${b}), min(uHue, 1.0)), vec3(${c}), max(uHue - 1.0, 0.0))`;
 
 /** Thiên kiếp: mây đen xoáy trên đỉnh núi, cột sáng ngắm theo người rồi sét đánh xuống. */
 export class Storm {
-  on = false; /** Trời tối tới đâu, 0 tới 1. */ dark = 0; flash = 0; /** Pháp thuật gọi mây tới, tối cỡ nào. */ veil = 0; hits = 0; fired = 0; private trial = TRIALS[0]; private hue = { value: 0 };
+  on = false; /** Trời tối tới đâu, 0 tới 1. */ dark = 0; flash = 0; /** Pháp thuật gọi mây tới, tối cỡ nào. */ veil = 0; hits = 0; fired = 0; private trial = TRIALS[0]; loong: Loong | null = null; private hue = { value: 0 };
   private t = 0; private wait = 0; private safe = 0; private sky: THREE.Mesh; private marks: Mark[] = []; private bolts: Bolt[] = [];
   constructor(private world: World, private player: Player, private fx: Effects, private sound: Sound, private end: (won: boolean) => void, private hurt: () => void, private note: (s: string) => void) {
     const s = world.scene, cloud = new THREE.ShaderMaterial({
@@ -45,7 +50,7 @@ export class Storm {
         void main(){
           float r = length(vP), k = r / 1500.0, w = 1.5 * log(r / 60.0 + 0.35) - uTime * 0.05, c = cos(w), s = sin(w); vec2 q = mat2(c, -s, s, c) * vP * 0.00105;
           float a = f(q + uTime * 0.002), b = f(q * 1.7 - uTime * 0.003 + a * 0.25), d = smoothstep(0.30, 0.72, a * 0.6 + b * 0.4), eye = smoothstep(30.0, 190.0, r);
-          vec3 col = mix(vec3(0.05, 0.06, 0.085), vec3(0.34, 0.37, 0.45), d * d) * mix(1.5, 1.0, eye); col *= mix(vec3(1.0), vec3(1.10, 0.82, 1.22), uHue); col += mix(vec3(0.55, 0.62, 1.0), vec3(0.85, 0.50, 1.1), uHue) * uF * (0.35 + d) * exp(-r * r / 90000.0) * 2.2;
+          vec3 col = mix(vec3(0.05, 0.06, 0.085), vec3(0.34, 0.37, 0.45), d * d) * mix(1.5, 1.0, eye); col *= ${tint('1.0', '1.10, 0.82, 1.22', '1.28, 0.98, 0.80')}; col += ${tint('0.55, 0.62, 1.0', '0.85, 0.50, 1.1', '1.15, 0.78, 0.38')} * uF * (0.35 + d) * exp(-r * r / 90000.0) * 2.2;
           float cov = smoothstep(1.0 - uK * 1.25, 1.35 - uK * 1.25, 1.0 - k + (a - 0.5) * 0.5); gl_FragColor = vec4(col, cov * (1.0 - smoothstep(0.62, 1.0, k)) * mix(0.86, 1.0, d));
         }` });
     this.sky = new THREE.Mesh(new THREE.CircleGeometry(1500, 64).rotateX(-Math.PI / 2), cloud); this.sky.position.set(PADS.bell.x, 430, PADS.bell.z); this.sky.renderOrder = -5; this.sky.frustumCulled = false; this.sky.visible = false; s.add(this.sky);
@@ -54,22 +59,24 @@ export class Storm {
       const u = { uTime, uHue: this.hue, uT: { value: 0 }, uLock: { value: 0 } }, m = new THREE.Mesh(tube, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: u,
         vertexShader: 'varying vec3 vL; varying float vD; void main(){ vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vD = distance(w.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: `varying vec3 vL; varying float vD; uniform float uTime, uT, uLock, uHue; void main(){ float a = atan(vL.z, vL.x) / 6.28318, y = vL.y, line = pow(0.5 + 0.5 * sin(a * 6.28318 * 18.0 + sin(y * 0.12 + uTime * 6.0) * 1.2), 10.0), ring = smoothstep(0.34, 0.06, abs(abs(y) - 0.0 - (1.0 - uT) * 9.0));
-          float near = exp(-y * y / 900.0) + 0.12, k = (0.012 + 0.10 * line) * near + ring * 0.30; vec3 c = mix(mix(vec3(0.40, 0.55, 1.4), vec3(0.85, 0.42, 1.5), uHue), vec3(1.9, 0.26, 0.18), uLock); gl_FragColor = vec4(c * k * (0.35 + 0.9 * uT + uLock * 0.7) * smoothstep(0.3, 2.5, vD), 1.0); }` }));
+          float near = exp(-y * y / 900.0) + 0.12, k = (0.012 + 0.10 * line) * near + ring * 0.30; vec3 c = mix(${tint('0.40, 0.55, 1.4', '0.85, 0.42, 1.5', '1.35, 0.95, 0.32')}, vec3(1.9, 0.26, 0.18), uLock); gl_FragColor = vec4(c * k * (0.35 + 0.9 * uT + uLock * 0.7) * smoothstep(0.3, 2.5, vD), 1.0); }` }));
       m.visible = false; m.renderOrder = 8; m.frustumCulled = false; s.add(m); this.marks.push({ m, u: u as never, p: new V(), t: 0, off: [0, 0], r: TRIAL.r, warn: 1, lock: 1, on: false, main: false });
     }
     for (let i = 0; i < 9; i++) {
       const g = new THREE.BufferGeometry(), q = N * BR; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q * 6), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q * 4), 2)); const I: number[] = [];
       for (let b = 0; b < BR; b++) for (let j = 0; j < N - 1; j++) { const o = (b * N + j) * 2; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } g.setIndex(I);
       const u = { uA: { value: 0 }, uHue: this.hue }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: u, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'varying vec2 vU; uniform float uA, uHue; void main(){ float x = abs(vU.x), c = smoothstep(0.16, 0.05, x) * 9.0, g = pow(1.0 - x, 3.0) * 0.9; gl_FragColor = vec4((vec3(1.0, 1.0, 1.15) * c + mix(vec3(0.55, 0.62, 1.6), vec3(1.05, 0.45, 1.7), uHue) * g) * uA * vU.y, 1.0); }' }));
+        fragmentShader: `varying vec2 vU; uniform float uA, uHue; void main(){ float x = abs(vU.x), c = smoothstep(0.16, 0.05, x) * 9.0, g = pow(1.0 - x, 3.0) * 0.9; gl_FragColor = vec4((vec3(1.0, 1.0, 1.15) * c + ${tint('0.55, 0.62, 1.6', '1.05, 0.45, 1.7', '1.75, 1.05, 0.35')} * g) * uA * vU.y, 1.0); }` }));
       m.visible = false; m.renderOrder = 9; m.frustumCulled = false; s.add(m); this.bolts.push({ m, t: 9, u });
     }
   }
+  /** Lôi long dựng từ hình của giao long; chưa có hình thì các lượt lôi long thành cột khổng lồ. */
+  summon(art: DragonArt) { this.loong = new Loong(art, this.player, this.fx, this.sound); this.world.scene.add(this.loong.group); }
   get total() { return this.trial.strikes.length; }
   /** `i`: thiên kiếp của cảnh giới thứ i. */
   start(i: number) { this.trial = TRIALS[Math.min(i, TRIALS.length - 1)]; this.hue.value = this.trial.hue; this.on = true; this.note(this.trial.say); this.t = this.hits = this.fired = 0; this.safe = 0; this.wait = 3.4 + this.trial.strikes[0][0]; this.sound.thunder(0.5, 0.4); }
   /** Bỏ dở: về chùa hay mở màn tập giữa chừng. */
-  stop() { this.on = false; for (const k of this.marks) { k.on = false; k.m.visible = false; } }
+  stop() { this.on = false; for (const k of this.marks) { k.on = false; k.m.visible = false; } this.loong?.stop(); }
   private finish(won: boolean) { this.stop(); this.end(won); }
 
   private aim(k: Mark, lead: number) {
@@ -77,18 +84,20 @@ export class Storm {
     k.p.set(p.pos.x + v.x * lead - fz * a + fx * b, p.pos.y, p.pos.z + v.z * lead + fx * a + fz * b);
   }
   private call(kind: Kind) {
-    const big = kind === 'giant'; SHAPE(kind, this.fired % 2 ? 1 : -1).forEach((off, i) => {
-      const k = this.marks.find(q => !q.on); if (!k) return; k.on = true; k.main = !i; k.t = 0; k.off = off; k.r = big ? TRIAL.big : TRIAL.r; k.warn = big ? TRIAL.slow : this.trial.warn; k.lock = big ? TRIAL.hold : this.trial.lock;
-      k.u.uLock.value = 0; this.aim(k, 0); k.m.scale.set(k.r / TRIAL.r, 1, k.r / TRIAL.r); k.m.visible = true;
+    if (kind === 'loong') { if (this.loong) { if (this.loong.state === 'off') this.note('Lôi long giáng thế: thấy vệt đỏ thì lướt sang bên, hoặc đón đầu nó mà tung Phá Vân Chưởng [E]'); this.loong.call(); return; } kind = 'giant'; }
+    const chase = kind === 'chase', big = kind === 'giant'; SHAPE(kind, this.fired % 2 ? 1 : -1).forEach((off, i) => {
+      const k = this.marks.find(q => !q.on); if (!k) return; k.on = true; k.main = chase ? i === 2 : !i; k.t = chase ? -i * TRIAL.gait : 0; k.off = off; k.r = big ? TRIAL.big : chase ? TRIAL.thin : TRIAL.r; k.warn = big ? TRIAL.slow : this.trial.warn; k.lock = big ? TRIAL.hold : this.trial.lock;
+      k.u.uLock.value = 0; this.aim(k, 0); k.m.scale.set(k.r / TRIAL.r, 1, k.r / TRIAL.r); k.m.visible = k.t >= 0;
     });
     this.sound.charge(big ? TRIAL.slow : this.trial.warn); if (big) this.note('Đạo cuối cùng: lướt ra thật xa, hoặc tung Phá Vân Chưởng [E] đỡ lấy');
   }
   private feed() {
     const p = this.player; p.qi = Math.min(100, p.qi + TRIAL.feed); p.jumps = 0;
-    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, o = new V(Math.cos(a) * 2, Math.random() * 2, Math.sin(a) * 2); this.fx.mote(o.clone().add(p.pos), o.multiplyScalar(-1.2).add(p.vel), 0.16, 0.6, this.trial.hue ? [1.5, 0.8, 1.9] : [0.8, 0.95, 1.9]); }
+    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, o = new V(Math.cos(a) * 2, Math.random() * 2, Math.sin(a) * 2); this.fx.mote(o.clone().add(p.pos), o.multiplyScalar(-1.2).add(p.vel), 0.16, 0.6, this.trial.hue > 1 ? [1.9, 1.3, 0.5] : this.trial.hue ? [1.5, 0.8, 1.9] : [0.8, 0.95, 1.9]); }
   }
   /** Phá Vân Chưởng vừa đánh ra: đạo khổng lồ sắp giáng xuống đầu thì bị đánh tan. */
   parry(cam: THREE.Vector3) {
+    const L = this.loong; if (this.on && L?.facing(this.player.palmDir)) { L.shatter(); this.fired = this.total; this.wait = 2.2; this.flash = 1; for (const r of [8, 15, 24]) this.fx.ring(L.head.clone(), r, L.dir, true); this.feed(); this.sound.thunder(1, 0); this.note('Một chưởng đánh tan lôi long'); return true; }
     const k = this.marks.find(q => q.on && q.main && q.r === TRIAL.big), p = this.player.pos; if (!this.on || !k || k.t < k.warn - 1 || Math.hypot(p.x - k.p.x, p.z - k.p.z) > k.r) return false;
     k.on = false; k.m.visible = false; this.fired++; this.wait = 1.2; this.bolt(p.clone().add(new V(0, 14, 0)), cam, false, p.y + 14); for (const r of [6, 11, 17]) this.fx.ring(p.clone().setY(p.y + 14), r, undefined, true); this.feed(); this.note('Một chưởng phá tan thiên lôi'); return true;
   }
@@ -97,10 +106,10 @@ export class Storm {
   step(dt: number, cam: THREE.Vector3, drowned: boolean) {
     if (this.on) {
       this.t += dt; this.safe -= dt; if (drowned) this.strike();
-      if (this.on && !this.marks.some(k => k.on) && (this.wait -= dt) <= 0) { if (this.fired >= this.total) this.finish(true); else this.call(this.trial.strikes[this.fired][1]); }
-      let fell = false, hit = false;
+      if (this.on && !this.marks.some(k => k.on) && !this.loong?.attacking && (this.wait -= dt) <= 0) { if (this.fired >= this.total) this.finish(true); else this.call(this.trial.strikes[this.fired][1]); }
+      let fell = false, hit = false; const pass = this.loong?.step(dt); if (pass === 'hit') hit = true; if (pass === 'past') { this.fired++; this.wait = this.fired < this.total ? this.trial.strikes[this.fired][0] : 1; if (!this.loong!.hit) this.feed(); }
       for (const k of this.marks) if (k.on) {
-        k.t += dt; const free = k.warn - k.lock; k.u.uT.value = clamp(k.t / k.warn, 0, 1);
+        k.t += dt; if (k.t < 0) continue; k.m.visible = true; const free = k.warn - k.lock; k.u.uT.value = clamp(k.t / k.warn, 0, 1);
         // cột bám theo người, tới sát lúc đánh thì chốt lại ở chỗ người sắp tới: cứ bay thẳng là trúng, phải đổi hướng hoặc lướt
         if (k.t <= free) this.aim(k, k.lock * 0.9 * sstep(0.3, 1, k.t / free)); else k.u.uLock.value = Math.min(1, k.u.uLock.value + dt * 12);
         k.m.position.copy(k.p); k.m.position.y = this.player.pos.y + 0.2;
@@ -133,6 +142,6 @@ export class Storm {
     if (this.on && this.dark > 0.6 && Math.random() < dt * 0.35) { const a = Math.random() * 6.28, r = 160 + Math.random() * 260; this.bolt(new V(PADS.bell.x + Math.cos(a) * r, 0, PADS.bell.z + Math.sin(a) * r), cam, true); }
     const c = (this.sky.material as THREE.ShaderMaterial).uniforms; this.sky.visible = this.dark > 0; c.uK.value = this.dark; c.uF.value = this.flash;
     for (const b of this.bolts) if (b.m.visible) { b.t += dt; const k = b.t / 0.42; b.u.uA.value = k > 1 ? 0 : (1 - k) * (0.55 + 0.45 * Math.sign(Math.sin(b.t * 95))); if (k > 1) b.m.visible = false; }
-    this.world.gloom(this.dark, this.flash);
+    this.loong?.update(dt); this.world.gloom(this.dark, this.flash);
   }
 }

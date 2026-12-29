@@ -94,7 +94,7 @@ class Trail {
 export class Effects {
   private pos: Float32Array; private vel: Float32Array; private life: Float32Array; private max: Float32Array; private dat: Float32Array; private col: Float32Array; private grav: Float32Array;
   private head = 0; private N = 1100; private pts: THREE.Points; private trails: Trail[] = []; private rings: { m: THREE.Mesh; t: number; s: number }[] = [];
-  private streak: THREE.LineSegments; private sp: THREE.Vector3[] = []; private alpha = 0; private gold = { value: 0 };
+  private streak: THREE.LineSegments; private sp: THREE.Vector3[] = []; private alpha = 0; private gold = { value: 0 }; private mist = 0;
 
   /** Chớp, vết chém, trận đồ, cột sáng, cánh hoa. */ burst: Burst;
   constructor(scene: THREE.Scene) {
@@ -146,6 +146,7 @@ export class Effects {
     if (e === 'tree') { this.puff(f, 30, { v: 3, up: 3, size: 0.17, a: 0.95, c: leaf, g: 3.4, life: 1.7 }); this.ring(f, 2.4); }
     if (e === 'dash') this.ring(p.pos.clone().setY(p.pos.y + 0.9).addScaledVector(p.dashDir, 2.2), 1.5, p.dashDir);
     if (e === 'mount') { this.ring(f, 3.2); this.puff(f, 12, { v: 2.6, size: 0.7, a: 0.2, c: w, life: 0.7 }); }
+    if (e === 'soar') { this.ring(f, 3.6, undefined, true); this.puff(f, 16, { v: 2.8, size: 0.8, a: 0.22, c: w, life: 0.9 }); }
     if (e === 'leap') { const k = p.gift.leap, au = k > 1; this.ring(f, 6.5 * k, undefined, au); this.ring(f, 3.8 * k, undefined, au); if (au) { this.ring(f, 13, undefined, true); for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, s = 2 + Math.random() * 5; this.mote(f, new V(Math.cos(a) * s + p.vel.x * 0.5, p.vel.y * Math.random() * 0.9, Math.sin(a) * s + p.vel.z * 0.5), 0.17, 1.2, [1.9, 1.3, 0.5]); } } this.puff(f, 44, { v: 6.5, up: 2, size: 1.2, a: 0.34, life: 1.1, dir: back }); }
   }
 
@@ -161,8 +162,9 @@ export class Effects {
       const l = Math.max(0, this.life[i]); this.dat[i * 2 + 1] = (al ? al[i] : 0.3) * Math.min(1, l * 1.8) * Math.min(1, (1 - l) * 9);
     }
     const g = this.pts.geometry; g.getAttribute('position').needsUpdate = g.getAttribute('aD').needsUpdate = g.getAttribute('aC').needsUpdate = true;
-    const fly = p.mode === 'ground' ? 0 : clamp((p.speed - 13) / 22, 0, 1) * 0.26 + p.boost * 0.2; this.gold.value = p.gift.palm > 1 ? 1 : 0; this.alpha = mix(this.alpha, fly, damp(6, dt));
-    const q = new V();
+    const q = new V(), fly = p.mode === 'ground' ? 0 : clamp((p.speed - 13) / 22, 0, 1) * 0.26 + p.boost * 0.2; this.gold.value = p.gift.palm > 1 ? 1 : 0; this.alpha = mix(this.alpha, fly, damp(6, dt));
+    // ngự không: mây nhẹ tụ dưới chân lúc lơ lửng, đốm vàng rơi lại phía sau lúc bay nhanh
+    if (p.mode === 'fly' && (this.mist -= dt) < 0) { this.mist = 0.07; const s = clamp(p.speed / 24, 0, 1), a = Math.random() * 6.28; if (s < 0.9) this.puff(p.pos.clone().add(q.set(Math.cos(a) * 0.45, -0.12, Math.sin(a) * 0.45)), 1, { v: 0.35, up: 0.1, size: 0.55, a: 0.20 * (1 - s), c: [0.95, 0.98, 1.02], life: 1.3, dir: p.vel.clone().multiplyScalar(0.55) }); if (s > 0.5) this.mote(p.pos.clone().add(q.set(Math.cos(a) * 0.5, 0.7 + Math.sin(a) * 0.5, 0)), p.vel.clone().multiplyScalar(0.25).add(q.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)), 0.07, 0.8, [1.8, 1.3, 0.55]); }
     this.trails[0].update(dt, ch.handL.getWorldPosition(q), this.alpha, cam.position); this.trails[1].update(dt, ch.handR.getWorldPosition(q), this.alpha, cam.position);
     for (const r of this.rings) if (r.t < 1) { r.t += dt / 0.5; const k = 1 - (1 - Math.min(1, r.t)) ** 3; r.m.scale.setScalar(0.3 + r.s * k); (r.m.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.42 * clamp((cam.position.distanceTo(r.m.position) - 1.5) / 4, 0, 1); if (r.t >= 1) r.m.visible = false; }
     const a = this.streak.geometry.getAttribute('position') as THREE.BufferAttribute, len = p.vel.clone().multiplyScalar(0.035), W = [36, 24, 36], c = cam.position.toArray();
