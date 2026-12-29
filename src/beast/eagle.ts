@@ -33,7 +33,7 @@ export class Eagle {
     if (!art.geo.getAttribute('skinIndex')) rig(art.geo);
     const B = this.bones, add = (p: THREE.Object3D | null, x: number, z = 0) => { const b = new THREE.Bone(); b.position.set(x, 0, z); p?.add(b); B.push(b); return b; };
     const root = add(null, 0); for (const s of [1, -1]) { let p = root, at = 0; for (const h of HINGE) { p = add(p, s * (h - at)); at = h; } } add(root, 0, TAIL);
-    const m = new THREE.SkinnedMesh(art.geo, enchant(art.mat.clone(), this.glow, 'vec3(1.8, 0.55, 0.12)')); m.add(root); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(B)); m.scale.setScalar(SPAN); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m);
+    const m = new THREE.SkinnedMesh(art.geo, enchant(art.mat.clone(), this.glow, 'vec3(1.8, 0.55, 0.12)')); m.add(root); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(B)); m.scale.setScalar(SPAN); m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new V(), 1.5); this.group.add(m);
   }
   /** `dir`: hướng thân; `spin`: đang rơi xoáy. */
   pose(dt: number, pos: THREE.Vector3, dir: THREE.Vector3, spin = 0) {

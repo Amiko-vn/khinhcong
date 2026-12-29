@@ -13,7 +13,7 @@ struct Tx { vec3 c; float h; vec2 n; float ao; };
 Tx tile(float l, vec2 uv, vec2 dx, vec2 dy){
   float k = texture2D(uNoise, uv * 0.071).b * 9.0, i = floor(k), f = k - i; vec2 oa = sin(vec2(3.1, 7.3) * i) * 0.5, ob = sin(vec2(3.1, 7.3) * (i + 1.0)) * 0.5;
   vec4 a = textureGrad(uLand, vec3(uv + oa, l), dx, dy), b = textureGrad(uLand, vec3(uv + ob, l), dx, dy); float w = smoothstep(0.25, 0.75, f + (b.a - a.a) * 0.5);
-  vec3 p = textureGrad(uLandN, vec3(uv + oa, l), dx, dy).rgb, q = textureGrad(uLandN, vec3(uv + ob, l), dx, dy).rgb, n = mix(p, q, w); vec4 c = mix(a, b, w); return Tx(c.rgb, c.a, n.xy * 2.0 - 1.0, n.z);
+  vec3 n; if (w < 0.004) n = textureGrad(uLandN, vec3(uv + oa, l), dx, dy).rgb; else if (w > 0.996) n = textureGrad(uLandN, vec3(uv + ob, l), dx, dy).rgb; else n = mix(textureGrad(uLandN, vec3(uv + oa, l), dx, dy).rgb, textureGrad(uLandN, vec3(uv + ob, l), dx, dy).rgb, w); vec4 c = mix(a, b, w); return Tx(c.rgb, c.a, n.xy * 2.0 - 1.0, n.z);
 }
 struct Px { vec3 c; float h; vec3 n; float ao; };
 /** Phủ ba mặt theo toạ độ thế giới, chỉ đọc những mặt có trọng số. */
@@ -50,7 +50,7 @@ export function landMaterial(art: Art, mode: 'terrain' | 'rock' | 'far') {
       vWP = (wm * vec4(position, 1.0)).xyz; vWN = mat3(wm) * (normal / vec3(dot(wm[0].xyz, wm[0].xyz), dot(wm[1].xyz, wm[1].xyz), dot(wm[2].xyz, wm[2].xyz))); // tảng đá giãn không đều nên pháp tuyến phải chia cho bình phương tỉ lệ${F ? ' vCav = aCav;' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${F ? 'varying float vCav;\n' : ''}${COMMON}${T ? GROUND_GLSL + MEADOW_GLSL : ''}\nvec3 lN; float lRough, lAO, lSky = 1.0;`)
       .replace('#include <map_fragment>', `
-        vec3 N = normalize(vWN), w = pow(abs(N), vec3(6.0)); w /= w.x + w.y + w.z; vec3 sg = sign(N); float dist = distance(vWP, cameraPosition);
+        vec3 N = normalize(vWN), w = pow(abs(N), vec3(6.0)); w /= w.x + w.y + w.z; w = max(w - 0.03, 0.0); w /= w.x + w.y + w.z; vec3 sg = sign(N); float dist = distance(vWP, cameraPosition);
         vec4 nb = mottle(vWP * 0.0085, w), nm = mottle(vWP * 0.047 + 0.31, w);
         ${F ? `
         // vách đá xám có vệt nước chảy dọc, rừng phủ sườn thoải và các khe
@@ -61,14 +61,19 @@ export function landMaterial(art: Art, mode: 'terrain' | 'rock' | 'far') {
         vec3 col = mix(rock, wood, gm * 0.94) * mix(0.50, 1.14, smoothstep(0.18, 0.72, vCav)); lN = normalize(N + R.n * 0.35 * (1.0 - gm)); lRough = 0.96; lAO = mix(0.55, 1.0, smoothstep(0.1, 0.7, vCav));
         ` : `
         // vách đá: hai cỡ vân chồng lên nhau, sẫm ở khe, loang màu theo mảng lớn
-        Px A = wall(CLIFF, vWP * vec3(1.0, 0.82, 1.0), w, 0.021, sg), B = wall(CLIFF, vWP.zyx + 7.3, w.zyx, 0.115, sg.zyx); B.n = B.n.zyx;
-        vec3 rock = A.c * mix(vec3(1.0), B.c * 2.6, 0.62); float rh = A.h * 0.6 + B.h * 0.4; vec3 rn = A.n * 0.85 + B.n * 0.8 * (1.0 - smoothstep(60.0, 260.0, dist) * 0.6); float rao = A.ao * mix(1.0, B.ao, 0.7);
+        vec3 col = vec3(0.0); float rh = 0.5; lN = N; lRough = 0.93; lAO = 1.0;
+        ${T ? `// chỗ chắc chắn cỏ phủ kín (dù khe đá sâu tới đâu) thì khỏi tính vách đá nằm bên dưới
+        if (N.y + (nm.b - 0.5) * 0.22 < 0.851 || vWP.y + (nm.g - 0.5) * 5.0 < 5.0) ` : ''}{
+        Px A = wall(CLIFF, vWP * vec3(1.0, 0.82, 1.0), w, 0.021, sg), B; float nf = 1.0 - smoothstep(280.0, 430.0, dist); // vân nhỏ ở rất xa đã nhoè thành một màu: lấy luôn màu trung bình
+        vec4 mb = textureLod(uLand, vec3(0.5, 0.5, CLIFF), 20.0); B = Px(mb.rgb, mb.a, vec3(0.0), textureLod(uLandN, vec3(0.5, 0.5, CLIFF), 20.0).b); if (nf > 0.0) { Px b = wall(CLIFF, vWP.zyx + 7.3, w.zyx, 0.115, sg.zyx); B.c = mix(B.c, b.c, nf); B.h = mix(B.h, b.h, nf); B.n = b.n.zyx * nf; B.ao = mix(B.ao, b.ao, nf); }
+        vec3 rock = A.c * mix(vec3(1.0), B.c * 2.6, 0.62); rh = A.h * 0.6 + B.h * 0.4; vec3 rn = A.n * 0.85 + B.n * 0.8 * (1.0 - smoothstep(60.0, 260.0, dist) * 0.6); float rao = A.ao * mix(1.0, B.ao, 0.7);
         float nr = 1.0 - smoothstep(7.0, 34.0, dist); if (nr > 0.01) { Px C = wall(CLIFF, vWP + 2.1, w, 0.43, sg); rock *= mix(vec3(1.0), C.c * 2.5, nr * 0.62); rn += C.n * nr * 0.75; rao *= mix(1.0, C.ao, nr * 0.7); }
         rock = mix(rock, rock * vec3(1.16, 1.0, 0.80), smoothstep(0.52, 0.72, nb.b) * 0.7); rock *= mix(0.80, 1.14, smoothstep(0.3, 0.7, nm.b));
         float streak = texture2D(uNoise, vec2((vWP.x + vWP.z) * 0.043, vWP.y * 0.0035)).g; rock *= mix(vec3(1.0), mix(vec3(0.62, 0.64, 0.66), vec3(1.0), smoothstep(0.40, 0.58, streak + abs(N.y) * 0.8)), smoothstep(12.0, 70.0, dist) * 0.8 + 0.2);
         // rêu bám mặt ngửa và khe ẩm
         float ms = smoothstep(${T ? '0.30, 0.62' : '0.42, 0.80'}, N.y + (nm.g - 0.5) * 0.9 + (0.5 - rh) * 0.35) * smoothstep(1.5, 7.0, vWP.y); vec3 moss = mix(vec3(0.060,0.090,0.020), vec3(0.135,0.165,0.035), B.h);
-        rock = mix(rock, moss, ms * ${T ? '0.62' : '0.8'}); vec3 col = rock; lN = normalize(N + rn * mix(1.0, 0.45, ms)); lRough = 0.93; lAO = rao;
+        rock = mix(rock, moss, ms * ${T ? '0.62' : '0.8'}); col = rock; lN = normalize(N + rn * mix(1.0, 0.45, ms)); lAO = rao;
+        }
         ${T ? `
         float gm = smoothstep(0.60, 0.72, N.y + (nm.b - 0.5) * 0.22 + (0.5 - rh) * 0.26) * smoothstep(1.8, 5.0, vWP.y + (nm.g - 0.5) * 5.0);
         if (gm > 0.003) {

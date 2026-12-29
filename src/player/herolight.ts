@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SUN_DIR } from '../core/shading';
+import { SUN_DIR, VIEW } from '../core/shading';
 import { FAR_PARS, U } from '../world/plant';
 
 /** Bóng đổ riêng cho nhân vật (khoảng 2 mm mỗi điểm): bóng chung của cả đảo quá thô để thấy bóng tóc lên mặt, tay áo lên thân. */
@@ -13,7 +13,7 @@ export class HeroShadow {
   private cam = new THREE.OrthographicCamera(-SPAN, SPAN, SPAN, -SPAN, 0.1, 8); private vp = new THREE.Matrix4(); private depth = new Map<THREE.Material, THREE.Material>();
   constructor(private group: THREE.Group) { const d = this.rt.depthTexture!; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; uMap.value = d; }
   render(r: THREE.WebGLRenderer, center: THREE.Vector3, view: THREE.Camera) {
-    PIXEL.value = 2 / Math.max(1, r.domElement.height); const c = this.cam; c.position.copy(center).addScaledVector(SUN_DIR, 4); c.lookAt(center); c.updateMatrixWorld();
+    PIXEL.value = 2 / Math.max(1, VIEW.h); const c = this.cam; c.position.copy(center).addScaledVector(SUN_DIR, 4); c.lookAt(center); c.updateMatrixWorld();
     const swap: [THREE.Mesh, THREE.Material][] = [];
     this.group.traverse(o => {
       const m = o as THREE.Mesh; if (!m.isMesh) return; const src = m.material as THREE.MeshStandardMaterial; swap.push([m, src]);

@@ -51,12 +51,13 @@ export class Dragon {
     wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(2 * W * 12), 3)); wg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(2 * W * 12), 3)); wg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(2 * W * 8), 2)); wg.setIndex(wi);
     this.whisk = new THREE.Mesh(wg, enchant(new THREE.MeshStandardMaterial({ color: 0xd0a050, roughness: 0.35, metalness: 0.5 }), this.glow, tone));
     this.group.add(this.body, this.head, this.mane, this.whisk, ...this.legs.map(l => l.m));
-    this.group.traverse(o => { if ((o as THREE.Mesh).isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+    this.group.traverse(o => { if ((o as THREE.Mesh).isMesh) { o.castShadow = o.receiveShadow = true; } }); for (const m of [this.body, this.mane, this.whisk]) m.geometry.boundingSphere = this.ball; // thân uốn mỗi khung nên tự lo khối bao; ngoài tầm nhìn thì khỏi vẽ
   }
   /** Đặt cả thân nằm thành vòng xoắn quanh `at`, đầu ở phía `yaw`, đang lượn theo chiều `way`; chỗ nào vướng đất đá thì nằm vắt lên trên. */
   coil(at: THREE.Vector3, yaw: number, r = 8, way = 1) { for (let i = 0; i < J; i++) { const a = yaw - (way * i * STEP) / r, x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r; this.chain[i].set(x, Math.max(at.y - i * 0.05, this.world.floor(x, at.y + 40, z, 80) + 2.4), z); } this.pose(0.016, new V(Math.cos(yaw) * way, 0, -Math.sin(yaw) * way), 0, true); }
 
   /** `dir`: đầu nhìn về đâu; `speed`: tốc độ, để biết uốn mạnh hay nhẹ. */
+  private ball = new THREE.Sphere(new V(), 60);
   pose(dt: number, dir: THREE.Vector3, speed: number, snap = false) {
     const C = this.chain, P = this.joints, { T, N, B } = this, d = new V(), up = new V(0, 1, 0); this.t += dt * (0.8 + Math.min(1.4, speed * 0.05)); const t = this.t;
     const hy = new V(0, 1, 0).applyQuaternion(this.look), low = (i: number) => -0.95 * (1 - Math.exp(-i * STEP / 1.1)), K = this.kept, q0 = new V(), e0 = new V(); // cổ đi xuống rồi mới ngả ra sau, khớp với mặt cắt của khối đầu
@@ -78,6 +79,7 @@ export class Dragon {
     // đầu: nhìn theo `dir`, nhưng cổ chỉ bẻ được chừng nào thôi
     d.copy(dir).normalize(); const c = d.dot(fore); if (c < 0.35) d.addScaledVector(fore, 0.6 - c).normalize(); const h = new THREE.Matrix4(), hn = up.clone().addScaledVector(d, -d.y); if (hn.lengthSq() < 0.03) hn.copy(N[0]).addScaledVector(d, -N[0].dot(d)); hn.normalize(); const hb = new V().crossVectors(hn, d); h.makeBasis(hb, hn, d);
     const q = new THREE.Quaternion().setFromRotationMatrix(h); if (snap) this.look.copy(q); else this.look.slerp(q, damp(7, dt)); this.head.quaternion.copy(this.look); this.head.position.copy(P[0]);
+    { const b = this.ball; b.center.set(0, 0, 0); for (const p of P) b.center.addScaledVector(p, 1 / J); b.radius = 0; for (const p of P) b.radius = Math.max(b.radius, p.distanceTo(b.center)); b.radius += 5; }
     this.skin(); this.hair(t, speed); this.whiskers(dt, t, snap);
     for (const l of this.legs) { const f = this.at(l.k), sw = Math.sin(t * 2.2 + l.k * 9 + (l.s > 0 ? 0 : 1.9)) * 0.2, back = 0.55 + clamp(speed * 0.022, 0, 0.55); // chân thả xuôi về sau, đạp gió nhè nhẹ
       const m = new THREE.Matrix4().makeBasis(f.b, f.n, f.t); l.m.quaternion.setFromRotationMatrix(m).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(back + sw, 0, l.s * 0.42, 'ZXY'))); l.m.position.copy(f.p).addScaledVector(f.b, l.s * f.r * 0.62).addScaledVector(f.n, -f.r * 0.2); }

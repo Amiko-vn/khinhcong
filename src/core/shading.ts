@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { fbm2, noise2, ridged2, clamp } from './noise';
 
 export const SUN_DIR = new THREE.Vector3(0.52, 0.5, 0.46).normalize();
+/** Khung vẽ cảnh đang cao bao nhiêu điểm ảnh. */
+export const VIEW = { h: 1080 };
 export const uTime = { value: 0 };
 const v3 = (v: THREE.Vector3) => `vec3(${v.x.toFixed(5)},${v.y.toFixed(5)},${v.z.toFixed(5)})`;
 

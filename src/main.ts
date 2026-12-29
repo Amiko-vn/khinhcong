@@ -8,7 +8,7 @@ import '@fontsource/be-vietnam-pro/vietnamese-600.css';
 import '@fontsource/be-vietnam-pro/latin-600.css';
 import './ui/style.css';
 import * as THREE from 'three';
-import { installFog, uTime } from './core/shading';
+import { installFog, uTime, VIEW } from './core/shading';
 import { World } from './world/world';
 import { Input } from './core/input';
 import { Player } from './player/controller';
@@ -55,11 +55,11 @@ let atlas: Atlas, herbs: Herbs, reach: { s: Spot; t: number } | null = null, lan
 let veins: Veins, path: Path, storm: Storm, sat = 0, here = -1, glory = 0, savedT = 0;
 let beasts: Beasts, vital: Vital, arts: Arts, fell = false, /** Hình khựng lại lúc trúng đòn, và chậm lại lúc hạ được yêu thú. */ stop = 0, slow = 0, wound = 0, /** Vừa tự tay bỏ khoá thì một lúc không tự khoá lại; và bao lâu nữa thì lại báo bị phát hiện. */ freeT = 0, foeT = 0;
 let lesson: Lesson, /** Đã nhắc cách ngự không mấy lần. */ soared = 0, playing = false, finished = false, dim = 0;
-const most = Math.min(devicePixelRatio, 1.5), pace = new Pace(most, most, () => resize());
+const most = Math.min(devicePixelRatio, 1.5), pace = new Pace(most, most, () => post?.scale(pace.pr / most));
 
 function resize() {
-  renderer.setPixelRatio(pace.pr); renderer.setSize(innerWidth, innerHeight, false);
-  cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); post?.resize(innerWidth, innerHeight, pace.pr);
+  renderer.setPixelRatio(most); renderer.setSize(innerWidth, innerHeight, false);
+  cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); post?.resize(innerWidth, innerHeight, most); post?.scale(pace.pr / most);
 }
 /** Trong lời nhắc, [G] là phím G, [2] là phím số 2, hoặc nút tương ứng khi đang cầm tay cầm. */
 const keyed = (s: string) => s.replace(/\[(Space|Shift|[A-Z1-3])\]/g, (_, k) => (input.pad.on ? input.pad.label(k === 'Space' ? k : k === 'Shift' ? 'ShiftLeft' : `${k < 'A' ? 'Digit' : 'Key'}${k}`) : k));
@@ -226,7 +226,7 @@ function step(dt: number) {
   else if (!started) { // khung cảnh ở màn mở đầu
     const a = uTime.value * 0.03; follow.yaw = START_YAW + 0.5 + Math.sin(a) * 0.35; follow.pitch = -0.04; follow.update(dt, player);
   }
-  fx.update(dt, player, hero, cam, renderer.domElement.height); follow.kick(art.update(dt, player, hero, cam.position)); world.followSun(player.pos);
+  fx.update(dt, player, hero, cam, VIEW.h); follow.kick(art.update(dt, player, hero, cam.position)); world.followSun(player.pos);
   dim *= 1 - damp(2.2, dt);
   if (playing) hud(dt);
   const fd = Math.hypot(player.pos.x + 165, player.pos.y - 45, player.pos.z - 25);
@@ -264,6 +264,9 @@ async function boot() {
   const hid: THREE.Object3D[] = [], cut: THREE.Object3D[] = [];
   world.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cut.push(o); o.frustumCulled = false; } });
   post.render(0.016, player, 0); for (const o of hid) o.visible = false; for (const o of cut) o.frustumCulled = true;
+  { // vẽ thử vài khung liền để biết máy này kham nổi độ nét nào
+    const gl = renderer.getContext(), px = new Uint8Array(4), wait = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; draw(0.016); wait(); const t = performance.now(); for (let i = 0; i < 6; i++) draw(0.016); wait(); pace.guess((performance.now() - t) / 6000);
+  }
   ready = true; $('bar').style.width = '100%'; $('bar').parentElement!.classList.add('done');
   $<HTMLButtonElement>('go').disabled = false; menu();
   $('go').onclick = () => { if (!started && !save.lesson) teach(); else { if (!started && !save.realm && !save.power) toast('Theo dấu vàng tới linh mạch, nhấn [G] để tĩnh toạ', 6); started = true; play(); } };
