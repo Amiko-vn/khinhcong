@@ -27,7 +27,7 @@ class Ease {
 const A = new THREE.Vector3(), N = new THREE.Vector3(), P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3();
 export class Follow {
   yaw = 0; pitch = -0.12; dist = 5.4; sens = 0.0023; invert = false;
-  private d = new Ease(5.4); private shy = [new Ease(0), new Ease(0), new Ease(0)]; private roll = 0; private shake = 0; private first = true; private t = 0; private mx = 0; private my = 0; private helm = 0; private tx = 0; private ty = 0; private fly = 0; private side = 0; private rise = 1.42;
+  private d = new Ease(5.4); private shy = [new Ease(0), new Ease(0), new Ease(0)]; private roll = 0; private shake = 0; private first = true; private t = 0; private mx = 0; private my = 0; private helm = 0; private tx = 0; private ty = 0; private fly = 0; private side = 0; private rise = 1.42; /** Lùi thêm mấy mét khi đang khoá yêu thú, cho cả hai cùng nằm trong khung hình. */ wide = 0; private wideK = 0; /** Lưng máy vướng đất đá tới đâu, 0 là thoáng: lúc khoá mục tiêu thì nâng máy lên thay vì chui xuống đất. */ tight = 0;
   private at = [new Chase(9, 2.4), new Chase(10, 1.1), new Chase(9, 2.4)]; private room = new Ease(1); private head = new Ease(1); private spot = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 };
   constructor(public cam: THREE.PerspectiveCamera, private world: World) {}
   get forward() { return new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); }
@@ -43,7 +43,7 @@ export class Follow {
     const r = input.pad.right, c = r.m ** 0.8 * FEEL.stick, q = damp(20, dt); this.tx = mix(this.tx, r.x * c * 3.1, q); this.ty = mix(this.ty, r.y * c * 2, q);
     const bank = this.helm * 1.25 * FEEL.turn, most = 1.9 * FEEL.turn; // đang lượn mà giữ cần thì góc nhìn không xoay nhanh hơn thân bẻ lái, kẻo vượt quá nửa vòng là người quay ngược lại
     this.yaw -= x + (p.mode === 'glide' ? clamp(this.tx + bank, -most, most) : this.tx + bank) * dt; this.pitch = clamp(this.pitch - (y + this.ty * dt) * (this.invert ? -1 : 1), -1.35, 1.1);
-    this.dist = clamp(this.dist + input.wheel * 0.5 + (+input.held('PadFar') - +input.held('PadNear')) * 6 * dt, 3, 11);
+    if (input.hit('PadZoom')) this.dist = this.dist < 5 ? 5.4 : this.dist < 7 ? 8.5 : 3.8; this.dist = clamp(this.dist + input.wheel * 0.5, 3, 11);
   }
   /** `side`: bên tay đang dẫn lúc lượn (1 phải, -1 trái); máy quay nhích sang bên ấy để trước mặt người có khoảng thoáng. */
   update(dt: number, p: Player, side = 0) {
@@ -56,11 +56,11 @@ export class Follow {
     const head = free(chest, dy); if (first) this.head.set(head); const hs = this.head.to(head, head < this.head.x ? 22 : 12, dt), open = chest.clone().addScaledVector(dy, Math.min(head, hs));
     const room = free(open, dh); if (first) this.room.set(room); const rs = this.room.to(room, room < this.room.x ? 22 : 9, dt), piv = chest.clone().addScaledVector(dy, hs).addScaledVector(dh, rs); open.addScaledVector(dh, Math.min(room, rs)); // `piv` rút lại từ từ nên có thể còn lấn vào đá một thoáng; `open` luôn ở ngoài, dùng để dò
     // bay thì lại gần cho thấy rõ dáng người; càng nhanh ống kính càng rộng nên máy càng sát
-    const want = this.dist * mix(1, 0.86, fl) + fast * mix(1.1, -0.35, fl) + p.boost * 0.7;
+    this.wideK = mix(this.wideK, this.wide, damp(1.8, dt)); const want = this.wideK + this.dist * mix(1, 0.86, fl) + fast * mix(1.1, -0.35, fl) + p.boost * 0.7;
     // ba tia xoè nhẹ ra sau, lấy tia ở giữa: vật mảnh như cột đèn, lan can chỉ chắn một tia thì kệ, máy khỏi giật vào giật ra; tường và mái thì chắn cả ba
     const [, near] = [-0.55, 0, 0.55].map(s => { const d = back.clone().multiplyScalar(want).addScaledVector(right, s).normalize(); return W.raycast(open, d, want + 0.4)?.distance ?? 1e3; }).sort((a, b) => a - b), lim = Math.min(want, Math.max(0.9, near - 0.4));
     // cần máy co duỗi có gia tốc chứ không giật cục; lọt sau vách trong chớp mắt cũng không sao, vì mặt trong của tường không vẽ ra. Nhào qua mép mái chỉ là một nhịp: giữ nguyên khoảng cách
-    if (first) this.d.set(lim); this.d.to(lim, lim > this.d.x ? 3.6 : p.arc ? 2 : 13, dt);
+    this.tight = mix(this.tight, 1 - Math.min(1, lim / want), damp(7, dt)); if (first) this.d.set(lim); this.d.to(lim, lim > this.d.x ? 3.6 : p.arc ? 2 : this.wide ? 34 : 13, dt);
     // sát mặt đá thì lách ra cho mép khung hình khỏi cắt vào; lỡ chui qua mặt ngói thì vẫn đẩy về phía có người, không đảo chiều
     const eye = this.cam.position.copy(piv).addScaledVector(back, this.d.x), hit = W.bvh.closestPointToPoint(eye, this.spot, 0, 0.36); A.set(0, 0, 0);
     if (hit && hit.distance < 0.36) {

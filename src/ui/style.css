@@ -21,6 +21,14 @@ body.pad, body.pad * { cursor: none; }
 .qi .fill { stroke: #fff; stroke-width: 3.2; stroke-dasharray: 100 200; transition: stroke .2s; }
 .qi.low .fill { stroke: #ffb27a; } .qi.gust .fill { stroke: var(--jade); }
 #pips circle { fill: #fff; transition: opacity .15s; } #pips .used { opacity: .22; }
+.qi .red { stroke: rgb(255 255 255 / .2); stroke-width: 1.6; opacity: 0; transition: opacity .3s; } .qi .fill.red { stroke: #f08a72; stroke-width: 2.6; } .qi.hurt .red, .hurt .red { opacity: 1; } .qi .fill.red.low { stroke: #ff4d3a; }
+.foe { position: absolute; top: 26px; left: 50%; translate: -50% 0; width: min(460px, 46vw); text-align: center; } .foe b { font: 700 27px/1.3 var(--title); } .foe.lock b::before, .foe.lock b::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 12px; border: 1.5px solid #ff8d6b; rotate: 45deg; vertical-align: middle; }
+.foe .hp { position: relative; height: 5px; margin-top: 7px; background: rgb(8 20 30 / .5); } .foe .hp i { position: absolute; inset: 0 auto 0 0; background: #e2543c; } .foe #foe-was { background: #ffe2b8; opacity: .8; }
+.guide.threat { color: #ffd2c4; } .guide.threat i { border-color: #ff5638; background: rgb(255 70 40 / .55); width: 13px; height: 13px; }
+.wound { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 46%, rgb(150 14 6 / .62) 108%); }
+.arts { position: absolute; right: 30px; bottom: 26px; display: flex; gap: 16px; } .art { position: relative; width: 62px; display: grid; justify-items: center; gap: 6px; font-size: 11.5px; line-height: 1.3; text-align: center; white-space: nowrap; }
+.art svg { width: 48px; height: 48px; padding: 9px; border: 1px solid rgb(255 255 255 / .45); border-radius: 50%; background: rgb(9 25 36 / .5); fill: var(--mist); } .art i { position: absolute; top: 0; left: 7px; width: 48px; height: 48px; border-radius: 50%; background: conic-gradient(rgb(6 16 24 / .78) var(--c, 0deg), transparent 0); } .art kbd { position: absolute; top: 34px; right: 2px; margin: 0; background: rgb(9 25 36 / .85); }
+.art.sealed { opacity: .38; } .art.dry svg { fill: #ffb27a; }
 .read { position: absolute; bottom: 24px; left: 0; right: 0; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; opacity: .88; } .read em { font-style: normal; margin: 0 4px; }
 .guide { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 5px; font-size: 12px; font-variant-numeric: tabular-nums; will-change: transform; }
 .guide i { width: 10px; height: 10px; border: 2px solid var(--jade); rotate: 45deg; box-shadow: 0 0 8px rgb(8 24 36 / .5); }
@@ -48,5 +56,5 @@ h1 { font: 700 clamp(64px, 10vw, 112px)/1.45 var(--title); text-wrap: balance; }
 .bar { height: 2px; margin: 18px 0 26px; background: rgb(255 255 255 / .16); } .bar i { display: block; height: 100%; width: 0; background: var(--jade); transition: width .25s; } .bar.done { opacity: 0; }
 dl { display: grid; gap: 9px; font-size: 13.5px; line-height: 1.5; } dl div { display: grid; grid-template-columns: 122px 1fr; } dt { font-weight: 600; } dd { opacity: .86; }
 .pad-note { margin-top: 14px; font-size: 13.5px; line-height: 1.5; opacity: .86; }
-@media (max-width: 720px) { .keys { display: none; } dl div { grid-template-columns: 104px 1fr; } }
+@media (max-width: 720px) { .arts { bottom: 96px; right: 14px; } .keys { display: none; } dl div { grid-template-columns: 104px 1fr; } }
 @media (prefers-reduced-motion: reduce) { .toast, #menu { transition: none; } }

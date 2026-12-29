@@ -8,7 +8,7 @@ import { LUNGE, lungeAt, PALMS, type PalmKind } from './palm';
 
 const V = THREE.Vector3;
 export type Mode = 'ground' | 'air' | 'glide' | 'dive' | 'wall';
-export type Ev = 'jump' | 'air1' | 'air2' | 'air3' | 'dash' | 'leap' | 'land' | 'hardland' | 'step' | 'kick' | 'tree' | 'splash' | 'drown' | 'empty' | 'vault' | 'glide' | 'eave' | `palm${PalmKind}` | `hit${PalmKind}` | 'lunge' | 'sit' | 'rise';
+export type Ev = 'jump' | 'air1' | 'air2' | 'air3' | 'dash' | 'leap' | 'land' | 'hardland' | 'step' | 'kick' | 'tree' | 'splash' | 'drown' | 'empty' | 'vault' | 'glide' | 'eave' | `palm${PalmKind}` | `hit${PalmKind}` | 'lunge' | 'sit' | 'rise' | 'sealed' | 'cooling';
 
 /** Mọi con số quyết định cảm giác bay nằm ở đây. */
 export const TUNE = {
@@ -37,7 +37,7 @@ export class Player {
   steer = 0; yawRate = 0; /** Đang bẻ lái lúc lượn: tốc độ quay mà người chơi muốn (radian/giây, dương là sang trái); người nghiêng theo ý định này trước khi đường bay kịp cong. */ helm = 0; /** Phím tới (1), lui (-1) đang giữ. */ urge = 0; /** Người chơi đang giữ phím di chuyển. */ going = false; glidePitch = 0; wallN = new V(); wallSide = 0; /** Hướng đang muốn chạy trên vách. */ wallDir = new V(0, 1, 0);
   landT = 0; airT = 0; inUpdraft = false; safe = new V(); safeYaw = 0;
   /** Thế chưởng đang ra (0 là không) và thời gian từ lúc bắt đầu. */
-  palm: PalmKind | 0 = 0; palmT = 0; palmDir = new V(0, 0, 1); private palmBuf: PalmKind | 0 = 0; private palmWait = 0; private combo = 0; private hang = 0; private stuck = 0; /** Chỗ vừa trèo mà vướng trần, và còn nhớ nó bao lâu. */ private balk = new V(); private balkT = 0;
+  palm: PalmKind | 0 = 0; palmT = 0; palmDir = new V(0, 0, 1); private palmBuf: PalmKind | 0 = 0; private palmWait = 0; private combo = 0; private hang = 0; private stuck = 0; /** Chỗ vừa trèo mà vướng trần, và còn nhớ nó bao lâu. */ private balk = new V(); private balkT = 0; /** Chỗ bắt đầu trèo lần gần nhất, và đã bị gầm khoét hất ra ở đó mấy lần liền. */ private foot = new V(); private slips = 0;
   /** Đang đi bộ thong thả (phím Z để đổi). */
   walk = false;
   /** Đang nhào qua mép mái, hoặc nhún nhảy lên bệ (`v`: tốc độ chạy giữ lại lúc đáp), theo quỹ đạo định sẵn. */
@@ -49,7 +49,7 @@ export class Player {
   eta = 9;
   events: Ev[] = [];
   /** Cảnh giới cho thêm: `cost` hao khí bao nhiêu phần, `water` riêng lúc đạp nước, `dash` lướt dài gấp mấy, `leap` đại khinh công cao gấp mấy, `palm` chưởng mạnh gấp mấy. Đặt ở `src/play/realm.ts`. */
-  gift = { cost: 1, water: 1, dash: 1, leap: 1, palm: 1 };
+  gift = { cost: 1, water: 1, dash: 1, leap: 1, palm: 1, /** Dùng được mấy pháp thuật (phím 1 tới 3). */ arts: 1 }; /** Mỗi pháp thuật còn mấy giây mới hồi chiêu. */ cool = [0, 0, 0];
   /** Đang tĩnh toạ (phím G). */
   sitting = false;
   private get thrift() { return FEEL.qi * this.gift.cost; }
@@ -164,14 +164,15 @@ export class Player {
   /** Phím G: ngồi xuống tĩnh toạ trên đất liền; đi, nhảy hay ra chưởng thì đứng dậy. */
   private rest(input: Input, moving: boolean, space: boolean) {
     const can = this.mode === 'ground' && !this.onWater && !this.arc, tap = input.hit('KeyG');
-    if (this.sitting) { if (tap || !can || moving || space || ['KeyF', 'Mouse2', 'KeyE', 'KeyQ', 'Mouse0', 'KeyJ'].some(k => input.hit(k))) { this.sitting = false; this.emit('rise'); } }
+    if (this.sitting) { if (tap || !can || moving || space || ['KeyF', 'Mouse2', 'KeyE', 'KeyQ', 'Mouse0', 'KeyJ', 'Digit1', 'Digit2', 'Digit3'].some(k => input.hit(k))) { this.sitting = false; this.emit('rise'); } }
     else if (tap && can && !this.palm && !moving) { this.sitting = true; this.emit('sit'); }
   }
 
-  /** Chuột trái hoặc J: liên hoàn ba chưởng. Q: xoay người quét quanh. E: tụ khí rồi đẩy một chưởng lớn. */
+  /** Chuột trái hoặc J: liên hoàn ba chưởng. Q: xoay người quét quanh. E: tụ khí rồi đẩy một chưởng lớn. 1, 2, 3: pháp thuật. */
   private strike(dt: number, input: Input, yaw: number, pitch: number) {
     this.palmWait -= dt; if (this.palmWait < 0) this.palmBuf = 0; if (!this.palm && (this.combo > 0) && (this.palmT += dt) > 0.45) this.combo = 0;
-    const want: PalmKind | 0 = input.hit('KeyE') ? 5 : input.hit('KeyQ') ? 4 : input.hit('Mouse0') || input.hit('KeyJ') ? 1 : 0;
+    this.cool = this.cool.map(c => Math.max(0, c - dt)); const n = [1, 2, 3].find(i => input.hit(`Digit${i}`)) ?? 0; if (n > this.gift.arts) this.emit('sealed'); else if (n && this.cool[n - 1] > 0.45) this.emit('cooling');
+    const want: PalmKind | 0 = n && n <= this.gift.arts && this.cool[n - 1] <= 0.45 ? ((n + 5) as PalmKind) : input.hit('KeyE') ? 5 : input.hit('KeyQ') ? 4 : input.hit('Mouse0') || input.hit('KeyJ') ? 1 : 0;
     if (want) { this.palmBuf = want; this.palmWait = 0.45; }
     if (this.dash > 0 || this.mode === 'wall' || this.mode === 'dive') { this.palm = 0; return; }
     if (this.palm) {
@@ -185,14 +186,17 @@ export class Player {
     }
     if (this.palmBuf && (!this.palm || this.palmT > PALMS[this.palm].next)) {
       const k = (this.palmBuf === 1 ? (this.combo % 3) + 1 : this.palmBuf) as PalmKind; this.palmBuf = 0;
-      if (!this.spend(PALMS[k].qi)) return;
+      if (k > 5 && this.cool[k - 6] > 0) { this.palmBuf = k; return; } if (!this.spend(PALMS[k].qi)) return; if (k > 5) this.cool[k - 6] = PALMS[k].cool!;
       this.combo = k <= 3 ? k : 0; this.palm = k; this.palmT = 0; this.aimPalm(yaw, pitch); this.emit(`palm${k}`);
     }
   }
 
   /** Thế chưởng giữ chân tới lúc vừa đẩy xong rồi thả dần: 0 là còn đứng tấn, 1 là đi lại tự do. */
   private get freed() { if (!this.palm) return 1; const h = PALMS[this.palm].hit + (this.palm === 5 ? 0.06 : 0.03); return sstep(h, h + 0.12, this.palmT); }
+  /** Chỗ chưởng nên nhắm (yêu thú trước mặt), không có thì đánh theo hướng nhìn. */
+  mark: THREE.Vector3 | null = null;
   private aimPalm(yaw: number, pitch: number) {
+    if (this.mark && this.palm !== 4) { const d = this.palmDir.copy(this.mark).sub(this.pos); d.y -= 1.2; d.normalize(); const lo = this.mode === 'ground' ? -0.12 : -0.92, hi = this.mode === 'ground' ? 0.86 : 0.92, y = clamp(d.y, lo, hi), h = Math.hypot(d.x, d.z) || 1, k = Math.sqrt(1 - y * y) / h; d.set(d.x * k, y, d.z * k); return; }
     const n = this.groundN, rise = this.mode === 'ground' ? Math.atan2(-(n.x * Math.sin(yaw) + n.z * Math.cos(yaw)), n.y) : 0; // đứng trên mái dốc thì đẩy men theo dốc
     const a = clamp(pitch + 0.10, this.mode === 'ground' ? Math.max(-0.06, rise + 0.03) : -1.0, 1.0); this.palmDir.set(Math.sin(yaw) * Math.cos(a), Math.sin(a), Math.cos(yaw) * Math.cos(a));
   }
@@ -303,6 +307,7 @@ export class Player {
     // xà thấp ngay trên đầu, hoặc vừa trèo chỗ này mà vướng, lại không có mép mái để nhào ra: đứng lại chứ đừng nhảy vào tường mãi
     const n = new V(h.normal.x, 0, h.normal.z).normalize(), beam = this.world.raycast(this.b.copy(this.pos).setY(this.pos.y + 1.2), new V(0, 1, 0), 1.8);
     if ((this.balkT > 0 && this.balk.distanceToSquared(this.pos) < 9) || (beam && !this.eave(n) && !this.eave(n, Math.max(0, beam.distance - 0.9)))) { this.wallCool = 0.3; return; }
+    if (this.foot.distanceToSquared(this.pos) > 9) this.slips = 0; this.foot.copy(this.pos);
     this.wallN.copy(h.normal); this.wallDir.set(0, 1, 0); this.mode = 'wall'; this.stuck = 0; this.grounded = this.onWater = false; this.noSnap = 0.25; this.emit('kick');
   }
   private wall(dt: number, wish: THREE.Vector3, moving: boolean, space: boolean, side: number, right: THREE.Vector3) {
@@ -318,9 +323,10 @@ export class Player {
     const h = this.world.raycast(o, into, 2.2);
     if (!moving || this.qi <= 0 || wish.dot(n) > 0.35) { this.leave(); this.wallCool = 0.4; this.vel.copy(n).multiplyScalar(2.5); return; }
     if (!h || h.normal.y > 0.62) { // qua mép: đạp vọt lên
-      this.leave(); this.wallCool = 0.3; this.vel.copy(into).setY(0).normalize().multiplyScalar(6.5); this.vel.y = 9; this.emit('vault'); return;
+      this.slips = 0; this.leave(); this.wallCool = 0.3; this.vel.copy(into).setY(0).normalize().multiplyScalar(6.5); this.vel.y = 9; this.emit('vault'); return;
     }
-    if (h.normal.y < -0.55) { this.leave(); this.wallCool = 0.5; this.vel.copy(h.normal).multiplyScalar(4); return; }
+    // gầm khoét ngược (đáy ống tay áo tượng, vách đá nhô): bị hất ra; hai lần liền ở một chỗ thì thôi, đứng lại chứ đừng trèo mãi
+    if (h.normal.y < -0.55) { if (++this.slips > 1) { this.balk.copy(this.foot); this.balkT = 5; this.slips = 0; } this.leave(); this.wallCool = 0.5; this.vel.copy(h.normal).multiplyScalar(4); return; }
     n.lerp(h.normal, damp(16, dt)).normalize();
     const up = new V(0, 1, 0).addScaledVector(n, -n.y).normalize(), lat = right.clone().addScaledVector(n, -right.dot(n)).normalize();
     const upK = Math.max(0, -wish.dot(n));

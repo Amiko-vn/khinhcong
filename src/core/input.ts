@@ -28,7 +28,7 @@ export class Input {
       const c = name(e); if (e.metaKey || e.ctrlKey) { this.down.clear(); return; } // giữ Cmd thì máy Mac không báo lúc nhả các phím khác
       if (c.startsWith('Arrow') && e.target instanceof HTMLInputElement) return; // đang chỉnh thanh trượt bằng phím mũi tên
       if (!e.repeat && this.active) this.pressed.add(c); this.down.add(c);
-      if (this.active && /^(Key.|Arrow.*|Space|Tab)$/.test(c)) e.preventDefault(); // ô tìm nhanh hay thanh cuộn của trình duyệt đừng giành phím của game
+      if (this.active && /^(Key.|Digit[123]|Arrow.*|Space|Tab)$/.test(c)) e.preventDefault(); // ô tìm nhanh hay thanh cuộn của trình duyệt đừng giành phím của game
     }, true);
     addEventListener('mousedown', () => this.desk(), true); addEventListener('mousemove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 3 && performance.now() - this.pad.usedAt > 500) this.desk(); }, true); // bàn rung làm chuột nhích thì chưa tính
     addEventListener('keyup', e => this.down.delete(name(e)), true);

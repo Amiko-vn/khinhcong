@@ -5,6 +5,7 @@ import { pfoamTex } from '../world/foam';
 import { FEEL, type Player } from '../player/controller';
 import type { Character } from '../player/character';
 import { clamp, damp, mix } from './noise';
+import { Burst } from './burst';
 import { SUN_DIR } from './shading';
 
 const V = THREE.Vector3;
@@ -92,11 +93,12 @@ class Trail {
 
 export class Effects {
   private pos: Float32Array; private vel: Float32Array; private life: Float32Array; private max: Float32Array; private dat: Float32Array; private col: Float32Array; private grav: Float32Array;
-  private head = 0; private N = 700; private pts: THREE.Points; private trails: Trail[] = []; private rings: { m: THREE.Mesh; t: number; s: number }[] = [];
+  private head = 0; private N = 1100; private pts: THREE.Points; private trails: Trail[] = []; private rings: { m: THREE.Mesh; t: number; s: number }[] = [];
   private streak: THREE.LineSegments; private sp: THREE.Vector3[] = []; private alpha = 0; private gold = { value: 0 };
 
+  /** Chớp, vết chém, trận đồ, cột sáng, cánh hoa. */ burst: Burst;
   constructor(scene: THREE.Scene) {
-    const N = this.N; this.pos = new Float32Array(N * 3); this.vel = new Float32Array(N * 3); this.life = new Float32Array(N); this.max = new Float32Array(N).fill(1); this.dat = new Float32Array(N * 2); this.col = new Float32Array(N * 3); this.grav = new Float32Array(N);
+    this.burst = new Burst(scene); const N = this.N; this.pos = new Float32Array(N * 3); this.vel = new Float32Array(N * 3); this.life = new Float32Array(N); this.max = new Float32Array(N).fill(1); this.dat = new Float32Array(N * 2); this.col = new Float32Array(N * 3); this.grav = new Float32Array(N);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('aD', new THREE.BufferAttribute(this.dat, 2)); g.setAttribute('aC', new THREE.BufferAttribute(this.col, 3));
     this.pts = new THREE.Points(g, new THREE.ShaderMaterial({
@@ -147,7 +149,7 @@ export class Effects {
   }
 
   update(dt: number, p: Player, ch: Character, cam: THREE.PerspectiveCamera, h: number) {
-    (this.pts.material as THREE.ShaderMaterial).uniforms.uH.value = h / (2 * Math.tan((cam.fov * Math.PI) / 360));
+    this.burst.update(dt, cam); (this.pts.material as THREE.ShaderMaterial).uniforms.uH.value = h / (2 * Math.tan((cam.fov * Math.PI) / 360));
     const al = this.pts.userData.a as Float32Array | undefined;
     for (let i = 0; i < this.N; i++) {
       if (this.life[i] <= 0) { this.dat[i * 2 + 1] = 0; continue; }

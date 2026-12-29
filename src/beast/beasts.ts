@@ -1,0 +1,96 @@
+import * as THREE from 'three';
+import type { World } from '../world/world';
+import type { Player } from '../player/controller';
+import type { Effects } from '../core/fx';
+import type { Sound } from '../core/audio';
+import type { PalmKind } from '../player/palm';
+import type { Vital } from '../play/vital';
+import { save, store } from '../play/save';
+import { haloTex } from '../world/orbs';
+import { FIRE, GOLD, JADE, VIOLET } from '../core/burst';
+import { clamp } from '../core/noise';
+import type { Art } from './art';
+import { Foe, type Arena, type Lair } from './foe';
+import { Shots } from './shots';
+import { Dieu } from './dieu';
+import { Giao } from './giao';
+
+const V = THREE.Vector3;
+/** Ổ yêu thú. Điêu ở những linh mạch xa chùa, giao canh bốn linh nhãn. Thêm ổ mới thì viết vào cuối, vì giờ hồi sinh được lưu theo thứ tự. */
+export const LAIRS: Lair[] = [
+  { kind: 'dieu', at: [-151.5, 75, 2], realm: 0, gain: 12, back: 240 }, { kind: 'dieu', at: [-33.5, 47, 313], realm: 0, gain: 12, back: 240 }, { kind: 'dieu', at: [405, 96.5, 11.5], realm: 0, gain: 14, back: 240 },
+  { kind: 'dieu', at: [81, 148.6, -154.5], realm: 0, gain: 14, back: 240 }, { kind: 'dieu', at: [-354.5, 92.5, -173], realm: 0, gain: 16, back: 240 }, { kind: 'dieu', at: [315, 59.7, 369], realm: 0, gain: 16, back: 240 },
+  { kind: 'giao', at: [-409, 103.7, 20], realm: 1, gain: 60, back: 420 }, { kind: 'giao', at: [228, 102.6, 236], realm: 1, gain: 60, back: 420 }, { kind: 'giao', at: [130, 69.9, 332], realm: 1, gain: 60, back: 420 }, { kind: 'giao', at: [-246, 40.9, 335], realm: 1, gain: 60, back: 420 },
+];
+/** Sát thương từng thế chưởng ở Luyện Khí (6: mỗi thanh kiếm, 7: mỗi tia sét, 8: cú đè); cảnh giới sau nhân thêm `might` trong `src/play/vital.ts`. */
+export const BITE: Record<PalmKind, number> = { 1: 10, 2: 10, 3: 22, 4: 18, 5: 48, 6: 5, 7: 19, 8: 150 };
+/** Đòn nặng cỡ nào: chớp to, hình khựng và máy rung theo. */
+const WEIGHT: Record<PalmKind, number> = { 1: 0.9, 2: 0.9, 3: 1.5, 4: 1.2, 5: 2.2, 6: 0.6, 7: 1.4, 8: 3 };
+/** Chưởng tự bắt mục tiêu trong tầm `far` mét, lệch hướng nhìn không quá `wide` radian. */
+export const LOCK = { far: 34, wide: 0.5, hold: 75 };
+
+interface Pill { g: THREE.Group; t: number; v: THREE.Vector3; gain: number; name: string }
+
+export class Beasts {
+  group = new THREE.Group(); foes: (Foe | null)[] = []; shots: Shots; /** Yêu thú người chơi đang khoá mắt (phím V). */ lock: Foe | null = null; private last: Foe | null = null; private pills: Pill[] = []; private arena: Arena; private chest = new V();
+  constructor(world: World, private art: Art, private player: Player, private fx: Effects, private sound: Sound, private vital: Vital, private cb: { hurt(down: boolean): void; dodged(): void; feast(gain: number, name: string): void; /** Vừa đánh trúng: nặng cỡ nào, có hạ được không. */ struck(k: number, dead: boolean): void }) {
+    this.shots = new Shots(world.scene, world, fx); this.arena = { world, player, fx, sound, shots: this.shots, chest: this.chest, hit: (n, from, push) => this.hit(n, from, push) };
+    LAIRS.forEach((_, i) => { this.foes.push(null); if ((save.slain[i] ?? 0) <= Date.now()) this.spawn(i); }); if (!this.foes.some(f => f instanceof Dieu)) this.spawn(0); if (!this.foes.some(f => f instanceof Giao)) this.spawn(6);
+    const halo = haloTex(); for (let i = 0; i < 5; i++) { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 18), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.5, 0.5), fog: false })), h = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: 0xffb35a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.scale.setScalar(2.4); g.add(m, h); g.visible = false; this.group.add(g); this.pills.push({ g, t: -1, v: new V(), gain: 0, name: '' }); }
+  }
+  private spawn(i: number) { const l = LAIRS[i], k = 1 + 0.5 * Math.max(0, save.realm - l.realm), home = new V(...l.at), f = l.kind === 'dieu' ? new Dieu(l, home, this.arena, this.art.dieu, k) : new Giao(l, home, this.arena, this.art.giao, k); this.foes[i] = f; this.group.add(f.group); f.show(0.016, true); f.group.visible = false; return f; }
+  private hit(n: number, from: THREE.Vector3, push: number) {
+    if (this.vital.dodging) { this.cb.dodged(); return false; } const p = this.player, r = this.vital.hurt(n); if (r === 'miss') return false;
+    const d = new V().subVectors(this.chest, from).setY(0).normalize(); p.sitting = false; if (p.mode === 'ground') { p.vel.x += d.x * push; p.vel.z += d.z * push; } else p.vel.multiplyScalar(0.5).addScaledVector(d, push).setY(Math.max(p.vel.y * 0.5, 3)); if (p.palm && p.palm < 6) p.palm = 0; /* đang bắt quyết thì không bị ngắt */
+    for (let i = 0; i < 16; i++) this.fx.mote(this.chest, new V(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(9).addScaledVector(d, 5), 0.12, 0.5, [2, 0.5, 0.3]); this.sound.thud(); this.cb.hurt(r === 'down'); return true;
+  }
+  /** Mọi con trở về ổ, đạn tan hết: lúc người chơi gục, về chùa, vào màn tập hay độ kiếp. */
+  calm() { this.shots.clear(); this.lock = this.last = null; for (const f of this.foes) if (f?.angry) f.calm(); }
+  /** Con đáng để ý nhất: đang khoá, vừa đánh trúng, hoặc gần nhất trong đám đang đuổi. */
+  get focus() { const on = (f: Foe | null) => f && !f.dead && f.angry; if (on(this.lock)) return this.lock; if (on(this.last) && this.last!.pos.distanceTo(this.player.pos) < 60) return this.last; let b: Foe | null = null, d = 90; for (const f of this.foes) if (f && on(f)) { const q = f.pos.distanceTo(this.player.pos); if (q < d) { d = q; b = f; } } return b; }
+  /** Con sắp hoặc đang ra đòn gần nhất. */
+  get threat() { let b: Foe | null = null, d = 70; for (const f of this.foes) if (f?.danger) { const q = f.pos.distanceTo(this.player.pos); if (q < d) { d = q; b = f; } } return b; }
+  /** Chỗ nên nhắm trên thân một con: đầu nếu là giao, cộng thêm phần nó sẽ bay tới lúc chưởng đến nơi. */
+  private spot(f: Foe) { const p = f.balls()[0][0].clone(), d = p.distanceTo(this.chest); return p.addScaledVector(f.vel, Math.min(0.7, d / 26)); }
+  /** Mục tiêu của chưởng: con đang khoá, không thì con gần hướng nhìn nhất. */
+  aim(look: THREE.Vector3): THREE.Vector3 | null {
+    if (this.lock && !this.lock.dead && this.lock.pos.distanceTo(this.player.pos) < LOCK.far * 1.4) return this.spot(this.lock);
+    let b: THREE.Vector3 | null = null, s = 1e9; for (const f of this.foes) if (f && !f.dead) for (const [q] of f.balls()) { const d = new V().subVectors(q, this.chest), l = d.length(); if (l > LOCK.far) continue; const a = d.angleTo(look), w = LOCK.wide + clamp(1 - l / 9, 0, 1) * 0.6; if (a < w && a + l * 0.02 < s) { s = a + l * 0.02; b = q.clone().addScaledVector(f.vel, Math.min(0.7, l / 26)); } } return b;
+  }
+  /** Con mà pháp thuật sẽ đánh: đang khoá, không thì gần hướng nhìn nhất, không nữa thì con đang đuổi. */
+  prey(look: THREE.Vector3) {
+    if (this.lock && !this.lock.dead) return this.lock; let b: Foe | null = null, s = 1.25; for (const f of this.foes) if (f && !f.dead) { const d = new V().subVectors(f.pos, this.chest), l = d.length(), a = d.angleTo(look) + l * 0.008; if (l < 58 && a < s) { s = a; b = f; } } if (b) return b; const q = this.focus; return q && q.pos.distanceTo(this.chest) < 40 ? q : null;
+  }
+  /** Khoá hoặc bỏ khoá con gần hướng nhìn nhất; trả về tên con vừa khoá. */
+  toggle(look: THREE.Vector3) {
+    if (this.lock) { this.lock = null; return ''; } let s = 1.2; for (const f of this.foes) if (f && !f.dead) { const d = new V().subVectors(f.pos, this.chest), l = d.length(), a = d.angleTo(look) + l * 0.006; if (l < LOCK.hold && a < s) { s = a; this.lock = f; } } this.lock ??= this.focus; /* đang bị đuổi thì khoá được cả con ở sau lưng */ return this.lock?.name ?? '';
+  }
+  /** Ra đòn mà yêu thú đang đánh mình lại nằm ngoài tầm nhìn: tự khoá vào nó. Trả về tên nếu vừa khoá. */
+  grab(look: THREE.Vector3) { const f = this.focus; if (this.lock || !f) return ''; const d = f.heart.sub(this.chest); if (d.length() > 45 || d.angleTo(look) < 0.55) return ''; this.lock = f; return f.name; }
+  /** Một luồng chưởng đang bay: trúng con nào thì trả về chỗ trúng. */
+  touch(id: number, p: THREE.Vector3, r: number, kind: PalmKind, dir: THREE.Vector3) {
+    if (this.shots.sweep(p, r)) this.sound.thud(0.35); let at: THREE.Vector3 | null = null;
+    for (const f of this.foes) if (f && !f.dead && f.pos.distanceTo(p) < r + 36) { const q = f.touch(id, p, r, BITE[kind] * this.vital.might, kind, dir); if (!q) continue; at = q; this.last = f; const w = WEIGHT[kind], c = kind === 7 ? VIOLET : this.vital.might >= 3 || kind === 8 ? GOLD : JADE; this.sound.thud(clamp(w * 0.55, 0.35, 1)); if (kind < 7) this.fx.burst.hit(q, w, c, f.soft); for (let i = 0; i < 8 + w * 9; i++) this.fx.mote(q, new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(16).addScaledVector(dir, 7), 0.2, 0.5, c); this.cb.struck(w, f.dead); if (f.dead) this.slain(f); }
+    return at;
+  }
+  private slain(f: Foe) {
+    const i = this.foes.indexOf(f), l = f.lair; save.slain[i] = Date.now() + l.back * 1000; for (let k = 0; k < LAIRS.length; k++) save.slain[k] ??= 0; store(); if (this.lock === f) this.lock = null; if (this.last === f) this.last = null; this.shots.clear();
+    const q = this.pills.find(q => q.t < 0) ?? this.pills[0]; q.t = 0; q.gain = l.gain * [1, 2, 4][clamp(save.realm - l.realm, 0, 2)]; q.name = f.name; q.g.position.copy(f.balls()[0][0]); q.v.set(0, 5, 0); q.g.visible = true; const c = f.pos.clone(), B = this.fx.burst, big = l.kind === 'giao'; for (const r of big ? [6, 12, 20] : [4, 8]) this.fx.ring(c, r, undefined, true); B.flash(c, big ? 24 : 13, GOLD, 0.5); B.rune(c, new V(0, 1, 0), big ? 11 : 6, GOLD, 1.7, 1.2); B.pillar(c.clone().setY(c.y - (big ? 14 : 8)), big ? 80 : 46, big ? 13 : 7, GOLD, 1.5); B.petals(c, big ? 110 : 50, l.kind === 'giao' ? JADE : FIRE, big ? 13 : 9, 0.26);
+  }
+  step(dt: number, peace: boolean) {
+    this.chest.copy(this.player.pos).setY(this.player.pos.y + 1); const now = Date.now();
+    this.foes.forEach((f, i) => {
+      if (!f) { if ((save.slain[i] ?? 0) <= now && new V(...LAIRS[i].at).distanceTo(this.chest) > 60) this.spawn(i); return; }
+      const d = f.pos.distanceTo(this.chest); if (d < 480 || f.angry || f.dead) { f.think(dt); if (peace && f.angry && !f.dead) f.calm(); }
+      if (f.gone) { this.group.remove(f.group); f.group.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; (m.material as THREE.Material).dispose(); if (f instanceof Giao && m.geometry.getAttribute('position').array instanceof Float32Array && (m === f.body.group.children[0] || m === f.body.group.children[2] || m === f.body.group.children[3])) m.geometry.dispose(); }); this.foes[i] = null; }
+    });
+    if (this.lock && (this.lock.dead || this.lock.pos.distanceTo(this.chest) > LOCK.hold)) this.lock = null;
+    if (peace) this.shots.clear(); else this.shots.step(dt, this.chest, (n, from) => this.hit(n, from, 7));
+    for (const q of this.pills) if (q.t >= 0) { // yêu đan: nảy lên, lơ lửng một nhịp rồi bay về phía người
+      q.t += dt; const d = new V().subVectors(this.chest, q.g.position), l = d.length(); if (q.t < 0.9) q.v.multiplyScalar(1 - 3 * dt); else q.v.lerp(d.divideScalar(l || 1).multiplyScalar(14 + (q.t - 0.9) * 40), Math.min(1, dt * 6)); q.g.position.addScaledVector(q.v, dt);
+      if (Math.random() < dt * 40) this.fx.mote(q.g.position, new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 0.14, 0.6, [2, 1.1, 0.4]); if (q.t > 0.9 && l < 1.4) { q.t = -1; q.g.visible = false; this.cb.feast(q.gain, q.name); }
+    }
+  }
+  /** Phần nhìn; chạy cả khi đang ở bảng mở đầu. */
+  update(dt: number, cam: THREE.Vector3) { for (const f of this.foes) if (f) f.show(dt, f.pos.distanceTo(cam) < 420); }
+}

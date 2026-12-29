@@ -1,0 +1,108 @@
+import * as THREE from 'three';
+import { clamp, damp, mix, sstep } from '../core/noise';
+import { enchant, glow } from './skin';
+
+const V = THREE.Vector3;
+/** Thân giao long: dài bao nhiêu mét, mấy đốt, mặt cắt mấy cạnh, mấy vòng, và chỗ to nhất bán kính bao nhiêu. */
+export const LONG = { len: 30, joints: 52, sides: 22, rings: 132, girth: 0.92 };
+const J = LONG.joints, S = LONG.sides, R = LONG.rings, STEP = LONG.len / (J - 1);
+/** Thân to nhỏ theo chiều dài: cổ thon, bụng nở, đuôi vuốt nhọn. */
+const girth = (k: number) => LONG.girth * (0.62 + 0.38 * sstep(0, 0.26, k)) * (1 - 0.93 * sstep(0.36, 1, k) ** 1.15);
+
+export interface DragonArt { head: THREE.BufferGeometry; headMat: THREE.MeshStandardMaterial; leg: THREE.BufferGeometry; legMat: THREE.MeshStandardMaterial; skin: THREE.MeshStandardMaterial; hair: THREE.MeshStandardMaterial }
+
+/** Một lọn bờm: gốc ở đâu trên thân, chĩa ra góc nào quanh thân, dài rộng bao nhiêu, xoay mặt bao nhiêu. */
+interface Lock { k: number; a: number; len: number; w: number; roll: number; lift: number; ph: number }
+const SEG = 5;
+
+/** Hình của một con giao long. Đầu đi tới đâu, các đốt sau trườn theo tới đó; cộng thêm sóng uốn chạy dọc thân. */
+export class Dragon {
+  group = new THREE.Group(); glow = glow(); head = new THREE.Group();
+  /** Các đốt thật (chưa uốn) và các đốt sau khi uốn, dùng để vẽ và để xét trúng chưởng. */
+  chain: THREE.Vector3[] = []; joints: THREE.Vector3[] = [];
+  private T: THREE.Vector3[] = []; private N: THREE.Vector3[] = []; private B: THREE.Vector3[] = [];
+  private body: THREE.Mesh; private mane: THREE.Mesh; private legs: { m: THREE.Mesh; k: number; s: number }[] = []; private locks: Lock[] = []; private whisk: THREE.Mesh; private wp: THREE.Vector3[][] = [[], []];
+  private t = Math.random() * 20; private look = new THREE.Quaternion();
+  constructor(art: DragonArt) {
+    const tone = 'vec3(0.25, 1.5, 1.2)', own = (m: THREE.MeshStandardMaterial) => enchant(m.clone(), this.glow, tone);
+    for (let i = 0; i < J; i++) { this.chain.push(new V(0, 0, -i * STEP)); this.joints.push(new V()); this.T.push(new V()); this.N.push(new V(0, 1, 0)); this.B.push(new V()); }
+    const g = new THREE.BufferGeometry(), I: number[] = [], uv = new Float32Array((R + 1) * (S + 1) * 2), turn = 2 * Math.PI * LONG.girth;
+    for (let r = 0; r <= R; r++) for (let s = 0; s <= S; s++) { const o = r * (S + 1) + s; uv[o * 2] = s / S; uv[o * 2 + 1] = -(r / R) * LONG.len / turn; if (r < R && s < S) I.push(o, o + S + 1, o + 1, o + 1, o + S + 1, o + S + 2); }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(uv.length / 2 * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(uv.length / 2 * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(I);
+    this.body = new THREE.Mesh(g, own(art.skin));
+    const hm = new THREE.Mesh(art.head, own(art.headMat)); this.head.add(hm);
+    const lm = own(art.legMat); for (const [k, s] of [[0.2, 1], [0.2, -1], [0.52, 1], [0.52, -1]]) { const m = new THREE.Mesh(art.leg, lm); m.scale.set(s, 1, 1); this.legs.push({ m, k, s }); }
+    // bờm: hai hàng dọc sống lưng, một vành quanh cổ che chỗ nối đầu, một chùm ở đuôi
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 92; i++) { const k = 0.012 + (i / 92) * 0.955, big = 1 - 0.62 * sstep(0.1, 0.8, k); this.locks.push({ k, a: Math.PI / 2 + (rnd() - 0.5) * 0.34, len: (1.75 + rnd() * 0.7) * big, w: 0.62 * big, roll: (i % 2 ? 1 : -1) * (0.25 + rnd() * 0.5), lift: 0.55 + rnd() * 0.3, ph: rnd() * 6 }); }
+    for (let i = 0; i < 46; i++) this.locks.push({ k: 0.002 + rnd() * 0.026, a: (i / 46) * Math.PI * 2, len: 1.25 + rnd() * 0.8, w: 0.55, roll: Math.PI / 2 + (rnd() - 0.5) * 0.9, lift: 0.10 + rnd() * 0.16, ph: rnd() * 6 });
+    for (let i = 0; i < 16; i++) this.locks.push({ k: 0.955 + rnd() * 0.04, a: rnd() * 6.283, len: 1.7 + rnd() * 1.1, w: 0.5, roll: rnd() * 3, lift: 0.2 + rnd() * 0.2, ph: rnd() * 6 });
+    const n = this.locks.length, mg = new THREE.BufferGeometry(), mu = new Float32Array(n * SEG * 4), mi: number[] = [];
+    for (let l = 0; l < n; l++) for (let j = 0; j < SEG; j++) { const o = l * SEG * 2 + j * 2; mu.set([j / (SEG - 1), 0, j / (SEG - 1), 1], o * 2); if (j < SEG - 1) mi.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
+    mg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * SEG * 6), 3)); mg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * SEG * 6), 3)); mg.setAttribute('uv', new THREE.BufferAttribute(mu, 2)); mg.setIndex(mi);
+    this.mane = new THREE.Mesh(mg, own(art.hair));
+    // râu: hai sợi vàng mảnh trôi theo đầu
+    const W = 18, wg = new THREE.BufferGeometry(), wi: number[] = []; for (let s = 0; s < 2; s++) for (let j = 0; j < W; j++) { this.wp[s].push(new V()); if (j < W - 1) for (let q = 0; q < 4; q++) { const o = (s * W + j) * 4, a = o + q, b = o + ((q + 1) % 4); wi.push(a, a + 4, b, b, a + 4, b + 4); } }
+    wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(2 * W * 12), 3)); wg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(2 * W * 12), 3)); wg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(2 * W * 8), 2)); wg.setIndex(wi);
+    this.whisk = new THREE.Mesh(wg, enchant(new THREE.MeshStandardMaterial({ color: 0xd0a050, roughness: 0.35, metalness: 0.5 }), this.glow, tone));
+    this.group.add(this.body, this.head, this.mane, this.whisk, ...this.legs.map(l => l.m));
+    this.group.traverse(o => { if ((o as THREE.Mesh).isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+  }
+  /** Đặt cả thân nằm thành vòng xoắn quanh `at`, đầu ở phía `yaw`. */
+  coil(at: THREE.Vector3, yaw: number, r = 8) { for (let i = 0; i < J; i++) { const a = yaw - (i * STEP) / r; this.chain[i].set(at.x + Math.sin(a) * r, at.y - i * 0.05, at.z + Math.cos(a) * r); } this.pose(0.016, new V(Math.cos(yaw), 0, -Math.sin(yaw)), 0, true); }
+
+  /** `dir`: đầu nhìn về đâu; `speed`: tốc độ, để biết uốn mạnh hay nhẹ. */
+  pose(dt: number, dir: THREE.Vector3, speed: number, snap = false) {
+    const C = this.chain, P = this.joints, { T, N, B } = this, d = new V(), up = new V(0, 1, 0); this.t += dt * (0.8 + Math.min(1.4, speed * 0.05)); const t = this.t;
+    for (let i = 1; i < J; i++) { d.subVectors(C[i], C[i - 1]); const l = d.length() || 1; C[i].copy(C[i - 1]).addScaledVector(d, STEP / l); }
+    const hy = new V(0, 1, 0).applyQuaternion(this.look), fore = new V().subVectors(C[0], C[1]).normalize(); // cổ đi xuống rồi mới ngả ra sau, khớp với mặt cắt của khối đầu
+    // sóng uốn chạy từ cổ xuống đuôi: ngang là chính, thêm chút lên xuống
+    for (let i = 0; i < J; i++) { const k = i / (J - 1); d.subVectors(C[Math.max(0, i - 1)], C[Math.min(J - 1, i + 1)]).normalize(); const side = new V().crossVectors(up, d); if (side.lengthSq() < 0.02) side.set(1, 0, 0); side.normalize(); const a = 1.35 * sstep(0.02, 0.42, k); P[i].copy(C[i]).addScaledVector(side, Math.sin(k * 15 - t * 2.6) * a); P[i].y += Math.sin(k * 11 - t * 2.1 + 1) * a * 0.62; P[i].addScaledVector(hy, -0.95 * (1 - Math.exp(-i * STEP / 1.1))); }
+    for (let i = 0; i < J; i++) {
+      T[i].subVectors(P[Math.max(0, i - 1)], P[Math.min(J - 1, i + 1)]).normalize(); const n = N[i]; if (i) n.copy(N[i - 1]);
+      d.copy(up).addScaledVector(T[i], -T[i].y); n.addScaledVector(d, i ? 0.22 : 0.08); n.addScaledVector(T[i], -n.dot(T[i])); if (n.lengthSq() < 1e-4) n.set(0, 0, 1).addScaledVector(T[i], -T[i].z); n.normalize(); B[i].crossVectors(n, T[i]);
+    }
+    // đầu: nhìn theo `dir`, nhưng cổ chỉ bẻ được chừng nào thôi
+    d.copy(dir).normalize(); const c = d.dot(fore); if (c < 0.35) d.addScaledVector(fore, 0.6 - c).normalize(); const h = new THREE.Matrix4(), hn = up.clone().addScaledVector(d, -d.y); if (hn.lengthSq() < 0.03) hn.copy(N[0]).addScaledVector(d, -N[0].dot(d)); hn.normalize(); const hb = new V().crossVectors(hn, d); h.makeBasis(hb, hn, d);
+    const q = new THREE.Quaternion().setFromRotationMatrix(h); if (snap) this.look.copy(q); else this.look.slerp(q, damp(7, dt)); this.head.quaternion.copy(this.look); this.head.position.copy(P[0]);
+    this.skin(); this.hair(t, speed); this.whiskers(dt, t, snap);
+    for (const l of this.legs) { const f = this.at(l.k), sw = Math.sin(t * 2.2 + l.k * 9 + (l.s > 0 ? 0 : 1.9)) * 0.2, back = 0.55 + clamp(speed * 0.022, 0, 0.55); // chân thả xuôi về sau, đạp gió nhè nhẹ
+      const m = new THREE.Matrix4().makeBasis(f.b, f.n, f.t); l.m.quaternion.setFromRotationMatrix(m).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(back + sw, 0, l.s * 0.42, 'ZXY'))); l.m.position.copy(f.p).addScaledVector(f.b, l.s * f.r * 0.62).addScaledVector(f.n, -f.r * 0.2); }
+  }
+  /** Vị trí, khung trục và bán kính ở chỗ `k` (0 là cổ, 1 là chót đuôi). */
+  at(k: number) { const x = clamp(k, 0, 1) * (J - 1), i = Math.min(J - 2, Math.floor(x)), f = x - i, L = (a: THREE.Vector3[]) => new V().lerpVectors(a[i], a[i + 1], f); return { p: L(this.joints), t: L(this.T).normalize(), n: L(this.N).normalize(), b: L(this.B).normalize(), r: girth(k) }; }
+  private skin() {
+    const p = this.body.geometry.getAttribute('position') as THREE.BufferAttribute, q = this.body.geometry.getAttribute('normal') as THREE.BufferAttribute, P = this.joints, a = p.array as Float32Array, b = q.array as Float32Array; let o = 0;
+    for (let r = 0; r <= R; r++) {
+      const k = r / R, x = k * (J - 1), i = Math.min(J - 2, Math.floor(x)), f = x - i, w = girth(k), p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(J - 1, i + 2)], f2 = f * f, f3 = f2 * f;
+      const c = (u: 'x' | 'y' | 'z') => 0.5 * (2 * p1[u] + (p2[u] - p0[u]) * f + (2 * p0[u] - 5 * p1[u] + 4 * p2[u] - p3[u]) * f2 + (3 * p1[u] - p0[u] - 3 * p2[u] + p3[u]) * f3), cx = c('x'), cy = c('y'), cz = c('z');
+      const n0 = this.N[i], n1 = this.N[i + 1], b0 = this.B[i], b1 = this.B[i + 1], nx = mix(n0.x, n1.x, f), ny = mix(n0.y, n1.y, f), nz = mix(n0.z, n1.z, f), bx = mix(b0.x, b1.x, f), by = mix(b0.y, b1.y, f), bz = mix(b0.z, b1.z, f);
+      for (let s = 0; s <= S; s++) { // u = 0 ở giữa bụng, 0,5 ở sống lưng; mặt cắt hơi cao, sống lưng gồ nhẹ
+        const e = (s / S) * Math.PI * 2, sn = Math.sin(e), cs = -Math.cos(e), h = cs > 0 ? 1.08 + 0.10 * cs ** 8 : 0.94, X = sn, Y = cs * h; a[o] = cx + (bx * X + nx * Y) * w; a[o + 1] = cy + (by * X + ny * Y) * w; a[o + 2] = cz + (bz * X + nz * Y) * w; b[o] = bx * sn + nx * cs; b[o + 1] = by * sn + ny * cs; b[o + 2] = bz * sn + nz * cs; o += 3;
+      }
+    }
+    p.needsUpdate = q.needsUpdate = true;
+  }
+  private hair(t: number, speed: number) {
+    const pa = this.mane.geometry.getAttribute('position') as THREE.BufferAttribute, na = this.mane.geometry.getAttribute('normal') as THREE.BufferAttribute, dir = new V(), out = new V(), w = new V(), p = new V(), lay = clamp(speed / 26, 0, 1);
+    this.locks.forEach((l, i) => {
+      const f = this.at(l.k); out.copy(f.b).multiplyScalar(Math.cos(l.a)).addScaledVector(f.n, Math.sin(l.a)); p.copy(f.p).addScaledVector(out, f.r * 0.86); const lift = l.lift * (1 - 0.45 * lay);
+      dir.copy(f.t).multiplyScalar(-1).addScaledVector(out, lift * 1.6).normalize(); w.crossVectors(dir, out).normalize(); const face = new V().crossVectors(w, dir); w.multiplyScalar(Math.cos(l.roll + Math.PI / 2)).addScaledVector(face, Math.sin(l.roll + Math.PI / 2)); const flap = new V().crossVectors(dir, w);
+      for (let j = 0; j < SEG; j++) { const k = j / (SEG - 1), o = (i * SEG + j) * 2, sway = Math.sin(t * 4.2 - k * 3 + l.ph + l.k * 20) * 0.17 * k * k * l.len, hw = l.w * 0.5; if (j) p.addScaledVector(dir, l.len / (SEG - 1)); dir.addScaledVector(f.t, -0.10).normalize();
+        const x = p.x + flap.x * sway, y = p.y + flap.y * sway, z = p.z + flap.z * sway; pa.setXYZ(o, x - w.x * hw, y - w.y * hw, z - w.z * hw); pa.setXYZ(o + 1, x + w.x * hw, y + w.y * hw, z + w.z * hw); const nx = out.x * 0.8 + f.n.x * 0.4, ny = out.y * 0.8 + f.n.y * 0.4, nz = out.z * 0.8 + f.n.z * 0.4; na.setXYZ(o, nx, ny, nz); na.setXYZ(o + 1, nx, ny, nz); }
+    });
+    pa.needsUpdate = na.needsUpdate = true;
+  }
+  /** Gốc hai sợi râu trên khối đầu, và chỗ miệng phun; đo trên khối đã dựng. */
+  static SNOUT = new V(0.35, 0.32, 3.0); static MOUTH = new V(0, 0, 2.9); static EYE = new V(0.40, 0.81, 1.94);
+  mouth(o = new V()) { return o.copy(Dragon.MOUTH).applyQuaternion(this.head.quaternion).add(this.head.position); }
+  private whiskers(dt: number, t: number, snap: boolean) {
+    const g = this.whisk.geometry, pa = g.getAttribute('position') as THREE.BufferAttribute, na = g.getAttribute('normal') as THREE.BufferAttribute, W = this.wp[0].length, L = 0.17, X = new V(1, 0, 0).applyQuaternion(this.head.quaternion), Y = new V(0, 1, 0).applyQuaternion(this.head.quaternion), Z = new V(0, 0, 1).applyQuaternion(this.head.quaternion), d = new V();
+    this.wp.forEach((p, s) => {
+      const sg = s ? -1 : 1; p[0].copy(Dragon.SNOUT).setX(Dragon.SNOUT.x * sg).applyQuaternion(this.head.quaternion).add(this.head.position); const rest = new V();
+      for (let j = 1; j < W; j++) { const k = j / W; rest.copy(p[j - 1]).addScaledVector(X, sg * L * (0.95 - k * 0.75)).addScaledVector(Z, L * (0.35 - 1.5 * k)).addScaledVector(Y, L * (Math.sin(t * 3 - j * 0.45 + s) * 0.55 + 0.2)); if (snap) p[j].copy(rest); else p[j].lerp(rest, damp(16 - 11 * k, dt)); d.subVectors(p[j], p[j - 1]); p[j].copy(p[j - 1]).addScaledVector(d, L / (d.length() || 1)); }
+      for (let j = 0; j < W; j++) { const r = 0.034 * (1 - (j / W) * 0.85); [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([a, b], q) => { const o = (s * W + j) * 4 + q, nx = Y.x * a + Z.x * b, ny = Y.y * a + Z.y * b, nz = Y.z * a + Z.z * b; pa.setXYZ(o, p[j].x + nx * r, p[j].y + ny * r, p[j].z + nz * r); na.setXYZ(o, nx, ny, nz); }); }
+    });
+    pa.needsUpdate = na.needsUpdate = true;
+  }
+}

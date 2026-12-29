@@ -35,7 +35,7 @@ const N = 40, BR = 5;
 
 /** Thiên kiếp: mây đen xoáy trên đỉnh núi, cột sáng ngắm theo người rồi sét đánh xuống. */
 export class Storm {
-  on = false; /** Trời tối tới đâu, 0 tới 1. */ dark = 0; flash = 0; hits = 0; fired = 0; private trial = TRIALS[0]; private hue = { value: 0 };
+  on = false; /** Trời tối tới đâu, 0 tới 1. */ dark = 0; flash = 0; /** Pháp thuật gọi mây tới, tối cỡ nào. */ veil = 0; hits = 0; fired = 0; private trial = TRIALS[0]; private hue = { value: 0 };
   private t = 0; private wait = 0; private safe = 0; private sky: THREE.Mesh; private marks: Mark[] = []; private bolts: Bolt[] = [];
   constructor(private world: World, private player: Player, private fx: Effects, private sound: Sound, private end: (won: boolean) => void, private hurt: () => void, private note: (s: string) => void) {
     const s = world.scene, cloud = new THREE.ShaderMaterial({
@@ -116,7 +116,7 @@ export class Storm {
   /** Một tia sét từ mây xuống chỗ `at`, kèm nhánh, chớp, sấm và khói bụi nơi chạm đất. */
   bolt(at: THREE.Vector3, cam: THREE.Vector3, soft = false, end?: number) {
     const b = this.bolts.reduce((a, c) => (c.t > a.t ? c : a)), g = b.m.geometry, P = g.getAttribute('position') as THREE.BufferAttribute, T = g.getAttribute('uv') as THREE.BufferAttribute;
-    const h = this.world.raycast(new V(at.x, at.y + 60, at.z), new V(0, -1, 0), 400), foot = new V(at.x, end ?? Math.max(0, h ? h.point.y : 0), at.z), top = new V(mix(at.x, PADS.bell.x, 0.3) + (Math.random() - 0.5) * 60, 428, mix(at.z, PADS.bell.z, 0.3) + (Math.random() - 0.5) * 60);
+    const lean = this.on ? 0.3 : 0, h = this.world.raycast(new V(at.x, at.y + 60, at.z), new V(0, -1, 0), 400), foot = new V(at.x, end ?? Math.max(0, h ? h.point.y : 0), at.z), top = new V(mix(at.x, PADS.bell.x, lean) + (Math.random() - 0.5) * 60, 428, mix(at.z, PADS.bell.z, lean) + (Math.random() - 0.5) * 60);
     const line = (n: number, a: THREE.Vector3, z: THREE.Vector3, w: number, amp: number, lit: number) => {
       const pts: THREE.Vector3[] = []; let ox = 0, oz = 0;
       for (let j = 0; j < N; j++) { const k = j / (N - 1); ox = ox * 0.72 + (Math.random() - 0.5) * amp; oz = oz * 0.72 + (Math.random() - 0.5) * amp; const e = Math.min(1, k * 8, (1 - k) * 16); pts.push(new V().lerpVectors(a, z, k).add(new V(ox * e, 0, oz * e))); }
@@ -129,7 +129,7 @@ export class Storm {
   }
   /** Phần nhìn, chạy cả khi kiếp đã tan. */
   update(dt: number, cam: THREE.Vector3) {
-    this.dark = mix(this.dark, this.on ? 1 : 0, damp(this.on ? 0.9 : 0.7, dt)); if (!this.on && this.dark < 0.004) this.dark = 0; this.flash = Math.max(0, this.flash - dt * (this.flash > 0.45 ? 7 : 2.2));
+    this.dark = mix(this.dark, this.on ? 1 : this.veil, damp(this.on ? 0.9 : this.veil ? 3.2 : 1.6, dt)); if (!this.on && !this.veil && this.dark < 0.004) this.dark = 0; this.flash = Math.max(0, this.flash - dt * (this.flash > 0.45 ? 7 : 2.2));
     if (this.on && this.dark > 0.6 && Math.random() < dt * 0.35) { const a = Math.random() * 6.28, r = 160 + Math.random() * 260; this.bolt(new V(PADS.bell.x + Math.cos(a) * r, 0, PADS.bell.z + Math.sin(a) * r), cam, true); }
     const c = (this.sky.material as THREE.ShaderMaterial).uniforms; this.sky.visible = this.dark > 0; c.uK.value = this.dark; c.uF.value = this.flash;
     for (const b of this.bolts) if (b.m.visible) { b.t += dt; const k = b.t / 0.42; b.u.uA.value = k > 1 ? 0 : (1 - k) * (0.55 + 0.45 * Math.sign(Math.sin(b.t * 95))); if (k > 1) b.m.visible = false; }
