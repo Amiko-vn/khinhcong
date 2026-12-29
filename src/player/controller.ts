@@ -37,7 +37,7 @@ export class Player {
   steer = 0; yawRate = 0; /** Đang bẻ lái lúc lượn: tốc độ quay mà người chơi muốn (radian/giây, dương là sang trái); người nghiêng theo ý định này trước khi đường bay kịp cong. */ helm = 0; /** Phím tới (1), lui (-1) đang giữ. */ urge = 0; /** Người chơi đang giữ phím di chuyển. */ going = false; glidePitch = 0; wallN = new V(); wallSide = 0; /** Hướng đang muốn chạy trên vách. */ wallDir = new V(0, 1, 0);
   landT = 0; airT = 0; inUpdraft = false; safe = new V(); safeYaw = 0;
   /** Thế chưởng đang ra (0 là không) và thời gian từ lúc bắt đầu. */
-  palm: PalmKind | 0 = 0; palmT = 0; palmDir = new V(0, 0, 1); private palmBuf: PalmKind | 0 = 0; private palmWait = 0; private combo = 0; private hang = 0; private stuck = 0; /** Chỗ vừa trèo mà vướng trần, và còn nhớ nó bao lâu. */ private balk = new V(); private balkT = 0;
+  palm: PalmKind | 0 = 0; palmT = 0; palmDir = new V(0, 0, 1); private palmBuf: PalmKind | 0 = 0; private palmWait = 0; private combo = 0; private hang = 0; private stuck = 0; /** Chỗ vừa trèo mà vướng trần, và còn nhớ nó bao lâu. */ private balk = new V(); private balkT = 0; /** Chỗ bắt đầu trèo lần gần nhất, và đã bị gầm khoét hất ra ở đó mấy lần liền. */ private foot = new V(); private slips = 0;
   /** Đang đi bộ thong thả (phím Z để đổi). */
   walk = false;
   /** Đang nhào qua mép mái, hoặc nhún nhảy lên bệ (`v`: tốc độ chạy giữ lại lúc đáp), theo quỹ đạo định sẵn. */
@@ -303,6 +303,7 @@ export class Player {
     // xà thấp ngay trên đầu, hoặc vừa trèo chỗ này mà vướng, lại không có mép mái để nhào ra: đứng lại chứ đừng nhảy vào tường mãi
     const n = new V(h.normal.x, 0, h.normal.z).normalize(), beam = this.world.raycast(this.b.copy(this.pos).setY(this.pos.y + 1.2), new V(0, 1, 0), 1.8);
     if ((this.balkT > 0 && this.balk.distanceToSquared(this.pos) < 9) || (beam && !this.eave(n) && !this.eave(n, Math.max(0, beam.distance - 0.9)))) { this.wallCool = 0.3; return; }
+    if (this.foot.distanceToSquared(this.pos) > 9) this.slips = 0; this.foot.copy(this.pos);
     this.wallN.copy(h.normal); this.wallDir.set(0, 1, 0); this.mode = 'wall'; this.stuck = 0; this.grounded = this.onWater = false; this.noSnap = 0.25; this.emit('kick');
   }
   private wall(dt: number, wish: THREE.Vector3, moving: boolean, space: boolean, side: number, right: THREE.Vector3) {
@@ -318,9 +319,10 @@ export class Player {
     const h = this.world.raycast(o, into, 2.2);
     if (!moving || this.qi <= 0 || wish.dot(n) > 0.35) { this.leave(); this.wallCool = 0.4; this.vel.copy(n).multiplyScalar(2.5); return; }
     if (!h || h.normal.y > 0.62) { // qua mép: đạp vọt lên
-      this.leave(); this.wallCool = 0.3; this.vel.copy(into).setY(0).normalize().multiplyScalar(6.5); this.vel.y = 9; this.emit('vault'); return;
+      this.slips = 0; this.leave(); this.wallCool = 0.3; this.vel.copy(into).setY(0).normalize().multiplyScalar(6.5); this.vel.y = 9; this.emit('vault'); return;
     }
-    if (h.normal.y < -0.55) { this.leave(); this.wallCool = 0.5; this.vel.copy(h.normal).multiplyScalar(4); return; }
+    // gầm khoét ngược (đáy ống tay áo tượng, vách đá nhô): bị hất ra; hai lần liền ở một chỗ thì thôi, đứng lại chứ đừng trèo mãi
+    if (h.normal.y < -0.55) { if (++this.slips > 1) { this.balk.copy(this.foot); this.balkT = 5; this.slips = 0; } this.leave(); this.wallCool = 0.5; this.vel.copy(h.normal).multiplyScalar(4); return; }
     n.lerp(h.normal, damp(16, dt)).normalize();
     const up = new V(0, 1, 0).addScaledVector(n, -n.y).normalize(), lat = right.clone().addScaledVector(n, -right.dot(n)).normalize();
     const upK = Math.max(0, -wish.dot(n));
