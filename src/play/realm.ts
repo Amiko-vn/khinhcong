@@ -9,7 +9,8 @@ export const REALMS: Realm[] = [
   { name: 'Luyện Khí', need: 100, steps: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `tầng ${i}`), pull: 1.5, cost: [1.2, 1], water: 1, dash: 1, leap: 1, palm: 1, sword: [1, 1], gain: '' },
   { name: 'Trúc Cơ', need: 300, steps: ['sơ kỳ', 'trung kỳ', 'hậu kỳ'], pull: 2.5, cost: [0.6, 0.45], water: 0.35, dash: 1.35, leap: 1, palm: 1, sword: [0.4, 1.15], gain: 'Khí dày gần gấp đôi, ngự kiếm rất lâu. Mở Cửu Thiên Lôi Quyết [2]' },
   { name: 'Kim Đan', need: 800, steps: ['sơ kỳ', 'trung kỳ', 'hậu kỳ'], pull: 4, cost: [0.42, 0.34], water: 0.2, dash: 1.5, leap: 1.45, palm: 1.7, sword: [0, 1.35], gain: 'Ngự kiếm không còn hao khí, chưởng mạnh gấp bội. Mở Kình Thiên Chưởng [3]' },
-  { name: 'Nguyên Anh', need: 2000, steps: ['sơ kỳ', 'trung kỳ', 'hậu kỳ'], pull: 6.5, cost: [0.3, 0.24], water: 0, dash: 1.6, leap: 1.75, palm: 2.1, sword: [0, 1.7], fly: true, gain: 'Ngự không phi hành: trên không giữ [Space] là bay, thả ra cũng không rơi' },
+  { name: 'Nguyên Anh', need: 2000, steps: ['sơ kỳ', 'trung kỳ', 'hậu kỳ'], pull: 6.5, cost: [0.3, 0.24], water: 0, dash: 1.6, leap: 1.75, palm: 2.1, sword: [0, 1.7], fly: true, gain: 'Ngự không phi hành: trên không giữ [Space] là bay, thả ra cũng không rơi. Mở Thần Long Hàng Thế [4]' },
+  { name: 'Hóa Thần', need: 5000, steps: ['sơ kỳ', 'trung kỳ', 'hậu kỳ', 'đại viên mãn'], pull: 10, cost: [0.22, 0.16], water: 0, dash: 2.4, leap: 2.1, palm: 2.6, sword: [0, 2.1], fly: true, gain: 'Thần thông đại thành, một bước lướt xa gần bốn mươi mét. Mở Pháp Tướng Thiên Địa [5]' },
 ];
 /** Mỗi chiếc Phong Linh là một lần ngộ đạo nhỏ. */
 export const BELL = 3;
@@ -30,5 +31,5 @@ export class Path {
   }
   rise() { if (!this.ripe) return; save.realm++; save.power = 0; this.apply(); store(); }
   reset() { save.realm = save.power = 0; save.veins = []; this.apply(); store(); }
-  private apply() { const r = this.realm, g = this.player.gift; g.cost = r.cost[0] + (r.cost[1] - r.cost[0]) * (this.step / (r.steps.length - 1)); g.water = r.water; g.dash = r.dash; g.leap = r.leap; g.palm = r.palm; g.sword = r.sword; g.arts = Math.min(3, save.realm + 1); g.fly = !!r.fly; }
+  private apply() { const r = this.realm, g = this.player.gift; g.cost = r.cost[0] + (r.cost[1] - r.cost[0]) * (this.step / (r.steps.length - 1)); g.water = r.water; g.dash = r.dash; g.leap = r.leap; g.palm = r.palm; g.sword = r.sword; g.arts = Math.min(5, save.realm + 1); g.rank = save.realm; g.fly = !!r.fly; }
 }

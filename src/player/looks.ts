@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mix, noise2, rng } from '../core/noise';
 import { lit } from './herolight';
+import { regal } from './regalia';
 
 /** Nâu đen tự nhiên, dùng chung cho mọi phần tóc. */
 const HAIR = new THREE.Color(0.0590, 0.0540, 0.0506);
@@ -56,7 +57,7 @@ export function makeLooks(): Looks {
   };
   tassel.customProgramCacheKey = () => 'hero-tassel';
   return {
-    gown, tassel,
+    gown: regal(gown, 'gown'), tassel,
     hair: tress(lock, 0.72, card), hairLong: tress(lock, 1, card), fuzz: tress(lock, 0.70, { transparent: true, depthWrite: false }), comb: tress(comb, 0.72), // fuzz: lông tơ ở mép tóc, trộn màu thật với da nên mềm, không lấm tấm
   };
 }

@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { lit } from './herolight';
 import { art } from './looks';
+import { regal } from './regalia';
 
 /** Thân thể nhân vật: khối 3D có sẵn trọng số xương (`public/hero/hero.glb`), khoác lên bộ xương của game. Váy là vải mô phỏng, tóc dựng riêng (`gown.ts`, `mane.ts`), không nằm ở đây. */
 export interface Body { joints: string[]; inverses: THREE.Matrix4[]; parts: Map<string, THREE.SkinnedMesh> }
@@ -89,18 +90,18 @@ export function dress(body: Body, joint: Record<string, THREE.Object3D>) {
   const chest = art('chest.jpg'), face = art('face.jpg'); for (const t of [chest, face]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   const gear = art('do.jpg'), gearN = art('do_n.jpg'), coat = art('ao.jpg'), coatN = art('ao_n.jpg'); gearN.colorSpace = coatN.colorSpace = THREE.NoColorSpace; for (const t of [gear, gearN, coat, coatN]) { t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; }
   const list: [string[], THREE.Material][] = [
-    [['Face'], oneSide(paint(lit(pbr(head, { ...flesh, side: THREE.DoubleSide }), 'skin'), 'mi', 'uniform float uShut; uniform sampler2D uFace;', SKIN + LID + WARM, { uShut: shut, uFace: { value: face } }, true))],
-    [['Neck'], paint(lit(new THREE.MeshPhysicalMaterial(flesh), 'skin'), 'co', 'uniform sampler2D uFace;', SKIN + WARM, { uFace: { value: face } }, true)],
+    [['Face'], regal(oneSide(paint(lit(pbr(head, { ...flesh, side: THREE.DoubleSide }), 'skin'), 'mi', 'uniform float uShut; uniform sampler2D uFace;', SKIN + LID + WARM, { uShut: shut, uFace: { value: face } }, true)), 'skin')],
+    [['Neck'], regal(paint(lit(new THREE.MeshPhysicalMaterial(flesh), 'skin'), 'co', 'uniform float uShut; uniform sampler2D uFace;', SKIN + WARM, { uShut: shut, uFace: { value: face } }, true), 'skin')],
     [['HandL', 'HandR'], paint(lit(pbr(robe, flesh), 'skin'), 'tay', '', HAND)],
     // mão: bạc bóng vừa (khe tối đã ghi sẵn ở màu đỉnh), men lam, đá mài vòm
-    [['Crown'], fine(lit(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.38, color: 0xcccfd3 })))], [['Enamel'], fine(lit(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.30 })))],
-    [['Gem'], fine(lit(new THREE.MeshPhysicalMaterial({ vertexColors: true, color: new THREE.Color(0.5, 1, 0.85), metalness: 0, roughness: 0.10, clearcoat: 1, clearcoatRoughness: 0.04, ior: 1.6 }), 'gem'))],
-    [['Torso'], paint(lit(pbr(robe, silk), 'silk'), 'co-ao', 'uniform sampler2D uChest;', COLLAR, { uChest: { value: chest } }, false, FACE_OUT)],
-    [['Belt'], paint(lit(pbr(robe, silk), 'silk'), 'dai', '', BELT)],
+    [['Crown'], regal(fine(lit(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.38, color: 0xcccfd3 }))), 'metal')], [['Enamel'], regal(fine(lit(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.30 }))), 'enamel')],
+    [['Gem'], regal(fine(lit(new THREE.MeshPhysicalMaterial({ vertexColors: true, color: new THREE.Color(0.5, 1, 0.85), metalness: 0, roughness: 0.10, clearcoat: 1, clearcoatRoughness: 0.04, ior: 1.6 }), 'gem')), 'gem')],
+    [['Torso'], regal(paint(lit(pbr(robe, silk), 'silk'), 'co-ao', 'uniform sampler2D uChest;', COLLAR, { uChest: { value: chest } }, false, FACE_OUT), 'cloth')],
+    [['Belt'], regal(paint(lit(pbr(robe, silk), 'silk'), 'dai', '', BELT), 'belt')],
     // ống tay, cổ trong, quần, hộ uyển, nẹp vai, ủng: lưới đều dựng từ khối gốc độ nét cao, dùng chung hai ảnh `do.jpg` (màu) và `do_n.jpg` (nếp vải, chỉ thêu)
-    [['SleeveL', 'SleeveR', 'Lapel', 'LegL', 'LegR', 'Hips'], lit(new THREE.MeshPhysicalMaterial({ map: gear, normalMap: gearN, roughness: 0.66, ...silk }), 'silk')],
-    [['Vest'], lit(new THREE.MeshPhysicalMaterial({ map: coat, normalMap: coatN, roughness: 0.66, ...silk }), 'silk')],
-    [['BracerL', 'BracerR', 'GuardL', 'GuardR', 'BootL', 'BootR'], lit(new THREE.MeshPhysicalMaterial({ map: gear, normalMap: gearN, roughness: 0.46, color: white, specularIntensity: 0.7, side: THREE.DoubleSide }))],
+    [['SleeveL', 'SleeveR', 'Lapel', 'LegL', 'LegR', 'Hips'], regal(lit(new THREE.MeshPhysicalMaterial({ map: gear, normalMap: gearN, roughness: 0.66, ...silk }), 'silk'), 'cloth')],
+    [['Vest'], regal(lit(new THREE.MeshPhysicalMaterial({ map: coat, normalMap: coatN, roughness: 0.66, ...silk }), 'silk'), 'cloth')],
+    [['BracerL', 'BracerR', 'GuardL', 'GuardR', 'BootL', 'BootR'], regal(lit(new THREE.MeshPhysicalMaterial({ map: gear, normalMap: gearN, roughness: 0.46, color: white, specularIntensity: 0.7, side: THREE.DoubleSide })), 'gear')],
   ];
   const meshes = list.map(([names, mat]) => {
     const g = names.length > 1 ? mergeGeometries(names.map(n => src(n).geometry)) : src(names[0]).geometry, m = new THREE.SkinnedMesh(g, mat);

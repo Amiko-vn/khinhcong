@@ -5,7 +5,8 @@ import { pfoamTex } from '../world/foam';
 import { FEEL, type Player } from '../player/controller';
 import type { Character } from '../player/character';
 import { clamp, damp, mix } from './noise';
-import { Burst } from './burst';
+import { Burst, type Hue } from './burst';
+import { rankOf } from '../player/regalia';
 import { SUN_DIR, VIEW } from './shading';
 
 const V = THREE.Vector3;
@@ -73,7 +74,7 @@ export class Post {
 
 /** Vệt gió sau tay: một dải lụa ngắn thuôn hai đầu, uốn lượn rồi tan. */
 class Trail {
-  mesh: THREE.Mesh; private pts: { p: THREE.Vector3; a: number; s: number }[] = []; private wait = 0; private s = 0; private seed = Math.random() * 9;
+  mesh: THREE.Mesh; /** Vệt rộng gấp mấy. */ k = 1; private pts: { p: THREE.Vector3; a: number; s: number }[] = []; private wait = 0; private s = 0; private seed = Math.random() * 9;
   constructor(private n: number, private w: number, mat: THREE.Material) {
     const g = new THREE.BufferGeometry(), idx: number[] = [];
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(n * 2), 1));
@@ -88,7 +89,7 @@ class Trail {
     let far = 0;
     for (let i = 0; i < this.n; i++) {
       const j = Math.min(i, P.length - 1); if (i && i < P.length) far += P[i].p.distanceTo(P[i - 1].p); const k = Math.max(i / this.n, Math.min(1, far / 3.2)); // dài nhất chừng ba mét: bay nhanh thì vệt cũng không kéo thành sợi dây
-      at(j, q); at(Math.min(j + 1, P.length - 1), t).negate().add(q); s.subVectors(cam, q).cross(t); if (s.lengthSq() < 1e-9) s.set(0, 1, 0); s.normalize().multiplyScalar(this.w * (0.2 + 4.2 * k * (1 - k)) * (1 - k * k));
+      at(j, q); at(Math.min(j + 1, P.length - 1), t).negate().add(q); s.subVectors(cam, q).cross(t); if (s.lengthSq() < 1e-9) s.set(0, 1, 0); s.normalize().multiplyScalar(this.w * this.k * (0.2 + 4.2 * k * (1 - k)) * (1 - k * k));
       pos.setXYZ(i * 2, q.x + s.x, q.y + s.y, q.z + s.z); pos.setXYZ(i * 2 + 1, q.x - s.x, q.y - s.y, q.z - s.z);
       const f = P[j].a * Math.min(1, k * 7) * (1 - k) ** 2 * clamp((cam.distanceTo(q) - 1.4) / 2.2, 0, 1); al.setX(i * 2, f); al.setX(i * 2 + 1, f);
     }
@@ -99,7 +100,7 @@ class Trail {
 export class Effects {
   private pos: Float32Array; private vel: Float32Array; private life: Float32Array; private max: Float32Array; private dat: Float32Array; private col: Float32Array; private grav: Float32Array;
   private head = 0; private N = 1100; private pts: THREE.Points; private trails: Trail[] = []; private rings: { m: THREE.Mesh; t: number; s: number }[] = [];
-  private streak: THREE.LineSegments; private sp: THREE.Vector3[] = []; private alpha = 0; private gold = { value: 0 }; private mist = 0;
+  private streak: THREE.LineSegments; private sp: THREE.Vector3[] = []; private alpha = 0; private tint = { value: 0 }; private hue = { value: new THREE.Color(1, 1, 1) }; private mist = 0;
 
   /** Chớp, vết chém, trận đồ, cột sáng, cánh hoa. */ burst: Burst;
   constructor(scene: THREE.Scene) {
@@ -112,9 +113,9 @@ export class Effects {
       fragmentShader: 'uniform sampler2D uTex; varying float vA; varying vec3 vC; void main(){ gl_FragColor = vec4(vC, texture2D(uTex, gl_PointCoord).r * vA); if (gl_FragColor.a < 0.003) discard; }',
     }));
     this.pts.frustumCulled = false; this.pts.renderOrder = 6; scene.add(this.pts);
-    const tm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uGold: this.gold }, vertexShader: 'attribute float aA; varying float vA; void main(){ vA = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float vA; uniform float uGold; void main(){ gl_FragColor = vec4(mix(vec3(0.88, 0.97, 1.05), vec3(1.55, 1.05, 0.42), uGold), vA); }' });
+    const tm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTint: this.tint, uHue: this.hue }, vertexShader: 'attribute float aA; varying float vA; void main(){ vA = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float vA; uniform float uTint; uniform vec3 uHue; void main(){ gl_FragColor = vec4(mix(vec3(0.88, 0.97, 1.05), uHue * 0.85, uTint), vA); }' });
     for (const w of [0.020, 0.020]) { const t = new Trail(26, w, tm); this.trails.push(t); scene.add(t.mesh); }
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 14; i++) {
       const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }));
       m.visible = false; m.renderOrder = 6; scene.add(m); this.rings.push({ m, t: 1, s: 3 });
     }
@@ -136,23 +137,23 @@ export class Effects {
   mote(p: THREE.Vector3, v: THREE.Vector3, size: number, life: number, c?: number[]) { // có màu riêng thì là đốm linh khí: nhỏ gọn, không nở ra như khói
     const i = this.head = (this.head + 1) % this.N; this.pos.set([p.x, p.y, p.z], i * 3); this.vel.set([v.x, v.y, v.z], i * 3); this.life[i] = 1; this.max[i] = life; this.dat[i * 2] = size; this.dat[i * 2 + 1] = 0; this.grav[i] = c ? 1e-4 : 0; this.col.set(c ?? [1.0, 1.25, 1.35], i * 3); (this.pts.userData.a ??= new Float32Array(this.N))[i] = 0.8;
   }
-  ring(p: THREE.Vector3, size: number, normal?: THREE.Vector3, gold = false) {
-    const r = this.rings.find(q => q.t >= 1) ?? this.rings[0]; r.t = 0; r.s = size; r.m.visible = true; (r.m.material as THREE.MeshBasicMaterial).color.setRGB(...(gold ? [1.9, 1.25, 0.45] : [0.79, 0.92, 1]) as [number, number, number]); r.m.position.copy(p); r.m.lookAt(p.clone().add(normal ?? new V(0, 1, 0)));
+  ring(p: THREE.Vector3, size: number, normal?: THREE.Vector3, gold: boolean | Hue = false) {
+    const r = this.rings.find(q => q.t >= 1) ?? this.rings[0]; r.t = 0; r.s = size; r.m.visible = true; (r.m.material as THREE.MeshBasicMaterial).color.setRGB(...(Array.isArray(gold) ? gold : gold ? [1.9, 1.25, 0.45] : [0.79, 0.92, 1]) as [number, number, number]); r.m.position.copy(p); r.m.lookAt(p.clone().add(normal ?? new V(0, 1, 0)));
   }
 
   onEvent(e: string, p: Player) {
-    const f = p.pos.clone().setY(p.pos.y + 0.08), back = p.vel.clone().multiplyScalar(-0.06), leaf: [number, number, number] = [0.20, 0.32, 0.08], w: [number, number, number] = [0.9, 0.97, 1.0];
+    const f = p.pos.clone().setY(p.pos.y + 0.08), back = p.vel.clone().multiplyScalar(-0.06), leaf: [number, number, number] = [0.20, 0.32, 0.08], w: [number, number, number] = [0.9, 0.97, 1.0], R = rankOf(p.gift.rank), qi: Hue | false = R.tint ? R.qi : false;
     if (e === 'step') this.puff(f, p.sprint > 0.5 ? 3 : 1, { v: 0.7, size: 0.5, a: 0.09, life: 0.6 });
     if (e === 'splash') { this.puff(f, 16, { v: 2.0, up: 6, size: 0.24, a: 0.75, c: w, g: 14, life: 0.7, dir: p.vel.clone().multiplyScalar(0.25) }); this.ring(f, 2.6); }
     if (e === 'land') this.puff(f, 12, { v: 2.8, size: 0.75, a: 0.11 });
     if (e === 'hardland') { this.puff(f, 34, { v: 5.5, size: 1.1, a: 0.2, life: 1.1 }); this.ring(f, 4.5); }
     if (e === 'jump' || e === 'eave' || e === 'vault' || e === 'kick') this.puff(f, 8, { v: 1.8, size: 0.6, a: 0.12 });
-    if (e.startsWith('air')) { this.ring(f, 1.8 + p.jumps * 0.7); this.puff(f, 8, { v: 2.2, size: 0.6, a: 0.28, c: w, life: 0.6 }); }
+    if (e.startsWith('air')) { this.ring(f, 1.8 + p.jumps * 0.7, undefined, qi); this.puff(f, 8, { v: 2.2, size: 0.6, a: 0.28, c: w, life: 0.6 }); }
     if (e === 'tree') { this.puff(f, 30, { v: 3, up: 3, size: 0.17, a: 0.95, c: leaf, g: 3.4, life: 1.7 }); this.ring(f, 2.4); }
-    if (e === 'dash') this.ring(p.pos.clone().setY(p.pos.y + 0.9).addScaledVector(p.dashDir, 2.2), 1.5, p.dashDir);
+    if (e === 'dash') this.ring(p.pos.clone().setY(p.pos.y + 0.9).addScaledVector(p.dashDir, 2.2), 1.5, p.dashDir, qi);
     if (e === 'mount') { this.ring(f, 3.2); this.puff(f, 12, { v: 2.6, size: 0.7, a: 0.2, c: w, life: 0.7 }); }
-    if (e === 'soar') { this.ring(f, 3.6, undefined, true); this.puff(f, 16, { v: 2.8, size: 0.8, a: 0.22, c: w, life: 0.9 }); }
-    if (e === 'leap') { const k = p.gift.leap, au = k > 1; this.ring(f, 6.5 * k, undefined, au); this.ring(f, 3.8 * k, undefined, au); if (au) { this.ring(f, 13, undefined, true); for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, s = 2 + Math.random() * 5; this.mote(f, new V(Math.cos(a) * s + p.vel.x * 0.5, p.vel.y * Math.random() * 0.9, Math.sin(a) * s + p.vel.z * 0.5), 0.17, 1.2, [1.9, 1.3, 0.5]); } } this.puff(f, 44, { v: 6.5, up: 2, size: 1.2, a: 0.34, life: 1.1, dir: back }); }
+    if (e === 'soar') { this.ring(f, 3.6, undefined, qi); this.puff(f, 16, { v: 2.8, size: 0.8, a: 0.22, c: w, life: 0.9 }); }
+    if (e === 'leap') { const k = p.gift.leap, au = k > 1 && qi; this.ring(f, 6.5 * k, undefined, au); this.ring(f, 3.8 * k, undefined, au); if (au) { this.ring(f, 13, undefined, au); for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, s = 2 + Math.random() * 5; this.mote(f, new V(Math.cos(a) * s + p.vel.x * 0.5, p.vel.y * Math.random() * 0.9, Math.sin(a) * s + p.vel.z * 0.5), 0.17, 1.2, au); } } this.puff(f, 44, { v: 6.5, up: 2, size: 1.2, a: 0.34, life: 1.1, dir: back }); }
   }
 
   update(dt: number, p: Player, ch: Character, cam: THREE.PerspectiveCamera, h: number) {
@@ -167,9 +168,9 @@ export class Effects {
       const l = Math.max(0, this.life[i]); this.dat[i * 2 + 1] = (al ? al[i] : 0.3) * Math.min(1, l * 1.8) * Math.min(1, (1 - l) * 9);
     }
     const g = this.pts.geometry; g.getAttribute('position').needsUpdate = g.getAttribute('aD').needsUpdate = g.getAttribute('aC').needsUpdate = true;
-    const q = new V(), fly = p.mode === 'ground' ? 0 : clamp((p.speed - 13) / 22, 0, 1) * 0.26 + p.boost * 0.2; this.gold.value = p.gift.palm > 1 ? 1 : 0; this.alpha = mix(this.alpha, fly, damp(6, dt));
+    const q = new V(), fly = p.mode === 'ground' ? 0 : clamp((p.speed - 13) / 22, 0, 1) * 0.26 + p.boost * 0.2; { const R = rankOf(p.gift.rank); this.tint.value = R.tint; this.hue.value.setRGB(...R.qi); for (const t of this.trails) t.k = 1 + p.gift.rank * 0.45; } this.alpha = mix(this.alpha, fly, damp(6, dt));
     // ngự không: mây nhẹ tụ dưới chân lúc lơ lửng, đốm vàng rơi lại phía sau lúc bay nhanh
-    if (p.mode === 'fly' && (this.mist -= dt) < 0) { this.mist = 0.07; const s = clamp(p.speed / 24, 0, 1), a = Math.random() * 6.28; if (s < 0.9) this.puff(p.pos.clone().add(q.set(Math.cos(a) * 0.45, -0.12, Math.sin(a) * 0.45)), 1, { v: 0.35, up: 0.1, size: 0.55, a: 0.20 * (1 - s), c: [0.95, 0.98, 1.02], life: 1.3, dir: p.vel.clone().multiplyScalar(0.55) }); if (s > 0.5) this.mote(p.pos.clone().add(q.set(Math.cos(a) * 0.5, 0.7 + Math.sin(a) * 0.5, 0)), p.vel.clone().multiplyScalar(0.25).add(q.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)), 0.07, 0.8, [1.8, 1.3, 0.55]); }
+    if (p.mode === 'fly' && (this.mist -= dt) < 0) { this.mist = 0.07; const s = clamp(p.speed / 24, 0, 1), a = Math.random() * 6.28; if (s < 0.9) this.puff(p.pos.clone().add(q.set(Math.cos(a) * 0.45, -0.12, Math.sin(a) * 0.45)), 1, { v: 0.35, up: 0.1, size: 0.55, a: 0.20 * (1 - s), c: [0.95, 0.98, 1.02], life: 1.3, dir: p.vel.clone().multiplyScalar(0.55) }); if (s > 0.5) this.mote(p.pos.clone().add(q.set(Math.cos(a) * 0.5, 0.7 + Math.sin(a) * 0.5, 0)), p.vel.clone().multiplyScalar(0.25).add(q.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)), 0.07, 0.8, rankOf(p.gift.rank).qi); }
     this.trails[0].update(dt, ch.handL.getWorldPosition(q), this.alpha, cam.position); this.trails[1].update(dt, ch.handR.getWorldPosition(q), this.alpha, cam.position);
     for (const r of this.rings) if (r.t < 1) { r.t += dt / 0.5; const k = 1 - (1 - Math.min(1, r.t)) ** 3; r.m.scale.setScalar(0.3 + r.s * k); (r.m.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.42 * clamp((cam.position.distanceTo(r.m.position) - 1.5) / 4, 0, 1); if (r.t >= 1) r.m.visible = false; }
     const a = this.streak.geometry.getAttribute('position') as THREE.BufferAttribute, len = p.vel.clone().multiplyScalar(0.035), W = [36, 24, 36], c = cam.position.toArray();

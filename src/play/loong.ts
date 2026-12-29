@@ -12,24 +12,29 @@ const V = THREE.Vector3;
 /** Lôi long của thiên kiếp lên Nguyên Anh. `size`: to gấp mấy giao long; `orbit`, `high`: lượn quanh người rộng và cao bao nhiêu; `roam`: lượn mấy giây rồi mới ngắm; `lock`: chốt đường lao mấy giây trước khi lao; `dive`: tốc độ lao; `r`: thân quét trúng trong bán kính này; `reach`: chưởng phá được khi đầu rồng còn cách chừng ấy. */
 export const LOONG = { size: 1.7, orbit: 46, high: 24, roam: 2.1, lock: 0.8, dive: 92, r: 4.4, reach: 62 };
 
-/** Rồng kết bằng sét: lõi tím sẫm, viền và vảy loé sáng, tia điện chạy dọc thân. */
-export class Loong {
-  group = new THREE.Group(); state: 'off' | 'roam' | 'lock' | 'dive' | 'burst' = 'off'; t = 0; /** Đường lao: từ đâu, về hướng nào. */ from = new V(); dir = new V(0, 0, 1); head = new V();
-  private body: Dragon; private u = { uTime, uA: { value: 0 }, uRage: { value: 0 }, uNoise: U.uNoise }; private vel = new V(); private spin = 1; hit = false; private beam: THREE.Mesh; private bu = { uTime, uK: { value: 0 } };
-  constructor(art: DragonArt, private player: Player, private fx: Effects, private sound: Sound) {
-    this.body = new Dragon(art, { keep: () => 99, floor: () => -1e4 } as unknown as World); const g = this.body.group; g.scale.setScalar(LOONG.size);
-    g.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const old = m.material as THREE.MeshStandardMaterial, map = old.map; m.castShadow = m.receiveShadow = false; m.renderOrder = 7;
-      m.material = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { ...this.u, uMap: { value: map }, uCut: { value: old.alphaTest || 0 }, uHas: { value: map ? 1 : 0 } },
+/** Đổi cả con rồng sang thân khí: lõi sẫm, viền và vảy loé sáng, tia điện chạy dọc thân; `u.uA` là đã hiện tới đâu, `u.uRage` là ngả sang màu nổi giận tới đâu. */
+export function spectral(d: Dragon, u: Record<string, { value: any }>, c: { deep: string; lit: string; hot: string; rage: string }) {
+  d.group.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const old = m.material as THREE.MeshStandardMaterial, map = old.map; m.castShadow = m.receiveShadow = false; m.renderOrder = 7;
+      m.material = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { ...u, uMap: { value: map }, uCut: { value: old.alphaTest || 0 }, uHas: { value: map ? 1 : 0 } },
         vertexShader: 'varying vec3 vN, vE, vW; varying vec2 vU; void main(){ vU = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vE = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: `varying vec3 vN, vE, vW; varying vec2 vU; uniform sampler2D uMap, uNoise; uniform float uTime, uA, uRage, uCut, uHas;
           float n(vec2 p){ return texture2D(uNoise, p).b * 0.62 + texture2D(uNoise, p * 2.7 + 0.37).b * 0.38; }
           void main(){
             vec4 t = uHas > 0.5 ? texture2D(uMap, vU) : vec4(0.6); if (t.a < uCut) discard; float l = dot(t.rgb, vec3(0.3, 0.5, 0.2)), f = 1.0 - abs(dot(normalize(vN), normalize(vE)));
             vec2 q = vec2(vW.x + vW.y * 0.7, vW.z - vW.y * 0.6) * 0.045; float a = n(q + uTime * vec2(0.11, -0.17)), b = n(q * 1.9 - uTime * vec2(0.21, 0.09) + a * 0.35), arc = smoothstep(0.045, 0.0, abs(a - b)), jolt = 0.65 + 0.35 * sin(uTime * 37.0 + vW.y * 0.4) * sin(uTime * 23.0);
-            vec3 hot = mix(vec3(1.05, 0.62, 2.3), vec3(2.4, 1.25, 0.55), uRage), c = mix(vec3(0.05, 0.03, 0.16), vec3(0.42, 0.26, 1.0), smoothstep(0.03, 0.42, l)); c += hot * (pow(f, 2.6) * 1.15 + arc * 1.9 * jolt + smoothstep(0.34, 0.8, l) * 0.5);
+            vec3 hot = mix(${c.hot}, ${c.rage}, uRage), c = mix(${c.deep}, ${c.lit}, smoothstep(0.03, 0.42, l)); c += hot * (pow(f, 2.6) * 1.15 + arc * 1.9 * jolt + smoothstep(0.34, 0.8, l) * 0.5);
             float gone = n(vW.xz * 0.09 + vW.y * 0.05); if (gone > uA * 1.25) discard; c += hot * 2.5 * smoothstep(0.12, 0.0, uA * 1.25 - gone) * step(uA, 0.99);
             gl_FragColor = vec4(c, 0.94);
           }` }); });
+}
+
+/** Rồng kết bằng sét: lõi tím sẫm, viền và vảy loé sáng, tia điện chạy dọc thân. */
+export class Loong {
+  group = new THREE.Group(); state: 'off' | 'roam' | 'lock' | 'dive' | 'burst' = 'off'; t = 0; /** Đường lao: từ đâu, về hướng nào. */ from = new V(); dir = new V(0, 0, 1); head = new V();
+  private body: Dragon; private u = { uTime, uA: { value: 0 }, uRage: { value: 0 }, uNoise: U.uNoise }; private vel = new V(); private spin = 1; hit = false; private beam: THREE.Mesh; private bu = { uTime, uK: { value: 0 } };
+  constructor(art: DragonArt, private player: Player, private fx: Effects, private sound: Sound) {
+    this.body = new Dragon(art, { keep: () => 99, floor: () => -1e4 } as unknown as World); const g = this.body.group; g.scale.setScalar(LOONG.size);
+    spectral(this.body, this.u, { deep: 'vec3(0.05, 0.03, 0.16)', lit: 'vec3(0.42, 0.26, 1.0)', hot: 'vec3(1.05, 0.62, 2.3)', rage: 'vec3(2.4, 1.25, 0.55)' });
     // vệt đỏ báo trước đường lao
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: this.bu,
       vertexShader: 'varying vec3 vL; varying float vD; void main(){ vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vD = distance(w.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }',

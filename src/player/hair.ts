@@ -80,18 +80,20 @@ void strand(out vec3 P, out vec3 N, out vec4 T, out float A, out float Q){
   N = normalize(N + W * position.y * 0.30); T = vec4(F, mix(aB.z, 1.0, smoothstep(0.5, 0.9, t)) * mix(normal.z, 1.0, smoothstep(0.0, normal.y * 2.2, t)));
 }
 `;
+/** Khoác áo choàng thì cả mái tóc dài nhích về phía mắt chừng này mét, để luôn phủ ngoài áo choàng khi nhìn từ sau lưng. */
+export const LIFT = { value: 0 };
 /** Cho một chất liệu uốn theo tấm sợi dẫn: dùng cho cả chất liệu chính lẫn hai loại vẽ bóng. */
-function bend<T extends THREE.Material>(m: T, U: Record<string, any>): T {
+export function bend<T extends THREE.Material>(m: T, U: Record<string, any>): T {
   const old = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (s: any, r: any) => {
-    old.call(m, s, r); Object.assign(s.uniforms, U);
-    s.vertexShader = (s.vertexShader as string).replace('attribute vec4 hairT; attribute vec2 hairZ;', '').replace('void main() {', BEND + 'void main() {\nvec3 hP, hN; vec4 hairT; float hairA; vec2 hairZ = vec2(0.0, 1.0); strand(hP, hN, hairT, hairA, hairZ.y);').replace('vHA = 1.0;', 'vHA = hairA;').replace('#include <begin_vertex>', 'vec3 transformed = hP;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = hN;');
+    old.call(m, s, r); Object.assign(s.uniforms, U, { uLift: LIFT });
+    s.vertexShader = (s.vertexShader as string).replace('attribute vec4 hairT; attribute vec2 hairZ;', '').replace('void main() {', BEND + 'uniform float uLift;\nvoid main() {\nvec3 hP, hN; vec4 hairT; float hairA; vec2 hairZ = vec2(0.0, 1.0); strand(hP, hN, hairT, hairA, hairZ.y); hairZ.x = uLift;').replace('vHA = 1.0;', 'vHA = hairA;').replace('#include <begin_vertex>', 'vec3 transformed = hP;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = hN;');
   };
   m.customProgramCacheKey = () => key + '-uon'; return m;
 }
 
 export class Mane {
-  mesh: THREE.Mesh; private p: Float32Array; private o: Float32Array; private w: Float32Array; private rest: THREE.Vector3[] = []; private len: Float32Array; private side: Float32Array; private diag: Float32Array; private far: Float32Array; private room: Float32Array; private row0: number[] = [];
+  mesh: THREE.Mesh; /** Số liệu tấm sợi dẫn cho shader, để vẽ lại mái tóc bằng chất liệu khác. */ uniforms: Record<string, { value: any }>; private p: Float32Array; private o: Float32Array; private w: Float32Array; private rest: THREE.Vector3[] = []; private len: Float32Array; private side: Float32Array; private diag: Float32Array; private far: Float32Array; private room: Float32Array; private row0: number[] = [];
   private tex: THREE.DataTexture; private flow = new V(); private sway = 0.7; private fresh = true; private v = new V(); private wind = new V(); private e = new THREE.Matrix4(); private h = new THREE.Matrix4(); private at = new V(); private kick = new V(); private one: Cap[] = [];
 
   /** `skull`: từ điểm `at` trong hệ của đầu nhìn theo một phương, mặt ngoài của đầu (da và tóc chải) cách bao xa. */
@@ -107,7 +109,7 @@ export class Mane {
     });
     const t = this.tex = new THREE.DataTexture(new Float32Array(NODES * (n + sheets.length) * 4), NODES, n + sheets.length, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false;
     const U = { uHG: { value: t }, uHF: { value: this.flow }, uPx: PIXEL }, m = this.mesh = new THREE.Mesh(weave(locks, sheets), bend(mat, U)), cut = { side: THREE.DoubleSide }; // bóng không cần từng sợi: dải lưới đã vót theo lọn
-    mat.userData.shade = bend(new THREE.MeshBasicMaterial({ ...cut, colorWrite: false, fog: false }), U); m.customDepthMaterial = bend(new THREE.MeshDepthMaterial(cut), U);
+    this.uniforms = U; mat.userData.shade = bend(new THREE.MeshBasicMaterial({ ...cut, colorWrite: false, fog: false }), U); m.customDepthMaterial = bend(new THREE.MeshDepthMaterial(cut), U);
     m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.name = 'tóc dài';
   }
   reset() { this.fresh = true; this.kick.set(0, 0, 0); }

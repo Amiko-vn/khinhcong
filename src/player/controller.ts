@@ -5,7 +5,7 @@ import { UPDRAFTS } from '../world/environment';
 import { EDGE } from '../world/lands';
 import { clamp, damp, mix, sstep } from '../core/noise';
 import { cycleTime, PICK } from './motion';
-import { LUNGE, lungeAt, PALMS, type PalmKind } from './palm';
+import { LUNGE, lungeAt, PALMS, SPELLS, type PalmKind } from './palm';
 
 const V = THREE.Vector3;
 export type Mode = 'ground' | 'air' | 'glide' | 'dive' | 'wall' | 'sword' | 'fly';
@@ -61,7 +61,7 @@ export class Player {
   eta = 9;
   events: Ev[] = [];
   /** Cảnh giới cho thêm: `cost` hao khí bao nhiêu phần, `water` riêng lúc đạp nước, `dash` lướt dài gấp mấy, `leap` đại khinh công cao gấp mấy, `palm` chưởng mạnh gấp mấy. Đặt ở `src/play/realm.ts`. */
-  gift = { cost: 1, water: 1, dash: 1, leap: 1, palm: 1, /** Dùng được mấy pháp thuật (phím 1 tới 3). */ arts: 1, /** Ngự kiếm hao khí bao nhiêu phần, bay nhanh gấp mấy. */ sword: [1, 1], /** Ngự không được: bay hẳn, không rơi. */ fly: false }; /** Mỗi pháp thuật còn mấy giây mới hồi chiêu. */ cool = [0, 0, 0];
+  gift = { cost: 1, water: 1, dash: 1, leap: 1, palm: 1, /** Dùng được mấy pháp thuật (phím 1 tới 5). */ arts: 1, /** Cảnh giới thứ mấy, từ 0: quyết định trang phục, màu khí, số dấu tay. */ rank: 0, /** Ngự kiếm hao khí bao nhiêu phần, bay nhanh gấp mấy. */ sword: [1, 1], /** Ngự không được: bay hẳn, không rơi. */ fly: false }; /** Mỗi pháp thuật còn mấy giây mới hồi chiêu. */ cool = SPELLS.map(() => 0);
   /** Đang tĩnh toạ (phím G). */
   sitting = false; /** Đang cúi xuống hái hoặc gieo: còn bao nhiêu giây, và hướng tới cây. */ pick = 0; private pickYaw = 0;
   /** Đang ở màn tập: học lượn như người mới, chưa ngự không. */ novice = false;
@@ -190,14 +190,14 @@ export class Player {
   /** Phím G: ngồi xuống tĩnh toạ trên đất liền; đi, nhảy hay ra chưởng thì đứng dậy. */
   private rest(input: Input, moving: boolean, space: boolean) {
     const can = this.mode === 'ground' && !this.onWater && !this.arc, tap = input.hit('KeyG');
-    if (this.sitting) { if (tap || !can || moving || space || ['KeyF', 'Mouse2', 'KeyE', 'KeyQ', 'Mouse0', 'KeyJ', 'Digit1', 'Digit2', 'Digit3'].some(k => input.hit(k))) { this.sitting = false; this.emit('rise'); } }
+    if (this.sitting) { if (tap || !can || moving || space || ['KeyF', 'Mouse2', 'KeyE', 'KeyQ', 'Mouse0', 'KeyJ', ...SPELLS.map((_, i) => `Digit${i + 1}`)].some(k => input.hit(k))) { this.sitting = false; this.emit('rise'); } }
     else if (tap && can && !this.palm && !moving) { this.sitting = true; this.emit('sit'); }
   }
 
-  /** Chuột trái hoặc J: liên hoàn ba chưởng. Q: xoay người quét quanh. E: tụ khí rồi đẩy một chưởng lớn. 1, 2, 3: pháp thuật. */
+  /** Chuột trái hoặc J: liên hoàn ba chưởng. Q: xoay người quét quanh. E: tụ khí rồi đẩy một chưởng lớn. 1 tới 5: pháp thuật. */
   private strike(dt: number, input: Input, yaw: number, pitch: number) {
     this.palmWait -= dt; if (this.palmWait < 0) this.palmBuf = 0; if (!this.palm && (this.combo > 0) && (this.palmT += dt) > 0.45) this.combo = 0;
-    this.cool = this.cool.map(c => Math.max(0, c - dt)); const n = [1, 2, 3].find(i => input.hit(`Digit${i}`)) ?? 0; if (n > this.gift.arts) this.emit('sealed'); else if (n && this.cool[n - 1] > 0.45) this.emit('cooling');
+    this.cool = this.cool.map(c => Math.max(0, c - dt)); const n = SPELLS.findIndex((_, i) => input.hit(`Digit${i + 1}`)) + 1; if (n > this.gift.arts) this.emit('sealed'); else if (n && this.cool[n - 1] > 0.45) this.emit('cooling');
     const want: PalmKind | 0 = n && n <= this.gift.arts && this.cool[n - 1] <= 0.45 ? ((n + 5) as PalmKind) : input.hit('KeyE') ? 5 : input.hit('KeyQ') ? 4 : input.hit('Mouse0') || input.hit('KeyJ') ? 1 : 0;
     if (want) { this.palmBuf = want; this.palmWait = 0.45; }
     if (this.dash > 0 || this.mode === 'wall' || this.mode === 'dive') { this.palm = 0; return; }
