@@ -51,6 +51,8 @@ export class Builder {
   treads: THREE.BufferGeometry[] = [];
   /** Tấm va chạm vô hình (dốc phẳng dưới bậc thềm): người lướt trên đó cho êm, còn bàn chân thì không đặt lên. */
   ghosts = new Set<THREE.BufferGeometry>();
+  /** Nền để gieo rừng, khi muốn khác với khối va chạm thật: bỏ các khối trong `hide`, thêm các khối trong `plot`. */
+  sow = { hide: new Set<THREE.BufferGeometry>(), plot: [] as THREE.BufferGeometry[] };
   private stack = [new THREE.Matrix4()];
   /** Ngói ống, đầu ngói, đòn tay: hình nhỏ, gom theo ô 48 m để ở xa thì khỏi vẽ. */
   private fine = new Map<string, THREE.BufferGeometry[]>();

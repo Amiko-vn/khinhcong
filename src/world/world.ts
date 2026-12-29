@@ -8,6 +8,7 @@ import { Ground, GX, GZ, GW, GH } from './ground';
 import { landMaterial } from './land';
 import { buildMaterials } from './facade';
 import { loadArt } from './art';
+import { loadStatue } from './statue';
 import { U, outdoors } from './plant';
 import { buildMist, buildPetals, buildUpdrafts } from './environment';
 import { buildSea, buildWaterfall } from './water';
@@ -34,7 +35,7 @@ export class World {
     const s = this.scene;
     s.fog = new THREE.FogExp2(0xffffff, 0.001);
     await tick(0.05, 'Mài mực');
-    const detail = makeDetailTexture(), art = await loadArt();
+    const detail = makeDetailTexture(), [art, old] = await Promise.all([loadArt(), loadStatue()]);
     U.uNoise.value = detail; U.uFlora.value = art.flora; U.uBark.value = art.bark;
     await tick(0.18, 'Dựng núi');
     const terrain = buildTerrain(landMaterial(art, 'terrain')); s.add(terrain.group);
@@ -43,10 +44,10 @@ export class World {
     await tick(0.42, 'Xếp đá');
     const rocks = buildRocks(landMaterial(art, 'rock')); s.add(rocks.group);
     await tick(0.52, 'Cất chùa');
-    const b = buildStructures();
+    const b = buildStructures(old);
     const mats = buildMaterials(art, outdoors); s.add(b.build(mats)); const fine = b.details(mats); s.add(fine.group); this.detail = fine.update;
     await tick(0.64, 'Trồng tùng');
-    const veg = this.veg = buildVegetation(this.ground, footprint(this.ground, b.colliders)); s.add(veg.group);
+    const veg = this.veg = buildVegetation(this.ground, footprint(this.ground, [...b.colliders.filter(g => !b.sow.hide.has(g)), ...b.sow.plot])); s.add(veg.group);
     U.uGH.value = this.ground.hTex; U.uGM.value = this.ground.mTex; U.uGF.value = this.ground.fTex;
     for (const t of veg.tops) { const k = `${Math.floor(t.x / 8)},${Math.floor(t.z / 8)}`; (this.treeGrid.get(k) ?? this.treeGrid.set(k, []).get(k)!).push(t); }
     await tick(0.78, 'Thả thác');

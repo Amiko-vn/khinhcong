@@ -17,11 +17,12 @@ async function join(rgb: string, a: string) {
 const stack = (p: ImageData, srgb: boolean, aniso = 8) => {
   const n = p.height / p.width, t = new THREE.DataArrayTexture(new Uint8Array(p.data.buffer), p.width, p.width, n); t.format = THREE.RGBAFormat; return setup(t, srgb, aniso, true);
 };
-export interface Art { flora: THREE.DataTexture; bark: THREE.DataArrayTexture; land: THREE.DataArrayTexture; landN: THREE.DataArrayTexture; build: THREE.DataArrayTexture; buildN: THREE.DataArrayTexture }
+export interface Art { flora: THREE.DataTexture; bark: THREE.DataArrayTexture; land: THREE.DataArrayTexture; landN: THREE.DataArrayTexture; build: THREE.DataArrayTexture; buildN: THREE.DataArrayTexture; statueN: THREE.DataTexture; statueM: THREE.DataTexture }
+const flat = (p: ImageData) => setup(new THREE.DataTexture(new Uint8Array(p.data.buffer), p.width, p.height, THREE.RGBAFormat), false, 8, false);
 export async function loadArt(): Promise<Art> {
-  const [f, b, l, n, c, d] = await Promise.all([join('flora.jpg', 'flora-a.jpg'), pixels('bark.jpg'), join('land.jpg', 'land-h.jpg'), pixels('land-n.jpg'), join('build.jpg', 'build-h.jpg'), pixels('build-n.jpg')]);
+  const [f, b, l, n, c, d, sn, sm] = await Promise.all([join('flora.jpg', 'flora-a.jpg'), pixels('bark.jpg'), join('land.jpg', 'land-h.jpg'), pixels('land-n.jpg'), join('build.jpg', 'build-h.jpg'), pixels('build-n.jpg'), pixels('tuong-n.jpg'), pixels('tuong-m.jpg')]);
   return {
     flora: setup(new THREE.DataTexture(new Uint8Array(f.data.buffer), f.width, f.height, THREE.RGBAFormat), true, 4, false),
-    bark: stack(b, true, 4), land: stack(l, true), landN: stack(n, false), build: stack(c, true), buildN: stack(d, false),
+    bark: stack(b, true, 4), land: stack(l, true), landN: stack(n, false), build: stack(c, true), buildN: stack(d, false), statueN: flat(sn), statueM: flat(sm),
   };
 }

@@ -5,12 +5,13 @@ import { twist, wrap } from './limb';
 /** Năm thế chưởng. Mỗi thế là vài mốc tư thế nối nhau bằng một đường cong trơn: tay vòng qua mốc chứ không dừng ở từng mốc; hông xoay trước, vai theo, tay đi sau cùng. */
 const V = THREE.Vector3;
 export type PalmKind = 1 | 2 | 3 | 4 | 5;
+/** `hit`: lúc đòn đánh ra; `dur`: hết thế; `next`: từ lúc nào thì nối được thế khác; `slow`: vừa ra chiêu vừa đi thì còn bao nhiêu phần tốc độ. */
 export const PALMS: Record<PalmKind, { name: string; hit: number; dur: number; next: number; qi: number; slow: number }> = {
-  1: { name: 'Thôi Vân', hit: 0.19, dur: 0.58, next: 0.28, qi: 2, slow: 0.35 },
-  2: { name: 'Phất Liễu', hit: 0.19, dur: 0.62, next: 0.30, qi: 2, slow: 0.35 },
-  3: { name: 'Song Hạc Chưởng', hit: 0.37, dur: 0.96, next: 0.66, qi: 5, slow: 0.30 },
-  4: { name: 'Hồi Phong Chưởng', hit: 0.24, dur: 0.86, next: 0.6, qi: 10, slow: 0.3 },
-  5: { name: 'Phá Vân Chưởng', hit: 0.74, dur: 1.45, next: 1.2, qi: 22, slow: 0.24 },
+  1: { name: 'Thôi Vân', hit: 0.19, dur: 0.58, next: 0.28, qi: 2, slow: 0.55 },
+  2: { name: 'Phất Liễu', hit: 0.19, dur: 0.62, next: 0.30, qi: 2, slow: 0.55 },
+  3: { name: 'Song Hạc Chưởng', hit: 0.37, dur: 0.96, next: 0.66, qi: 5, slow: 0.52 },
+  4: { name: 'Hồi Phong Chưởng', hit: 0.24, dur: 0.86, next: 0.6, qi: 10, slow: 0.58 },
+  5: { name: 'Phá Vân Chưởng', hit: 0.74, dur: 1.45, next: 1.2, qi: 22, slow: 0.58 },
 };
 
 type N3 = [number, number, number];

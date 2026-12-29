@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ISLETS, PADS, WALKS, padWeight, walkDist } from './layout';
-import { builtUp } from './structures';
+import { builtUp, clearing } from './structures';
 import type { Ground } from './ground';
 import { bamboo, blossom, camphor, ginkgo, maple, peach, pear, pine, shrub, vine, willow, type Cell, type TreeGeo } from './trees';
 import { Forest, type Spot } from './forest';
@@ -91,7 +91,9 @@ export function buildVegetation(g: Ground, covered: (x: number, z: number, r: nu
   const T = PADS.temple; for (const [x0, z0, x1, z1] of [[-60, -52, -9, -52], [9, -52, 60, -52], [-60, -52, -60, 50], [60, -52, 60, 50], [-60, 50, -10.5, 50], [10.5, 50, 60, 50]]) { const L = Math.hypot(x1 - x0, z1 - z0), m = Math.floor(L / 2.6); for (let i = 0; i < m; i++) { const f = (i + 0.5 + (rand() - 0.5) * 0.5) / m, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f; if (noise2(x * 0.09 + 4, z * 0.09) > -0.08) hang('ivy', T.x + x, T.h, T.z + z, Math.abs(x1 - x0) > 1 ? 0 : Math.PI / 2); } }
   { const m = Math.round(WALKS.gallery.getLength() / 3.4), q = WALKS.gallery.getSpacedPoints(m); for (let i = 1; i < m; i++) { const dx = q[i + 1 <= m ? i + 1 : i].x - q[i - 1].x, dz = q[i + 1 <= m ? i + 1 : i].z - q[i - 1].z, a = Math.atan2(-dz, dx); for (const s of [0, Math.PI]) if (noise2(i * 0.31 + s, 7.7) > -0.12) hang('wisteria', q[i].x, q[i].y, q[i].z, a + s); } }
 
-  const forest = new Forest(kinds.map(k => k.geo), spots); group.add(forest.group);
+  // quanh tượng: bỏ cây sau khi đã gieo xong, nên cả rừng còn lại không đổi chỗ
+  const free = <T extends { x: number; z: number }>(a: T[], r: (q: T) => number) => a.filter(q => !clearing(q.x, q.z, r(q)));
+  const forest = new Forest(kinds.map(k => k.geo), free(spots, q => DEF[kinds[q.kind].sp].top > 0 ? 2.4 * q.s : 1.0)); group.add(forest.group);
 
   // 4. mật độ cỏ
   const M = g.mask;
@@ -115,6 +117,7 @@ export function buildVegetation(g: Ground, covered: (x: number, z: number, r: nu
   scatter(2600, 90000, (x, z) => { const y = g.height(x, z), sl = g.slope(x, z, 4); if (y < 5 || sl < 0.42 || sl > 1.5 || g.slope(x, z, 1) > 0.9 || stream(x, z) || walkDist(x, z).d < 4.5 || covered(x, z, 1, 3) || noise2(x * 0.05, z * 0.05 + 50) < 0.0) return false; const v = jit(0.85, 1.1); add(x, z, 'reed', jit(1.1, 1.9), [v, v, v]); return true; });
   // sen mọc thành từng cụm trong hồ, chừa lối nước dưới chân thác
   for (let i = 0; i < 150; i++) { const a = rand() * 6.283, d = Math.sqrt(rand()) * 25, x = POOL.x + Math.cos(a) * d, z = POOL.z + Math.sin(a) * d; if (z < POOL.z - 6 || noise2(x * 0.11, z * 0.11) < 0.02) continue; const v = jit(0.85, 1.1), up = rand() < 0.72; list.push({ x, y: POOL.y, z, s: up ? jit(1.1, 1.7) : jit(0.6, 0.85), yaw: rand() * 6.283, cell: up ? 'lotusup' : 'lotus', tint: [v, v, v], sink: up ? 0.25 : 0.12 }); }
-  const flowers = new Flowers(list); g.upload(); const grass = new Grass(g); group.add(grass.group, flowers.mesh);
-  return { group, tops, forest, grass, flowers, count: n, blooms: list.filter(c => c.cell !== 'fern' && c.cell !== 'grass' && c.cell !== 'reed') };
+  for (let i = -22; i <= 22; i++) for (let j = -22; j <= 22; j++) if (clearing(PADS.statue.x + i, PADS.statue.z + j, 0.5)) M[g.idx(PADS.statue.x + i, PADS.statue.z + j) * 4] = 0;
+  const wild = free(list, () => 0.4), flowers = new Flowers(wild); g.upload(); const grass = new Grass(g); group.add(grass.group, flowers.mesh);
+  return { group, tops: free(tops, () => 2.4), forest, grass, flowers, count: n, blooms: wild.filter(c => c.cell !== 'fern' && c.cell !== 'grass' && c.cell !== 'reed') };
 }

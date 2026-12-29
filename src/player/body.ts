@@ -76,10 +76,12 @@ function fine<T extends THREE.Material>(m: T): T {
   m.customProgramCacheKey = () => base + '-manh'; return m;
 }
 
+/** Đôi giày trong hero.glb xoè ra ngoài chừng này so với khớp cổ chân (radian): xoay lại cho mũi giày chỉ đúng hướng cổ chân, kẻo hai bàn chân lúc nào cũng thành hình chữ V. */
+const SPLAY = 0.185;
 /** Khoác khối 3D lên các khớp `joint`. Trả về lưới đã gộp theo chất liệu và núm điều khiển mí mắt (0 mở, 1 nhắm). */
 export function dress(body: Body, joint: Record<string, THREE.Object3D>) {
   const bones = body.joints.map(n => { const b = joint[n]; if (!b) throw new Error(`hero.glb: khung xương thiếu khớp ${n}`); return b; });
-  const skeleton = new THREE.Skeleton(bones as THREE.Bone[], body.inverses), shut = { value: 0 }, white = new THREE.Color(0xe8e6e4);
+  const skeleton = new THREE.Skeleton(bones as THREE.Bone[], body.inverses.map((m, i) => { const s = body.joints[i] === 'fL' ? -1 : body.joints[i] === 'fR' ? 1 : 0; return s ? new THREE.Matrix4().makeRotationY(s * SPLAY).multiply(m) : m; })), shut = { value: 0 }, white = new THREE.Color(0xe8e6e4);
   const src = (n: string) => { const p = body.parts.get(n); if (!p) throw new Error(`hero.glb: thiếu phần ${n}`); return p; }, maps = (n: string) => { const m = src(n).material as THREE.MeshStandardMaterial; for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = 8; return m; };
   const head = maps('Face'), robe = maps('Torso');
   const pbr = (m: THREE.MeshStandardMaterial, o: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({ map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, roughness: 1, metalness: 0, ...o });

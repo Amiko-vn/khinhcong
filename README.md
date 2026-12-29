@@ -1,6 +1,6 @@
 # Đạp Vân
 
-Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm thanh, chuyển động, váy và tóc bay được sinh bằng code; thân nhân vật là khối 3D dựng từ bản vẽ mẫu trong `tripo-ref/`; lá, hoa, đất đá, ngói gỗ của cảnh lấy từ ảnh trong `public/world/`.
+Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm thanh, chuyển động, váy và tóc bay được sinh bằng code; thân nhân vật là khối 3D dựng từ bản vẽ mẫu trong `tripo-ref/`; tượng tiên ông cũng là khối 3D dựng từ bản vẽ; lá, hoa, đất đá, ngói gỗ của cảnh lấy từ ảnh trong `public/world/`.
 
     npm install
     npm run dev      # http://localhost:5188
@@ -50,7 +50,7 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 - Nhịp bước, sải chân, độ nhún của hông, hai tay đánh so le ngược chân; đứng thì chân bám đất, đổi thế thì nhấc từng chân bước tới chứ không lết (`stand()`); rời đất thì tay chân còn vung nốt theo đà rồi mới vào dáng bay (`coast()`): `src/player/motion.ts`
 - Bàn chân đặt lên đúng mặt nhìn thấy (ngói, bờ nóc, bậc thềm, chân cột), tà áo tránh các gờ đó: `src/player/footing.ts`. Mặt để đặt chân là lưới `treads` riêng trong `src/world/builder.ts`, hỏi qua `World.floor`; lưới va chạm của người và máy quay vẫn như cũ
 - Máy quay (độ trễ, khoảng cách, tránh tường, nghiêng khi lượn): `src/player/camera.ts`. Mái, tường, đồ đồng xen vào giữa thì mở khoảng nhìn xuyên: `thick` trong `src/world/facade.ts`; bờ nóc, xà vẽ, đèn lồng thì luôn tự mờ: `thin`, `slim`
-- Thân nhân vật (đầu, mão, áo, đai, tay, quần, ủng): `public/hero/hero.glb`, rút gọn từ `tripo-ref/hero.glb` bằng `python3 tools/trim-hero.py`; khoác lên khung xương, chất liệu, màu da, chớp mắt: `src/player/body.ts`
+- Thân nhân vật (đầu, mão, áo, đai, tay, quần, ủng): `public/hero/hero.glb`, rút gọn từ `tripo-ref/hero.glb` bằng `python3 tools/trim-hero.py`; khoác lên khung xương, chất liệu, màu da, chớp mắt, hai mũi ủng xoè nhiều hay ít (`SPLAY`): `src/player/body.ts`
 - Ống tay giữ nguyên độ phồng khi cánh tay vặn (xương phụ dọc bắp tay và cẳng tay): `src/player/limb.ts`
 - Bộ áo dưới đai: khổ và dáng cắt ở `src/player/gown.ts`, cách vải rủ và bay ở `src/player/drape.ts`, dây ngọc bội ở `src/player/tassel.ts`
 - Tóc: phần chải và các lọn dài ở `src/player/mane.ts`, mô phỏng (gồm cả chỗ ghìm cho tóc khỏi dựng ngược khi rơi) ở `src/player/hair.ts`; chất vải, chất tóc: `src/player/looks.ts`
@@ -63,6 +63,7 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 - Cây và bụi hoa: loài, cỡ, sắc độ ở `DEF`, khu trồng ở `ZONES` trong `src/world/vegetation.ts`; dáng thân, cành, tán ở `src/world/trees.ts`
 - Cỏ và hoa dại: `src/world/grass.ts`; đất, vách đá, rêu: `src/world/land.ts`; hồ, thác, biển: `src/world/water.ts`; hạc và bướm: `src/world/life.ts`
 - Chùa, tháp, cầu, hành lang: bố cục ở `src/world/structures.ts`, chi tiết mái ngói, đấu củng, lan can ở `src/world/builder.ts`, chất liệu ở `LOOK` trong `src/world/facade.ts`
+- Tượng tiên ông: hình ở `public/world/tuong.bin`, nét đục và vết nước ở `tuong-n.jpg`, `tuong-m.jpg`, nạp ở `src/world/statue.ts`; ông quay mặt về đâu (`SAGE`) và khoảng sân không trồng cây trước tượng (`clearing`) ở `src/world/structures.ts`; màu đá, rêu, mạch ghép ở `LOOK.statue` trong `src/world/facade.ts`
 - Tầm vẽ cây (giảm nếu máy yếu): `REACH` trong `src/world/forest.ts`; tầm vẽ cỏ: `REACH`, `FULL` trong `src/world/grass.ts`
 - Ảnh trong `public/world/`: chạy `flora.py`, `land.py`, `facade.py` trong `tools/bake-world/` với hai tham số là thư mục ảnh gốc và thư mục xuất (cần Python có numpy và OpenImageIO, dùng được bản đi kèm Blender)
 

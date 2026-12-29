@@ -3,10 +3,11 @@ import { CLEAR_GLSL, NOISE_GLSL, U, farLit } from './plant';
 import { canvasTexture } from '../core/shading';
 import type { MatName } from './builder';
 import type { Art } from './art';
+import { PADS } from './layout';
 
 /** Lớp ảnh trong `build.jpg`: đá hoa cương, vữa, gỗ, ngói xám, ngói lưu ly, cửa chạm, xà vẽ (4 dải), phù điêu, đá lát sân. */
 const PARS = /* glsl */ `
-uniform highp sampler2DArray uB, uBN; uniform sampler2D uNoise; varying vec3 vWP; varying vec3 vWN; varying vec2 vT;
+uniform highp sampler2DArray uB, uBN; uniform sampler2D uNoise, uSN, uSM; varying vec3 vWP; varying vec3 vWN; varying vec2 vT;
 vec3 bN; float bR, bA, bM; vec3 bE;
 /** Hướng u và v của ảnh trong không gian thế giới, suy từ đạo hàm nên khối nào cũng dùng được. */
 mat3 frame(vec3 p, vec3 n, vec2 t){
@@ -71,14 +72,31 @@ const LOOK: Partial<Record<MatName, string>> = {
   stair: `Px a = cube(0.0, vWP, w, 0.5); float g = lum(a.c), e = fract(vT.y); col = vec3(0.45, 0.435, 0.40) * mix(0.82, 1.10, smoothstep(0.08, 0.46, g)) * mix(0.76, 1.06, n1.b); col *= mix(0.42, 1.0, smoothstep(0.0, 0.34, e)) * mix(1.0, 1.16, smoothstep(0.90, 0.97, e)); col = mix(col, vec3(0.085, 0.105, 0.036), smoothstep(0.52, 0.74, n1.g * 0.4 + n2.b * 0.5 + (1.0 - e) * 0.16) * 0.6); bN = normalize(N + a.n * 0.3); bR = 0.85;`,
   teal: `float j = abs(fract(vT.y * 2.2) - 0.5), aa = clamp(fwidth(vT.y * 2.2), 0.0, 0.5); col = mix(vec3(0.030, 0.150, 0.160), vec3(0.070, 0.300, 0.280), n2.g * 0.7 + n1.b * 0.4) * mix(1.0, 0.55, smoothstep(0.44 - aa, 0.5, j) * (1.0 - aa)); bR = 0.26 + n2.b * 0.2;`,
   ridge: `float j = abs(fract(vT.y * 2.2) - 0.5), aa = clamp(fwidth(vT.y * 2.2), 0.0, 0.5); col = mix(vec3(0.060, 0.068, 0.076), vec3(0.170, 0.180, 0.190), n2.g * 0.7 + n1.b * 0.4) * mix(1.0, 0.55, smoothstep(0.44 - aa, 0.5, j) * (1.0 - aa)); bR = 0.7;`,
-  // tượng đá khổng lồ: đá xám ấm, mưa nắng để lại vệt sẫm và rêu trên mặt ngửa
-  statue: `Px a = cube(0.0, vWP, w, 0.16), b = cube(0.0, vWP.zyx + 3.1, w.zyx, 0.6); float g = lum(a.c) * 0.6 + lum(b.c) * 0.4; col = vec3(0.44, 0.415, 0.365) * mix(0.72, 1.18, smoothstep(0.10, 0.42, g)) * mix(0.72, 1.12, n1.b); float st = texture2D(uNoise, vec2((vWP.x - vWP.z) * 0.034, vWP.y * 0.005)).g; col *= mix(vec3(0.56, 0.58, 0.60), vec3(1.0), smoothstep(0.40, 0.58, st + max(-N.y, 0.0) * 0.3)); col = mix(col, vec3(0.095, 0.120, 0.034), smoothstep(0.50, 0.90, N.y + (n2.b - 0.5) * 0.9) * 0.72); bN = normalize(N + a.n * 0.45 + b.n.zyx * 0.25); bA = mix(0.8, 1.0, a.ao); bR = 0.9;`,
+  /* Tượng tiên ông: nét khắc, chỗ khuất, đường nước mưa, mép mòn đều in sẵn trong `tuong-n.jpg`, `tuong-m.jpg`.
+     Thân áo ghép từ những khối đá cao hơn một mét, mạch mờ dần khi lên tới tay và mặt; sàn bệ lát đá vòng quanh chân tượng. */
+  statue: `
+    vec4 sn = texture2D(uSN, vT), sm = texture2D(uSM, vT); vec2 sd = (sn.xy * 2.0 - 1.0) * 1.15; vec3 G = normalize(frame(vWP, N, vT) * vec3(sd, sqrt(max(1.0 - dot(sd, sd), 0.02))));
+    vec3 L = vWP - vec3(${PADS.statue.x.toFixed(1)}, ${(PADS.statue.h + 0.9).toFixed(1)}, ${PADS.statue.z.toFixed(1)}); float skin = smoothstep(32.5, 36.5, L.y);
+    Px a = cube(0.0, vWP, w, 0.17), b = cube(0.0, vWP.zyx + 3.1, w.zyx, 0.62); float g = smoothstep(0.10, 0.42, lum(a.c) * 0.5 + lum(b.c) * 0.5), cav = max(1.0 - sm.g * 2.0, 0.0), rim = max(sm.g * 2.0 - 1.0, 0.0), net = sm.b * 2.0 - 1.0, sky = smoothstep(0.10, 0.85, G.y) * sn.b;
+    vec4 n3 = texture2D(uNoise, vWP.xz * 0.045 + vWP.yy * vec2(0.031, 0.052)), n4 = texture2D(uNoise, vWP.xy * 0.37 + vWP.zz * 0.29);
+    col = vec3(0.500, 0.468, 0.408) * mix(mix(0.80, 1.14, g), mix(0.90, 1.06, g), skin) * mix(0.88, 1.08, n1.b) * mix(vec3(1.05, 1.0, 0.92), vec3(0.95, 1.0, 1.05), n3.b);
+    // mạch ghép: tường đứng thì so le từng hàng, mặt sàn thì lát thành vòng
+    float flatly = smoothstep(0.55, 0.80, N.y), r = length(L.xz), K = L.y > 8.6 ? 20.0 : 32.0, H = mix(1.38, 1.62, step(0.5, flatly)), hy = (flatly > 0.5 ? r : L.y) / H, row = floor(hy), u = (atan(L.z, L.x) / 6.28319 + 0.5) * K + 0.5 * mod(row, 2.0) + 0.23 * sin(row * 12.9), cell = floor(u);
+    float px = length(fwidth(vWP)) * 0.6 + 1e-4, dj = min((0.5 - abs(fract(u) - 0.5)) * 6.28319 * r / K, (0.5 - abs(fract(hy) - 0.5)) * H), on = max(smoothstep(30.0, 24.0, L.y) * smoothstep(0.45, 0.2, N.y), step(L.y, 8.6) * smoothstep(0.92, 0.98, N.y) * smoothstep(8.1, 8.3, L.y)), joint = clamp((0.014 + px * 0.5 - dj) / px, 0.0, 1.0) * min(1.0, 0.030 / px) * on, tone = fract(sin(dot(vec2(mod(cell, K), row), vec2(12.9898, 78.233))) * 43758.5453);
+    col *= mix(1.0, 0.91 + 0.18 * tone, on * 0.8);
+    // bụi đất trong khe, mép mòn sáng, nét khắc nhỏ giữ bóng
+    col = mix(col, col * vec3(0.36, 0.33, 0.29), clamp(cav * 1.2 + (1.0 - sn.b) * 0.30 + (n4.g - 0.5) * 0.25 * cav, 0.0, 1.0) * 0.8); col = mix(col, vec3(0.63, 0.605, 0.545), rim * 0.45 * mix(0.6, 1.0, n4.g)); col *= (net < 0.0 ? 1.0 + net * 0.62 : 1.0 + net * 0.14) * (1.0 - joint * 0.55);
+    // nước mưa chảy để lại vệt rêu đen
+    float st = smoothstep(0.24, 0.66, sm.r + (n2.b - 0.5) * 0.30 + (n1.g - 0.5) * 0.18) * mix(1.0, 0.45, skin); col = mix(col, col * vec3(0.39, 0.39, 0.365), st * 0.64);
+    // rêu và địa y trên mặt hứng trời, dày hơn ở gần đất và sát khe
+    float mo = smoothstep(0.42, 0.98, n1.b * 0.52 + n3.b * 0.46 + (n4.g - 0.5) * 0.16 + (n2.b - 0.5) * 0.30 + cav * 0.45 + smoothstep(10.0, 0.0, L.y) * 0.08) * smoothstep(0.12, 0.60, sky) * mix(1.0, 0.4, skin); col = mix(col, mix(col, vec3(0.170, 0.190, 0.080), 0.72) * mix(0.72, 1.18, n4.g), mo * 0.72);
+    bN = normalize(G + (a.n * 0.28 + b.n.zyx * 0.20) * mix(1.0, 0.55, skin)); bA = sn.b * mix(0.82, 1.0, a.ao); bR = mix(0.90, 0.74, st * 0.5);`,
 };
 
 function facade(art: Art, kind: MatName, side: THREE.Side = THREE.FrontSide) {
   const see = kind === 'teal' || kind === 'ridge' ? 'thin' : kind === 'painted' || kind === 'lamp' ? 'slim' : 'thick', m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side }); m.alphaToCoverage = true;
   m.onBeforeCompile = (s: any) => {
-    Object.assign(s.uniforms, { uB: { value: art.build }, uBN: { value: art.buildN }, uNoise: U.uNoise, uHeroV: U.uHeroV, uHero: U.uHero, uVeil: U.uVeil });
+    Object.assign(s.uniforms, { uB: { value: art.build }, uBN: { value: art.buildN }, uNoise: U.uNoise, uHeroV: U.uHeroV, uHero: U.uHero, uVeil: U.uVeil, uSN: { value: art.statueN }, uSM: { value: art.statueM } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying vec2 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(position, 1.0)).xyz; vWN = mat3(modelMatrix) * normal; vT = uv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS + SEE_PARS)
       .replace('#include <map_fragment>', `
@@ -89,7 +107,7 @@ function facade(art: Art, kind: MatName, side: THREE.Side = THREE.FrontSide) {
         diffuseColor.rgb = col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bM;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(bN, 0.0)).xyz);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += bE;')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= bA; reflectedLight.indirectSpecular *= bA; reflectedLight.directDiffuse *= mix(1.0, bA, 0.3);');
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= bA; reflectedLight.indirectSpecular *= bA; reflectedLight.directDiffuse *= mix(1.0, bA, ' + (kind === 'statue' ? '0.85' : '0.3') + ');');
     farLit(s);
   };
   m.customProgramCacheKey = () => 'nha-' + kind + side; return m;

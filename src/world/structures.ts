@@ -1,40 +1,27 @@
 import * as THREE from 'three';
 import { Builder, taperTube, finish } from './builder';
+import type { Statue } from './statue';
 import { PADS, WALKS, islandHeight, padWeight } from './layout';
 import { noise3 } from '../core/noise';
 
 const V = THREE.Vector3;
 const v = (a: number[][]) => a.map(p => new V(p[0], p[1], p[2]));
 
-function statue(b: Builder) {
-  const seg = 72, rows = 56, pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  const prof = [[0, 9.6, 8.2], [0.12, 8.8, 7.4], [0.35, 7.2, 6.0], [0.55, 6.6, 5.4], [0.75, 7.2, 5.3], [0.9, 6.9, 4.7], [0.96, 5.2, 3.9], [1, 2.4, 2.4]];
-  const at = (t: number) => { let i = 0; while (i < prof.length - 2 && prof[i + 1][0] < t) i++; const a = prof[i], c = prof[i + 1], k = (t - a[0]) / (c[0] - a[0]); return [a[1] + (c[1] - a[1]) * k, a[2] + (c[2] - a[2]) * k]; };
-  for (let j = 0; j <= rows; j++) for (let i = 0; i <= seg; i++) {
-    const t = j / rows, a = (i / seg) * Math.PI * 2, [rx, rz] = at(t);
-    const cx = Math.cos(a), cz = Math.sin(a);
-    const fold = Math.sin(a * 13 + noise3(cx * 2, t * 2.2, cz * 2) * 5) * 0.55 * Math.pow(1 - t, 0.55) + noise3(cx * 3, t * 7, cz * 3) * 0.35;
-    // vạt áo giao lĩnh trước ngực
-    const lap = cz > 0.2 && t > 0.55 && Math.abs(cx * 6 - (0.96 - t) * 14 + 1.0) < 0.55 ? 0.35 : 0;
-    pos.push(cx * (rx + fold + lap), t * 34, cz * (rz + fold + lap)); uv.push(i, j);
-  }
-  for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) { const p = j * (seg + 1) + i, q = p + seg + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); }
-  b.add('statue', finish(pos, uv, idx));
-  for (const s of [-1, 1]) {
-    b.add('statue', taperTube(v([[s * 5.2, 31.6, 0], [s * 7.6, 27.5, 0.6], [s * 7.7, 22.8, 2.8], [s * 4.4, 21.2, 6.2], [s * 1.2, 21.8, 7.3]]), [2.0, 2.5, 2.7, 2.5, 1.7], 14));
-    b.add('statue', taperTube(v([[s * 3.8, 21.5, 6.0], [s * 4.2, 16, 6.4], [s * 4.0, 10.5, 6.6], [s * 3.6, 8.8, 6.5]]), [2.2, 1.9, 1.7, 0.5], 12, 0.55));
-    b.add('statue', taperTube(v([[s * 3.0, 37.4, 0.1], [s * 3.35, 38.6, 0.1], [s * 3.2, 39.6, 0]]), [0.35, 0.75, 0.4], 7));
-    b.add('statue', taperTube(v([[s * 0.5, 39.4, 3.5], [s * 1.5, 39.7, 3.25], [s * 2.4, 39.2, 2.5]]), [0.28, 0.34, 0.15], 6), false);
-  }
-  const head = new THREE.SphereGeometry(3.5, 32, 26); head.scale(0.9, 1.16, 0.98); head.translate(0, 37.9, 0);
-  b.add('statue', head);
-  b.add('statue', taperTube(v([[0, 39.4, 3.2], [0, 38.4, 3.75], [0, 37.6, 4.1], [0, 37.3, 3.3]]), [0.25, 0.42, 0.6, 0.3], 7), false);
-  b.add('statue', taperTube(v([[0, 36.6, 2.8], [0, 34.4, 3.9], [0, 31, 5.0], [0, 27.6, 5.6], [0, 25.5, 5.7]]), [1.5, 1.9, 1.5, 0.8, 0.1], 12, 0.6), false);
-  b.add('statue', new THREE.CylinderGeometry(2.5, 3.25, 1.5, 20).translate(0, 41.4, -0.2));
-  b.add('statue', taperTube(v([[0, 41.6, -0.2], [0, 43.2, -0.3], [0, 44.8, -0.3], [0, 45.8, -0.2]]), [1.1, 1.7, 1.45, 0.3], 14));
-  b.add('statue', taperTube(v([[-3, 43.4, -0.3], [3, 43.4, -0.3]]), [0.2, 0.2], 6), false);
-  for (const [r, y, h] of [[15, -4, 4.8], [13, 0.8, 1.2], [11.4, 2, 1]] as number[][]) b.cyl('pave', r, r, h, 0, y, 0, 8);
+/** Tượng tiên ông trên bệ sen, dưới chân có ba bậc đá tám cạnh, mặt nhìn ra lối đi từ chùa sang. */
+const SAGE = { yaw: -0.46, r: 17.7 };
+function statue(b: Builder, a: Statue) {
+  const { x, z, h } = PADS.statue, { hide, plot } = b.sow;
+  b.at(x, h, z, SAGE.yaw, () => {
+    b.treads.push(b.add('statue', a.body, false), b.add('statue', a.base, false)); hide.add(b.add('statue', a.solid, true, false));
+    for (const [r, y, t] of [[SAGE.r, -4, 4.3], [16.9, 0.2, 0.4], [16.1, 0.5, 0.4]]) hide.add(b.add('pave', new THREE.CylinderGeometry(r, r, t, 8).rotateY(Math.PI / 8).translate(0, y + t / 2, 0)));
+  });
+  // rừng gieo theo nền tượng cũ để cây cả đảo đứng yên chỗ; cây vướng bệ mới thì `clearing` nhổ đi
+  plot.push(new THREE.CylinderGeometry(15, 15, 4.8, 8).translate(0, -1.6, 0).rotateY(-Math.PI / 2 + 0.25).translate(x, h, z));
 }
+/** Khoảng trống quanh bệ tượng và trước mặt tượng, để từ lối đi nhìn thấy cả pho tượng. */
+export const clearing = (x: number, z: number, r: number) => {
+  const dx = x - PADS.statue.x, dz = z - PADS.statue.z, s = Math.sin(SAGE.yaw), c = Math.cos(SAGE.yaw), f = dx * s + dz * c, l = dx * c - dz * s; return Math.hypot(dx, dz) < SAGE.r + r || (r > 1.5 && f > 0 && f < 40 && l > -9 && l < 14);
+};
 
 function temple(b: Builder) {
   const { x, z, h } = PADS.temple;
@@ -101,10 +88,10 @@ function pavilion(b: Builder) {
   });
 }
 
-export function buildStructures() {
+export function buildStructures(a: Statue) {
   const b = new Builder();
   temple(b); bellTower(b); pavilion(b);
-  b.at(PADS.statue.x, PADS.statue.h, PADS.statue.z, -Math.PI / 2 + 0.25, () => statue(b));
+  statue(b, a);
   // chỗ hai cầu chung gốc thì bỏ lan can bên trong để không chắn lối đi
   const inside = (c: THREE.Curve<THREE.Vector3>, w: number) => { const q = c.getSpacedPoints(160); return (p: THREE.Vector3) => q.some((a, i) => { if (!i) return false; const o = q[i - 1], dx = a.x - o.x, dz = a.z - o.z, t = THREE.MathUtils.clamp(((p.x - o.x) * dx + (p.z - o.z) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(p.x - o.x - dx * t, p.z - o.z - dz * t) < w; }); };
   b.walkway(WALKS.gallery, 5.2, islandHeight, { gallery: true });
