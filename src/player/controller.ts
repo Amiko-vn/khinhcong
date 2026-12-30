@@ -66,6 +66,10 @@ export class Player {
   /** Đang ở màn tập: học lượn như người mới, chưa ngự không. */ novice = false;
   /** Còn đang ngự không, dù vừa lướt hay phóng vút lên: hết đà thì lại bay tiếp chứ không rơi. */ aloft = false; /** Bay nhanh tới đâu, 0 là lơ lửng, 1 là xé gió: càng nhanh thì A D càng là bẻ lái chứ không dạt ngang. */ wing = 0; private zip = [0, 0];
   get skyborne() { return this.gift.fly && !this.novice; }
+  /** Đang bay trong hàng của một đội ngự kiếm: chỗ dành cho mình, vận tốc của chỗ ấy, hướng bay, và cả đội đang rẽ nhanh cỡ nào (rad/s). Nhấn bất kỳ phím lái nào thì rời hàng ngay. */
+  flock: { p: THREE.Vector3; v: THREE.Vector3; yaw: number; turn: number; /** Vừa vào hàng thì bắt nhịp nhẹ, rồi mới giữ chặt chỗ. */ ease?: number } | null = null; /** Đang bẻ lái, lên xuống, hãm hay vọt: lúc ấy không mời vào hàng. */ steering = false;
+  /** Có người đỡ lấy giữa trời: khí hồi tới mức này và phi kiếm lại ở dưới chân. */
+  buoy(qi: number) { this.qi = Math.max(this.qi, qi); if (this.mode !== 'sword' && this.mode !== 'fly') { this.vel.y = Math.max(this.vel.y, -26); this.summon(); } }
   private get thrift() { return FEEL.qi * this.gift.cost; }
   private coyote = 0; private jumpBuf = 0; private dashBuf = 0; private spaceT = 0; private stepAcc = 0; private wallCool = 0; private noSnap = 0; private safeT = 0;
   private glideReady = false; private lastAir = new V();
@@ -340,6 +344,7 @@ export class Player {
   private lifting = 0; private sink = false;
   /** Ngự kiếm: tới thì bay theo hướng nhìn, thả phím thì kiếm trôi chậm lại rồi đứng lơ lửng; A D bẻ lái, Space lên, C xuống tới đất là thu kiếm. */
   private sword(dt: number, ax: { f: number; r: number }, camYaw: number, camPitch: number, lift: number, fast: boolean) {
+    if (this.inFile(dt, ax, lift, fast)) return;
     const S = TUNE.sword, far = this.gift.sword[1], go = Math.max(0, ax.f), top = (fast ? S.fast : S.cruise) * far * go - S.back * Math.max(0, -ax.f), busy = Math.abs(this.gs) / S.cruise, q = TUNE.qi.sword;
     this.qi = Math.max(0, this.qi - mix(mix(q[0], q[1], Math.min(1, busy)), q[2], sstep(1.1, 1.6, busy)) * FEEL.qi * this.gift.sword[0] * dt); if (!this.gift.sword[0]) this.qi = Math.min(100, this.qi + 9 * dt);
     if (this.qi <= 0) { this.leave(); this.emit('empty'); this.emit('unmount'); return; }
@@ -356,9 +361,16 @@ export class Player {
     const c = Math.cos(this.glidePitch) * this.gs, k = damp(11, dt);
     this.vel.set(mix(this.vel.x, Math.sin(this.yaw) * c, k), mix(this.vel.y, Math.sin(this.glidePitch) * this.gs + this.lifting, k), mix(this.vel.z, Math.cos(this.yaw) * c, k));
   }
+  /** Giữ chỗ trong hàng: trôi êm vào chỗ của mình rồi rẽ, lên, xuống cùng cả đội. */
+  private inFile(dt: number, ax: { f: number; r: number }, lift: number, fast: boolean) {
+    this.steering = Math.abs(ax.r) > 0.35 || ax.f < -0.35 || !!lift || fast; const F = this.flock; if (!F) return false; if (this.steering) { this.flock = null; return false; }
+    const e = this.a.subVectors(F.p, this.pos), l = e.length(); e.multiplyScalar(Math.min(1.9, Math.max(15, this.vel.distanceTo(F.v)) / Math.max(l, 1e-3))) /* lao tới nhanh thì giữ đà, càng gần chỗ càng hãm */.add(F.v); this.vel.lerp(e, damp(4.5 * (F.ease ?? 1), dt)); const h = Math.hypot(this.vel.x, this.vel.z); let d = (h > 3 ? Math.atan2(this.vel.x, this.vel.z) : F.yaw) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.helm = clamp(d * 4.2, -2.2, 2.2); this.turnV = mix(this.turnV, this.helm, damp(10, dt)); this.yaw += this.turnV * dt; this.gs = h; this.tiltV = 0; this.glidePitch = mix(this.glidePitch, clamp(Math.atan2(this.vel.y, Math.max(h, 6)), -1, 1), damp(5, dt)); this.lifting = 0; this.sink = false; this.wing = mix(this.wing, sstep(24, 42, this.speed), damp(3.5, dt)); this.airT += dt; return true;
+  }
   private soarUp() { this.mode = 'fly'; this.aloft = true; this.dash = 0; this.jumps = 0; this.sink = false; this.noSnap = 0.3; this.glidePitch = 0; this.emit('soar'); }
   /** Ngự không: đẩy hướng nào bay hướng ấy, ngẩng lên cúi xuống thì bay chếch theo mắt nhìn; thả hết phím thì trôi theo đà rồi đứng lơ lửng. Nhấn Shift thì vọt đi, giữ thì bay nhanh. Thả tay lúc còn là là mặt đất thì tự đáp. */
   private soar(dt: number, ax: { f: number; r: number }, fwd: THREE.Vector3, right: THREE.Vector3, camPitch: number, lift: number, fast: boolean, zip: boolean) {
+    if (this.inFile(dt, ax, lift, fast || zip)) return;
     const S = TUNE.fly, T = TUNE, on = Math.max(0, ax.f), tilt = camPitch + 0.10, up = clamp(Math.sign(tilt) * Math.max(0, Math.abs(tilt) - 0.05) * 1.12, -1.25, 1.1); this.qi = Math.min(100, this.qi + S.regen * dt); this.airT += dt;
     this.wing = mix(this.wing, on * sstep(24, 42, this.speed), damp(3.5, dt));
     const go = new V().addScaledVector(fwd, ax.f).addScaledVector(right, ax.r * (1 - 0.8 * this.wing)), m = Math.min(1, go.length()); if (m > 0) go.normalize(); const climb = up * (m > 0 ? on / Math.max(on, Math.abs(ax.f) + Math.abs(ax.r)) : 0); go.multiplyScalar(Math.cos(climb)).setY(Math.sin(climb));

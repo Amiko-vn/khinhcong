@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { DEEP_GLSL, SKY_GLSL, SUN_DIR } from '../core/shading';
 import { islandHeight, PADS } from './layout';
 import { GROUND_GLSL, GX, GZ, GW, GH, type Ground } from './ground';
-import { FLOATS, POND, floatTop, rim } from './lands';
+import { FLOATS, POND, UNDER_GLSL, floatTop, rim, under } from './lands';
 import { rect } from './trees';
 import { U, outdoors, CLOUD_GLSL } from './plant';
 import { SKY } from './sky';
@@ -20,7 +20,7 @@ float sunAt(vec3 p){ vec3 c = (uFarM * vec4(p, 1.0)).xyz; if (uFarOn < 0.5) retu
   return (texture(uFarMap, c + vec3(-t, -t, 0.0)) + texture(uFarMap, c + vec3(t, -t, 0.0)) + texture(uFarMap, c + vec3(-t, t, 0.0)) + texture(uFarMap, c + vec3(t, t, 0.0))) * 0.25 * cs; }
 `;
 const WATER = /* glsl */ `varying vec3 vW; varying vec2 vU; uniform float uTime; uniform sampler2D uDetail, uDip; uniform samplerCube uSky; ${SKY_GLSL} ${GROUND_GLSL} ${SUN_GLSL}
-float gAt(vec2 p){ if (dot(p, p) > 1.4e5 && p.y < -360.0) { ${FLOATS.map(f => `if (distance(p, vec2(${f.x.toFixed(1)}, ${f.z.toFixed(1)})) < ${(f.R * 1.4).toFixed(1)}) return -30.0;`).join(' ')} } // dưới đảo treo vẫn là biển
+float gAt(vec2 p){ if (${UNDER_GLSL}) { ${FLOATS.map(f => `if (distance(p, vec2(${f.x.toFixed(1)}, ${f.z.toFixed(1)})) < ${(f.R * 1.4).toFixed(1)}) return -30.0;`).join(' ')} } // dưới đảo treo vẫn là biển
   vec2 q = p - G0; if (q.x < 0.0 || q.y < 0.0 || q.x > GS.x - 2.0 || q.y > GS.y - 2.0) return -30.0; return texelFetch(uGH, ivec2(q), 0).r; }
 /** Màu soi trên mặt nước: đi tia trên bản đồ độ cao, gặp vách đá thì lấy màu vách, không thì lấy trời mây. */
 vec3 mirror(vec3 p, vec3 r, float lod, float amt){
@@ -45,7 +45,7 @@ function peaks(g: Ground) {
     d[o] = half((0.27 + (0.085 - 0.27) * w) * (0.42 + 2.2 * l) * y); d[o + 1] = half((0.255 + (0.135 - 0.255) * w) * (0.50 + 1.85 * l) * y); d[o + 2] = half((0.23 + (0.040 - 0.23) * w) * (0.60 + 1.45 * l) * y); d[o + 3] = half(y);
   }
   // dưới đảo treo vẫn là biển
-  for (const f of FLOATS) { const R = f.R * 1.4; for (let z = Math.floor((f.z - R - GZ) / 4); z <= (f.z + R - GZ) / 4; z++) for (let x = Math.floor((f.x - R - GX) / 4); x <= (f.x + R - GX) / 4; x++) { const X = GX + x * 4 + 1.5, Z = GZ + z * 4 + 1.5; if (x >= 0 && z >= 0 && x < n && z < n && Z < -360 && X * X + Z * Z > 1.4e5 && Math.hypot(X - f.x, Z - f.z) < R) d.fill(0, (z * n + x) * 4, (z * n + x) * 4 + 4); } }
+  for (const f of FLOATS) { const R = f.R * 1.4; for (let z = Math.floor((f.z - R - GZ) / 4); z <= (f.z + R - GZ) / 4; z++) for (let x = Math.floor((f.x - R - GX) / 4); x <= (f.x + R - GX) / 4; x++) { const X = GX + x * 4 + 1.5, Z = GZ + z * 4 + 1.5; if (x >= 0 && z >= 0 && x < n && z < n && under(X, Z) && Math.hypot(X - f.x, Z - f.z) < R) d.fill(0, (z * n + x) * 4, (z * n + x) * 4 + 4); } }
   const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat, THREE.HalfFloatType); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 
@@ -149,7 +149,7 @@ export function buildWaterfall(flora: THREE.Texture) {
 }
 
 /** Thác từ mép đảo treo đổ xuống, tan thành hơi nước giữa chừng trời: [đảo, hướng, bề rộng, độ dài]. */
-const DROPS: [number, number, number, number][] = [[0, 1.95, 11, 150], [0, 0.55, 6, 110], [1, 0.9, 7, 120], [6, 1.4, 5.5, 105], [3, 2.3, 4.5, 90]];
+const DROPS: [number, number, number, number][] = [[0, 1.95, 11, 150], [0, 0.55, 6, 110], [1, 0.9, 7, 120], [6, 1.4, 5.5, 105], [3, 2.3, 4.5, 90], [9, -1.86, 9, 135], [9, -3.02, 6.5, 115], [10, -2.9, 4.5, 85], [12, -1.7, 5, 90], [14, -2.3, 3.6, 70]];
 function skyFalls() {
   const pos: number[] = [], uv: number[] = [], sd: number[] = [], idx: number[] = [], puffs: { p: V3; s: number; a: number }[] = [], n = 40, m = 10;
   DROPS.forEach(([i, a, w, L], k) => {

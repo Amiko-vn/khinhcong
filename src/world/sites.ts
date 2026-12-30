@@ -6,16 +6,16 @@ import { swordParts } from './sword';
 import { rng } from '../core/noise';
 
 const V = THREE.Vector3;
-const line = (a: number[], b: number[], step = 2.3) => { const p = new V(...a as [number, number, number]), q = new V(...b as [number, number, number]), n = Math.max(1, Math.round(p.distanceTo(q) / step)); return Array.from({ length: n + 1 }, (_, i) => p.clone().lerp(q, i / n)); };
+export const line = (a: number[], b: number[], step = 2.3) => { const p = new V(...a as [number, number, number]), q = new V(...b as [number, number, number]), n = Math.max(1, Math.round(p.distanceTo(q) / step)); return Array.from({ length: n + 1 }, (_, i) => p.clone().lerp(q, i / n)); };
 /** Cổng hai trụ có mái, bề ngang trong lòng `w`. */
-const gate = (b: Builder, w: number, h: number) => {
+export const gate = (b: Builder, w: number, h: number) => {
   for (const s of [-1, 1]) { b.cyl('column', 0.42, 0.36, h, (s * w) / 2, -0.6, 0, 10); b.cyl('stone', 0.8, 0.62, 1.1, (s * w) / 2, -0.6, 0, 8); b.lamp((s * w) / 3.2, h - 1.3, 0, 0.9); }
   b.painted(w + 2.6, 0.62, 0.5, 0, h - 1.2, 0, 'x', 3, 2); b.painted(w + 1.6, 0.42, 0.4, 0, h - 2.2, 0, 'x', 3, 0); b.tile = 'glaze'; b.roof(h - 0.5, w / 2 + 2.5, 2.2, w / 2, 0.15, 1.9, 1.0, true, 1.8); b.tile = 'roof';
 };
 /** Đình tám cạnh. */
-export const kiosk = (b: Builder, k: number) => {
+export const kiosk = (b: Builder, k: number, lit = true) => {
   b.cyl('pave', 9 * k, 8.6 * k, 2.6, 0, -2, 0, 8); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.39; b.cyl('column', 0.26, 0.24, 4.6, Math.cos(a) * 5.4 * k, 0.6, Math.sin(a) * 5.4 * k, 8); }
-  b.cyl('timber', 5.9 * k, 5.9 * k, 0.5, 0, 4.9, 0, 8, false); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.785; b.lamp(Math.cos(a) * 5 * k, 4.9, Math.sin(a) * 5 * k, 0.85); } b.tile = 'glaze'; b.roof(5.2, 7.2 * k, 7.2 * k, 0.15, 0.15, 4.6 * k, 1.4, true, 1.8); b.tile = 'roof';
+  b.cyl('timber', 5.9 * k, 5.9 * k, 0.5, 0, 4.9, 0, 8, false); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.785; if (lit || i % 2) b.lamp(Math.cos(a) * 5 * k, 4.9, Math.sin(a) * 5 * k, 0.85); } b.tile = 'glaze'; b.roof(5.2, 7.2 * k, 7.2 * k, 0.15, 0.15, 4.6 * k, 1.4, true, 1.8); b.tile = 'roof';
 };
 /** Cầu treo gỗ dây thừng. */
 const hang = (b: Builder, A: THREE.Vector3, B: THREE.Vector3, sag: number) => {

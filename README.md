@@ -28,7 +28,7 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 | Chạy vào vách | chạy tường; gặp mái hiên thì tự lộn lên nóc |
 | T | bảng chỉnh cảm giác bay (nhớ cho lần sau) |
 | B | ngự kiếm: gọi phi kiếm, bay theo hướng nhìn; Shift bay nhanh, Space lên, C xuống (sát đất thì đáp), B lần nữa để thu kiếm |
-| G | cạnh các nữ đạo hữu thì trò chuyện; cạnh tiên thảo thì hái, ở luống đất thì gieo hoặc thu hoạch; chỗ khác thì tĩnh toạ (đi, nhảy hay ra chưởng thì đứng dậy) |
+| G | cạnh đạo hữu, môn sinh thì trò chuyện (1 đến 3 để trả lời); cạnh tiên thảo thì hái, ở luống đất thì gieo hoặc thu hoạch; chỗ khác thì tĩnh toạ (đi, nhảy hay ra chưởng thì đứng dậy) |
 | 1 đến 5 | chọn hạt giống khi đứng ở luống trống |
 | Tab | bản đồ lớn |
 | R / H / M / Esc | về chùa / ẩn bảng phím / tắt tiếng / tạm dừng |
@@ -86,6 +86,10 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
   - Hồng Lăng ở Kiếm đài: chỉ điểm kiếm ý, bốn phút chưởng và pháp thuật mạnh thêm một phần tư
   - Tử Huyền trên tiên cung: gảy Thanh Tâm Khúc, năm phút tĩnh toạ hút linh khí nhanh gấp rưỡi
   - Mỗi người mười phút tặng một lần; các lời dặn đổi theo cảnh giới
+- Quy Nhạn Kiếm Tông ở Lạc Nhạn Phong, sáu ngọn núi treo xếp hình đàn nhạn phía đông nam:
+  - Đội tuần sơn do Lục Thanh Yến dẫn bay thành chữ V quanh cả quần đảo. Ngự kiếm hoặc ngự không tới kề cánh là vào hàng: theo hàng thì hồi khí, thêm chút tu vi, nghe họ chuyện vãn. Rơi từ trên cao gần đội thì có người lao xuống đỡ
+  - Nhập môn: tìm Tống Hành Chu ở sơn môn (chấm xanh trên bản đồ), đáp ba câu của Vấn Tâm Thạch. Sau đó nhận việc: tuần sơn, bắt thanh kiếm sổng của Tiểu Mãn, đưa thư cho đạo hữu, hái thuốc, trừ yêu, trừ ma ở Huyết Ma Uyên
+  - Xong ba việc và đã Trúc Cơ thì được Vọng Quy chân nhân nhận vào nội môn, đánh yêu thú có đồng môn tới giúp. Thêm ba việc và đã Kim Đan thì Thanh Yến nhờ đi tìm kiếm của đại sư huynh, người mười hai năm chưa về. Trả kiếm xong là chân truyền, được dẫn cả đội bay đi bất cứ đâu, kể cả các miền xa: gặp vách núi thì bên vướng vút lên thành bậc thang trên đầu, thoáng lại dang cánh
 - Lần đầu vào game có màn tập bảy bước ở sân chùa, bấm Enter để bỏ qua.
 - Tiến độ nằm trong trình duyệt của từng máy (localStorage `dapvan.save`), xoá dữ liệu trang là mất.
 
@@ -106,6 +110,7 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Phe ác: từng loại (tên, cỡ, máu, sát thương, chiêu, tu vi, số đo khối) ở `FIENDS`, chỗ đóng quân ở `POSTS`, đều trong `src/ma/roster.ts`; các chiêu ở `src/ma/moves.ts`, vùng nguy hiểm trên đất và trên không ở `src/ma/perils.ts`; cách nghĩ, choáng, đầu lĩnh: `MA` trong `src/ma/fiend.ts`; bao xa thì hiện quân, bao lâu tập kích một lần: `HORDE` trong `src/ma/horde.ts`; dáng tay, thân: `POSES` trong `src/ma/body.ts`; khối và ảnh trong `public/ma/`
 - Cho máy đánh thử: `duel(ổ, cảnh giới, { skill, arts })` trong console trả về mất mấy giây, trúng mấy đòn
 - Đạo hữu: tên, chỗ đứng, lời thoại ở `PEOPLE` trong `src/folk/people.ts`; bao lâu tặng quà một lần, lại gần bao xa mới tải ở `FOLK` trong `src/folk/folk.ts`; quà là gì ở `gift()` trong `src/main.ts`; thở, ngoái nhìn, chớp mắt, tà áo lay ở `src/folk/figure.ts`; khối và ảnh trong `public/daohuu/`
+- Quy Nhạn Kiếm Tông, đều trong `src/sect/`: cốt truyện, lời thoại, việc tông môn, tên người ở `lore.ts`; luật vào hàng, đỡ người rơi, giúp đánh, nhập môn ở `sect.ts` (`FILE`: bay gần bao nhiêu thì vào hàng, hồi bao nhiêu khí); núi, điện, đường tuần sơn (`PATROL`), đường tập bay (`CIRCUIT`) ở `home.ts`; bay thành đội, né vách, giữ khoảng cách ở `flight.ts`; khối người, thanh kiếm, áo tóc bay, dải kiếm quang ở `rider.ts`; Vấn Tâm Thạch ở `stone.ts`; đàn kiếm bay quanh luyện kiếm bình ở `swarm.ts`. Vị trí sáu ngọn núi: `NEST` trong `src/world/lands.ts`. Khối và ảnh trong `public/monphai/`, xa dần thì đổi ba mức chi tiết, quá 420 m chỉ còn đốm sáng
 - Màn tập: `STEPS` trong `src/play/lesson.ts`; lưu tiến độ: `src/play/save.ts`
 - Cảm giác bay (trọng lực, lực nhảy, tốc độ lượn, khí): `TUNE` trong `src/player/controller.ts`
 - Bản đồ (vị trí chùa, đỉnh núi, đảo, cầu): `src/world/layout.ts`

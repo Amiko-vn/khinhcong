@@ -4,6 +4,7 @@ import type { Statue } from './statue';
 import { PADS, WALKS, islandHeight, padWeight } from './layout';
 import { noise3 } from '../core/noise';
 import { buildSites } from './sites';
+import { buildNest } from '../sect/home';
 
 const V = THREE.Vector3;
 const v = (a: number[][]) => a.map(p => new V(p[0], p[1], p[2]));
@@ -119,7 +120,7 @@ export function buildStructures(a: Statue) {
     b.cyl('timber', 5.9, 5.9, 0.5, 0, 4.9, 0, 8, false); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.785; b.lamp(Math.cos(a) * 5.0, 4.9, Math.sin(a) * 5.0, 0.85); }
     b.roof(5.2, 7.2, 7.2, 0.15, 0.15, 4.6, 1.5, true, 1.8);
   }); b.tile = 'roof';
-  buildSites(b); return b;
+  buildSites(b); buildNest(b); return b;
 }
 
 /** Vùng cấm mọc cây: nền công trình. */

@@ -36,7 +36,7 @@ body.pad, body.pad * { cursor: none; }
 .read { position: absolute; bottom: 24px; left: 0; right: 0; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; opacity: .88; } .read em { font-style: normal; margin: 0 4px; }
 .guide { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 5px; font-size: 12px; font-variant-numeric: tabular-nums; will-change: transform; }
 .guide i { width: 10px; height: 10px; border: 2px solid var(--jade); rotate: 45deg; box-shadow: 0 0 8px rgb(8 24 36 / .5); }
-.guide.gold i { border-color: var(--gold); }
+.guide.gold i { border-color: var(--gold); } .guide.sky i { border-color: #cfe4ff; border-radius: 50%; }
 .toast { position: absolute; left: 0; right: 0; top: 21%; text-align: center; font: 400 34px/1.35 var(--title); opacity: 0; translate: 0 8px; transition: opacity .35s, translate .35s; }
 .toast.on { opacity: 1; translate: 0 0; }
 .keys { position: absolute; left: 28px; bottom: 26px; display: grid; gap: 7px; font-size: 12.5px; transition: opacity .4s; } .keys.off { opacity: 0; } .keys > div { gap: 7px; } body:not(.pad) .keys > .for-keys, body.pad .keys > .for-pad { display: grid; }
@@ -58,12 +58,14 @@ body.pad .bag kbd { display: none; }
 #map-pins > *, .sheet .altar, .me { position: absolute; translate: -50% -50%; } #map-pins span, .sheet .altar { white-space: nowrap; text-shadow: 0 1px 4px rgb(6 24 34 / .9), 0 0 2px rgb(6 24 34 / .9); }
 #map-pins .land { font: 700 23px/1 var(--title); } #map-pins .spot { font-size: 12px; } #map-pins .folk { font-size: 12.5px; color: #ffd3e2; } #map-pins .folk::before, .legend .folk { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: #ff9cc0; } .sheet .altar { font-size: 13px; color: var(--gold); }
 #map-pins .kin { font-size: 12.5px; color: #b9f5d6; } #map-pins .kin::before, .legend .kin { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #7df0b8; box-shadow: 0 0 6px #4fd59a; vertical-align: 1px; }
+#map-pins .sect { font-size: 12.5px; color: #c4e6ff; } #map-pins .sect::before, .legend .sect { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #86ccff; box-shadow: 0 0 6px #4fa8f0; vertical-align: 1px; }
+#map-pins .goal { color: var(--gold); } #map-pins .goal::before { background: var(--gold); box-shadow: 0 0 0 3px rgb(6 24 34 / .55), 0 0 0 4.5px var(--gold); }
 .vein { display: inline-block; width: 9px; height: 9px; rotate: 45deg; border: 1.5px solid #fff; background: var(--gold); } .vein.dry { background: transparent; border-color: var(--gold); } .vein.shut { background: #a98ae0; }
 .me { width: 26px; height: 26px; } .me svg { width: 100%; height: 100%; overflow: visible; } .me path { fill: #fff; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
 .legend { width: 230px; display: grid; gap: 11px; font-size: 13.5px; } .legend h2 { font: 700 32px/1.3 var(--title); margin-bottom: 6px; } .legend .vein { margin: 0 9px 0 2px; }
 #hud:has(.map:not([hidden])) > :not(.map) { visibility: hidden; }
 body.pad .legend .for-keys, body:not(.pad) .legend .for-pad { display: none; }
-#map-far { width: 100%; height: 100%; display: block; } #map-ink[hidden], #map-far[hidden] { display: none; } #map-pins .realm { display: none; font-size: 19px; } .map.wide #map-pins > :not(.realm) { display: none; } .map.wide #map-pins .realm { display: block; } .legend .turn { justify-self: start; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; } .legend .turn:hover { color: var(--gold); }
+#map-far { width: 100%; height: 100%; display: block; } #map-ink[hidden], #map-far[hidden] { display: none; } #map-pins .realm { display: none; font-size: 19px; } .map.wide #map-pins > :not(.realm) { display: none; } .map.wide #map-pins .realm, .map.wide #map-pins > .sect.goal { display: block; } .legend .turn { justify-self: start; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; } .legend .turn:hover { color: var(--gold); }
 
 #menu { position: fixed; inset: 0; display: flex; align-items: center; padding: clamp(20px, 6vw, 88px); background: linear-gradient(90deg, rgb(9 25 36 / .82), rgb(9 25 36 / .6) 46%, transparent 78%); transition: opacity .5s; overflow: auto; }
 .card { width: min(470px, 100%); margin: auto 0; }
@@ -83,5 +85,7 @@ dl { display: grid; gap: 9px; font-size: 13.5px; line-height: 1.5; } dl div { di
 .talk { position: absolute; left: 50%; bottom: 150px; translate: -50% 0; width: min(620px, calc(100vw - 40px)); padding: 15px 24px 14px; border-radius: 6px; background: rgb(9 25 36 / .78); text-shadow: none; }
 .talk .name { display: flex; align-items: baseline; gap: 12px; } .talk .name b { font: 700 27px/1.3 var(--title); color: var(--gold); } .talk .name span { font-size: 12.5px; opacity: .8; }
 .talk .line { margin: 7px 0 10px; min-height: 3.3em; font-size: 17px; line-height: 1.65; text-wrap: pretty; } .talk .next { font-size: 13px; text-align: right; opacity: .9; }
-.path .boon { margin-top: 6px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.path .boon { margin-top: 6px; color: var(--gold); font-variant-numeric: tabular-nums; } .path .duty { margin-top: 6px; color: #cfe4ff; font-variant-numeric: tabular-nums; }
+.talk .ask { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 8px; font-size: 15.5px; } .talk .ask kbd { margin-right: 6px; }
+.murmur { position: absolute; left: 50%; bottom: 205px; translate: -50% 0; width: max-content; max-width: min(640px, calc(100vw - 40px)); text-align: center; font-size: 16px; line-height: 1.55; text-wrap: balance; } .murmur b { font: 700 19px/1.4 var(--title); color: var(--gold); margin-right: 9px; }
 @media (prefers-reduced-motion: reduce) { .toast, #menu { transition: none; } }

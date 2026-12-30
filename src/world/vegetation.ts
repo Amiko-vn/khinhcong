@@ -154,6 +154,8 @@ function plantLands(g: Ground, put: Put) {
   strew(kiem.x, kiem.z, kiem.R, 560, 16000, (x, z, d) => d > DAIS.r + 4 && put(rand() < 0.8 ? 'wild' : 'bush', x, z, { steep: 1.7 }));
   // đảo treo: đào, lê, ngân hạnh nở quanh rìa; đảo nhỏ có một hai cây tùng già
   FLOATS.forEach((f, i) => strew(f.x, f.z, f.R, f.R * f.R * (i ? 0.028 : 0.016), 4000, (x, z, d) => { const q = d / rim(f, Math.atan2(z - f.z, x - f.x)); if (q > 0.9 || (f.flat && q < f.flat * 0.85)) return false; return put(q > 0.8 ? mixed({ azalea: 0.7, peony: 0.3 }) : i % 3 === 2 ? mixed({ pine: 0.6, wild: 0.5, azalea: 0.6 }) : mixed({ peach: 0.7, pear: 0.35, ginkgo: 0.15, azalea: 0.5 }), x, z); }));
+  // mỏm đá trên núi treo: tùng già bám vách
+  for (const f of FLOATS) for (const [cx, cz, r] of f.crag ?? []) strew(f.x + cx, f.z + cz, r * 0.92, r * 1.5, 1400, (x, z) => g.slope(x, z) > 0.75 && put('wild', x, z, { steep: 2.5, size: jit(0.7, 1.15) }));
 }
 /** Hoa dại, dương xỉ, cỏ lau ở các vùng đất mới. */
 function wildLands(g: Ground, add: (x: number, z: number, cell: Cell, s: number, t?: [number, number, number]) => void) {

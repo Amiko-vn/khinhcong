@@ -33,20 +33,25 @@ export class Sound {
   }
   event(e: string) {
     if (!this.c) return;
-    const m: Record<string, [number, number, number, number]> = { step: [900, 300, 0.07, 0.05], jump: [500, 1500, 0.22, 0.2], air1: [600, 2100, 0.28, 0.26], air2: [700, 2500, 0.32, 0.28], air3: [800, 3100, 0.42, 0.32], dash: [2600, 420, 0.5, 0.5], leap: [220, 2800, 0.75, 0.6], land: [420, 140, 0.16, 0.3], hardland: [300, 60, 0.4, 0.75], kick: [700, 260, 0.1, 0.2], vault: [600, 1700, 0.2, 0.2], eave: [600, 2300, 0.4, 0.3], tree: [2400, 4200, 0.32, 0.26], splash: [1500, 600, 0.26, 0.26], drown: [900, 120, 0.7, 0.6], glide: [500, 900, 0.5, 0.14], mount: [900, 5200, 0.5, 0.3], unmount: [4200, 800, 0.4, 0.2],
+    const m: Record<string, [number, number, number, number]> = { step: [900, 300, 0.07, 0.05], jump: [500, 1500, 0.22, 0.2], air1: [600, 2100, 0.28, 0.26], air2: [700, 2500, 0.32, 0.28], air3: [800, 3100, 0.42, 0.32], dash: [2600, 420, 0.5, 0.5], leap: [220, 2800, 0.75, 0.6], land: [420, 140, 0.16, 0.3], hardland: [300, 60, 0.4, 0.75], kick: [700, 260, 0.1, 0.2], vault: [600, 1700, 0.2, 0.2], eave: [600, 2300, 0.4, 0.3], tree: [2400, 4200, 0.32, 0.26], splash: [1500, 600, 0.26, 0.26], drown: [900, 120, 0.7, 0.6], glide: [500, 900, 0.5, 0.14], mount: [900, 5200, 0.5, 0.3], file: [500, 2600, 0.7, 0.22], unmount: [4200, 800, 0.4, 0.2],
       palm1: [500, 1300, 0.16, 0.16], palm2: [560, 1500, 0.16, 0.16], palm3: [320, 1100, 0.3, 0.2], palm4: [420, 1900, 0.42, 0.3], palm5: [180, 1500, 0.72, 0.3], palm9: [140, 1300, 0.9, 0.34], palm10: [90, 900, 1.4, 0.4], palm11: [1600, 70, 1.3, 0.4], hit11: [60, 1500, 1.5, 0.8], hit9: [900, 90, 0.8, 0.8], hit10: [700, 45, 1.3, 1], hit1: [1500, 260, 0.26, 0.42], hit2: [1700, 300, 0.26, 0.42], hit3: [1300, 150, 0.45, 0.62], hit4: [2100, 300, 0.6, 0.5], hit5: [1100, 70, 0.95, 0.9] };
     if (m[e]) this.burst(...m[e]);
     if (e === 'hit3' || e === 'hit5' || e === 'hit10') this.burst(130, 42, e === 'hit3' ? 0.35 : 0.7, 0.9, 2.5);
     if (e === 'empty') this.burst(260, 200, 0.12, 0.2, 5);
-    const t = this.c.currentTime; if (e.startsWith('air')) this.pluck(this.hz(9 + +e[3] * 2), t, 0.5); if (e === 'mount') [12, 16, 19].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.045, 0.5)); if (e === 'soar') [7, 11, 14, 16].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.06, 0.4)); if (e === 'leap') [5, 7, 9, 12].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.05, 0.5));
+    const t = this.c.currentTime; if (e.startsWith('air')) this.pluck(this.hz(9 + +e[3] * 2), t, 0.5); if (e === 'file') [9, 11, 14, 16].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.09, 0.4)); if (e === 'mount') [12, 16, 19].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.045, 0.5)); if (e === 'soar') [7, 11, 14, 16].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.06, 0.4)); if (e === 'leap') [5, 7, 9, 12].forEach((k, i) => this.pluck(this.hz(k), t + i * 0.05, 0.5));
   }
   /** Hái (`true`) hay gieo tiên thảo. */
   herb(got: boolean) { if (!this.c) return; this.burst(got ? 1700 : 500, got ? 3600 : 240, 0.16, 0.16); (got ? [9, 12, 14] : [5, 7]).forEach((k, j) => this.pluck(this.hz(k), this.c!.currentTime + 0.12 + j * 0.07, 0.55)); }
   /** Mỗi câu nói của một đạo hữu mở đầu bằng hai nốt riêng của người đó. */
-  word(who: string) { if (!this.c) return; const k = { hac: 9, nhuoc: 11, lang: 5, huyen: 7 }[who] ?? 9; [k, k + 2].forEach((d, j) => this.pluck(this.hz(d), this.c!.currentTime + j * 0.11, 0.4)); }
+  word(who: string) { if (!this.c) return; const k = { hac: 9, nhuoc: 11, lang: 5, huyen: 7, yen: 8, chu: 4, man: 13, quy: 2, kiem: 3, mon: 10 }[who] ?? 9; [k, k + 2].forEach((d, j) => this.pluck(this.hz(d), this.c!.currentTime + j * 0.11, 0.4)); }
   /** Một nốt cổ cầm trầm, `v` to nhỏ theo khoảng cách. */
   qin(v: number) { if (!this.c) return; this.tone = Math.max(-3, Math.min(9, this.tone + [-3, -2, -1, 1, 1, 2, 3][Math.floor(Math.random() * 7)])); const t = this.c.currentTime; this.pluck(this.hz(this.tone), t, 0.9 * v); if (Math.random() < 0.22) this.pluck(this.hz(this.tone - 5), t + 0.02, 0.6 * v); }
   private tone = 3;
+  /** Tiếng chuông đồng lớn của tông môn: ngân rất lâu, các bồi âm lệch nhau nên tiếng cứ lượn sóng. */
+  toll(v: number) {
+    const c = this.c; if (c?.state !== 'running' || v < 0.01) return; const t = c.currentTime + 0.02; this.burst(420, 130, 0.12, 0.35 * v, 1.5);
+    for (const [k, a, d] of [[0.5, 0.55, 9], [1, 1, 7.5], [1.004, 0.6, 7], [1.19, 0.5, 5], [1.5, 0.34, 4], [2, 0.42, 3.4], [2.52, 0.22, 2.2], [3.02, 0.16, 1.6], [4.1, 0.10, 0.9]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 110 * k; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16 * a * v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(this.out); o.start(t); o.stop(t + d + 0.1); }
+  }
   chime(i: number) { if (this.c) [0, 2, 4, 7].forEach((k, j) => this.pluck(this.hz(10 + (i % 5) + k), this.c!.currentTime + j * 0.09, 0.85)); }
   /** Tiếng ngân lúc tĩnh toạ (`sit`) và tiếng trời gầm lúc độ kiếp (`dark`), 0 tới 1. */
   mood(sit: number, dark: number) { const c = this.c; if (!c || c.state !== 'running') return; this.hum.gain.setTargetAtTime(sit * 0.20, c.currentTime, 0.6); this.rumble.gain.setTargetAtTime(dark * 0.9, c.currentTime, 0.5); }

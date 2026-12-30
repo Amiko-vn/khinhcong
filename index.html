@@ -9,11 +9,12 @@
 <body>
   <canvas id="view"></canvas>
   <div id="hud" hidden>
-    <div class="path" id="path"><b id="realm"></b><div class="meter"><i id="power"></i></div><p><span id="tuvi"></span><span>Phong Linh <span id="got">0</span>/<span id="all"></span></span></p><p class="boon" id="boon" hidden></p></div>
+    <div class="path" id="path"><b id="realm"></b><div class="meter"><i id="power"></i></div><p><span id="tuvi"></span><span>Phong Linh <span id="got">0</span>/<span id="all"></span></span></p><p class="boon" id="boon" hidden></p><p class="duty" id="duty" hidden></p></div>
     <div class="storm" id="storm" hidden><p>Thiên lôi <b id="bolts"></b></p><p>Hộ thể <span id="guard"></span></p></div>
     <div class="lesson" id="lesson" hidden><p class="at"><span id="l-step"></span></p><p class="how"><span id="l-keys"></span><span id="l-say"></span></p><div class="meter"><i id="l-fill"></i></div><p class="skip"><span class="for-keys"><kbd>Enter</kbd></span><span class="for-pad"><kbd data-pad="PadBack"></kbd></span> bỏ qua bài tập</p></div>
     <div class="guide gold" id="guide" hidden><i></i><span></span></div>
     <div class="guide" id="bell" hidden><i></i><span></span></div>
+    <div class="guide sky" id="errand" hidden><i></i><span></span></div>
     <div class="guide threat" id="threat" hidden><i></i><span></span></div>
     <div class="wound" id="wound"></div>
     <div class="herald" id="card"><b id="card-name"></b><i id="card-title"></i><p id="card-say"></p></div>
@@ -35,13 +36,14 @@
     <div class="near" id="near" hidden><kbd id="near-key">G</kbd> <span id="near-say"></span></div>
     <div class="bag" id="bag" hidden></div>
     <div class="who" id="who" hidden><b></b><span></span></div>
-    <div class="talk" id="talk" hidden><p class="name"><b id="talk-name"></b><span id="talk-role"></span></p><p class="line" id="talk-line"></p><p class="next"><kbd id="talk-key">G</kbd> <span id="talk-next"></span></p></div>
+    <div class="talk" id="talk" hidden><p class="name"><b id="talk-name"></b><span id="talk-role"></span></p><p class="line" id="talk-line"></p><ol class="ask" id="talk-ask" hidden></ol><p class="next"><kbd id="talk-key">G</kbd> <span id="talk-next"></span></p></div>
+    <div class="murmur" id="murmur" hidden><b></b><span></span></div>
     <div class="map" id="map" hidden>
       <div class="sheet"><canvas id="map-ink"></canvas><div id="map-pins"></div><b class="altar" id="map-altar" hidden>Đài độ kiếp</b><div class="me" id="map-me"></div></div>
       <div class="legend">
         <h2 id="map-where"></h2>
         <p><i class="vein"></i> linh mạch còn linh khí</p><p><i class="vein dry"></i> linh mạch đang cạn</p><p><i class="vein shut"></i> linh nhãn, Trúc Cơ mới hút nổi</p>
-        <p><i class="folk"></i> đạo hữu</p><p><i class="kin"></i> linh thú, tới gần nhẹ nhàng để kết duyên</p>
+        <p><i class="folk"></i> đạo hữu</p><p><i class="sect"></i> môn sinh Quy Nhạn</p><p><i class="kin"></i> linh thú, tới gần nhẹ nhàng để kết duyên</p>
         <button class="turn" type="button"><kbd class="for-keys">Q</kbd><kbd class="for-pad" data-pad="KeyQ"></kbd> <span id="map-turn"></span></button>
         <p class="for-keys"><kbd>Tab</kbd> đóng bản đồ</p><p class="for-keys"><kbd>R</kbd> về chùa</p>
         <p class="for-pad"><kbd data-pad="PadBack"></kbd> đóng bản đồ</p><p class="for-pad"><kbd data-pad="KeyJ"></kbd> về chùa</p>
@@ -109,10 +111,11 @@
         <div><dt>7 · 8 · 9</dt><dd>bí thuật: Băng Phách Liên Hoa · Hoả Phượng Liệu Nguyên (Kim Đan) · Thất Tinh Trụy (Nguyên Anh)</dd></div>
         <div><dt>V</dt><dd>khoá mắt vào yêu thú; Shift lướt đúng lúc thì né được đòn</dd></div>
         <div><dt>F / chuột phải</dt><dd>đại khinh công, tốn nhiều khí</dd></div>
-        <div><dt>B</dt><dd>ngự kiếm: bay theo hướng nhìn, Shift bay nhanh, Space lên, C xuống</dd></div>
+        <div><dt>B</dt><dd>ngự kiếm: bay theo hướng nhìn, Shift bay nhanh, Space lên, C xuống; tới kề đội Quy Nhạn thì bay cùng hàng</dd></div>
         <div><dt>G</dt><dd>tĩnh toạ: ngồi ở linh mạch để tăng tu vi</dd></div>
         <div><dt>G</dt><dd>cạnh tiên thảo: hái; ở luống đất Linh Dược Cốc: gieo hạt, chín thì thu hoạch</dd></div>
-        <div><dt>G</dt><dd>cạnh các nữ đạo hữu: trò chuyện, được chỉ đường và tặng quà</dd></div>
+        <div><dt>G</dt><dd>cạnh đạo hữu: trò chuyện, được chỉ đường và tặng quà</dd></div>
+        <div><dt>G · 1 2 3</dt><dd>cạnh môn sinh Quy Nhạn Kiếm Tông: xin nhập môn, nhận việc · chọn câu đáp</dd></div>
         <div><dt>G · N</dt><dd>cạnh linh thú: kết duyên, vuốt ve · gọi, đổi hoặc cho linh thú nghỉ</dd></div>
         <div><dt>Tab</dt><dd>bản đồ lớn</dd></div>
         <div><dt>C · Z · R · M · T</dt><dd>lao xuống · đi bộ · về chùa · tắt tiếng · chỉnh cảm giác bay</dd></div>
@@ -131,7 +134,7 @@
         <div><dt><span data-pad="KeyX"></span></dt><dd>gọi Pháp Tướng ra đánh cùng trong ít lâu (từ Trúc Cơ)</dd></div>
         <div><dt><span data-pad="Digit7"></span> · <span data-pad="Digit8"></span> · <span data-pad="Digit9"></span></dt><dd>bí thuật: Băng Phách Liên Hoa · Hoả Phượng Liệu Nguyên (Kim Đan) · Thất Tinh Trụy (Nguyên Anh)</dd></div>
         <div><dt><span data-pad="KeyV"></span></dt><dd>khoá mắt vào yêu thú; lướt đúng lúc thì né được đòn</dd></div>
-        <div><dt><span data-pad="KeyG"></span></dt><dd>tĩnh toạ: ngồi ở linh mạch để tăng tu vi; cạnh tiên thảo hay luống đất thì hái, gieo, thu hoạch; cạnh các nữ đạo hữu thì trò chuyện</dd></div>
+        <div><dt><span data-pad="KeyG"></span></dt><dd>tĩnh toạ: ngồi ở linh mạch để tăng tu vi; cạnh tiên thảo hay luống đất thì hái, gieo, thu hoạch; cạnh đạo hữu, môn sinh Quy Nhạn thì trò chuyện</dd></div>
         <div><dt><span data-pad="PadStart"></span> · <span data-pad="PadBack"></span></dt><dd>tạm dừng · bản đồ (về chùa cũng ở đó)</dd></div>
       </dl>
       <p class="pad-note for-keys" id="pad-note">Có tay cầm thì kết nối rồi nhấn một nút bất kỳ để dùng.</p>

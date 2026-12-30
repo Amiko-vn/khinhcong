@@ -1,4 +1,5 @@
 import { clamp, fbm2, mix, noise2, ridged2, rng, sstep } from '../core/noise';
+import { save } from '../play/save';
 
 /** Các vùng đất ngoài quần đảo cũ. Đổi chỗ, đổi cỡ thì sửa ở đây; đơn vị mét, bắc là -Z. Quần đảo cũ nằm trong `layout.ts` và không phụ thuộc tệp này. */
 export interface Land { name: string; x: number; z: number; R: number; cell: number }
@@ -74,22 +75,38 @@ export function landHeight(x: number, z: number) {
   return -28;
 }
 
-/** Đảo treo giữa trời: `top` cao độ mặt đảo, `deep` phần đá thòng xuống dưới, `flat` phần giữa san phẳng để cất nhà. */
-export interface Float { x: number; z: number; R: number; top: number; deep: number; flat?: number }
+/** Lạc Nhạn Phong, nơi ở của Quy Nhạn Kiếm Tông: các ngọn núi treo xếp thành hàng nhạn, ngọn đầu ở (x, z), cả đàn bay về hướng `yaw` (phía quần đảo cũ). `slot(bên, thứ mấy)`: chỗ của từng ngọn, bên 1 là cánh trái, -1 là cánh phải. */
+export const NEST = { name: 'Lạc Nhạn Phong', x: 560, z: 400, yaw: Math.atan2(-0.783, -0.622), open: 0.70, far: [0, 140, 240, 335] };
+export const slot = (side: number, k: number) => { const a = NEST.yaw + Math.PI - side * NEST.open; return { x: NEST.x + Math.sin(a) * NEST.far[k], z: NEST.z + Math.cos(a) * NEST.far[k] }; };
+/** Ngọn thứ hai bên cánh trái là của vị đại sư huynh đi chưa về, nó cũng rời hàng đi theo. Chuyện xong thì lần mở game sau nó đã về chỗ cũ. */
+const back = save.sect.rank > 2;
+
+/** Đảo treo giữa trời: `top` cao độ mặt đảo, `deep` phần đá thòng xuống dưới, `flat` phần giữa san phẳng để cất nhà; `crag`: mỏm đá dựng trên mặt đảo (tâm so với tâm đảo, bán kính, độ cao); `name`: tên vùng nếu không thuộc tiên đảo. */
+export interface Float { x: number; z: number; R: number; top: number; deep: number; flat?: number; crag?: [number, number, number, number][]; name?: string }
 export const FLOATS: Float[] = [
   { x: 60, z: -620, R: 90, top: 262, deep: 118, flat: 0.62 }, { x: 204, z: -694, R: 44, top: 284, deep: 72, flat: 0.45 }, { x: -72, z: -404, R: 25, top: 208, deep: 44 }, { x: 18, z: -486, R: 31, top: 230, deep: 54 },
-  { x: 178, z: -512, R: 36, top: 246, deep: 60 }, { x: -76, z: -566, R: 34, top: 254, deep: 58 }, { x: -58, z: -724, R: 40, top: 296, deep: 68 }, { x: -262, z: -590, R: 29, top: 236, deep: 50 }, { x: 392, z: -556, R: 32, top: 226, deep: 56 },
+  { x: 178, z: -512, R: 36, top: 246, deep: 60 }, { x: -76, z: -566, R: 34, top: 254, deep: 58 }, { x: -58, z: -724, R: 40, top: 296, deep: 68 }, back ? { ...slot(1, 2), R: 29, top: 202, deep: 50, name: NEST.name } : { x: -262, z: -590, R: 29, top: 236, deep: 50 }, { x: 392, z: -556, R: 32, top: 226, deep: 56 },
+  // Lạc Nhạn Phong: ngọn đầu đàn, cánh trái (thứ nhất, thứ ba), cánh phải (ba ngọn), và mấy hòn đá vụn ở chỗ ngọn đã rời hàng
+  { x: NEST.x, z: NEST.z, R: 72, top: 236, deep: 118, flat: 0.72, name: NEST.name, crag: [[36, 30, 27, 66], [14, 47, 19, 40], [52, 8, 18, 34]] },
+  { ...slot(1, 1), R: 36, top: 218, deep: 66, flat: 0.62, name: NEST.name, crag: [[8, 21, 12, 30]] }, { ...slot(1, 3), R: 30, top: 187, deep: 56, flat: 0.52, name: NEST.name, crag: [[14, 13, 10, 19]] },
+  { ...slot(-1, 1), R: 36, top: 222, deep: 68, flat: 0.58, name: NEST.name, crag: [[23, 4, 12, 34]] }, { ...slot(-1, 2), R: 32, top: 205, deep: 60, flat: 0.5, name: NEST.name, crag: [[17, 9, 12, 26], [2, 20, 8, 13]] }, { ...slot(-1, 3), R: 29, top: 190, deep: 52, flat: 0.56, name: NEST.name, crag: [[18, 6, 9, 15]] },
 ];
+/** Chỗ này của biển nằm dưới một đảo treo chứ không phải dưới đất liền. Dùng cho bóng soi trên mặt nước. */
+export const under = (x: number, z: number) => x * x + z * z > 1.4e5 && (z < -360 || (x > 470 && z > 280));
+export const UNDER_GLSL = 'dot(p, p) > 1.4e5 && (p.y < -360.0 || (p.x > 470.0 && p.y > 280.0))';
 export const SKY_ISLE = 'Phù Không Tiên Đảo';
 /** Bán kính đảo treo theo hướng `a`. */
 export const rim = (f: Float, a: number) => f.R * (1 + noise2(Math.cos(a) * 1.5 + f.x, Math.sin(a) * 1.5 + f.z) * 0.24 + noise2(Math.cos(a) * 5 + f.z, Math.sin(a) * 5) * 0.06);
 /** Mặt trên của đảo treo tại (x, z); ở ngoài đảo thì -Infinity. */
 export function floatTop(f: Float, x: number, z: number) {
   const dx = x - f.x, dz = z - f.z, d = Math.hypot(dx, dz); if (d > f.R * 1.35) return -Infinity; const q = d / rim(f, Math.atan2(dz, dx)); if (q > 1) return -Infinity;
-  const hill = (fbm2(x * 0.022 + f.top, z * 0.022, 3) * 0.16 + 0.015) * f.R * sstep((f.flat ?? 0) + 0.02, (f.flat ?? 0) + 0.3, q); return f.top + hill - sstep(0.82, 1, q) * f.R * 0.05;
+  const hill = (fbm2(x * 0.022 + f.top, z * 0.022, 3) * 0.16 + 0.015) * f.R * sstep((f.flat ?? 0) + 0.02, (f.flat ?? 0) + 0.3, q); let y = f.top + hill - sstep(0.82, 1, q) * f.R * 0.05;
+  // mỏm đá: chân thoải, thân dựng, đỉnh lởm chởm; ra tới mép đảo thì hạ dần
+  if (f.crag) for (const [cx, cz, r, h] of f.crag) { const u = (Math.hypot(dx - cx, dz - cz) / r) * (1 + noise2(x * 0.075 + 3, z * 0.075) * 0.34 + noise2(x * 0.21, z * 0.21) * 0.10); if (u < 1) y = Math.max(y, f.top + h * (0.62 * (1 - sstep(0.10, 0.62, u)) + 0.38 * (1 - sstep(0.34, 1, u))) * (0.80 + ridged2(x * 0.045 + cx, z * 0.045, 3) * 0.36) * (1 - sstep(0.86, 1, q))); }
+  return y;
 }
 /** Tên vùng đang đứng, để báo lên màn hình. */
 export function region(x: number, y: number, z: number) {
   for (const l of Object.values(LANDS)) if (Math.hypot(x - l.x, z - l.z) < l.R * 1.02 && y > 1) return l.name;
-  return FLOATS.some(f => Math.hypot(x - f.x, z - f.z) < f.R * 1.15 && y > f.top - f.deep) ? SKY_ISLE : Math.hypot(x, z) < 560 ? 'Quần đảo Đạp Vân' : '';
+  const f = FLOATS.find(f => Math.hypot(x - f.x, z - f.z) < f.R * 1.15 && y > f.top - f.deep); return f ? f.name ?? SKY_ISLE : Math.hypot(x, z) < 560 ? 'Quần đảo Đạp Vân' : '';
 }

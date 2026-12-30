@@ -1,12 +1,15 @@
 /** Tiến độ người chơi, nằm trong bộ nhớ của trình duyệt. Hỏng hay bị chặn thì coi như người chơi mới, game vẫn chạy.
  *  `realm`: cảnh giới thứ mấy; `power`: tu vi trong cảnh giới ấy; `veins`: linh mạch thứ i còn mấy phần linh khí, tính ở thời điểm `at` (mili giây); `slain`: ổ yêu thú thứ i tới lúc nào thì có con khác tới (mili giây).
  *  `folk`: đạo hữu thứ i đã trò chuyện mấy lần, tặng quà lần cuối lúc nào.
+ *  `sect`: chuyện với Quy Nhạn Kiếm Tông. `rank`: 0 khách, 1 ngoại môn, 2 nội môn, 3 chân truyền; `done`: đã xong mấy việc ở bậc này; `duty`, `data`, `got`: việc đang nhận, nhận kèm gì, làm được tới đâu; `ask`: đã đáp Vấn Tâm Thạch câu nào; `met`: đã trò chuyện mấy lần với từng người; `sword`: kiếm của đại sư huynh (0 chưa hay, 1 đang tìm, 2 đang mang về, 3 đã trả lại).
  *  `kin`: những linh thú đã kết duyên, `pet`: con đang đi cùng (rỗng là không có).
  *  `seeds`: số hạt từng loài tiên thảo; `beds`: luống thứ i trồng loài nào, gieo lúc nào (0 là trống); `wild`: khóm dại thứ i bị hái lúc nào. */
-export interface Save { v: 1; lesson: boolean; orbs: number[]; realm: number; power: number; veins: number[]; at: number; seeds: number[]; beds: [number, number][]; wild: number[]; slain: number[]; folk: [number, number][]; kin: string[]; pet: string; /** Trùm phe ác nào tới lúc nào thì sống lại. */ ma: Record<string, number> }
+export interface Save { v: 1; lesson: boolean; orbs: number[]; realm: number; power: number; veins: number[]; at: number; seeds: number[]; beds: [number, number][]; wild: number[]; slain: number[]; folk: [number, number][]; sect: Sect; kin: string[]; pet: string; /** Trùm phe ác nào tới lúc nào thì sống lại. */ ma: Record<string, number> }
+export interface Sect { rank: number; done: number; duty: string; data: number; got: number; ask: number[]; met: Record<string, number>; sword: number }
+export const outsider = (): Sect => ({ rank: 0, done: 0, duty: '', data: 0, got: 0, ask: [], met: {}, sword: 0 });
 
 const KEY = 'dapvan.save', num = (x: unknown, lo: number, hi: number) => (typeof x === 'number' && isFinite(x) ? Math.min(hi, Math.max(lo, x)) : lo);
-export const save: Save = { v: 1, lesson: false, orbs: [], realm: 0, power: 0, veins: [], at: 0, seeds: [3, 0, 0, 0, 0], beds: [], wild: [], slain: [], folk: [], kin: [], pet: '', ma: {} };
+export const save: Save = { v: 1, lesson: false, orbs: [], realm: 0, power: 0, veins: [], at: 0, seeds: [3, 0, 0, 0, 0], beds: [], wild: [], slain: [], folk: [], sect: outsider(), kin: [], pet: '', ma: {} };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) ?? '{}');
   save.lesson = s.lesson === true; if (Array.isArray(s.orbs)) save.orbs = s.orbs.filter((x: unknown) => Number.isInteger(x));
@@ -14,6 +17,7 @@ try {
   const now = Date.now(); if (Array.isArray(s.seeds)) save.seeds = save.seeds.map((_, i) => Math.floor(num(s.seeds[i], 0, 999)));
   if (Array.isArray(s.beds)) save.beds = Array.from({ length: Math.min(s.beds.length, 99) }, (_, i) => [Math.floor(num(s.beds[i]?.[0], 0, save.seeds.length - 1)), num(s.beds[i]?.[1], 0, now)]); if (Array.isArray(s.wild)) save.wild = Array.from({ length: Math.min(s.wild.length, 999) }, (_, i) => num(s.wild[i], 0, now));
   if (Array.isArray(s.folk)) save.folk = Array.from({ length: Math.min(s.folk.length, 99) }, (_, i) => [Math.floor(num(s.folk[i]?.[0], 0, 1e6)), num(s.folk[i]?.[1], 0, now)]);
+  if (s.sect && typeof s.sect === 'object') { const q = s.sect, o = save.sect; o.rank = Math.floor(num(q.rank, 0, 3)); o.done = Math.floor(num(q.done, 0, 1e6)); o.duty = typeof q.duty === 'string' ? q.duty.slice(0, 12) : ''; o.data = Math.floor(num(q.data, 0, 99)); o.got = num(q.got, 0, 1e4); o.sword = Math.floor(num(q.sword, 0, 3)); if (Array.isArray(q.ask)) o.ask = q.ask.slice(0, 3).map((x: unknown) => Math.floor(num(x, 0, 2))); if (q.met && typeof q.met === 'object') for (const k of ['yen', 'chu', 'man', 'quy']) if (q.met[k]) o.met[k] = Math.floor(num(q.met[k], 0, 1e6)); }
   if (Array.isArray(s.kin)) save.kin = [...new Set<string>(s.kin.filter((x: unknown) => typeof x === 'string' && ['loc', 'loan', 'lan'].includes(x)))]; if (typeof s.pet === 'string' && save.kin.includes(s.pet)) save.pet = s.pet;
   if (s.ma && typeof s.ma === 'object') for (const k of Object.keys(s.ma).slice(0, 60)) { const t = num(s.ma[k], 0, 1e15); save.ma[k] = t > now + 36e5 ? 0 : t; }
   if (Array.isArray(s.slain)) save.slain = s.slain.map((x: unknown) => { const t = num(x, 0, 1e15); return t > Date.now() + 36e5 ? 0 : t; }); // đồng hồ máy bị vặn thì thôi, coi như đã về

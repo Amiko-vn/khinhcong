@@ -39,10 +39,10 @@ export class Folk {
   /** Dòng nhắc khi đứng gần. */
   say() { return this.near && !this.talk ? `G Trò chuyện với ${this.near.p.name}` : ''; }
   /** Nhấn G: bắt đầu nói chuyện, sang câu tiếp, hoặc chào từ biệt. */
-  press(c: Omit<Ctx, 'talks'>) {
+  press(c: Omit<Ctx, 'talks'>, /** Lời đáp khi vừa nhận được thư. */ extra = '') {
     if (!this.talk) {
       const o = this.near; if (!o) return; const r = this.rec(o), first = !r[0], due = this.due(o); this.talk = o; this.age = 0; this.i = 0; this.shown = 0; this.giving = due; o.bowT = o.bowT > 0 ? o.bowT : 1.9;
-      this.lines = first ? [...o.p.first] : due ? o.p.again({ ...c, talks: r[0] }) : [o.p.idle[r[0] % o.p.idle.length]]; if (due) this.lines.push(o.p.gift); r[0]++; this.sound.word(o.p.id); return;
+      this.lines = first ? [...o.p.first] : due ? o.p.again({ ...c, talks: r[0] }) : [o.p.idle[r[0] % o.p.idle.length]]; if (due) this.lines.push(o.p.gift); if (extra) this.lines.unshift(extra); r[0]++; this.sound.word(o.p.id); return;
     }
     if (this.shown < this.line.length) { this.shown = this.line.length; return; }
     if (this.last) { const o = this.talk; this.talk = null; if (this.giving) { this.rec(o)[1] = Date.now(); this.give(o.p.id); } return; }

@@ -1,6 +1,6 @@
 import type { World } from '../world/world';
 import type { Player } from '../player/controller';
-import { DAIS, FIELDS, FLOATS, LANDS, LODGE, rim, SKY_ISLE } from '../world/lands';
+import { DAIS, FIELDS, FLOATS, LANDS, LODGE, NEST, rim, SKY_ISLE } from '../world/lands';
 import { GW, GX, GZ } from '../world/ground';
 import { CELL, isleAt, isleTop, REGIONS, wrap, type Theme } from '../world/wild/regions';
 import { VEINS, type Veins } from '../world/veins';
@@ -13,13 +13,15 @@ const $ = (id: string) => document.getElementById(id)!;
 const SPAN = 1010, PX = 1100, SVG = 'http://www.w3.org/2000/svg';
 const at = (v: number) => `${((v + SPAN) / (SPAN * 2)) * 100}%`;
 /** Tên vùng trên bản đồ: chữ to là vùng đất, chữ nhỏ là chỗ đáng tới. */
-const NAMES: [string, number, number, number?][] = [['Quần đảo Đạp Vân', 0, 175, 1], [LANDS.thu.name, LANDS.thu.x, LANDS.thu.z - 232, 1], [LANDS.thuoc.name, LANDS.thuoc.x, LANDS.thuoc.z - 204, 1], [LANDS.kiem.name, LANDS.kiem.x, LANDS.kiem.z - 212, 1], [SKY_ISLE, FLOATS[0].x + 20, FLOATS[0].z - 190, 1], ['Kiếm đài', DAIS.x, DAIS.z + 52], ['Dược lư', LODGE.x + 6, LODGE.z - 28], ['Linh điền', FIELDS[1].x - 4, FIELDS[1].z - 2]];
+const NAMES: [string, number, number, number?][] = [['Quần đảo Đạp Vân', 0, 175, 1], [LANDS.thu.name, LANDS.thu.x, LANDS.thu.z - 232, 1], [LANDS.thuoc.name, LANDS.thuoc.x, LANDS.thuoc.z - 204, 1], [LANDS.kiem.name, LANDS.kiem.x, LANDS.kiem.z - 212, 1], [SKY_ISLE, FLOATS[0].x + 20, FLOATS[0].z - 190, 1], [NEST.name, NEST.x + 150, NEST.z + 118, 1], ['Kiếm đài', DAIS.x, DAIS.z + 52], ['Dược lư', LODGE.x + 6, LODGE.z - 28], ['Linh điền', FIELDS[1].x - 4, FIELDS[1].z - 2]];
 
 /** Bản đồ rộng: cả các miền ngoài khơi. Ra quá xa quần đảo thì lấy người làm tâm. */
 const FAR = 2820, INK: Record<Theme, [number, number, number]> = { huyet: [112, 62, 54], minh: [82, 104, 98], bang: [206, 222, 232], chien: [186, 148, 104], thien: [150, 178, 120] };
 /** Bản đồ lớn (phím Tab). Mở ra thì game dừng lại, không ai rơi trong lúc xem đường. */
 export class Atlas {
-  open = false; wide = false; private drawn = false; private dots: HTMLElement[] = []; private far = document.createElement('canvas'); private c = { x: 1e9, z: 0 }; private p: Player | null = null; private altar: { x: number; z: number } | null = null; private lands: { e: HTMLElement; x: number; z: number }[] = [];
+  open = false; wide = false; private drawn = false; private dots: HTMLElement[] = []; private far = document.createElement('canvas'); private c = { x: 1e9, z: 0 }; private p: Player | null = null; private altar: { x: number; z: number } | null = null; private lands: { e: HTMLElement; x: number; z: number }[] = []; private live: HTMLElement[] = []; private folk: HTMLElement[] = [];
+  /** Môn sinh đang bay tới đâu và chỗ việc đang làm cần tới: mỗi lần mở bản đồ lại hỏi. */
+  marks: () => { name: string; x: number; z: number; goal?: boolean }[] = () => [];
   constructor(private world: World, private veins: Veins) {}
   show(on: boolean, p: Player, where: string, realm: number, altar: { x: number; z: number } | null) {
     this.open = on; $('map').hidden = !on; if (!on) return; if (!this.drawn) this.draw(); this.p = p; this.altar = altar; this.view(Math.max(Math.abs(p.pos.x), Math.abs(p.pos.z)) > SPAN * 0.98);
@@ -32,6 +34,8 @@ export class Atlas {
     if (wide) { const out = Math.max(Math.abs(p.pos.x), Math.abs(p.pos.z)) > FAR * 0.86, x = out ? p.pos.x : 0, z = out ? p.pos.z : 0; if (Math.hypot(wrap(x - this.c.x), wrap(z - this.c.z)) > 60 || !this.full) { this.c = { x, z }; this.chart(); } }
     const to = (e: HTMLElement, x: number, z: number) => { if (!wide) { e.style.left = at(x); e.style.top = at(z); return; } e.style.left = `${50 + (wrap(x - this.c.x) / FAR) * 50}%`; e.style.top = `${50 + (wrap(z - this.c.z) / FAR) * 50}%`; };
     to(m, p.pos.x, p.pos.z); a.hidden = !this.altar; if (this.altar) to(a, this.altar.x, this.altar.z); for (const l of this.lands) to(l.e, l.x, l.z);
+    const l = this.marks(); for (const e of this.folk) e.classList.toggle('goal', l.some(q => q.goal && q.name === e.textContent)); for (const e of this.live) e.remove();
+    this.live = l.filter(q => (wide ? q.goal : !this.folk.some(e => e.textContent === q.name))).map(q => { const e = document.createElement('span'); e.className = q.goal ? 'sect goal' : 'sect'; e.textContent = q.name; to(e, q.x, q.z); e.style.margin = '15px 0 0 0'; $('map-pins').append(e); return e; });
   }
   private full = false;
   /** Vẽ bản đồ bốn bể quanh tâm `c`: quần đảo thu nhỏ, năm miền và các đảo lẻ. */
@@ -64,7 +68,7 @@ export class Atlas {
     // đảo treo: bóng đổ lệch xuống dưới và viền sáng cho biết là ở trên trời
     for (const f of FLOATS) { const path = (d: number) => { x.beginPath(); for (let i = 0; i <= 48; i++) { const a = (i / 48) * 6.2832, r = rim(f, a); x.lineTo(P(f.x + Math.cos(a) * r) + d, P(f.z + Math.sin(a) * r) + d); } x.closePath(); }; x.save(); x.beginPath(); x.rect(0, 0, PX, PX); for (let i = 0; i <= 48; i++) { const a = (-i / 48) * 6.2832, r = rim(f, a); x[i ? 'lineTo' : 'moveTo'](P(f.x + Math.cos(a) * r), P(f.z + Math.sin(a) * r)); } x.clip('evenodd'); path(9); x.fillStyle = 'rgb(6 24 34 / .45)'; x.filter = 'blur(4px)'; x.fill(); x.restore(); path(0); x.strokeStyle = 'rgb(240 248 246 / .85)'; x.lineWidth = 1.6; x.stroke(); }
     const pin = $('map-pins'); for (const [n, X, Z, big] of NAMES) { const e = document.createElement('span'); e.className = big ? 'land' : 'spot'; e.textContent = n; e.style.left = at(X); e.style.top = at(Z); pin.append(e); }
-    for (const p of PEOPLE) { const e = document.createElement('span'); e.className = 'folk'; e.textContent = p.name; e.style.left = at(p.at[0]); e.style.top = at(p.at[2]); const [mx, my] = { hac: [0, 15], nhuoc: [58, 3], lang: [0, -15], huyen: [0, 15] }[p.id]; e.style.margin = `${my}px 0 0 ${mx}px`; pin.append(e); }
+    for (const p of PEOPLE) { const e = document.createElement('span'); e.className = 'folk'; e.textContent = p.name; e.style.left = at(p.at[0]); e.style.top = at(p.at[2]); const [mx, my] = { hac: [0, 15], nhuoc: [58, 3], lang: [0, -15], huyen: [0, 15] }[p.id]; e.style.margin = `${my}px 0 0 ${mx}px`; pin.append(e); this.folk.push(e); }
     for (const k of KINS) { const e = document.createElement('span'); e.className = 'kin'; e.textContent = k.name; e.style.left = at(k.at[0]); e.style.top = at(k.at[2]); e.style.margin = '15px 0 0 0'; pin.append(e); }
     this.dots = VEINS.map(v => { const e = document.createElement('i'); e.style.left = at(v[1]); e.style.top = at(v[3]); e.hidden = !!v[6]; /* miền xa nằm ngoài tờ bản đồ này */ pin.append(e); return e; });
     const s = document.createElementNS(SVG, 'svg'); s.setAttribute('viewBox', '-12 -14 24 28'); s.innerHTML = '<path d="M0 -12 L8 9 L0 4 L-8 9 Z"/>'; $('map-me').append(s);
