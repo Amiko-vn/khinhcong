@@ -8,7 +8,7 @@ import { BREED, Thu } from './thu';
 
 const V = THREE.Vector3, rnd = (a: number, b: number) => a + Math.random() * (b - a), turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Huyết Nguyệt Lang. `see`: một con thấy là cả bầy biết; `ring`: vây quanh người ở bán kính này; `aim`: thu mình mấy giây trước khi vồ; `bite`, `claw`, `moonlit`: sát thương vồ, quào, vuốt trăng của Lang Vương; `moon`: huyết nguyệt treo mấy giây. */
-export const LANG = { hp: 78, see: 50, leash: 190, ring: 10.5, aim: 0.5, leap: 26, bite: 13, claw: 9, moonlit: 14, moon: 24 };
+export const LANG = { hp: 118, see: 50, leash: 190, ring: 10.5, aim: 0.5, leap: 26, bite: 13, claw: 9, moonlit: 14, moon: 24 };
 const RED: Hue = [2.1, 0.16, 0.12];
 
 /** Một bầy sói chung một ý: chia nhau đứng vòng quanh con mồi rồi lần lượt lao vào; dưới huyết nguyệt thì hai con đánh kẹp hai phía. */
