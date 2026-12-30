@@ -30,7 +30,7 @@ interface Cut { n: THREE.Vector3; d: number; out: number; k: number }
 export class Follow {
   yaw = 0; pitch = -0.12; dist = 5.4; sens = 0.0023; invert = false;
   private d = new Ease(5.4); private shy = [new Ease(0), new Ease(0), new Ease(0)]; private roll = 0; private shake = 0; private first = true; private t = 0; private mx = 0; private my = 0; private helm = 0; private tx = 0; private ty = 0; private fly = 0; private ride = 0; private side = 0; private rise = 1.42; /** Lùi thêm mấy mét khi đang khoá yêu thú, cho cả hai cùng nằm trong khung hình. */ wide = 0; private wideK = 0; /** Lưng máy vướng đất đá tới đâu, 0 là thoáng: lúc khoá mục tiêu thì nâng máy lên thay vì chui xuống đất. */ tight = 0;
-  private at = [new Chase(9, 2.4), new Chase(10, 1.1), new Chase(9, 2.4)]; private deep = false; private step = false; private cuts: Cut[] = [0, 1].map(() => ({ n: new THREE.Vector3(1, 0, 0), d: 0, out: 0, k: 0 })); private room = new Ease(1); private head = new Ease(1); private spot = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 };
+  private at = [new Chase(9, 2.4), new Chase(10, 1.1), new Chase(9, 2.4)]; private deep = false; private sunk = 0; private clip = 0.2; private step = false; private cuts: Cut[] = [0, 1].map(() => ({ n: new THREE.Vector3(1, 0, 0), d: 0, out: 0, k: 0 })); private room = new Ease(1); private head = new Ease(1); private spot = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 };
   constructor(public cam: THREE.PerspectiveCamera, private world: World) {}
   get forward() { return new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); }
   kick(k: number) { if (this.shake < 0.05) this.t = 0; this.shake = Math.max(this.shake, k); }
@@ -65,10 +65,10 @@ export class Follow {
     // cột hiên đứng ngay sau lưng thì chắn cả ba tia, nhưng hai bên cột vẫn thoáng: máy cứ ở nguyên phía sau, cột tự mở lỗ nhìn xuyên
     let post = false; if (near.h && near.l < 3.4) { const [side] = [-0.5, 0.5].map(s => probe(P0.copy(open).addScaledVector(right, s), back)).sort(nearest); if (side.l > near.l + 0.5) { near = side; post = true; } }
     let lim = Math.min(want, Math.max(0.9, near.l - 0.4));
-    // Lưng sát tường mà cứ co cần máy theo thì cả màn hình là tóc. Máy lùi hẳn vào lòng tường, lòng núi: mặt trong không vẽ nên vẫn thấy trọn người. Lùi quá mà ló ra sau tảng đá thì chọn chỗ gần hơn còn nằm trong đá; nhà cửa còn chắn phía trước thì cắt bỏ (`uPress`). Nền dưới chân thì không chui.
+    // Lưng sát tường mà cứ co cần máy theo thì cả màn hình là tóc. Máy lùi hẳn vào lòng tường, lòng núi: mặt trong không vẽ nên vẫn thấy trọn người. Lùi quá mà ló ra sau tảng đá thì chọn chỗ gần hơn còn nằm trong đá; nhà cửa còn chắn phía trước thì cắt bỏ (`uPress`). Sườn dốc, mép bệ dâng lên sau lưng cũng như tường (`steep`); nền dưới chân thì không chui, máy cũng không xuống thấp hơn nền.
     // Đã lùi vào rồi thì đợi tường xa hẳn mới thôi, khỏi bật tắt liên hồi; mái thấp trên đầu thì chỉ chui khi chật quá
-    let inside = false, cut = false; if (near.h && near.h.normal.y < 0.5 && lim < (this.deep ? 2.9 : near.h.normal.y < -0.5 ? 1.3 : 2.1)) {
-      const free = (d: number) => { cut = !near.h!.earth; return [0, -0.5, 0.5].every(s => { const e = P0.copy(piv).addScaledVector(back, d), v = P1.copy(open).addScaledVector(right, s).sub(e), l = v.length(), h = W.facing(e, v.divideScalar(l), l - 0.25); cut ||= h === 2; return h !== 1; }); };
+    const steep = (h: Hit) => h.normal.y < 0.5 || h.point.y > y + 0.5; let inside = false, cut = false; if (near.h && steep(near.h) && lim < (this.deep ? 2.9 : near.h.normal.y < -0.5 ? 1.3 : 2.1)) {
+      const free = (d: number) => { cut = !near.h!.earth; return piv.y + back.y * d > y + 0.3 && [0, -0.5, 0.5].every(s => { const e = P0.copy(piv).addScaledVector(back, d), v = P1.copy(open).addScaledVector(right, s).sub(e), l = v.length(), h = W.facing(e, v.divideScalar(l), l - 0.25); cut ||= h === 2; return h !== 1; }); };
       const deep = [3, 2.6, 2.2, 1.9, 1.6, 1.3].find(d => d <= want && free(d)) ?? 0; inside = deep > lim; cut &&= inside; lim = Math.max(lim, deep);
     }
     this.deep = inside;
@@ -79,13 +79,16 @@ export class Follow {
     }
     this.step = !!step;
     // góc tường, lối hẹp thì sau lưng có hai bức: mỗi bức một mặt cắt, đổi từ bức này sang bức kia thì mờ dần qua nhau
-    const behind: Hit[] = []; if (cut) for (const { h } of step ? [{ h: step }] : [near, ...rays]) if (h && !h.earth && h.normal.y < 0.5 && h.distance < 3.5 && !behind.some(b => b.normal.dot(h.normal) > 0.7)) behind.push(h);
+    const behind: Hit[] = []; if (cut) for (const { h } of step ? [{ h: step }] : [near, ...rays]) if (h && !h.earth && steep(h) && h.distance < 3.5) {
+      if (h.normal.y >= 0.5) { h.normal.y = 0; if (h.normal.lengthSq() < 0.1) h.normal.set(f.x, 0, f.z); h.normal.normalize(); } // chạm mặt ngói hay mặt bệ thì cắt thẳng đứng từ chỗ chạm
+      if (!behind.some(b => b.normal.dot(h.normal) > 0.7)) behind.push(h);
+    }
     const used = new Set<Cut>(); for (const h of behind.slice(0, 2)) {
       const same = (c: Cut) => !used.has(c) && c.k > 0.02 && c.n.dot(h.normal) > 0.7, c = this.cuts.find(same) ?? this.cuts.filter(c => !used.has(c)).sort((a, b) => a.k - b.k)[0], q = h.normal.dot(h.point) + 0.12, k = same(c) ? damp(18, dt) : 1;
       c.n.lerp(h.normal, k).normalize(); c.d = mix(c.d, q, k); const far = h.normal.dot(p.pos) - q, low = W.raycast(P0.set(x, y + 0.45, z), A.copy(h.normal).negate(), far + 0.1); // chân bệ có khi nhô ra xa hơn tường, dò ngang gối
       c.out = mix(c.out, Math.max(clamp(far - 0.15, 0, 0.8), low && low.normal.dot(h.normal) > 0.7 ? far - Math.max(0.28, low.distance - 0.3) : 0), k); used.add(c);
     }
-    const [c0, c1] = this.cuts.map((c, i) => { U.uWall.value[i].set(c.n.x, c.n.y, c.n.z, c.d); U.uLedge.value.setComponent(i, c.out); return c.k = mix(c.k, used.has(c) ? 1 : 0, first ? 1 : damp(used.has(c) ? 40 : 9, dt)); }); U.uPress.value.set(Math.max(c0, c1), y, c0, c1);
+    const [c0, c1] = this.cuts.map((c, i) => { U.uWall.value[i].set(c.n.x, c.n.y, c.n.z, c.d); U.uLedge.value.setComponent(i, c.out); return c.k = mix(c.k, used.has(c) ? 1 : 0, first ? 1 : damp(used.has(c) ? 40 : 9, dt)); }); this.sunk = mix(this.sunk, inside && !cut ? 1 : 0, first ? 1 : damp(inside ? 30 : 9, dt)); U.uSunk.value = this.sunk; U.uPress.value.set(Math.max(c0, c1, this.sunk), y, c0, c1); // nằm trong lòng đất đá thì cỏ cây mọc trên đó cũng nhường
     // cần máy co duỗi có gia tốc chứ không giật cục; lọt sau vách trong chớp mắt cũng không sao, vì mặt trong của tường không vẽ ra. Nhào qua mép mái chỉ là một nhịp: giữ nguyên khoảng cách
     this.tight = mix(this.tight, 1 - Math.min(1, lim / want), damp(7, dt)); if (first) this.d.set(lim); this.d.to(lim, lim > this.d.x ? 3.6 : p.arc ? 2 : this.wide ? 34 : 13, dt);
     // sát mặt đá thì lách ra cho mép khung hình khỏi cắt vào; lỡ chui qua mặt ngói thì vẫn đẩy về phía có người, không đảo chiều
@@ -103,6 +106,9 @@ export class Follow {
     this.shake = Math.max(0, this.shake - dt * 2.6); const s = this.shake * this.shake * 0.14 * (1 - Math.exp(-this.t * 30)); eye.x += Math.sin(this.t * 41) * s * 0.7; eye.y -= Math.sin(this.t * 53) * s;
     this.cam.lookAt(this.cam.position.clone().add(f));
     this.roll = mix(this.roll, fl * clamp(-p.yawRate * 0.10, -0.17, 0.17), damp(3.2, dt)); this.cam.rotateZ(-this.roll);
+    // nằm trong lòng đá thì đẩy mặt cắt gần ra tới sau lưng người, xén sạch đá, cành, cỏ còn chen ở giữa; nền đất đang hiện ở mép dưới khung hình thì chừa lại
+    if (this.sunk > 0.01) { const z = Math.max(0.2, Math.min(this.d.x - mix(0.75, 1.2, sstep(1, 6, p.speed)), W.lawn(this.cam, this.d.x) - 0.15)); this.clip = first || z < this.clip ? z : mix(this.clip, z, damp(8, dt)); } else this.clip = 0.2;
+    this.cam.near = mix(0.2, this.clip, this.sunk);
     const fov = 58 + fast * mix(17, 13, fl) + p.boost * 11; this.cam.fov = mix(this.cam.fov, fov, damp(p.boost > 0.5 ? 11 : 4, dt)); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); // để mũi tên chỉ đường và hiệu ứng tính theo đúng khung hình này
   }
 }

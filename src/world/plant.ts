@@ -4,11 +4,14 @@ import { GROUND_GLSL } from './ground';
 
 /** Biến dùng chung cho mọi vật liệu ngoài trời; gán một lần, mọi shader cùng thấy. */
 export const U = {
-  uTime, uNoise: { value: null as THREE.Texture | null }, uFlora: { value: null as THREE.Texture | null }, uBark: { value: null as THREE.Texture | null },
+  uTime, uNoise: { value: null as THREE.Texture | null }, /** Độ dốc của sóng. */ uDip: { value: null as THREE.Texture | null }, uFlora: { value: null as THREE.Texture | null }, uBark: { value: null as THREE.Texture | null },
   uGH: { value: null as THREE.Texture | null }, uGM: { value: null as THREE.Texture | null }, uGF: { value: null as THREE.Texture | null },
   uFarMap: { value: null as THREE.Texture | null }, uFarS: { value: new THREE.Vector3() }, uFarO: { value: new THREE.Vector3() }, uFarOn: { value: 0 }, uFarM: { value: new THREE.Matrix4() }, uCloudT: { value: new THREE.Vector2() },
+  /** Ảnh tia nước bắn. */ uSpray: { value: null as THREE.Texture | null }, /** Các vòng sóng đang loang trên mặt biển: tâm (x, z), tuổi, độ mạnh. */ uRip: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 9, 0)) },
   /** Vị trí nhân vật: trong thế giới (cỏ rạp quanh chân) và trong không gian camera (lá che khuất thì mờ đi). */
   uHero: { value: new THREE.Vector3(0, -999, 0) }, uHeroV: { value: new THREE.Vector3(0, 0, -1) }, /** Lưng người sát tường, máy quay lùi hẳn vào lòng tường. x: mức chung (0 tới 1), y: cao độ chân người, z và w: mức của từng bức tường trong `uWall`. */ uPress: { value: new THREE.Vector4() }, /** Hai bức tường sau lưng: pháp tuyến hướng về phía người, và khoảng cách tới gốc toạ độ. */ uWall: { value: [new THREE.Vector4(), new THREE.Vector4()] }, /** Ở quãng từ máy tới người, mặt cắt nhích thêm chừng này ra phía lưng người, cho hết gờ đá, mép ngói nhô ra khỏi tường. */ uLedge: { value: new THREE.Vector2() },
+  /** Máy quay đang nằm trong lòng đất đá tới mức nào (0 tới 1): cỏ hoa trên mảng đất đã khoét thì ẩn, mặt trong của vách ở sau người thì hiện ra. */
+  uSunk: { value: 0 },
   /** Lên 1 trong lúc mái, tường hay bệ đá đứng chắn giữa camera và nhân vật; khi ấy chỗ che khuất mở ra một lỗ nhìn xuyên. */
   uVeil: { value: 0 },
 };
@@ -89,6 +92,10 @@ float clearView(vec3 v){
   float z = v.z, k = clamp(z / max(uHeroV.z, 0.1), 0.0, 1.0), near = mix(smoothstep(0.35, 1.1, z), smoothstep(0.75, 1.0, k), uPress.x); if (z > uHeroV.z - 0.7) return near; // lưng sát tường thì lá nào ở trước người cũng nhường
   float d = length(v.xy - uHeroV.xy * k) / mix(0.35, 1.25, k); return max(smoothstep(0.75, 1.25, d), 0.0) * near;
 }
+/** Điểm v nằm cách dáng người (từ ống chân tới búi tóc) bao xa trên hình, tính bằng mét ở chỗ người đứng. */
+float offBody(vec3 v){ vec2 up = -viewMatrix[1].xy, q = v.xy * (uHeroV.z / max(v.z, 0.1)) - uHeroV.xy; return length(q - up * clamp(dot(q, up) / max(dot(up, up), 0.05), -0.8, 0.85)); }
+/** Cành lá sát ngay người, kể cả nhánh đâm qua thân, thì rẽ ra theo dáng người. Lá dưới bàn chân và sau lưng giữ nguyên. */
+float clearBody(vec3 v, float r0, float r1){ vec3 o = v - uHeroV; if (o.z > 0.5) return 1.0; return max(smoothstep(r0, r1, offBody(v)), max(smoothstep(0.1, 0.5, o.z), 1.0 - smoothstep(-1.05, -0.75, dot(o, -viewMatrix[1].xyz)))); }
 `;
 /** Bù độ đặc của tán khi ảnh lá bị thu nhỏ ở xa. */
 export const MIP_GLSL = 'float mipBoost(vec2 uv, vec2 size){ vec2 a = dFdx(uv * size), b = dFdy(uv * size); return 1.0 + max(0.0, 0.5 * log2(max(dot(a, a), dot(b, b)))) * 0.27; }\n';
@@ -113,7 +120,7 @@ export function treeMaterial() {
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + LEAF_LIGHT)
       .replace('#include <map_fragment>', `
         float dn = ign(gl_FragCoord.xy); if (vI.a >= 0.0 ? dn >= vI.a : dn < 1.0 + vI.a) discard;
-        bool wood = vL.y > 1.5; vec2 dx = dFdx(vT), dy = dFdy(vT); lfAO = vL.x; float cl = clearView(vViewPosition);
+        bool wood = vL.y > 1.5; vec2 dx = dFdx(vT), dy = dFdy(vT); lfAO = vL.x; float cl = min(clearView(vViewPosition), wood ? clearBody(vViewPosition, 0.3, 0.5) : clearBody(vViewPosition, 0.5, 0.95));
         if (wood) {
           float ly = floor(vL.y - 1.5); vec3 b = textureGrad(uBark, vec3(vT, ly), dx, dy).rgb; diffuseColor = vec4(b * 1.35, 1.0); lfThin = 0.0; lfAO = mix(lfAO, 1.0, 0.25);
         } else {

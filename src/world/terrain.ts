@@ -28,8 +28,8 @@ function patch(cx: number, cz: number, half: number, cell: number, hf: (x: numbe
   return { g, info: { cx, cz, half, cell, n, H } as Patch };
 }
 
-export function buildTerrain(mat: THREE.Material) {
-  const group = new THREE.Group();
+export function buildTerrain(mat: THREE.Material, inner: THREE.Material) {
+  const group = new THREE.Group(), hollow = new THREE.Group(); hollow.visible = false;
   const all = [patch(0, 0, 286, 1.75, islandHeight)];
   for (const i of ISLETS) all.push(patch(i.x, i.z, i.R * 1.25, i.R < 40 ? 1.1 : 1.9, islandHeight));
   for (const i of STEPS) all.push(patch(i.x, i.z, i.R * 1.25, 1.1, islandHeight));
@@ -38,9 +38,9 @@ export function buildTerrain(mat: THREE.Material) {
   for (const g of geos) {
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = m.castShadow = true;
-    group.add(m);
+    group.add(m); hollow.add(new THREE.Mesh(g, inner));
   }
-  return { group, geos, patches: all.map(a => a.info) };
+  return { group, hollow, geos, patches: all.map(a => a.info) };
 }
 
 /** Một hòn đảo treo: mặt trên lấy đúng độ cao của `floatTop`, dưới là khối đá thắt dần thành nhiều mũi nhọn. */
@@ -120,8 +120,8 @@ function rockGeo(seed: number, detail: number) {
 }
 
 /** Tảng đá lớn cắm vào sườn dốc và quanh bờ, có va chạm. */
-export function buildRocks(mat: THREE.Material) {
-  const r = rng(77), group = new THREE.Group(), colliders: THREE.BufferGeometry[] = [];
+export function buildRocks(mat: THREE.Material, inner: THREE.Material) {
+  const r = rng(77), group = new THREE.Group(), hollow = new THREE.Group(), colliders: THREE.BufferGeometry[] = [];
   const variants = [1, 2, 3].map(s => rockGeo(s, 7));
   const lists: THREE.Matrix4[][] = [[], [], []];
   const q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -167,8 +167,8 @@ export function buildRocks(mat: THREE.Material) {
   lists.forEach((l, i) => {
     const cells = new Map<string, THREE.Matrix4[]>();
     for (const mm of l) { at.setFromMatrixPosition(mm); const k = `${Math.round(at.x / 420)},${Math.round(at.z / 420)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(mm); colliders.push(variants[i].clone().applyMatrix4(mm)); }
-    for (const c of cells.values()) { const two = [variants[i], rough[i]].map(g => { const m = new THREE.InstancedMesh(g, mat, c.length); c.forEach((mm, k) => m.setMatrixAt(k, mm)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); group.add(m); return m; }); two[1].visible = false; cellsAll.push(two as [THREE.InstancedMesh, THREE.InstancedMesh]); }
+    for (const c of cells.values()) { const two = [variants[i], rough[i]].map(g => { const m = new THREE.InstancedMesh(g, mat, c.length); c.forEach((mm, k) => m.setMatrixAt(k, mm)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); group.add(m); return m; }); two[1].visible = false; const h = new THREE.InstancedMesh(variants[i], inner, 0); h.count = c.length; h.instanceMatrix = two[0].instanceMatrix; h.boundingSphere = two[0].boundingSphere; hollow.add(h); cellsAll.push(two as [THREE.InstancedMesh, THREE.InstancedMesh]); }
   });
   const update = (p: THREE.Vector3) => { for (const [a, b] of cellsAll) { const s = a.boundingSphere!, far = s.center.distanceTo(p) - s.radius > 170; a.visible = !far; b.visible = far; } };
-  return { group, colliders, update };
+  hollow.visible = false; return { group, hollow, colliders, update };
 }

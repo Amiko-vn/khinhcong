@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { SKY_GLSL } from '../core/shading';
+import { DEEP_GLSL, SKY_GLSL } from '../core/shading';
+import { U } from './plant';
 
 /** Bầu trời: mây khối dựng bằng cách đi tia một lần lúc nạp game, cất vào ảnh khối (cube map) rồi dùng lại cho nền trời và mặt nước. */
 export const SKY = { value: null as THREE.CubeTexture | null };
@@ -61,8 +62,8 @@ float cirrus(vec3 d){ if (d.y < 0.03) return 0.0; vec2 p = d.xz / (d.y + 0.10); 
   float a = textureLod(uVol, vec3(p.x * 0.035, p.y * 0.16, 0.15), 0.0).b * 0.6 + textureLod(uVol, vec3(p.x * 0.10, p.y * 0.52, 0.55), 0.0).b * 0.4, m = textureLod(uVol, vec3(p * 0.045, 0.33), 0.0).b; return smoothstep(0.50, 0.78, a) * smoothstep(0.42, 0.62, m) * smoothstep(0.03, 0.30, d.y); }
 `;
 
-export function bakeSky(r: THREE.WebGLRenderer, size = 1024) {
-  const vol = noiseVolume(r), cube = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+export async function bakeSky(r: THREE.WebGLRenderer, tick: () => Promise<unknown>, size = 1024) {
+  const vol = noiseVolume(r); await tick(); const cube = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
   const AX: [number[], number[], number[]][] = [[[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[-1, 0, 0], [0, 0, 1], [0, -1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, 1]], [[0, -1, 0], [1, 0, 0], [0, 0, -1]], [[0, 0, 1], [1, 0, 0], [0, -1, 0]], [[0, 0, -1], [-1, 0, 0], [0, -1, 0]]];
   const m = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, uniforms: { uVol: { value: vol.texture }, F: { value: new THREE.Vector3() }, S: { value: new THREE.Vector3() }, T: { value: new THREE.Vector3() } }, vertexShader: FULL,
@@ -81,11 +82,13 @@ export function bakeSky(r: THREE.WebGLRenderer, size = 1024) {
 /** Vòm trời: đọc ảnh mây đã dựng, vẽ thêm mặt trời và quầng sáng. */
 export function skyDome() {
   const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { uSky: SKY },
+    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { uSky: SKY, uSunk: U.uSunk, uGrit: U.uNoise },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 vD; uniform samplerCube uSky; ${SKY_GLSL}
+    fragmentShader: `varying vec3 vD; uniform samplerCube uSky; uniform float uSunk; uniform sampler2D uGrit; ${SKY_GLSL} ${DEEP_GLSL}
       void main(){ vec3 d = normalize(vD); vec4 k = textureCube(uSky, vec3(d.x, max(d.y, 0.0), d.z)); float s = max(dot(d, SUN_DIR), 0.0);
-        vec3 c = k.rgb + vec3(1.0, 0.88, 0.70) * (smoothstep(0.99962, 0.99982, s) * 18.0 * k.a * k.a + pow(s, 1400.0) * 2.2 * k.a + pow(s, 180.0) * 0.30 * mix(0.35, 1.0, k.a)); gl_FragColor = vec4(c, 1.0); }`,
+        vec3 c = k.rgb + vec3(1.0, 0.88, 0.70) * (smoothstep(0.99962, 0.99982, s) * 18.0 * k.a * k.a + pow(s, 1400.0) * 2.2 * k.a + pow(s, 180.0) * 0.30 * mix(0.35, 1.0, k.a));
+        if (uSunk > 0.01 && d.y < 0.0) c = mix(c, deepRock(uGrit, d, cameraPosition), uSunk * smoothstep(0.0, -0.05, d.y)); // máy nằm trong lòng đất nhìn xuống thì dưới ấy là đá chứ không phải trời
+        gl_FragColor = vec4(c, 1.0); }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), mat); m.frustumCulled = false; m.renderOrder = -10; return m;
 }

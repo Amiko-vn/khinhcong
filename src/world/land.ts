@@ -37,19 +37,19 @@ float petals(vec2 p, float k, float px){
 }
 `;
 
-/** Đất, vách đá của cả quần đảo (`terrain`), tảng đá (`rock`) và núi xa (`far`). */
-export function landMaterial(art: Art, mode: 'terrain' | 'rock' | 'far') {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }), T = mode === 'terrain', F = mode === 'far';
+/** Đất, vách đá của cả quần đảo (`terrain`), tảng đá (`rock`), núi xa (`far`), và mặt trong của vách (`inner`): chỉ vẽ khi máy quay nằm trong lòng đá, từ sau lưng người trở ra xa, để vách không thủng nhìn ra trời biển. */
+export function landMaterial(art: Art, mode: 'terrain' | 'rock' | 'far' | 'inner') {
+  const I = mode === 'inner', m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: I ? THREE.BackSide : THREE.FrontSide }), T = mode === 'terrain', F = mode === 'far';
   m.onBeforeCompile = (s: any) => {
-    Object.assign(s.uniforms, { uLand: { value: art.land }, uLandN: { value: art.landN }, uNoise: U.uNoise, uGH: U.uGH, uGM: U.uGM, uGF: U.uGF, uTime: U.uTime });
+    Object.assign(s.uniforms, { uLand: { value: art.land }, uLandN: { value: art.landN }, uNoise: U.uNoise, uGH: U.uGH, uGM: U.uGM, uGF: U.uGF, uTime: U.uTime, ...(I ? { uHeroV: U.uHeroV, uSunk: U.uSunk } : {}) });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; varying vec3 vWN;${F ? ' attribute float aCav; varying float vCav;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       mat4 wm = modelMatrix;
       #ifdef USE_INSTANCING
         wm = modelMatrix * instanceMatrix;
       #endif
-      vWP = (wm * vec4(position, 1.0)).xyz; vWN = mat3(wm) * (normal / vec3(dot(wm[0].xyz, wm[0].xyz), dot(wm[1].xyz, wm[1].xyz), dot(wm[2].xyz, wm[2].xyz))); // tảng đá giãn không đều nên pháp tuyến phải chia cho bình phương tỉ lệ${F ? ' vCav = aCav;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${F ? 'varying float vCav;\n' : ''}${COMMON}${T ? GROUND_GLSL + MEADOW_GLSL : ''}\nvec3 lN; float lRough, lAO, lSky = 1.0;`)
-      .replace('#include <map_fragment>', `
+      vWP = (wm * vec4(position, 1.0)).xyz; vWN = ${I ? '-' : ''}mat3(wm) * (normal / vec3(dot(wm[0].xyz, wm[0].xyz), dot(wm[1].xyz, wm[1].xyz), dot(wm[2].xyz, wm[2].xyz))); // tảng đá giãn không đều nên pháp tuyến phải chia cho bình phương tỉ lệ${F ? ' vCav = aCav;' : ''}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${F ? 'varying float vCav;\n' : ''}${COMMON}${T ? GROUND_GLSL + MEADOW_GLSL : ''}\nvec3 lN; float lRough, lAO, lSky = 1.0;${I ? ' uniform vec3 uHeroV; uniform float uSunk;' : ''}`)
+      .replace('#include <map_fragment>', `${I ? 'if (vViewPosition.z < uHeroV.z + 0.45 || uSunk <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;' : ''}
         vec3 N = normalize(vWN), w = pow(abs(N), vec3(6.0)); w /= w.x + w.y + w.z; w = max(w - 0.03, 0.0); w /= w.x + w.y + w.z; vec3 sg = sign(N); float dist = distance(vWP, cameraPosition);
         vec4 nb = mottle(vWP * 0.0085, w), nm = mottle(vWP * 0.047 + 0.31, w);
         ${F ? `
@@ -91,7 +91,7 @@ export function landMaterial(art: Art, mode: 'terrain' | 'rock' | 'far') {
         diffuseColor.rgb = col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = lRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(lN, 0.0)).xyz);')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= lAO * lSky; reflectedLight.indirectSpecular *= lAO; reflectedLight.directDiffuse *= mix(1.0, lAO, 0.35);');
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= lAO * lSky; reflectedLight.indirectSpecular *= lAO; reflectedLight.directDiffuse *= ' + (I ? '0.0; reflectedLight.directSpecular *= 0.0;' : 'mix(1.0, lAO, 0.35);'));
     farLit(s);
   };
   m.customProgramCacheKey = () => 'dat-' + mode; return m;

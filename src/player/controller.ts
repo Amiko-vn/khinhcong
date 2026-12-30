@@ -476,12 +476,21 @@ export class Player {
     }
     return best;
   }
+  /** Từ lúc rời chỗ bám tới khi ra khỏi rìa mái, hông có lúc nào lướt sát cột hay xà không: khoảng hở hẹp nhất trên đường, tính bằng mét. */
+  private spare(way: Knot[], rim: number) {
+    if (rim < 0.6) return 9; const q = new V(), near = { point: new V(), distance: 0, faceIndex: 0 }, D: number[] = []; for (let i = 0; i <= 14; i++) { along(way, way[1].t * i / 14, q); q.y += 0.93; const c = this.world.bvh.closestPointToPoint(q, near, 0, 1); D.push(c ? c.distance : 1); }
+    let m = 9; for (let i = 1; i < 14; i++) if (D[i] <= D[i - 1] && D[i] <= D[i + 1]) m = Math.min(m, D[i]); return Math.min(m, D[13]); // chỉ kể chỗ lại gần rồi mới rời xa: lúc đầu đang bám tường thì đương nhiên là sát
+  }
   /** Trèo cao thêm `lift` tới đụng gầm mái thì có thật sự nhào ra được không: có lối ra rìa mà vướng cột cũng như không. */
   private outlet(n: THREE.Vector3, lift: number) { const y = this.pos.y; this.pos.y += lift; const ok = this.exits(n, 0, true).some(e => this.round(e.n, e)); this.pos.y = y; return ok; }
   /** Đụng gầm mái thì nhào ra ngoài rìa mái hiên theo hướng `out` rồi đáp lên mặt mái, hoặc bám lên mặt ngoài nếu phía trên rìa là vách. */
   private overEave(out: THREE.Vector3) {
     if (this.arcCool > 0 || this.qi < 4) return;
-    let e: ReturnType<typeof this.exits>[0] | undefined, way: Knot[] | null = null; for (const all of [false, true]) { for (e of this.exits(new V(out.x, 0, out.z).normalize(), 0, all)) if ((way = this.round(e.n, e))) break; if (way) break; }
+    const dir = new V(out.x, 0, out.z).normalize(), EASY = 0.55; type Exit = ReturnType<typeof this.exits>[0]; let e = null as Exit | null, way = null as Knot[] | null, gap = -1;
+    const weigh = (c: Exit) => { const w = this.round(c.n, c), g = w ? this.spare(w, c.rim) : -1; if (g > gap + 0.05) { e = c; way = w; gap = g; } return gap >= EASY; };
+    for (const all of [false, true]) if (this.exits(dir, 0, all).some(weigh) || way) break;
+    // lối vừa chọn sượt sát đầu cột hay thanh xà thì xoè thêm vài hướng hai bên, lấy lối thoáng nhất
+    if (e && gap < EASY) { const n = e.n.clone(); [0.25, -0.25, 0.45, -0.45, 0.7, -0.7].some(k => { const d = n.clone().applyAxisAngle(this.b.set(0, 1, 0), k), c = this.eave(d); return !!c && weigh({ n: d, cost: 0, ...c }); }); }
     if (!e || !way) { this.arcCool = 0.25; return; }
     this.arc = { a: this.pos.clone(), b: e.land, c: e.land, t: 0, T: way[way.length - 1].t, way, grip: e.grip };
     this.qi = Math.max(0, this.qi - 6); this.mode = 'air'; this.dash = 0; this.arcCool = 0.8; this.yaw = Math.atan2(-e.n.x, -e.n.z);

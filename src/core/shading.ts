@@ -8,6 +8,8 @@ export const uTime = { value: 0 };
 const v3 = (v: THREE.Vector3) => `vec3(${v.x.toFixed(5)},${v.y.toFixed(5)},${v.z.toFixed(5)})`;
 
 /** Màu trời và sương dùng chung cho bầu trời, mặt biển và mọi vật liệu, để đường chân trời liền mạch. */
+/** Đất đá sâu dưới chân, chỉ thấy khi máy quay nằm trong lòng núi mà nhìn xuống: coi như một nền đá tối cách máy bốn mét. `d` là hướng nhìn, `e` là chỗ máy đứng. */
+export const DEEP_GLSL = 'vec3 deepRock(sampler2D t, vec3 d, vec3 e){ vec2 p = e.xz + d.xz / max(-d.y, 0.12) * 4.0; return vec3(0.074, 0.073, 0.070) * (0.35 + 1.1 * texture2D(t, p * 0.11).g) * (0.55 + 0.9 * texture2D(t, p * 0.55 + 0.3).b); }\n';
 export const SKY_GLSL = /* glsl */ `
 const vec3 SUN_DIR = ${v3(SUN_DIR)};
 vec3 skyBase(vec3 d){
@@ -36,7 +38,7 @@ export function installFog() {
 
 /** Một texture nhiễu lặp dùng khắp nơi. R: nứt đá, G: cỏ, B: loang lớn, A: hạt mịn. */
 export function makeDetailTexture() {
-  const N = 512, data = new Uint8Array(N * N * 4);
+  const N = 512, data = new Uint8Array(N * N * 4), swell = new Float32Array(N * N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const u = x / N, v = y / N, i = (y * N + x) * 4;
     const w = fbm2(u * 9, v * 9, 3, 9) * 0.7;
@@ -45,17 +47,13 @@ export function makeDetailTexture() {
     const body = 0.62 + fbm2(u * 6, v * 6, 6, 6) * 0.72;
     data[i] = clamp(body - crack * 0.30 - crack2 * 0.05, 0, 1) * 255;
     data[i + 1] = clamp(0.5 + fbm2(u * 24, v * 24, 4, 24) * 0.9, 0, 1) * 255;
-    data[i + 2] = clamp(0.5 + fbm2(u * 3, v * 3, 4, 3) * 0.95, 0, 1) * 255;
+    data[i + 2] = clamp(swell[y * N + x] = 0.5 + fbm2(u * 3, v * 3, 4, 3) * 0.95, 0, 1) * 255;
     data[i + 3] = clamp(ridged2(u * 40, v * 40, 2, 40), 0, 1) * 255;
   }
-  const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 8;
-  t.needsUpdate = true;
-  return t;
+  // độ dốc của sóng tính bằng số thực: lấy hiệu từ ảnh nhiễu 8 bit thì độ dốc nhảy từng nấc, mặt nước soi trời hiện vân như đường đồng mức
+  const E = 7, dip = new Uint16Array(N * N * 2), half = THREE.DataUtils.toHalfFloat; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, h = swell[i]; dip[i * 2] = half((swell[y * N + (x + E) % N] - h) * N / E); dip[i * 2 + 1] = half((swell[((y + E) % N) * N + x] - h) * N / E); }
+  const set = (t: THREE.DataTexture) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
+  return { detail: set(new THREE.DataTexture(data, N, N, THREE.RGBAFormat)), dip: set(new THREE.DataTexture(dip, N, N, THREE.RGFormat, THREE.HalfFloatType)) };
 }
 
 export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat = false) {

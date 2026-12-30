@@ -106,11 +106,13 @@ function trace(L: Key[], t: number, j: number) {
   const i = seat(L, t), a = L[i], b = L[i + 1]; if (!b) return a.x[j]; const T = b.t - a.t, k = clamp((t - a.t) / T, 0, 1);
   return a.x[j] + (b.x[j] - a.x[j]) * way(k) + a.v[j] * T * out(k) + b.v[j] * T * into(k);
 }
-class HandState { q = new THREE.Quaternion(); g = new THREE.Quaternion(); h = new THREE.Quaternion(); arm = new Bind(); at: Wrist = [0, 0, 0]; base = 0; /** Mặt đá bắt lùi bao nhiêu (`need`), đang lùi bao nhiêu (`off`), phần còn đang nối cho êm (`gap`), và khung trước cổ tay, đầu ngón định tới đâu. */ need = new V(); off = new V(); offV = new V(); gap = new V(); gapV = new V(); last = [new V(), new V()]; }
+class HandState { q = new THREE.Quaternion(); g = new THREE.Quaternion(); h = new THREE.Quaternion(); arm = new Bind(); at: Wrist = [0, 0, 0]; base = 0; /** Mặt đá bắt lùi bao nhiêu (`need`), đang lùi bao nhiêu (`off`), phần còn đang nối cho êm (`gap`), và khung trước cổ tay, đầu ngón định tới đâu. */ need = new V(); off = new V(); offV = new V(); gap = new V(); gapV = new V(); last = [new V(), new V()]; /** Khuỷu đang nhấc ra khỏi chỗ vướng bao nhiêu (rad), và nhanh cỡ nào. */ up = 0; upV = 0; }
 /** Cổ tay, giữa lòng bàn tay, đầu ngón: cách cổ tay bao xa, và phải cách mặt đá bao nhiêu. */
 const TOUCH = [[0, 0.045], [0.085, 0.035], [0.165, 0.02]];
 /** Dò mặt đá đầu tiên trên một tia. */
-type Probe = (o: THREE.Vector3, d: THREE.Vector3, far: number) => { point: THREE.Vector3; normal: THREE.Vector3 } | null;
+type Probe = (o: THREE.Vector3, d: THREE.Vector3, far: number) => { point: THREE.Vector3; normal: THREE.Vector3; distance: number } | null;
+/** Nhìn trước đường tay sắp đi: mấy giây nữa, và chỗ vướng lúc ấy bắt tay tránh từ bây giờ bao nhiêu phần. */
+const SOON = [[0.025, 0.75], [0.05, 0.42], [0.075, 0.15]];
 
 export class PalmPose {
   /** Hai tay theo thế chưởng tới đâu (0 đến 1). */
@@ -122,15 +124,15 @@ export class PalmPose {
   mid = new V();
   get turn() { return this.x[6]; } get lean() { return this.x[7]; } get sink() { return this.x[8]; } get hip() { return this.x[10]; }
   /** Đang giữ thế chưởng, chưa buông tay. */
-  held = false;
+  held = false; /** Buông tay lúc này thì cánh tay rơi trúng lan can, bờ tường. */ private bar = false;
   get stance() { return this.x[9] * sstep(0, 1, this.w); }
 
   /** `rush`: người đang lộn hay lướt thì buông tay khỏi thế chưởng cho nhanh. */
   update(dt: number, k: PalmKind | 0, t: number, rush = false) {
-    const on = k !== 0 && t < PALMS[k].dur - 0.22, r = damp(on ? 75 : rush ? 44 : 19, dt), rest = !this.w; this.held = on; let a = on ? 1 : 0; // lọc bốn lần: vào thế và buông tay đều khởi động êm
+    const on = k !== 0 && t < PALMS[k].dur - 0.22, stay = !on && !rush && this.held && this.bar && (this.k > 0 || this.s < 0.2) /* dưới tay còn vướng thì rút tay về sát người đã rồi mới buông */, r = damp(on || stay ? 75 : rush ? 44 : 19, dt), rest = !this.w; this.held = on || stay; let a = this.held ? 1 : 0; // lọc bốn lần: vào thế và buông tay đều khởi động êm
     this.ws = this.ws.map(w => (a = mix(w, a, r))); this.w = a; if (!on && a < 0.003) { this.w = 0; this.ws.fill(0); this.k = -1; }
     if (on ? k !== this.k || t < this.t : this.k > 0) { // thế mới hay thu tay: nối liền từ chỗ tay đang ở, đang vung nhanh cỡ nào thì đi tiếp cỡ ấy
-      this.k = on ? k : 0; this.s = 0; if (on) this.fresh = this.grab = rest; else { this.to = this.x.slice(); BACK.forEach((h, i) => { const o = i * 3; if (this.x[o + 2] > h.p[2]) h.p.forEach((y, j) => { this.to[o + j] = y; this.to[11 + o + j] = h.k[j]; }); }); }
+      this.k = on ? k : 0; this.s = 0; if (on) this.fresh = this.grab = rest; else { this.to = this.x.slice(); if (stay) for (let j = 6; j < 11; j++) this.to[j] *= 0.35; /* tay rút về tới đâu thì người thu thế tới đó */ BACK.forEach((h, i) => { const o = i * 3; if (this.x[o + 2] > h.p[2]) h.p.forEach((y, j) => { this.to[o + j] = y; this.to[11 + o + j] = h.k[j]; }); }); }
       AHEAD.forEach((a, j) => { this.e[j] = rest ? 0 : this.x[j] - (on ? trace(KEYS[k], t + a, j) : this.to[j]); this.u[j] = rest ? 0 : this.v[j]; });
     } else this.s += dt;
     if (this.k < 0) return; this.t = on ? t : 0; const L = this.k ? KEYS[this.k as PalmKind] : null, T = this.k ? JOIN[this.k as PalmKind] : RECOIL, c = Math.min(1, this.s / T), far = 1 - way(c), run = out(c) * T;
@@ -138,48 +140,66 @@ export class PalmPose {
     const f = damp(62, dt), to = L ? L[Math.min(L.length - 1, seat(L, this.t) + 1)].q : null, near = damp(24, dt); [this.L, this.R].forEach((s, i) => { if (to) roll(s.g, to[i], f); else if (this.to[i * 3 + 2] === BACK[i].p[2]) roll(s.g, BACK[i].q, near); roll(s.h, s.g, f); roll(s.q, s.h, f); });
   }
 
-  /** Trước tay là tường, cột: lòng bàn tay áp lên mặt đá, khuỷu gập thêm, chứ tay không chui vào trong. `t`: chỗ cổ tay định tới, `from`: dò từ giữa hai vai và từ chính vai bên ấy. */
-  private press(dt: number, st: HandState, t: THREE.Vector3, from: THREE.Vector3[], probe: Probe) {
-    const need = new V(), q = new V(), d = new V(), E = 0.05;
+  /** Cổ tay bên `i` sẽ ở đâu sau `o` giây nữa nếu cứ theo đường đang đi, tính từ giữa hai vai. */
+  private later(i: number, o: number) {
+    const L = this.k > 0 ? KEYS[this.k as PalmKind] : null, T = this.k > 0 ? JOIN[this.k as PalmKind] : RECOIL, c = Math.min(1, (this.s + o) / T), far = 1 - way(c), run = out(c) * T, at = (j: number) => (L ? trace(L, this.t + AHEAD[j] + o, j) : this.to[j]) + this.e[j] * far + this.u[j] * run;
+    return new V(at(i * 3), at(i * 3 + 1), at(i * 3 + 2));
+  }
+  /** Trước tay là tường, cột: lòng bàn tay áp lên mặt đá, khuỷu gập thêm, chứ tay không chui vào trong. `t`: chỗ cổ tay định tới, `soon`: những chỗ sắp tới, `from`: dò từ giữa hai vai và từ chính vai bên ấy. */
+  private press(dt: number, st: HandState, t: THREE.Vector3, soon: THREE.Vector3[], from: THREE.Vector3[], probe: Probe, vel: THREE.Vector3) {
+    const need = new V(), q = new V(), d = new V(), far = 0.2 + Math.min(0.4, vel.length() * 0.05);
     for (const soft of [true, false]) { // lượt đầu lấy chỗ vướng nhất, tay chậm dần trong chừng một gang rồi mới chạm; lượt sau lo góc tường, chỗ nào còn lấn thì đẩy ra nốt
-      let x = soft ? -1 : 0; const n = new V();
-      for (const [l, pad] of TOUCH) for (const c of from) {
-        q.set(0, -l, 0).applyQuaternion(st.q).applyQuaternion(this.frame).add(t).add(need); const r = d.subVectors(q, c).length(), h = probe(c, d.divideScalar(r), r + pad + 0.2); if (!h) continue;
-        const e = pad - q.sub(h.point).dot(h.normal); if (e > x) { x = e; n.copy(h.normal); }
+      let x = 0; const n = new V();
+      for (const [m, p] of [t, ...(soft ? soon : [])].entries()) for (const [l, pad] of TOUCH) for (const c of from) {
+        if (m && l > 0 && l < 0.1) continue; q.set(0, -l, 0).applyQuaternion(m ? st.g : st.q).applyQuaternion(this.frame).add(p).add(need); const r = d.subVectors(q, c).length(), h = probe(c, d.divideScalar(r), r + pad + far); if (!h) continue;
+        const E = 0.05 + Math.min(0.07, Math.max(0, -vel.dot(h.normal)) * 0.009) /* cả người đang lao vào thì tay đỡ sớm hơn */, k = pad - q.sub(h.point).dot(h.normal), e = (soft ? E * Math.log(1 + Math.exp((k - 0.02) / E)) : k) * (m ? SOON[m - 1][1] : 1); if (e > x) { x = e; n.copy(h.normal); }
       }
-      need.addScaledVector(n, soft ? E * Math.log(1 + Math.exp((x - 0.02) / E)) : x);
+      need.addScaledVector(n, x);
     }
     // tay tiến vào hay rời mặt đá tới đâu thì lùi theo đúng tới đó; mép tường, cột tự dưng hiện ra hay biến mất thì chỗ đứt được nối êm, cả vận tốc
-    const now = [t.clone(), new V(0, -0.165, 0).applyQuaternion(st.q).applyQuaternion(this.frame).add(t)], dn = d.subVectors(need, st.need), u = q.copy(need.lengthSq() > st.need.lengthSq() ? need : st.need).normalize(), into = now.map((p, i) => st.last[i].dot(u) - p.dot(u)), own = clamp(dn.dot(u), Math.min(0, ...into), Math.max(0, ...into));
+    const now = [t.clone(), new V(0, -0.165, 0).applyQuaternion(st.q).applyQuaternion(this.frame).add(t)], dn = d.subVectors(need, st.need), u = q.copy(need.lengthSq() > st.need.lengthSq() ? need : st.need).normalize(), into = now.map((p, i) => st.last[i].dot(u) - p.dot(u)), lag = Math.max(0, -st.gap.dot(u)); let own = clamp(dn.dot(u), Math.min(0, ...into), Math.max(0, ...into)); if (own < 0) own = Math.min(0, own + lag); // tay đang rời mặt đá mà chưa lùi kịp thì khỏi lùi thêm, chứ không trả lại mà lún vào
     if (this.grab || dt <= 0) { st.gap.copy(need).negate(); st.gapV.set(0, 0, 0); st.off.set(0, 0, 0); st.offV.set(0, 0, 0); }
     else {
       dn.addScaledVector(u, -own); if (dn.length() > 0.01) st.gapV.copy(st.offV).addScaledVector(u, -own / dt); st.gap.sub(dn);
-      const f = st.gap.dot(need) < 0 ? 30 : 17; st.gapV.addScaledVector(st.gap, -f * f * dt).divideScalar(1 + 2 * f * dt + f * f * dt * dt); st.gap.addScaledVector(st.gapV, dt);
+      const stale = st.gap.dot(st.off) > 0 && st.off.lengthSq() > 9e-4 && from.some(c => { const r = d.addVectors(t, st.off).sub(c).length(); return !!probe(c, d.divideScalar(r), r); }); // vật chắn vụt qua rồi mà tay còn lùi theo chỗ cũ, lùi trúng vào nó
+      const f = stale ? 45 : st.gap.dot(need) < 0 ? 30 : 17; st.gapV.addScaledVector(st.gap, -f * f * dt).divideScalar(1 + 2 * f * dt + f * f * dt * dt); st.gap.addScaledVector(st.gapV, dt);
       q.addVectors(need, st.gap); st.offV.subVectors(q, st.off).divideScalar(dt); st.off.copy(q);
     }
     st.need.copy(need); st.last = now; t.add(st.off);
   }
   /** Đặt hai cánh tay theo mốc; gọi sau khi thân đã có tư thế và ma trận đã cập nhật. */
-  apply(dt: number, yaw: number, aim: number, spine: THREE.Object3D, arms: [THREE.Object3D, THREE.Object3D, THREE.Object3D][], probe: Probe) {
+  apply(dt: number, yaw: number, aim: number, spine: THREE.Object3D, arms: [THREE.Object3D, THREE.Object3D, THREE.Object3D][], probe: Probe, vel: THREE.Vector3) {
     if (!this.w) return; const x = this.x, f = damp(34, dt); if (this.grab) this.aim = this.aim1 = aim; this.aim1 = mix(this.aim1, aim, f); this.aim = mix(this.aim, this.aim1, f);
     this.frame.setFromEuler(new THREE.Euler(-this.aim * 0.8, yaw, 0, 'YXZ'));
-    const sq = spine.getWorldQuaternion(new THREE.Quaternion()), inv = sq.clone().invert(), c = spine.localToWorld(new V(0, 0.368, 0)), back = this.frame.clone().invert();
+    const sq = spine.getWorldQuaternion(new THREE.Quaternion()), inv = sq.clone().invert(), c = spine.localToWorld(new V(0, 0.368, 0)), back = this.frame.clone().invert(); let bar = false;
     arms.forEach(([a, e, h], i) => {
       const st = i ? this.R : this.L, o = i * 3, toSpine = (v: THREE.Vector3) => v.applyQuaternion(this.frame).applyQuaternion(inv);
       if (this.grab) { // đang buông tay mà ra chiêu: xuất phát đúng từ chỗ bàn tay đang ở
         const p = h.getWorldPosition(new V()).sub(c).applyQuaternion(back); [p.x, p.y, p.z].forEach((y, j) => { this.e[o + j] = y - x[o + j]; x[o + j] = y; }); h.getWorldQuaternion(st.q).premultiply(back); st.g.copy(st.q); st.h.copy(st.q); st.at = bendOf(h.quaternion, 0); st.base = st.at[0];
         const k = e.getWorldPosition(new V()).sub(a.getWorldPosition(new V())).applyQuaternion(back), d = p.sub(a.getWorldPosition(new V()).sub(c).applyQuaternion(back)).normalize(); k.addScaledVector(d, -k.dot(d)); if (k.length() > 0.02) k.normalize().toArray().forEach((y, j) => { const m = 11 + o + j; this.e[m] = y - x[m]; x[m] = y; });
       }
-      const t = new V(x[o], x[o + 1], x[o + 2]).applyQuaternion(this.frame).add(c); const S = spine.localToWorld(a.position.clone()), v = new V().subVectors(S, c), r = v.length(); this.press(dt, st, t, probe(c, v.divideScalar(r), r) ? [c] : [c, S], probe); spine.worldToLocal(t).sub(a.position); t.x += (i ? -0.04 : 0.04) * Math.log(1 + Math.exp((0.19 - t.length()) / 0.04)); // tường ép cổ tay sát vai thì tay vòng ra phía ngoài vai
+      const t = new V(x[o], x[o + 1], x[o + 2]).applyQuaternion(this.frame).add(c); const S = spine.localToWorld(a.position.clone()), v = new V().subVectors(S, c), r = v.length(); this.press(dt, st, t, SOON.map(([o]) => this.later(i, o).applyQuaternion(this.frame).add(c)), probe(c, v.divideScalar(r), r) ? [c] : [c, S], probe, vel);
+      if (this.held && !bar) { const m = v.subVectors(t, S).length(), u = v.divideScalar(m).clone(); bar = [0.45, 0.9, 1.3].some(k => !!probe(S, v.copy(u).multiplyScalar(Math.cos(k)).setY(u.y * Math.cos(k) - Math.sin(k)).normalize(), m + 0.2)); }
+      spine.worldToLocal(t).sub(a.position); t.x += (i ? -0.04 : 0.04) * Math.log(1 + Math.exp((0.19 - t.length()) / 0.04)); // tường ép cổ tay sát vai thì tay vòng ra phía ngoài vai
       const l = Math.max(0.12, t.length()), d = l > 0.49 ? 0.49 + 0.046 * Math.tanh((l - 0.49) / 0.046) : l /* gần thẳng tay thì chậm dần, không khựng */, T = t.normalize(), flex = Math.PI - Math.acos(clamp((UP * UP + FORE * FORE - d * d) / (2 * UP * FORE), -1, 1));
       const pole = toSpine(new V(x[11 + o], x[12 + o], x[13 + o])); pole.addScaledVector(T, -pole.dot(T)).normalize();
+      { // khuỷu tì trúng lan can, bờ tường: nhấc sang ngang, hay khép vào nếu vướng phía ngoài
+        let face = 0; const s = i ? -1 : 1, side = new V(s, 0, 0).applyQuaternion(this.frame), e1 = new V(), deep = (k: number, T: THREE.Vector3, l: number) => { // bắp tay rồi cẳng tay cắm vào vật chắn bao sâu, nếu nhấc khuỷu chừng `k`
+          const c = clamp(l / (2 * UP), 0, 1); v.copy(pole).addScaledVector(T, -pole.dot(T)).normalize().applyAxisAngle(T, k * s).multiplyScalar(Math.sqrt(1 - c * c)).addScaledVector(T, c).applyQuaternion(sq); const h = probe(S, v, UP + 0.06); if (h) { face = h.normal.dot(side); return UP + 0.06 - h.distance; }
+          e1.copy(S).addScaledVector(v, UP); v.copy(T).multiplyScalar(l).applyQuaternion(sq).add(S).sub(e1); const m = v.length(), g = probe(e1, v.divideScalar(m), m - 0.05); return g ? m - 0.05 - g.distance : 0;
+        };
+        const T1 = spine.worldToLocal(this.later(i, 0.07).applyQuaternion(this.frame).add(c).add(st.off)).sub(a.position), l1 = Math.min(0.53, T1.length()), both = (k: number) => Math.max(deep(k, T, d), 0.7 * deep(k, T1, l1)); T1.normalize(); const m = both(0); let go = 0; // cả chỗ khuỷu sắp tới, để nhấc cho kịp cú đẩy
+        if (m > 0) { let least = m - 0.02; const beside = face < -0.75, up = [0.35, 0.7, 1.05, 1.4], down = [-0.35, -0.65]; for (const k of st.up < -0.1 || (beside && st.up < 0.1) ? [...down, ...up] : [...up, ...down]) { const q = both(k); if (q < least) { least = q; go = k; if (!q) break; } } }
+        const to = go * Math.min(1, m / 0.03), f = Math.abs(to) > Math.abs(st.up) ? 40 : 14;
+        if (dt > 0) { st.upV = (st.upV + (to - st.up) * f * f * dt) / (1 + 2 * f * dt + f * f * dt * dt); st.up += st.upV * dt; } pole.applyAxisAngle(T, st.up * s);
+      }
       const u = new V(0, -UP - FORE * Math.cos(flex), FORE * Math.sin(flex)).normalize(), X = new V(1, 0, 0);
       const q = basis(new V().crossVectors(T, pole), T, pole).multiply(basis(X, u, new V().crossVectors(X, u)).invert());
       st.arm.to(a, q, this.w, this.fresh); e.rotation.x = mix(e.rotation.x, -flex, this.w);
       const own = bendOf(h.quaternion, st.base), go = bendOf(a.quaternion.clone().multiply(e.quaternion).invert().multiply(inv).multiply(this.frame).multiply(st.q), st.at[0]), g = damp(62, dt); st.base = own[0];
       wristTo(h, st.at.map((y, j) => mix(own[j], st.at[j] = mix(y, go[j], g), this.w)) as Wrist);
     });
-    this.fresh = this.grab = false;
+    this.fresh = this.grab = false; this.bar = bar;
     spine.updateMatrixWorld(true); const p = new V(); arms[0][2].localToWorld(this.mid.set(0, -0.05, 0)); arms[1][2].localToWorld(p.set(0, -0.05, 0)); this.mid.lerp(p, 0.5);
     p.copy(this.mid).sub(c).applyQuaternion(back); const z = 0.27 + 0.05 * Math.log(1 + Math.exp((p.z - 0.27) / 0.05)); this.mid.add(p.set(0, 0, z - p.z).applyQuaternion(this.frame)); // hai tay thu về eo thì khối khí vẫn ở trước bụng, không lọt ra sau lưng
   }

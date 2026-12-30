@@ -1,61 +1,87 @@
 import * as THREE from 'three';
-import { SKY_GLSL } from '../core/shading';
+import { DEEP_GLSL, SKY_GLSL, SUN_DIR } from '../core/shading';
 import { islandHeight, PADS } from './layout';
-import { GROUND_GLSL, GW, GH, type Ground } from './ground';
+import { GROUND_GLSL, GX, GZ, GW, GH, type Ground } from './ground';
 import { FLOATS, POND, floatTop, rim } from './lands';
 import { rect } from './trees';
 import { U, outdoors, CLOUD_GLSL } from './plant';
 import { SKY } from './sky';
 import { billboards } from './environment';
-import { clamp, fbm2, rng } from '../core/noise';
+import { clamp, fbm2, rng, sstep } from '../core/noise';
 
 const V = THREE.Vector3; type V3 = THREE.Vector3;
 /** Dải đất nước chảy qua dưới chân vách: không trồng gì ở đây. */
 export const stream = (x: number, z: number) => { const p = PADS.pavilion; return z > 20 && z < 47 && (Math.abs(x - p.x + 9) < 13 || Math.abs(x - p.x - 9) < 9); };
 /** Biến và hàm chung của biển, hồ, thác: trời soi bóng, vách đá soi bóng, bóng nắng tầm xa. */
-export const shared = () => ({ uTime: U.uTime, uDetail: U.uNoise, uSky: SKY, uGH: U.uGH, uGM: U.uGM, uGF: U.uGF, uFarMap: U.uFarMap, uFarM: U.uFarM, uFarOn: U.uFarOn, uCloudTex: U.uNoise, uCloudT: U.uCloudT });
+export const shared = () => ({ uTime: U.uTime, uDetail: U.uNoise, uDip: U.uDip, uSky: SKY, uGH: U.uGH, uGM: U.uGM, uGF: U.uGF, uFarMap: U.uFarMap, uFarM: U.uFarM, uFarOn: U.uFarOn, uCloudTex: U.uNoise, uCloudT: U.uCloudT });
 export const SUN_GLSL = /* glsl */ `uniform highp sampler2DShadow uFarMap; uniform mat4 uFarM; uniform float uFarOn; ${CLOUD_GLSL}/** Điểm p có nắng hay nằm trong bóng núi. */
 float sunAt(vec3 p){ vec3 c = (uFarM * vec4(p, 1.0)).xyz; if (uFarOn < 0.5) return 1.0; float cs = cloudShade(c.xy); if (any(lessThan(c, vec3(0.0))) || any(greaterThan(c, vec3(1.0)))) return cs; c.z -= 0.0005; const float t = 1.2 / 4096.0;
   return (texture(uFarMap, c + vec3(-t, -t, 0.0)) + texture(uFarMap, c + vec3(t, -t, 0.0)) + texture(uFarMap, c + vec3(-t, t, 0.0)) + texture(uFarMap, c + vec3(t, t, 0.0))) * 0.25 * cs; }
 `;
-const WATER = /* glsl */ `varying vec3 vW; varying vec2 vU; uniform float uTime; uniform sampler2D uDetail; uniform samplerCube uSky; ${SKY_GLSL} ${GROUND_GLSL} ${SUN_GLSL}
+const WATER = /* glsl */ `varying vec3 vW; varying vec2 vU; uniform float uTime; uniform sampler2D uDetail, uDip; uniform samplerCube uSky; ${SKY_GLSL} ${GROUND_GLSL} ${SUN_GLSL}
 float gAt(vec2 p){ if (dot(p, p) > 1.4e5 && p.y < -360.0) { ${FLOATS.map(f => `if (distance(p, vec2(${f.x.toFixed(1)}, ${f.z.toFixed(1)})) < ${(f.R * 1.4).toFixed(1)}) return -30.0;`).join(' ')} } // dưới đảo treo vẫn là biển
   vec2 q = p - G0; if (q.x < 0.0 || q.y < 0.0 || q.x > GS.x - 2.0 || q.y > GS.y - 2.0) return -30.0; return texelFetch(uGH, ivec2(q), 0).r; }
 /** Màu soi trên mặt nước: đi tia trên bản đồ độ cao, gặp vách đá thì lấy màu vách, không thì lấy trời mây. */
 vec3 mirror(vec3 p, vec3 r, float lod, float amt){
   vec3 s = textureLod(uSky, vec3(r.x, max(r.y, 0.015), r.z), lod).rgb; if (amt < 0.02) return s;
-  float t = 1.5, a = 0.0; bool hit = false; for (int i = 0; i < 17; i++) { vec3 q = p + r * t; if (q.y > 235.0) break; if (gAt(q.xz) > q.y) { hit = true; break; } a = t; t *= 1.36; }
-  if (!hit) return s; for (int i = 0; i < 4; i++) { float m = (a + t) * 0.5; vec3 q = p + r * m; if (gAt(q.xz) > q.y) t = m; else a = m; }
+  float t = 1.5, a = 0.0, k = 1.0, best = -1.0, b = 0.0; bool hit = false; for (int i = 0; i < 17; i++) { vec3 q = p + r * t; if (q.y > 235.0) break; float y = gAt(q.xz), h = (y - q.y) / t; if (h > 0.0) { hit = true; break; } if (y > p.y + 0.3 && h > best) { best = h; b = t; } a = t; t *= 1.36; }
+  // tia đi sát mép núi thì cũng soi một phần màu núi: mép bóng mềm, không lấm tấm từng điểm ảnh
+  if (!hit) { k = smoothstep(-0.11, 0.0, best); if (k < 0.01) return s; t = b; } else for (int i = 0; i < 4; i++) { float m = (a + t) * 0.5; vec3 q = p + r * m; if (gAt(q.xz) > q.y) t = m; else a = m; }
   vec3 q = p + r * t; vec4 n = gHeightN(q.xz); vec3 rock = mix(vec3(0.20,0.19,0.175), vec3(0.34,0.32,0.285), texture2D(uDetail, vec2((q.x + q.z) * 0.02, q.y * 0.006)).r);
   vec3 c = mix(rock, vec3(0.085,0.135,0.040), smoothstep(0.58, 0.78, n.y)) * (vec3(0.42,0.50,0.60) + vec3(2.2,1.85,1.45) * max(dot(n.xyz, SUN_DIR), 0.0) * sunAt(q + n.xyz * 2.0));
-  return mix(s, applyAir(c, q - cameraPosition, cameraPosition.y), amt * smoothstep(420.0, 260.0, t));
+  return mix(s, applyAir(c, q - cameraPosition, cameraPosition.y), amt * k * smoothstep(420.0, 260.0, t));
 }
-vec2 slope(vec2 p, float s, float a, vec2 drift, float e){ mat2 m = mat2(cos(a), sin(a), -sin(a), cos(a)); vec2 q = m * p * s + drift; float h = texture2D(uDetail, q).b; return (vec2(texture2D(uDetail, q + vec2(e, 0.0)).b, texture2D(uDetail, q + vec2(0.0, e)).b) - h) / e * s * m; }
+vec2 slope(vec2 p, float s, float a, vec2 drift){ mat2 m = mat2(cos(a), sin(a), -sin(a), cos(a)); return texture2D(uDip, m * p * s + drift).rg * s * m; }
 `;
 const VERT = 'varying vec2 vU; varying vec3 vW; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
+
+/** Bản đồ núi để soi bóng xuống biển: mỗi ô 4 m, rgb là màu đá, cỏ dưới nắng nhân với độ cao, a là độ cao; tầng càng nhỏ càng mờ. */
+function peaks(g: Ground) {
+  const n = GW / 4, d = new Uint16Array(n * n * 4), h = g.h, half = THREE.DataUtils.toHalfFloat, N = new V();
+  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+    const k = j * 4 * GW + i * 4, y = (h[k] + h[k + 2] + h[k + 2 * GW] + h[k + 2 * GW + 2]) / 4; if (y <= 0) continue;
+    N.set(h[k - 2] - h[k + 4], 6, h[k - 2 * GW] - h[k + 4 * GW]).normalize(); const o = (j * n + i) * 4, w = sstep(0.66, 0.92, N.y) * sstep(10, 30, y) * 0.75, l = Math.max(N.dot(SUN_DIR), 0) * 0.75;
+    d[o] = half((0.27 + (0.085 - 0.27) * w) * (0.42 + 2.2 * l) * y); d[o + 1] = half((0.255 + (0.135 - 0.255) * w) * (0.50 + 1.85 * l) * y); d[o + 2] = half((0.23 + (0.040 - 0.23) * w) * (0.60 + 1.45 * l) * y); d[o + 3] = half(y);
+  }
+  // dưới đảo treo vẫn là biển
+  for (const f of FLOATS) { const R = f.R * 1.4; for (let z = Math.floor((f.z - R - GZ) / 4); z <= (f.z + R - GZ) / 4; z++) for (let x = Math.floor((f.x - R - GX) / 4); x <= (f.x + R - GX) / 4; x++) { const X = GX + x * 4 + 1.5, Z = GZ + z * 4 + 1.5; if (x >= 0 && z >= 0 && x < n && z < n && Z < -360 && X * X + Z * Z > 1.4e5 && Math.hypot(X - f.x, Z - f.z) < R) d.fill(0, (z * n + x) * 4, (z * n + x) * 4 + 4); } }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat, THREE.HalfFloatType); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
 
 export function buildSea(g: Ground) {
   const depth = new THREE.DataTexture(g.depth as Uint8Array<ArrayBuffer>, GW / 2, GH / 2, THREE.RedFormat); depth.magFilter = depth.minFilter = THREE.LinearFilter; depth.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...shared(), uDepth: { value: depth } }, vertexShader: VERT,
-    fragmentShader: `${WATER} uniform sampler2D uDepth;
+    uniforms: { ...shared(), uPeak: { value: peaks(g) }, uDepth: { value: depth }, uSunk: U.uSunk, uRip: U.uRip }, vertexShader: VERT,
+    fragmentShader: `${WATER} uniform sampler2D uDepth, uPeak; uniform float uSunk; uniform vec4 uRip[8]; ${DEEP_GLSL}
+      /** Trời và núi soi trên biển. Tia càng xa càng đọc tầng mờ hơn của bản đồ núi, như một chùm tia toả dần: mép bóng mềm cả trên đỉnh lẫn hai bên sườn. */
+      vec3 loom(vec3 p, vec3 r, float amt){
+        vec3 s = textureLod(uSky, vec3(r.x, max(r.y, 0.015), r.z), 7.0).rgb, c = vec3(0.0); if (amt < 0.02) return s; float t = 2.0, left = 1.0, far = 0.0;
+        for (int i = 0; i < 15; i++) { vec3 q = p + r * t; if (q.y > 235.0 || left < 0.02) break; vec4 m = textureLod(uPeak, gUv(q.xz), log2(max(t * 0.045, 1.0))); float e = m.a / t, a = smoothstep(-0.25, 0.25, e - r.y) * smoothstep(0.0, 0.06, e) * smoothstep(420.0, 260.0, t) * left; c += m.rgb / max(m.a, 0.01) * a; far += t * a; left -= a; t *= 1.45; }
+        float k = 1.0 - left; if (k < 0.01) return s; return mix(s, applyAir(mix(c / k, s * 0.55, 0.45), p + r * (far / k) - cameraPosition, cameraPosition.y), amt * k); // sóng lăn tăn trộn cả trời vào bóng núi
+      }
       void main(){
         vec3 ray = vW - cameraPosition; float dist = length(ray), T = uTime; vec3 v = ray / dist; vec2 p = vW.xz;
-        // từng vạt gió làm mặt biển chỗ nhám chỗ lặng
-        float paw = texture2D(uDetail, p * 0.00115 + T * 0.0007).b * 0.65 + texture2D(uDetail, p * 0.0041 - T * 0.0012).b * 0.35, rough = smoothstep(0.34, 0.66, paw);
-        vec2 g = slope(p, 0.0098, 0.4, vec2(T * 0.0040, T * 0.0021), 0.012) * 5.4 + slope(p, 0.031, 1.9, vec2(-T * 0.0085, T * 0.006), 0.014) * 2.1 + slope(p, 0.093, 3.1, vec2(T * 0.020, -T * 0.013), 0.016) * 0.80 + slope(p, 0.27, 4.4, vec2(-T * 0.045, -T * 0.034), 0.018) * 0.26;
-        g *= mix(0.55, 1.25, rough) / (1.0 + dist * 0.0011); vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
-        float ndv = max(dot(-v, n), 0.03), F = min(0.02 + 0.98 * pow(1.0 - ndv, 5.0), 0.72);
+        // từng vạt gió làm mặt biển chỗ nhám chỗ lặng, đẩy sóng con lệch đi để nhìn từ cao không thấy hoa văn lặp lại
+        vec2 gust = vec2(texture2D(uDetail, p * 0.00115 + T * 0.0007).b, texture2D(uDetail, p * 0.0041 - T * 0.0012).b), wp = p + (gust - 0.5) * vec2(50.0, 24.0); float paw = gust.x * 0.65 + gust.y * 0.35, rough = smoothstep(0.34, 0.66, paw);
+        vec2 g = slope(p, 0.0098, 0.4, vec2(T * 0.0040, T * 0.0021)) * 5.4 + slope(wp, 0.031, 1.9, vec2(-T * 0.0085, T * 0.006)) * 2.1 + slope(wp, 0.093, 3.1, vec2(T * 0.020, -T * 0.013)) * 0.80 + slope(wp, 0.27, 4.4, vec2(-T * 0.045, -T * 0.034)) * 0.26 + slope(wp, 0.71, 5.3, vec2(T * 0.09, T * 0.05)) * 0.085;
+        g *= mix(0.55, 1.25, rough) / (1.0 + dist * 0.0011);
+        // sóng loang quanh chỗ chân đạp xuống nước, giữa vòng còn đọng ít bọt
+        float wake = 0.0; if (dist < 70.0) for (int i = 0; i < 8; i++) { vec4 q = uRip[i]; if (q.w < 0.005) continue; vec2 e = p - q.xy; float l = length(e), R = 0.22 + q.z * 2.2, w = 0.20 + q.z * 0.34, b = (l - R) / w; wake = max(wake, max(smoothstep(R, R * 0.1, l) * 0.9, exp(-b * b * 7.0) * 0.8) * min(q.w, 0.85)); if (b < 2.6) g += e / max(l, 0.05) * sin((l - R) * 13.0) * exp(-b * b) * q.w * 0.95; }
+        // mặt sóng quay lưng về phía máy thì ngả dần lại: ngoài đời chỗ đó khuất sau ngọn sóng
+        vec3 n = normalize(vec3(-g.x, 1.0, -g.y)); float bk = dot(-v, n); n = normalize(n - v * 0.5 * (sqrt(bk * bk + 0.04) - bk));
+        float ndv = max(dot(-v, n), 0.03), F = 0.02 + 0.60 * pow(1.0 - ndv, 4.2);
         vec3 r = reflect(v, n); r.y = abs(r.y); vec2 uv = (p - G0 + 1.0) / GS; float inside = step(max(abs(uv.x - 0.5), abs(uv.y - 0.5)), 0.498), dep = max(-mix(-28.0, texture2D(uDepth, uv).r * 30.0 - 28.0, inside), 0.0);
-        float near = max(smoothstep(720.0, 420.0, length(p - vec2(20.0, 80.0))), smoothstep(560.0, 300.0, dist)), sh = sunAt(vW); vec3 sky = mirror(vW, r, 1.2 + min(dist * 0.0016, 2.2), near);
+        float near = max(smoothstep(720.0, 420.0, length(p - vec2(20.0, 80.0))), smoothstep(560.0, 300.0, dist)), sh = sunAt(vW); vec3 sky = loom(vW, r, near);
         vec3 body = mix(vec3(0.030,0.240,0.235), vec3(0.008,0.070,0.125), 1.0 - exp(-dep * 0.16)); body = mix(body, body * vec3(0.72, 0.86, 0.98), rough * 0.6);
         float crest = clamp(length(g) * 1.6, 0.0, 1.0); body += vec3(0.015,0.105,0.095) * crest * (0.35 + 0.65 * sh) * (0.5 + 0.5 * pow(max(dot(v, SUN_DIR), 0.0), 2.0)); body *= mix(0.62, 1.12, sh);
         vec3 c = mix(body, sky, F); float sp = max(dot(r, SUN_DIR), 0.0); c += vec3(1.0,0.84,0.60) * (pow(sp, 650.0) * 16.0 + pow(sp, 70.0) * 0.55 + pow(sp, 12.0) * 0.10) * sh * smoothstep(0.02, 0.2, F + 0.12);
         // bọt: viền trắng quanh chân vách, từng lớp sóng xô vào rồi tan
         float f1 = texture2D(uDetail, p * 0.052 + T * 0.006).r, f2 = texture2D(uDetail, p * 0.17 - T * 0.012).a, f3 = texture2D(uDetail, p * 0.021 + 0.4).b, lace = f1 * 0.62 + f2 * 0.38;
         float wave = sin(dep * 0.72 + T * 0.85 + f3 * 9.0) * 0.5 + 0.5, shore = exp(-dep * 0.34) * 1.05 + exp(-dep * 0.11) * wave * wave * 0.52;
-        float foam = smoothstep(0.62, 1.05, lace * 0.75 + shore * 0.78) * inside * smoothstep(0.02, 0.35, shore); foam = max(foam, smoothstep(0.70, 0.92, lace) * smoothstep(0.66, 0.85, paw) * 0.35 / (1.0 + dist * 0.004));
-        c = mix(c, vec3(0.86,0.93,0.95) * mix(0.55, 1.12, sh), foam * 0.88); gl_FragColor = vec4(applyAir(c, ray, cameraPosition.y), 1.0);
+        float foam = smoothstep(0.62, 1.05, lace * 0.75 + shore * 0.78) * inside * smoothstep(0.02, 0.35, shore); foam = max(foam, smoothstep(0.70, 0.92, lace) * smoothstep(0.66, 0.85, paw) * 0.35 / (1.0 + dist * 0.004)); if (wake > 0.01) { float ld = log2(max(dist, 1.0)), k = 0.84 - wake * 0.56; foam = max(foam, smoothstep(k, k + 0.22, textureLod(uDetail, p * 0.37, ld).r * 0.45 + textureLod(uDetail, p * 0.83, ld).a * 0.55) * 0.75); }
+        c = mix(c, vec3(0.86,0.93,0.95) * mix(0.55, 1.12, sh), foam * 0.88); c = applyAir(c, ray, cameraPosition.y);
+        if (uSunk > 0.01) c = mix(c, deepRock(uDetail, v, cameraPosition), uSunk * inside * smoothstep(-0.6, 0.5, texture2D(uDepth, uv).r * 30.0 - 28.0)); // mặt nước nằm dưới chân núi: ở đó là đá
+        gl_FragColor = vec4(c, 1.0);
       }`,
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000).rotateX(-Math.PI / 2), mat); m.frustumCulled = false; return m;
@@ -90,7 +116,7 @@ export function buildWaterfall(flora: THREE.Texture) {
     fragmentShader: `${WATER} uniform vec4 uA, uC; uniform float uWave;
       void main(){ vec3 ray = vW - cameraPosition; float dist = length(ray), T = uTime; vec3 v = ray / dist; vec2 p = vW.xz; float dep = vW.y - mix(gAt(p), gHeight(p), 0.999), rim = smoothstep(0.0, 0.32, dep);
         float da = length((p - uA.xy) * vec2(0.62, 1.0)), db = length((p - uA.zw) * vec2(0.80, 1.0)); vec2 ga = normalize(p - uA.xy + 0.01) * cos(da * 2.1 - T * 5.2) * exp(-da * 0.13) + normalize(p - uA.zw + 0.01) * cos(db * 2.4 - T * 5.6) * exp(-db * 0.15);
-        vec2 g = slope(p, 0.060, 0.7, vec2(T * 0.010, T * 0.006), 0.016) * 0.55 + slope(p, 0.21, 2.2, vec2(-T * 0.030, T * 0.022), 0.018) * 0.20 + ga * 0.085; g *= uWave; vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+        vec2 g = slope(p, 0.060, 0.7, vec2(T * 0.010, T * 0.006)) * 0.55 + slope(p, 0.21, 2.2, vec2(-T * 0.030, T * 0.022)) * 0.20 + ga * 0.085; g *= uWave; vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
         float ndv = max(dot(-v, n), 0.03), F = 0.03 + 0.97 * pow(1.0 - ndv, 4.2); vec3 r = reflect(v, n); r.y = abs(r.y); float sh = sunAt(vW + vec3(0.0, 0.4, 0.0)); vec3 sky = mirror(vW, r, 1.0, 1.0);
         // đáy hồ nhìn qua làn nước: cát sỏi ở mép, xanh ngọc sâu dần ra giữa
         float deep = smoothstep(uC.z, uC.w, length(p - uC.xy)), st = texture2D(uDetail, (p + g * 3.0) * 0.21).r * 0.6 + texture2D(uDetail, (p + g * 3.0) * 0.67).a * 0.4;

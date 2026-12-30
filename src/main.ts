@@ -201,7 +201,7 @@ function cultivate(dt: number, drowned: boolean) {
 }
 function judged(won: boolean) {
   if (!won) { toast('Độ kiếp bất thành. Tu vi vẫn còn, tĩnh toạ lại để thử tiếp', 5); return; }
-  path.rise(); keep(); player.qi = 100; glory = 4; if (save.realm === 2 || save.realm === 3) core.begin(save.realm > 2); ascend(); if (player.skyborne && player.mode !== 'ground') player.aloft = true; dress(); post.gold = 1; sound.ascend(true); for (const r of [4, 8, 13]) fx.ring(player.pos.clone().setY(player.pos.y + 0.9), r); follow.kick(0.8); blade.dress(save.realm, path.step); toast(`Đột phá ${path.realm.name}. ${path.realm.gain}. Phi kiếm hoá thành ${blade.name}`, 7);
+  path.rise(); keep(); player.qi = 100; glory = 4; if (save.realm === 2 || save.realm === 3) core.begin(save.realm > 2); ascend(); if (player.skyborne && player.mode !== 'ground') player.aloft = true; dress(); post.gold = 1; sound.ascend(true); for (const r of [4, 8, 13]) fx.ring(player.pos.clone().setY(player.pos.y + 0.9), r); follow.kick(0.8); const old = blade.name; blade.dress(save.realm, path.step); toast(`Đột phá ${path.realm.name}. ${path.realm.gain}${blade.name === old ? '' : `. Phi kiếm hoá thành ${blade.name}`}`, 7);
 }
 
 /** Đột phá thì thay áo: ánh khí quét từ chân lên đầu, trang phục đổi theo. Lên Hóa Thần thì pháp tướng hiện ra giữa trời. */
@@ -286,8 +286,9 @@ function frame(now: number) {
 async function boot() {
   resize(); $('all').textContent = String(ORB_SITES.length); $('guard').append(...Array.from({ length: TRIAL.guard }, () => document.createElement('i')));
   const body = loadBody(), wild = loadBeasts(); body.catch(() => {}); wild.catch(() => {}); // tải song song với lúc dựng cảnh
-  await world.build((p, l) => { $('bar').style.width = `${p * 100}%`; $('go').textContent = `${l}…`; });
-  world.bakeEnvironment(renderer); world.scene.add(orbs.group);
+  const show = (p: number, l = '') => { $('bar').style.width = `${p * 100}%`; if (l) $('go').textContent = `${l}…`; return new Promise(r => setTimeout(r, 16)); };
+  await world.build((p, l) => { show(p * 0.45, l); });
+  let nth = 0; await world.bakeEnvironment(renderer, () => show(0.40 + 0.015 * ++nth)); world.scene.add(orbs.group);
   player = new Player(world); hero = new Character(world.scene, await body); follow = new Follow(cam, world); fx = new Effects(world.scene); art = new QiArt(world.scene, world, fx); post = new Post(renderer, world.scene, cam);
   veins = new Veins(world); world.scene.add(veins.group, core.group, infant.group, blade.group); atlas = new Atlas(world, veins); herbs = new Herbs(world, world.herbs, veins.at); world.scene.add(herbs.group);
   $('bag').append(...herbs.icons().map((c, i) => { const d = document.createElement('div'), k = document.createElement('kbd'), n = document.createElement('b'); k.className = 'for-keys'; k.textContent = String(i + 1); d.title = HERBS[i].name; d.append(c, k, n); return d; })); veins.restore(save.veins, save.at || Date.now()); path = new Path(player);
@@ -305,9 +306,15 @@ async function boot() {
   for (let i = 0; i < 90; i++) { player.update(1 / 60, input, follow.yaw, follow.pitch); hero.update(1 / 60, player); } player.events.length = 0;
   player.sitting = true; for (let i = 0; i < 110; i++) hero.update(1 / 60, player); infant.bake(hero); player.sitting = false; for (let i = 0; i < 70; i++) hero.update(1 / 60, player); // ngồi xuống một lúc để lấy hình nguyên anh
   // vẽ thử một khung có đủ mọi thứ, kể cả vật đang ẩn, ở xa hay khuất sau lưng, để dịch sẵn chương trình vẽ, lúc chơi khỏi khựng
-  world.update(cam, hero.stand); hero.prepare(renderer, cam);
-  const hid: THREE.Object3D[] = [], cut: THREE.Object3D[] = [];
+  await show(0.5, 'Thắp đèn'); world.update(cam, hero.stand); hero.prepare(renderer, cam);
+  const hid: THREE.Object3D[] = [], cut: THREE.Object3D[] = [], into = <R>(f: () => R) => { renderer.setRenderTarget(post.rt); const x = f(); renderer.setRenderTarget(null); return x; };
   world.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cut.push(o); o.frustumCulled = false; } });
+  const t0 = performance.now(); await into(() => renderer.compileAsync(world.scene, cam)); // card dịch song song hơn trăm chương trình, nhanh hơn hẳn dịch lần lượt
+  if (performance.now() - t0 > 500) { // máy mở game lần đầu: còn lâu nữa, nên vẽ thử từng nhóm chất liệu cho thanh chờ nhích dần, trang không đứng hình
+    const all = new Map<THREE.Object3D, number>(), one = new Map<string, THREE.Object3D>(); world.scene.traverse(o => { const m = [(o as THREE.Mesh).material].flat()[0]; if (m) { all.set(o, o.layers.mask); one.set(m.uuid + ((o as THREE.InstancedMesh).isInstancedMesh ? 'i' : ''), o); o.layers.mask = 0; } });
+    const list = [...one.values()]; for (let i = 0; i < list.length; i += 6) { const g = list.slice(i, i + 6); for (const o of g) o.layers.mask = all.get(o)!; into(() => renderer.render(world.scene, cam)); for (const o of g) o.layers.mask = 0; await show(0.6 + 0.35 * i / list.length); }
+    for (const [o, m] of all) o.layers.mask = m;
+  }
   post.render(0.016, player, 0); for (const o of hid) o.visible = false; for (const o of cut) o.frustumCulled = true;
   { // vẽ thử vài khung liền để biết máy này kham nổi độ nét nào
     const gl = renderer.getContext(), px = new Uint8Array(4), wait = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; draw(0.016); wait(); const t = performance.now(); for (let i = 0; i < 6; i++) draw(0.016); wait(); pace.guess((performance.now() - t) / 6000);

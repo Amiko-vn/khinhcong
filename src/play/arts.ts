@@ -14,7 +14,7 @@ import type { Beasts } from '../beast/beasts';
 import type { Foe } from '../beast/foe';
 import { SkyHand } from './skyhand';
 import { GOLD, JADE, VIOLET, type Hue } from '../core/burst';
-import { clamp, damp, sstep } from '../core/noise';
+import { clamp, damp, mix, sstep } from '../core/noise';
 
 /** Lúc giơ lên, bàn tay ngửa về phía người chơi chừng này radian. */
 const TILT = 1.32;
@@ -33,7 +33,7 @@ function blade() {
 
 export class Arts {
   private swords: Sword[] = []; private mesh: THREE.InstancedMesh; private tail: THREE.InstancedMesh; private gold = { value: 0 }; private hue = { value: new THREE.Color(1, 1, 1) }; hand = new SkyHand(); private to = new V(0, 0, 1); private ready = 0;
-  private foe: Foe | null = null; private spot = new V(); private id = -1; private bolts = 0; private boltT = 0; private field = 0; private slam = -1; private from = new V(); private kick = 0; private casting: PalmKind | 0 = 0; private wyrm: Wyrm | null = null; private press = -1; private rain: { t: number; p: THREE.Vector3; r: number }[] = []; private scene: THREE.Scene; private tone: Hue = JADE;
+  private foe: Foe | null = null; private spot = new V(); private id = -1; private bolts = 0; private boltT = 0; private field = 0; private slam = -1; private from = new V(); private kick = 0; private loose = false; private way = new V(); private casting: PalmKind | 0 = 0; private wyrm: Wyrm | null = null; private press = -1; private rain: { t: number; p: THREE.Vector3; r: number }[] = []; private scene: THREE.Scene; private tone: Hue = JADE;
   constructor(scene: THREE.Scene, private world: World, private player: Player, private fx: Effects, private sound: Sound, private storm: Storm, private beasts: Beasts, private titan: Titan) {
     this.scene = scene;
     const inst = (g: THREE.BufferGeometry, frag: string, add: boolean) => {
@@ -50,9 +50,15 @@ export class Arts {
   /** Chỗ mục tiêu đang ở; không có yêu thú thì là điểm đã ngắm. */
   private get goal() { return this.foe && !this.foe.gone ? this.foe.heart : this.spot; }
   private seek(look: THREE.Vector3, far: number) {
-    this.foe = this.beasts.prey(look); if (this.foe) return; const p = this.player, e = p.pos.clone().setY(p.pos.y + 1.2), d = look.clone(), h = this.world.raycast(e, d, far); this.spot.copy(h ? h.point : e.addScaledVector(d, far));
+    this.foe = this.beasts.prey(look); this.loose = false; if (this.foe) return; const p = this.player; if (p.mode !== 'ground') { this.loose = true; this.way.copy(look).multiplyScalar(far); this.lead(this.spot); return; } const e = p.pos.clone().setY(p.pos.y + 1.2), d = look.clone(), h = this.world.raycast(e, d, far); this.spot.copy(h ? h.point : e.addScaledVector(d, far));
     if (!h) { const g = this.world.raycast(this.spot, new V(0, -1, 0), 60), y = Math.max(0.2, g ? g.point.y : 0); this.spot.y = this.casting > 8 ? Math.max(y, Math.min(this.spot.y, p.pos.y - 3)) : y; } // hai chiêu lớn: dưới là vực thì nổ ngay giữa trời, đừng rơi khuất tầm mắt
   }
+  /** Đang bay mà không có yêu thú: điểm đánh đi cùng người, lúc nào cũng ở phía trước. Vướng núi thì dừng ở vách, gần đất thì đánh xuống đất, dưới là vực thì nổ giữa trời. */
+  private lead(out: THREE.Vector3) {
+    const p = this.player, l = this.way.length(), d = this.way.clone().divideScalar(l), e = p.pos.clone().setY(p.pos.y + 1.2), h = this.world.raycast(e, d, l); if (h) return out.copy(h.point); out.copy(e).addScaledVector(d, l);
+    const g = this.world.raycast(out, new V(0, -1, 0), 60), y = Math.max(0.2, g ? g.point.y : 0); out.y = mix(y, Math.max(y, Math.min(out.y, p.pos.y - 3)), sstep(12, 20, p.pos.y - y)); return out;
+  }
+  private get busy() { return !!this.casting || this.bolts > 0 || (this.slam >= 0 && this.slam < ARTS.fall) || (this.press >= 0 && this.press < ARTS.late) || !!this.wyrm?.busy || this.swords.some(s => s.on); }
   private ground(p: THREE.Vector3) { const h = this.world.raycast(new V(p.x, p.y + 1, p.z), new V(0, -1, 0), 45); return h ? Math.max(0.1, h.point.y) + 0.15 : p.y - 6 > 0 ? p.y - 6 : 0.15; }
 
   /** Nghe các sự kiện của người chơi: `palm6..10` là bắt quyết, `hit6..10` là phát chiêu. */
@@ -64,7 +70,7 @@ export class Arts {
       if (k === 7) { this.field = 2.1; const f = () => { const g = this.goal.clone(); g.y = this.ground(g); return g; }; B.rune(f(), UP, ARTS.field, VIOLET, 2.3, 0.5, f); B.rune(this.goal.clone().add(new V(0, 26, 0)), UP, 11, VIOLET, 2.3, -0.4, () => this.goal.clone().add(new V(0, 26, 0))); }
       if (k === 9) { this.wyrm?.call(p.pos, p.yaw); B.pillar(foot, 26, 2.6, GOLD, 0.8); this.sound.roar(0.7); }
       if (k === 10) { // trời tối lại, trận đồ mở trên không, pháp tướng trồi lên khỏi mây sau lưng mục tiêu
-        this.field = 3.6; const g = this.goal.clone(), f = this.ground(g); this.titan.rise(g, p.pos, f); this.sound.thunder(0.6, 0.1); const c = g.clone().setY(f + 0.2); B.rune(c, UP, 24, GOLD, 2.6, 0.4); B.pillar(c, 90, 22, GOLD, 1.6); fx.puff(c, 70, { v: 16, up: 5, size: 3.2, a: 0.34, life: 2.2, c: [1.1, 0.95, 0.7] });
+        this.field = 3.6; const g = this.goal.clone(), f = this.ground(g); this.titan.rise(g, p.pos, f); this.sound.thunder(0.6, 0.1); const c = g.clone().setY(f + 0.2), sag = c.y - g.y; B.rune(c, UP, 24, GOLD, 2.6, 0.4, this.loose ? () => (this.press < ARTS.late ? this.goal.clone().setY(this.goal.y + sag) : null) : null); B.pillar(c, 90, 22, GOLD, 1.6); fx.puff(c, 70, { v: 16, up: 5, size: 3.2, a: 0.34, life: 2.2, c: [1.1, 0.95, 0.7] });
       }
       if (k === 8) { this.field = 2.4; this.face(); const back = (h: number, b: number) => () => (this.slam < 0 ? this.goal.clone().addScaledVector(this.to, -b).setY(this.goal.y + h) : null), n = this.to.clone().multiplyScalar(0.94).setY(0.34).normalize(); B.rune(back(ARTS.drop + 1, ARTS.back + 5)()!, n, 19, GOLD, 2.2, 0.35, back(ARTS.drop + 1, ARTS.back + 5)); B.rune(back(ARTS.drop + 1, ARTS.back + 3)()!, n, 11, GOLD, 2.0, -0.6, back(ARTS.drop + 1, ARTS.back + 3)); }
       return;
@@ -84,12 +90,13 @@ export class Arts {
   /** Phần đánh đấm; trả về độ rung. */
   step(dt: number, cam: THREE.Vector3) {
     const p = this.player, fx = this.fx, B = fx.burst; let kick = this.kick; this.kick = 0; if (this.casting && p.palm !== this.casting) { if (this.casting === 9) this.wyrm?.stop(); if (this.casting === 10) this.titan.fade(); this.casting = 0; this.field = Math.min(this.field, 0.2); for (const s of this.swords) if (s.on && !s.free) s.on = false; }
+    if (this.loose) { if (!this.busy) this.loose = false; else { const was = this.spot.clone(); this.spot.addScaledVector(p.vel, dt).lerp(this.lead(new V()), damp(9, dt)); if (this.casting === 10 || this.press >= 0) this.titan.move(was.subVectors(this.spot, was)); } }
     // kiếm: xoè quạt sau lưng, rồi từng thanh vọt ra, uốn theo mục tiêu
     const fwd = new V(Math.sin(p.yaw), 0, Math.cos(p.yaw)), side = new V(fwd.z, 0, -fwd.x), goal = this.goal;
     for (const [i, s] of this.swords.entries()) if (s.on) {
       s.t += dt;
       if (!s.free || s.t < s.wait) { const a = s.a * 1.62, r = 1.55 + (i % 2) * 0.42, out = new V().addScaledVector(side, Math.sin(a)).addScaledVector(UP, Math.cos(a)), q = p.pos.clone().addScaledVector(fwd, -0.45).addScaledVector(out, r); q.y += 1.25 + Math.sin(s.t * 5 + s.a * 9) * 0.05; s.p.lerp(q, damp(s.free ? 30 : 13, dt)); const aim = goal.clone().sub(s.p).normalize(); s.d.copy(out).lerp(aim, s.free ? sstep(0, 0.12, s.t) : 0).normalize(); s.v.copy(s.d).multiplyScalar(16).addScaledVector(out, 15); continue; }
-      const to = goal.clone().sub(s.p), l = to.length(), u = s.t - s.wait; to.divideScalar(l || 1); const w = to.multiplyScalar(ARTS.speed); s.v.lerp(w, damp(4 + u * 16, dt)); s.d.copy(s.v).normalize(); const go = s.v.length() * dt, h = this.world.raycast(s.p, s.d, go + 0.3);
+      const to = goal.clone().sub(s.p), l = to.length(), u = s.t - s.wait; to.divideScalar(l || 1); const w = to.multiplyScalar(ARTS.speed + Math.max(0, p.vel.dot(to))); s.v.lerp(w, damp(4 + u * 16, dt)); s.d.copy(s.v).normalize(); const go = s.v.length() * dt, h = this.world.raycast(s.p, s.d, go + 0.3);
       s.p.addScaledVector(s.v, dt); const hit = this.beasts.touch(s.id, s.p, 0.7, 6, s.d); if (hit) { s.on = false; kick = Math.max(kick, 0.18); continue; }
       if (h || l < 1 || u > 1.7) { s.on = false; if (h || l < 1) { B.flash(s.p, 2.2, this.tone, 0.22); fx.puff(s.p, 5, { v: 2, up: 2, size: 0.5, a: 0.22 }); } }
     }
@@ -118,7 +125,7 @@ export class Arts {
     }
     // kim long: cắn xé từng nhát, rồi bổ xuống nổ tung
     if (this.wyrm) {
-      const say = this.wyrm.step(dt, p.pos, goal, this.ground(goal)), h = this.wyrm.head.clone(), d = goal.clone().sub(h).normalize();
+      const say = this.wyrm.step(dt, p.pos, goal, this.ground(goal), p.mode !== 'ground' && (this.loose || this.wyrm.state === 'coil') ? p.vel : null), h = this.wyrm.head.clone(), d = goal.clone().sub(h).normalize();
       if (say === 'bite') { this.beasts.touch(this.id--, goal.clone(), 3.5, 9, d); B.slash(goal.clone(), 8, GOLD, 0.34); B.flash(goal.clone(), 7, GOLD, 0.26); kick = Math.max(kick, 0.4); this.sound.thud(0.6); }
       if (say === 'boom') { const f = goal.clone().setY(this.ground(goal)); for (let i = 0; i < 3; i++) this.beasts.touch(this.id--, goal.clone(), 8, 9, new V(0, -1, 0)); kick = 1.2; this.storm.flash = Math.max(this.storm.flash, 0.3); this.sound.thud(1); this.sound.thunder(0.7, 0.03); this.sound.roar(0.9); B.flash(goal.clone(), 19, GOLD, 0.36); B.rune(f, UP, 12, GOLD, 1.5, 1); B.pillar(f, 55, 12, GOLD, 0.9); B.petals(goal.clone(), 80, GOLD, 16, 0.3); for (const r of [7, 13, 20]) fx.ring(f, r, undefined, true); fx.puff(f, 50, { v: 14, up: 5, size: 1.6, a: 0.3, life: 1.4 }); for (const j of this.wyrm.joints) for (let i = 0; i < 2; i++) fx.mote(j, new V(Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5).multiplyScalar(16), 0.2, 1.1, GOLD); }
     }

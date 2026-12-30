@@ -27,9 +27,9 @@ export class Wyrm {
   }
   release() { if (this.state === 'coil') { this.state = 'fly'; this.t = 0; } }
   stop() { if (this.busy) { this.state = 'fade'; this.t = 0; } }
-  /** Trả về 'bite' khi cắn trúng, 'boom' lúc bổ xuống. */
-  step(dt: number, me: THREE.Vector3, goal: THREE.Vector3, floor: number): 'bite' | 'boom' | null {
-    if (!this.busy) return null; this.t += dt; let say: 'bite' | 'boom' | null = null; const to = new V(), h = this.head;
+  /** Trả về 'bite' khi cắn trúng, 'boom' lúc bổ xuống. `flow`: người đang bay thì cả con rồng trôi theo đà bay này, kẻo bị bỏ lại sau lưng. */
+  step(dt: number, me: THREE.Vector3, goal: THREE.Vector3, floor: number, flow: THREE.Vector3 | null = null): 'bite' | 'boom' | null {
+    if (!this.busy) return null; this.t += dt; let say: 'bite' | 'boom' | null = null; const to = new V(), h = this.head; if (flow) { h.addScaledVector(flow, dt); for (const c of this.body.chain) c.addScaledVector(flow, dt / this.S); }
     if (this.state === 'coil') { // trườn vòng quanh người, vừa quấn vừa lên cao, đầu ngẩng qua vai
       this.a += dt * (5.4 + this.t * 1.5); const R = WYRM.coil * (1 - 0.12 * sstep(0, 1, this.t)), y = mix(-0.4, 3.9, sstep(0, 0.95, this.t)); to.set(me.x + Math.sin(this.a) * R, me.y + y, me.z + Math.cos(this.a) * R); const was = h.clone(); h.lerp(to, damp(22, dt)); this.vel.subVectors(h, was).divideScalar(Math.max(1e-3, dt)).clampLength(0, 40); if (this.t > 2.2) this.stop(); return null;
     }

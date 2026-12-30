@@ -78,6 +78,8 @@ export class Titan {
   rise(goal: THREE.Vector3, from: THREE.Vector3, floor: number, size = TITAN.size, back = TITAN.reach) { this.on = true; this.show = 0; this.size = size; this.place(goal, from, floor, back); }
   place(goal: THREE.Vector3, from: THREE.Vector3, floor: number, back = TITAN.reach) { const d = new V().subVectors(goal, from).setY(0); if (d.lengthSq() < 1) d.set(Math.sin(this.turn), 0, Math.cos(this.turn)); d.normalize(); this.turn = Math.atan2(d.x, d.z); this.at.copy(goal).addScaledVector(d, back * this.size).setY(Math.max(floor, goal.y - 16) - TITAN.sink * this.size); }
   fade() { this.on = false; }
+  /** Dời theo điểm đánh, khi người ra chiêu đang bay. */
+  move(d: THREE.Vector3) { this.at.add(d); }
   get live() { return this.group.visible; }
   /** `yaw`: hướng mặt của người thật; pháp tướng quay ngược lại, nhìn về phía người. */
   update(dt: number, pos: THREE.Vector3, yaw: number) {

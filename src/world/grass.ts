@@ -48,12 +48,12 @@ export class Grass {
   private material() {
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 });
     m.onBeforeCompile = (s: any) => {
-      Object.assign(s.uniforms, { uTime: U.uTime, uNoise: U.uNoise, uGH: U.uGH, uGM: U.uGM, uGF: U.uGF, uHero: U.uHero });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aA; attribute vec2 aB; attribute vec3 aTile; uniform vec3 uHero; varying vec3 vG; varying vec2 vS;\n' + WIND_GLSL + GROUND_GLSL + MEADOW_GLSL + KEEP)
+      Object.assign(s.uniforms, { uTime: U.uTime, uNoise: U.uNoise, uGH: U.uGH, uGM: U.uGM, uGF: U.uGF, uHero: U.uHero, uSunk: U.uSunk });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aA; attribute vec2 aB; attribute vec3 aTile; uniform vec3 uHero; uniform float uSunk; varying vec3 vG; varying vec2 vS;\n' + WIND_GLSL + GROUND_GLSL + MEADOW_GLSL + KEEP)
         .replace('#include <beginnormal_vertex>', `
           vec2 q = aA.xy - 0.5; if (aTile.z > 2.5) q = vec2(q.y, -q.x); else if (aTile.z > 1.5) q = -q; else if (aTile.z > 0.5) q = vec2(-q.y, q.x);
           vec2 P = aTile.xy + (q + 0.5) * ${S.toFixed(1)}; vec4 hn = gHeightN(P), gm = texture2D(uGM, gUv(P)); vec3 root = vec3(P.x, hn.w, P.y);
-          float dc = distance(root, cameraPosition), kp = keepAt(dc), live = smoothstep(0.0, 0.10, kp * smoothstep(0.03, 0.75, gm.r) - aA.z) * smoothstep(0.02, 0.2, gm.r);
+          float dc = distance(root, cameraPosition), kp = keepAt(dc), live = smoothstep(0.0, 0.10, kp * smoothstep(0.03, 0.75, gm.r) - aA.z) * smoothstep(0.02, 0.2, gm.r) * (1.0 - uSunk * step(dot(hn.xyz, cameraPosition - root), 0.0)); // máy nằm dưới lòng đất thì không thấy cỏ mọc ngược trên đầu
           float t = position.y, wild = texture2D(uNoise, P * 0.019 + 0.13).g, H = mix(0.20, 0.50, smoothstep(0.35, 0.72, wild)) * aB.x * mix(0.45, 1.0, gm.r) * live * mix(1.0, 1.3, smoothstep(20.0, 70.0, dc));
           float g = gust(P), flick = sin(uTime * (3.0 + aB.y * 2.5) + aB.y * 40.0 + P.x * 0.7) * (0.05 + g * 0.09);
           float an = aA.w + wild * 3.0; vec2 dir = vec2(cos(an), sin(an)), lean = dir * (0.28 + aB.y * 0.35) + WDIR * (g * 0.95 + flick);
@@ -110,11 +110,11 @@ export class Flowers {
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('aP', this.a); g.setAttribute('aQ', this.b); g.setIndex(idx); g.instanceCount = 0;
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9, alphaTest: 0.4 }); m.alphaToCoverage = true; const rc = new Float32Array(ORDER.length * 4); ORDER.forEach((c, i) => rc.set(rect(c), i * 4));
     m.onBeforeCompile = (s: any) => {
-      Object.assign(s.uniforms, { uTime: U.uTime, uNoise: U.uNoise, uFlora: U.uFlora, uHero: U.uHero, uGM: U.uGM, uGH: U.uGH, uGF: U.uGF, uHeroV: U.uHeroV, uPress: U.uPress, uCells: { value: rc } });
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aP, aQ; uniform vec3 uHero; uniform vec4 uCells[${ORDER.length}]; varying vec2 vT; varying vec3 vTn; varying vec2 vS;\n` + WIND_GLSL + GROUND_GLSL)
+      Object.assign(s.uniforms, { uTime: U.uTime, uNoise: U.uNoise, uFlora: U.uFlora, uHero: U.uHero, uGM: U.uGM, uGH: U.uGH, uGF: U.uGF, uHeroV: U.uHeroV, uPress: U.uPress, uSunk: U.uSunk, uCells: { value: rc } });
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aP, aQ; uniform vec3 uHero; uniform float uSunk; uniform vec4 uCells[${ORDER.length}]; varying vec2 vT; varying vec3 vTn; varying vec2 vS;\n` + WIND_GLSL + GROUND_GLSL)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(vec3(position.x * 0.5, 1.0, position.z * 0.5));')
         .replace('#include <begin_vertex>', `
-          float c = cos(aQ.x), n = sin(aQ.x), t = position.y, dc = distance(aP.xyz, cameraPosition), sz = aP.w * (1.0 - smoothstep(${(this.reach * 0.7).toFixed(1)}, ${this.reach.toFixed(1)}, dc)); vec4 r4 = uCells[int(aQ.y + 0.5)]; float asp = abs(r4.w - r4.y) * 0.5 / abs(r4.z - r4.x); vec3 lp = vec3(position.x * c + position.z * n, t * asp, -position.x * n + position.z * c) * sz;
+          float c = cos(aQ.x), n = sin(aQ.x), t = position.y, dc = distance(aP.xyz, cameraPosition), sz = aP.w * (1.0 - smoothstep(${(this.reach * 0.7).toFixed(1)}, ${this.reach.toFixed(1)}, dc)); vec4 r4 = uCells[int(aQ.y + 0.5)]; if (uSunk > 0.01) sz *= 1.0 - uSunk * step(dot(gHeightN(aP.xz).xyz, cameraPosition - aP.xyz), 0.0); float asp = abs(r4.w - r4.y) * 0.5 / abs(r4.z - r4.x); vec3 lp = vec3(position.x * c + position.z * n, t * asp, -position.x * n + position.z * c) * sz;
           float g = gust(aP.xz), k = t * t * aP.w; lp.xz += WDIR * k * (0.06 + g * 0.30) + vec2(sin(uTime * 2.7 + aP.x * 3.0), cos(uTime * 2.3 + aP.z * 3.0)) * k * 0.045 * (0.4 + g);
           vec2 away = aP.xz - uHero.xz; float ad = length(away), nr = (1.0 - smoothstep(0.2, 1.05, ad)) * (1.0 - smoothstep(0.4, 1.3, abs(uHero.y - aP.y))); lp.xz += away / max(ad, 0.05) * nr * k * 0.9; lp.y *= 1.0 - nr * 0.4;
           vec3 transformed = aP.xyz + lp; vT = mix(r4.xy, r4.zw, uv); vTn = vec3(floor(aQ.z) / 100.0, fract(aQ.z) * 2.5, aQ.w); vS = vec2(t, mix(1.0, 0.80, texture2D(uGM, gUv(aP.xz)).g));`);

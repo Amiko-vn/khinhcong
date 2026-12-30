@@ -59,7 +59,7 @@ export function buildVegetation(g: Ground, covered: (x: number, z: number, r: nu
     if (g.slope(x, z) > (o.steep ?? (big ? 0.8 : 1.0)) || covered(x, z, o.clear ?? (big ? 2.4 * s : 1.1)) || (big && walkDist(x, z).d < 5.6)) return false;
     if (!o.free && !roomy(x, z, d.gap * (big ? s : 1))) return false;
     const i = Math.floor((x + 1500) / C), j = Math.floor((z + 1500) / C), k = key(i, j); if (!near.has(k)) near.set(k, []); near.get(k)!.push([x, z, d.gap * s]);
-    const v = first[sp] + Math.floor(rand() * d.make.length), geo = kinds[v].geo; spots.push({ kind: v, x, y: y - 0.1 - g.slope(x, z) * 0.25, z, s, yaw: rand() * 6.283, tilt: big ? 0.05 : 0.12, tint: d.tint() });
+    const v = first[sp] + Math.floor(rand() * d.make.length), geo = kinds[v].geo; spots.push({ kind: v, x, y: y - 0.1 - g.slope(x, z) * 0.25, z, s, yaw: rand() * 6.283, tilt: big ? 0.05 : 0.12, tint: d.tint(), up: g.normal(x, z) });
     n[sp] = (n[sp] ?? 0) + 1; g.shade(x, z, geo.R * s * (big ? 1.25 : 1), d.shade); if (d.fall) g.petals(x, z, geo.R * s * 1.45, d.fall, 0.8);
     if (big) tops.push({ x, y: y + geo.H * s * d.top, z, r: clamp(geo.R * s * 0.62, 1.6, 3.4) }); return true;
   };

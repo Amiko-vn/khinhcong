@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { pfoamTex } from '../world/foam';
+import { CLEAR_GLSL, U } from '../world/plant';
 import { FEEL, type Player } from '../player/controller';
 import type { Character } from '../player/character';
 import { clamp, damp, mix } from './noise';
 import { Burst, type Hue } from './burst';
 import { rankOf } from '../player/regalia';
+import { Spray } from './spray';
 import { SUN_DIR, VIEW } from './shading';
 
 const V = THREE.Vector3;
@@ -102,15 +104,23 @@ export class Effects {
   private head = 0; private N = 1100; private pts: THREE.Points; private trails: Trail[] = []; private rings: { m: THREE.Mesh; t: number; s: number }[] = [];
   private streak: THREE.LineSegments; private sp: THREE.Vector3[] = []; private alpha = 0; private tint = { value: 0 }; private hue = { value: new THREE.Color(1, 1, 1) }; private mist = 0;
 
-  /** Chớp, vết chém, trận đồ, cột sáng, cánh hoa. */ burst: Burst;
+  /** Chớp, vết chém, trận đồ, cột sáng, cánh hoa. */ burst: Burst; private spray: Spray; /** Bàn chân nào đang chìm dưới mặt nước. */ private wet = [true, true];
   constructor(scene: THREE.Scene) {
-    this.burst = new Burst(scene); const N = this.N; this.pos = new Float32Array(N * 3); this.vel = new Float32Array(N * 3); this.life = new Float32Array(N); this.max = new Float32Array(N).fill(1); this.dat = new Float32Array(N * 2); this.col = new Float32Array(N * 3); this.grav = new Float32Array(N);
+    this.burst = new Burst(scene); this.spray = new Spray(scene); const N = this.N; this.pos = new Float32Array(N * 3); this.vel = new Float32Array(N * 3); this.life = new Float32Array(N); this.max = new Float32Array(N).fill(1); this.dat = new Float32Array(N * 2); this.col = new Float32Array(N * 3); this.grav = new Float32Array(N);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('aD', new THREE.BufferAttribute(this.dat, 2)); g.setAttribute('aC', new THREE.BufferAttribute(this.col, 3));
     this.pts = new THREE.Points(g, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uTex: { value: pfoamTex() }, uH: { value: 800 } },
-      vertexShader: 'attribute vec2 aD; attribute vec3 aC; uniform float uH; varying float vA; varying vec3 vC; void main(){ vA = aD.y; vC = aC; vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = min(aD.x * uH / max(-m.z, 0.2), 400.0); }',
-      fragmentShader: 'uniform sampler2D uTex; varying float vA; varying vec3 vC; void main(){ gl_FragColor = vec4(vC, texture2D(uTex, gl_PointCoord).r * vA); if (gl_FragColor.a < 0.003) discard; }',
+      transparent: true, depthWrite: false, uniforms: { uTex: { value: pfoamTex() }, uH: { value: 800 }, uHeroV: U.uHeroV, uPress: U.uPress },
+      vertexShader: `attribute vec2 aD; attribute vec3 aC; uniform float uH; varying float vA, vW; varying vec3 vC, vP; varying vec4 vR;
+        void main(){ vA = aD.y; vC = aC; vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; float z = max(-m.z, 0.2), r = float(gl_VertexID) * 2.399; gl_PointSize = min(aD.x * uH / z, 400.0); vW = gl_PointSize * z / uH; vP = -m.xyz; vR = vec4(cos(r), sin(r), fract(r * 0.618), fract(r * 0.371)); }`,
+      // đám khói, bụi to thì mỗi đám xoay một kiểu, mép tơi ra; đám nào ở trước người thì mỏng đi để không che mất người, sát ống kính thì tan
+      fragmentShader: `uniform sampler2D uTex; varying float vA, vW; varying vec3 vC, vP; varying vec4 vR; ${CLEAR_GLSL}
+        void main(){
+          vec2 c = gl_PointCoord - 0.5, q = vec2(vR.x * c.x - vR.y * c.y, vR.y * c.x + vR.x * c.y); float a = texture2D(uTex, q + 0.5).r * smoothstep(0.5, 0.46, length(c)), big = smoothstep(0.3, 0.5, vW);
+          a *= mix(1.0, smoothstep(0.28, 0.72, texture2D(uTex, q * 0.8 + vR.zw).g) * 1.25, big); vec3 v = vP + vec3(-c.x, c.y, 0.0) * vW;
+          if (v.z < uHeroV.z + 0.2) a *= mix(1.0, mix(0.08, 1.0, smoothstep(0.4, 1.1, offBody(v))) * smoothstep(0.6, 2.4, v.z), big);
+          gl_FragColor = vec4(vC, a * vA); if (gl_FragColor.a < 0.003) discard;
+        }`,
     }));
     this.pts.frustumCulled = false; this.pts.renderOrder = 6; scene.add(this.pts);
     const tm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTint: this.tint, uHue: this.hue }, vertexShader: 'attribute float aA; varying float vA; void main(){ vA = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float vA; uniform float uTint; uniform vec3 uHue; void main(){ gl_FragColor = vec4(mix(vec3(0.88, 0.97, 1.05), uHue * 0.85, uTint), vA); }' });
@@ -124,15 +134,17 @@ export class Effects {
     for (let i = 0; i < n; i++) this.sp.push(new V(Math.random() * 36, Math.random() * 24, Math.random() * 36));
   }
 
-  puff(p: THREE.Vector3, n: number, o: { v?: number; up?: number; size?: number; life?: number; a?: number; c?: [number, number, number]; g?: number; dir?: THREE.Vector3 }) {
+  puff(p: THREE.Vector3, n: number, o: { v?: number; up?: number; size?: number; life?: number; a?: number; c?: [number, number, number]; g?: number; dir?: THREE.Vector3; /** Toả ra từ một vòng bán kính chừng này quanh chân, chỗ người đứng để trống. */ r?: number }) {
     for (let k = 0; k < n; k++) {
-      const i = this.head = (this.head + 1) % this.N, a = Math.random() * 6.28, s = (o.v ?? 2) * (0.4 + Math.random() * 0.8);
-      this.pos.set([p.x + Math.cos(a) * 0.15, p.y + Math.random() * 0.15, p.z + Math.sin(a) * 0.15], i * 3);
+      const i = this.head = (this.head + 1) % this.N, a = Math.random() * 6.28, s = (o.v ?? 2) * (0.4 + Math.random() * 0.8), R = o.r ? o.r * Math.sqrt(0.3 + 0.7 * Math.random()) : 0.15;
+      this.pos.set([p.x + Math.cos(a) * R, p.y + Math.random() * 0.15, p.z + Math.sin(a) * R], i * 3);
       this.vel.set([Math.cos(a) * s + (o.dir?.x ?? 0), (o.up ?? 0.6) * Math.random(), Math.sin(a) * s + (o.dir?.z ?? 0)], i * 3);
       this.life[i] = 1; this.max[i] = (o.life ?? 0.8) * (0.6 + Math.random() * 0.7); this.dat[i * 2] = (o.size ?? 0.5) * (0.6 + Math.random() * 0.8); this.dat[i * 2 + 1] = 0; this.grav[i] = o.g ?? 0;
       this.col.set(o.c ?? [0.56, 0.54, 0.49], i * 3); (this.pts.userData.a ??= new Float32Array(this.N))[i] = o.a ?? 0.3;
     }
   }
+  /** Giọt nước văng lên rồi rơi. */
+  private drops(p: THREE.Vector3, v: THREE.Vector3, n: number, up: number) { this.puff(p.clone().setY(0.05), n, { v: 1.9, up, size: 0.017, a: 0.8, c: [0.95, 1.0, 1.02], g: 13, life: 0.55, dir: v.clone().multiplyScalar(0.32) }); }
   /** Một hạt sáng nhỏ bay theo vận tốc cho trước. */
   mote(p: THREE.Vector3, v: THREE.Vector3, size: number, life: number, c?: number[]) { // có màu riêng thì là đốm linh khí: nhỏ gọn, không nở ra như khói
     const i = this.head = (this.head + 1) % this.N; this.pos.set([p.x, p.y, p.z], i * 3); this.vel.set([v.x, v.y, v.z], i * 3); this.life[i] = 1; this.max[i] = life; this.dat[i * 2] = size; this.dat[i * 2 + 1] = 0; this.grav[i] = c ? 1e-4 : 0; this.col.set(c ?? [1.0, 1.25, 1.35], i * 3); (this.pts.userData.a ??= new Float32Array(this.N))[i] = 0.8;
@@ -144,9 +156,10 @@ export class Effects {
   onEvent(e: string, p: Player) {
     const f = p.pos.clone().setY(p.pos.y + 0.08), back = p.vel.clone().multiplyScalar(-0.06), leaf: [number, number, number] = [0.20, 0.32, 0.08], w: [number, number, number] = [0.9, 0.97, 1.0], R = rankOf(p.gift.rank), qi: Hue | false = R.tint ? R.qi : false;
     if (e === 'step') this.puff(f, p.sprint > 0.5 ? 3 : 1, { v: 0.7, size: 0.5, a: 0.09, life: 0.6 });
-    if (e === 'splash') { this.puff(f, 16, { v: 2.0, up: 6, size: 0.24, a: 0.75, c: w, g: 14, life: 0.7, dir: p.vel.clone().multiplyScalar(0.25) }); this.ring(f, 2.6); }
-    if (e === 'land') this.puff(f, 12, { v: 2.8, size: 0.75, a: 0.11 });
-    if (e === 'hardland') { this.puff(f, 34, { v: 5.5, size: 1.1, a: 0.2, life: 1.1 }); this.ring(f, 4.5); }
+    // trên biển thì không có bụi: đáp xuống hay đạp nước nhảy lên đều tung nước (nước dưới chân lúc chạy ở `update`)
+    if (p.onWater || (p.mode !== 'ground' && p.pos.y < 0.8 && p.world.ground.height(p.pos.x, p.pos.z) < -0.4)) { const k = ({ land: 1, jump: 0.75, vault: 0.75, leap: 1.5 } as Record<string, number>)[e]; if (k) { this.spray.plunge(p.pos, p.vel, k); this.drops(p.pos, p.vel, 26 * k, 5.5); } if (!['leap', 'dash', 'soar', 'mount'].includes(e) && !e.startsWith('air')) return; }
+    if (e === 'land') this.puff(f, 12, { v: 2.8, size: 0.75, a: 0.13, r: 0.45 });
+    if (e === 'hardland') { this.puff(f, 34, { v: 5.5, size: 1.1, a: 0.2, life: 1.1, r: 0.9 }); this.ring(f, 4.5); }
     if (e === 'jump' || e === 'eave' || e === 'vault' || e === 'kick') this.puff(f, 8, { v: 1.8, size: 0.6, a: 0.12 });
     if (e.startsWith('air')) { this.ring(f, 1.8 + p.jumps * 0.7, undefined, qi); this.puff(f, 8, { v: 2.2, size: 0.6, a: 0.28, c: w, life: 0.6 }); }
     if (e === 'tree') { this.puff(f, 30, { v: 3, up: 3, size: 0.17, a: 0.95, c: leaf, g: 3.4, life: 1.7 }); this.ring(f, 2.4); }
@@ -167,6 +180,7 @@ export class Effects {
       if (!this.grav[i]) this.dat[i * 2] += dt * 0.9;
       const l = Math.max(0, this.life[i]); this.dat[i * 2 + 1] = (al ? al[i] : 0.3) * Math.min(1, l * 1.8) * Math.min(1, (1 - l) * 9);
     }
+    if (p.onWater) [ch.fL, ch.fR].forEach((o, i) => { const at = o.getWorldPosition(new V()), dip = at.y < 0.17; if (dip && !this.wet[i] && p.speed > 3 && this.spray.calm) { this.spray.step(at, p.vel, i ? -1 : 1); this.drops(at, p.vel, 10, 3.6); } this.wet[i] = dip; }); else this.wet.fill(true); this.spray.update(dt, cam);
     const g = this.pts.geometry; g.getAttribute('position').needsUpdate = g.getAttribute('aD').needsUpdate = g.getAttribute('aC').needsUpdate = true;
     const q = new V(), fly = p.mode === 'ground' ? 0 : clamp((p.speed - 13) / 22, 0, 1) * 0.26 + p.boost * 0.2; { const R = rankOf(p.gift.rank); this.tint.value = R.tint; this.hue.value.setRGB(...R.qi); for (const t of this.trails) t.k = 1 + p.gift.rank * 0.45; } this.alpha = mix(this.alpha, fly, damp(6, dt));
     // ngự không: mây nhẹ tụ dưới chân lúc lơ lửng, đốm vàng rơi lại phía sau lúc bay nhanh

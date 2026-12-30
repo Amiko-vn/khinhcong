@@ -8,8 +8,8 @@ const V = THREE.Vector3;
 export const REACH = { near: 34, mid: 118, cast: 78 };
 const FR = 6, PX = 128; // 6 × 6 hướng chụp, mỗi ảnh 128 điểm
 
-export interface Spot { kind: number; x: number; y: number; z: number; s: number; yaw: number; tilt: number; tint: THREE.Color }
-interface Tree { m: Float32Array; c: THREE.Vector3; r: number; t: [number, number, number]; cs: number; sn: number }
+export interface Spot { kind: number; x: number; y: number; z: number; s: number; yaw: number; tilt: number; tint: THREE.Color; /** Hướng ngửa của mặt đất dưới gốc; dây leo treo trên tường thì không có. */ up?: THREE.Vector3 }
+interface Tree { m: Float32Array; up?: THREE.Vector3; c: THREE.Vector3; r: number; t: [number, number, number]; cs: number; sn: number }
 interface Kind { geo: TreeGeo; list: Tree[]; lod: THREE.InstancedMesh[]; cast: THREE.InstancedMesh; n: [number, number, number]; cy: number; R: number }
 
 export class Forest {
@@ -28,7 +28,7 @@ export class Forest {
       };
       const list = mine.map(s => {
         e.set(Math.cos(s.yaw * 7) * s.tilt, s.yaw, Math.sin(s.yaw * 5) * s.tilt); M.compose(new V(s.x, s.y, s.z), q.setFromEuler(e), new V(s.s, s.s, s.s));
-        return { m: new Float32Array(M.elements), c: bs.center.clone().applyMatrix4(M), r: bs.radius * s.s, t: [s.tint.r, s.tint.g, s.tint.b] as [number, number, number], cs: Math.cos(s.yaw), sn: Math.sin(s.yaw) };
+        return { m: new Float32Array(M.elements), up: s.up, c: bs.center.clone().applyMatrix4(M), r: bs.radius * s.s, t: [s.tint.r, s.tint.g, s.tint.b] as [number, number, number], cs: Math.cos(s.yaw), sn: Math.sin(s.yaw) };
       });
       return { geo, list, lod: [mk(geo.near, false), mk(geo.mid, false)], cast: mk(geo.mid, true), n: [0, 0, 0] as [number, number, number], cy: bs.center.y, R: bs.radius };
     });
@@ -116,8 +116,8 @@ export class Forest {
     m.customProgramCacheKey = () => 'cay-xa'; return m;
   }
 
-  /** Chọn mức chi tiết cho từng cây theo khoảng cách và khung nhìn. */
-  update(cam: THREE.PerspectiveCamera) {
+  /** Chọn mức chi tiết cho từng cây theo khoảng cách và khung nhìn. Máy quay nằm trong lòng đất đá (`sunk`) thì cây mọc trên chính khối đá ấy ẩn đi, khỏi lơ lửng giữa trời; `buried` cho biết từ máy tới gốc cây toàn là lòng đất. */
+  update(cam: THREE.PerspectiveCamera, sunk = 0, buried: (x: number, y: number, z: number) => boolean = () => false) {
     this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.pv);
     const p = cam.position, zoom = clamp(Math.tan((58 * Math.PI) / 360) / Math.tan((cam.fov * Math.PI) / 360), 0.7, 2.5), D0 = REACH.near * zoom, D1 = REACH.mid * zoom; let f = 0, layer = 0;
     for (const k of this.kinds) {
@@ -126,8 +126,9 @@ export class Forest {
       };
       for (const t of k.list) {
         this.ball.center.copy(t.c); this.ball.radius = t.r * 1.08; if (!this.frustum.intersectsSphere(this.ball)) continue;
-        const d = p.distanceTo(t.c), a = sstep(D0, D0 + 9, d), b = sstep(D1, D1 + 22, d);
-        if (a < 1) put(0, t, 1.001 - a);
+        const d = p.distanceTo(t.c), a = sstep(D0, D0 + 9, d), b = sstep(D1, D1 + 22, d); let see = 1.001;
+        if (sunk > 0.01 && t.up && d < 60) { const [x, y, z] = t.m.subarray(12, 15); if ((p.x - x) * t.up.x + (p.y - y) * t.up.y + (p.z - z) * t.up.z < 0 && buried(x, y, z)) see -= sunk; if (see < 0.03 || (a > 0 && see < 0.5)) continue; }
+        if (a < 1) put(0, t, Math.min(see, 1.001 - a));
         if (a > 0 && b < 1) put(1, t, a < 1 ? -a : 1.001 - b);
         if (b > 0) {
           const i = f * 4; this.fp[i] = t.c.x; this.fp[i + 1] = t.c.y; this.fp[i + 2] = t.c.z; this.fp[i + 3] = t.r; this.fq[i] = t.cs; this.fq[i + 1] = t.sn; this.fq[i + 2] = layer; this.fq[i + 3] = b < 1 ? -b : 1.001;
