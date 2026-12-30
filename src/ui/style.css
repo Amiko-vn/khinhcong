@@ -41,7 +41,7 @@ body.pad, body.pad * { cursor: none; }
 .guide i { width: 10px; height: 10px; border: 2px solid var(--jade); rotate: 45deg; box-shadow: 0 0 8px rgb(8 24 36 / .5); }
 .guide.gold i { border-color: var(--gold); } .guide.sky i { border-color: #cfe4ff; border-radius: 50%; }
 .guide.way { font-size: 14px; font-weight: 600; color: #ffe9e2; text-shadow: 0 1px 3px rgb(40 8 4 / .9), 0 0 8px rgb(40 8 4 / .7); } .guide.way i { width: 12px; height: 12px; border-color: #ff6a4d; background: rgb(255 92 62 / .35); box-shadow: 0 0 12px rgb(255 80 50 / .7); }
-.toast { position: absolute; left: 0; right: 0; top: 21%; text-align: center; font: 400 34px/1.35 var(--title); opacity: 0; translate: 0 8px; transition: opacity .35s, translate .35s; }
+.toast { position: absolute; left: 14%; right: 14%; text-wrap: balance; top: 21%; text-align: center; font: 400 34px/1.35 var(--title); opacity: 0; translate: 0 8px; transition: opacity .35s, translate .35s; }
 .toast.on { opacity: 1; translate: 0 0; }
 .keys { position: absolute; left: 28px; bottom: 26px; display: grid; gap: 7px; font-size: 12.5px; transition: opacity .4s; } .keys.off { opacity: 0; } .keys > div { gap: 7px; } body:not(.pad) .keys > .for-keys, body.pad .keys > .for-pad { display: grid; }
 .tune { position: absolute; right: 24px; top: 76px; width: 316px; max-height: calc(100vh - 100px); overflow: auto; padding: 18px 20px; border-radius: 6px; background: rgb(9 25 36 / .84); pointer-events: auto; text-shadow: none; }

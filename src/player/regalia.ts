@@ -18,7 +18,7 @@ export const RANKS: Rank[] = [
   { main: 0x1a1826, mid: 0x1d2360, dark: 0x07070d, trim: 0xffc85c, gem: 0x6fc4ff, metal: 1, brocade: 0.75, shine: 1, gown: true, cape: true, sash: true, hair: 0xaeb4c4, eye: 1, mark: 1, qi: [1.95, 0.98, 0.26], tint: 1, hands: [3, 3, 4, 10, 9] },
   { main: 0xe4e4f4, mid: 0x4a55b4, dark: 0x15103c, trim: 0xd3e0ff, gem: 0x9a86ff, metal: 1, brocade: 0.8, shine: 0.55, gown: true, cape: true, sash: true, hair: 0xd2d9ec, eye: 1, mark: 1, qi: [0.74, 0.98, 2.35], tint: 1, hands: [4, 4, 5, 14, 12] },
   // Hợp Thể: lụa vàng cổ vẽ núi xanh sông biếc
-  { main: 0xd9bd7c, mid: 0x1d7468, dark: 0x0b2c46, trim: 0xffe0a0, gem: 0x3fe08a, metal: 1, brocade: 0.8, shine: 0.45, gown: true, cape: true, sash: true, hair: 0xb9c2b8, eye: 1, mark: 1, qi: [0.52, 1.95, 0.80], tint: 1, hands: [4, 4, 6, 14, 12] },
+  { main: 0xd6c69c, mid: 0x1d7468, dark: 0x0b2c46, trim: 0xffe0a0, gem: 0x3fe08a, metal: 1, brocade: 0.8, shine: 0.45, gown: true, cape: true, sash: true, hair: 0xb9c2b8, eye: 1, mark: 1, qi: [0.52, 1.95, 0.80], tint: 1, hands: [4, 4, 6, 14, 12] },
   // Đại Thừa: trắng ngà ngả vàng nghệ, vầng nhật giữa thân
   { main: 0xfdf0d2, mid: 0xdc8f2a, dark: 0x7a3608, trim: 0xffedb4, gem: 0xffb03a, metal: 1, brocade: 0.8, shine: 0.60, gown: true, cape: true, sash: true, hair: 0xeee2c6, eye: 1, mark: 1, qi: [2.35, 1.45, 0.42], tint: 1, hands: [5, 5, 6, 15, 13] },
   // Độ Kiếp: chàm giông bão, chỉ bạc ánh điện
