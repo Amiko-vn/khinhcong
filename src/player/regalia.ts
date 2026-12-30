@@ -17,6 +17,14 @@ export const RANKS: Rank[] = [
   { main: 0xc9b6ec, mid: 0x5a35ad, dark: 0x1a0f3d, trim: 0xf6dc9c, gem: 0xb48cff, metal: 1, brocade: 0.6, shine: 0.20, gown: true, cape: true, sash: true, eye: 0.7, mark: 0.9, qi: [1.25, 0.72, 2.15], tint: 1, hands: [1, 1, 3, 8, 5] },
   { main: 0x1a1826, mid: 0x1d2360, dark: 0x07070d, trim: 0xffc85c, gem: 0x6fc4ff, metal: 1, brocade: 0.75, shine: 1, gown: true, cape: true, sash: true, hair: 0xaeb4c4, eye: 1, mark: 1, qi: [1.95, 0.98, 0.26], tint: 1, hands: [3, 3, 4, 10, 9] },
   { main: 0xe4e4f4, mid: 0x4a55b4, dark: 0x15103c, trim: 0xd3e0ff, gem: 0x9a86ff, metal: 1, brocade: 0.8, shine: 0.55, gown: true, cape: true, sash: true, hair: 0xd2d9ec, eye: 1, mark: 1, qi: [0.74, 0.98, 2.35], tint: 1, hands: [4, 4, 5, 14, 12] },
+  // Hợp Thể: lụa vàng cổ vẽ núi xanh sông biếc
+  { main: 0xd9bd7c, mid: 0x1d7468, dark: 0x0b2c46, trim: 0xffe0a0, gem: 0x3fe08a, metal: 1, brocade: 0.8, shine: 0.45, gown: true, cape: true, sash: true, hair: 0xb9c2b8, eye: 1, mark: 1, qi: [0.52, 1.95, 0.80], tint: 1, hands: [4, 4, 6, 14, 12] },
+  // Đại Thừa: trắng ngà ngả vàng nghệ, vầng nhật giữa thân
+  { main: 0xfdf0d2, mid: 0xdc8f2a, dark: 0x7a3608, trim: 0xffedb4, gem: 0xffb03a, metal: 1, brocade: 0.8, shine: 0.60, gown: true, cape: true, sash: true, hair: 0xeee2c6, eye: 1, mark: 1, qi: [2.35, 1.45, 0.42], tint: 1, hands: [5, 5, 6, 15, 13] },
+  // Độ Kiếp: chàm giông bão, chỉ bạc ánh điện
+  { main: 0x1b2b52, mid: 0x1f5a96, dark: 0x060c1e, trim: 0xcfeaff, gem: 0x58dcff, metal: 1, brocade: 0.75, shine: 0.90, gown: true, cape: true, sash: true, hair: 0xdfe9fb, eye: 1, mark: 1, qi: [0.48, 1.45, 2.70], tint: 1, hands: [5, 5, 7, 15, 13] },
+  // Đại Đế: đế bào đen huyền viền huyết ngọc, kim long
+  { main: 0x1d0c14, mid: 0x7d1424, dark: 0x090306, trim: 0xffd680, gem: 0xc070ff, metal: 1, brocade: 0.85, shine: 1, gown: true, cape: true, sash: true, hair: 0xf6f2ea, eye: 1, mark: 1, qi: [2.30, 1.02, 1.55], tint: 1, hands: [6, 6, 8, 16, 15] },
 ];
 export const rankOf = (r: number) => RANKS[Math.min(Math.max(0, r), RANKS.length - 1)];
 

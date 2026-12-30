@@ -75,7 +75,7 @@ export class Beasts {
     });
   }
   private spawn(i: number) { const l = LAIRS[i], k = l.kind as keyof Art, at = new V(...l.at); if (l.land) { const h = this.world.raycast(at.clone().setY(at.y + 60), new V(0, -1, 0), 200); if (!h) return; at.y = h.point.y; } const f = BORN[k](l, at, this.arena, this.stock.got[k] as never); this.fresh[i] = false; this.tune(f); this.foes[i] = f; this.group.add(f.group); f.show(0.016, true); f.group.visible = false; }
-  private tune(f: Foe) { const l = f.lair, kd = l.kind as keyof typeof GROW, g = GROW[kd], r = Math.min(save.realm, g.hp.length - 1); f.scale(HP[kd] * g.hp[r] * (l.k ?? 1), g.hit[r]); }
+  private tune(f: Foe) { const l = f.lair, kd = l.kind as keyof typeof GROW, g = GROW[kd], n = g.hp.length - 1, r = Math.min(save.realm, n), up = save.realm - r /* bảng chỉ ghi tới Luyện Hư, các cảnh giới sau tăng đều theo cấp */; f.scale(HP[kd] * g.hp[r] * 1.95 ** up * (l.k ?? 1), g.hit[r] * 1.42 ** up); }
   hit(n: number, from: THREE.Vector3, push: number) {
     if (this.vital.dodging) { this.cb.dodged(); return false; } const p = this.player, r = this.vital.hurt(n); if (r === 'miss') return false;
     const d = new V().subVectors(this.chest, from).setY(0).normalize(); p.sitting = false; if (p.mode === 'ground') { p.vel.x += d.x * push; p.vel.z += d.z * push; } else p.vel.multiplyScalar(0.5).addScaledVector(d, push).setY(Math.max(p.vel.y * 0.5, 3)); if (p.palm && p.palm < 6) p.palm = 0; /* đang bắt quyết thì không bị ngắt */

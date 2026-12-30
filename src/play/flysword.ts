@@ -19,8 +19,12 @@ export const BLADES: Blade[] = [
   { name: 'Tử Tiêu Thần Kiếm', len: 3.55, wide: 0.235, hilt: ['ck3', 1.25], steel: 0xb9aee6, rune: [1.00, 0.50, 1.90], tail: [0.62, 0.36, 1.25], guard: [10, 12, 14], flame: 1, wing: true, bolt: [1.0, 0.7, 2.2] },
   { name: 'Thái Hư Thần Kiếm', len: 4.10, wide: 0.275, hilt: ['ck4', 1.90], steel: 0x34509c, rune: [0.30, 0.95, 2.10], tail: [1.25, 0.72, 0.26], guard: [16, 18, 20, 22], flame: 1, wheel: true, bolt: [1.9, 1.2, 0.5], edge: [1.90, 1.05, 0.30], star: true, mini: 0x6f92e0 },
   { name: 'Hư Không Toái Tinh Kiếm', len: 4.80, wide: 0.300, hilt: ['ck5', 2.7], steel: 0x8f98dc, rune: [0.85, 0.72, 2.40], tail: [0.62, 0.70, 1.75], guard: [24, 26, 28, 30], flame: 1, wheel: true, bolt: [1.2, 1.1, 2.5], edge: [1.35, 1.45, 2.10], star: true, mini: 0xc9d2ff, trim: 0xdfe4ff, cord: 0x33246e },
+  { name: 'Sơn Hà Trấn Giới Kiếm', len: 5.10, wide: 0.320, hilt: ['ck6', 2.8], steel: 0x7fc79a, rune: [0.50, 2.10, 0.80], tail: [0.95, 1.05, 0.35], guard: [30, 30, 31, 32], flame: 1, wheel: true, bolt: [1.7, 1.5, 0.5], edge: [1.80, 1.30, 0.40], star: true, mini: 0xa9d8b4, trim: 0xe8c46a, cord: 0x0e3f36 },
+  { name: 'Đại Nhật Kim Ô Kiếm', len: 5.40, wide: 0.335, hilt: ['ck7', 2.9], steel: 0xffdc94, rune: [2.45, 1.35, 0.32], tail: [1.85, 1.02, 0.30], guard: [32, 32, 33, 34], flame: 1, wheel: true, bolt: [2.4, 1.6, 0.6], edge: [2.20, 1.55, 0.70], star: true, mini: 0xffe7b0, trim: 0xfff2cf, cord: 0xb8661c },
+  { name: 'Cửu Tiêu Lôi Kiếp Kiếm', len: 5.70, wide: 0.350, hilt: ['ck8', 3.0], steel: 0x5f9ad6, rune: [0.45, 1.55, 2.70], tail: [0.42, 1.05, 2.05], guard: [34, 34, 35, 36], flame: 1, wheel: true, bolt: [0.9, 1.7, 2.8], edge: [1.10, 1.80, 2.60], star: true, mini: 0x9fd0ff, trim: 0xe6f3ff, cord: 0x101c48 },
+  { name: 'Đế Khí Hỗn Độn Kiếm', len: 6.30, wide: 0.380, hilt: ['ck9', 3.3], steel: 0x3a1420, rune: [2.40, 1.05, 1.60], tail: [2.00, 0.95, 0.75], guard: [36, 38, 40, 42], flame: 1, wheel: true, bolt: [2.4, 1.3, 1.9], edge: [2.50, 1.55, 0.45], star: true, mini: 0xffd27a, trim: 0xffe2a0, cord: 0x5a0f1c },
 ];
-const V = THREE.Vector3, N = 46, MAX = 30, T = new V(), S = new V(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), W = new V(), X = new V(1, 0, 0), Z = new V(0, 0, 1);
+const V = THREE.Vector3, N = 46, MAX = 42, T = new V(), S = new V(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), W = new V(), X = new V(1, 0, 0), Z = new V(0, 0, 1);
 
 /** Linh văn khắc dọc rãnh kiếm: một dải chữ triện tự bịa. */
 let strip: THREE.CanvasTexture | null = null;

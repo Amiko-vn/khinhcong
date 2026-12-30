@@ -10,7 +10,7 @@ import { NOISE } from '../core/qihand';
 
 const V = THREE.Vector3;
 /** Hoả Phượng Liệu Nguyên. `span`: từ mào tới chót đuôi theo cảnh giới, mét; `rush`: từ lúc phóng tới lúc trúng, giây; `burn`: đám cháy để lại đốt thêm mấy lần, mỗi lần cách `tick` giây. */
-export const PHOENIX = { span: [8.5, 10, 11.5, 13.5, 16, 19], rush: 0.62, burn: 4, tick: 0.4 };
+export const PHOENIX = { span: [8.5, 10, 11.5, 13.5, 16, 19, 20.5, 22, 23.5, 26], rush: 0.62, burn: 4, tick: 0.4 };
 /** Tranh phượng là một tấm chạm nổi, trong shader thì cánh vỗ, đuôi lượn sóng, lúc bổ xuống thì cụp cánh lại. Đầu ở phía -z. */
 const BEND = /* glsl */ `uniform float uPh, uAmp, uLift, uFold, uSway; varying vec2 vU; varying vec3 vN, vE; varying float vZ;
   void bend(inout vec3 p, inout vec3 n){ float s = abs(p.x), d = sign(p.x), k = smoothstep(0.03, 0.62, s), w = smoothstep(-0.36, -0.48, p.z) * smoothstep(0.03, 0.12, s), a = (uLift + uAmp * sin(uPh - k * 1.5)) * w * (0.55 + 0.75 * k), m = a * 0.62, t = smoothstep(-0.46, 0.0, p.z); // góc gập tăng dần ra đầu cánh
@@ -40,7 +40,7 @@ export class Phoenix {
   async load() { const r: Relic = await relief('thuat/ph'); this.u.uMap.value = r.map; this.u.uNor.value = r.nor; this.u.uMask.value = r.mask; r.geo.computeVertexNormals(); this.bird.geometry = r.geo; const g = new THREE.PlaneGeometry(r.wide, 1, 36, 30).rotateX(-Math.PI / 2).translate(0, -0.012, -0.5); this.aura.geometry = g; this.ready = true; return [r.map, r.nor, r.mask]; }
   get busy() { return this.state === 'coil' || this.state === 'rush'; }
   /** Gọi ra: xoè cánh trên đầu người. */
-  call(p: THREE.Vector3, yaw: number, rank: number) { if (!this.ready) { this.load().catch(() => {}); } this.home.copy(p); const r = clamp(rank, 0, 5); this.s = PHOENIX.span[r]; this.boost = 1 + r * 0.12; this.state = 'coil'; this.t = 0; this.dir.set(Math.sin(yaw), 0, Math.cos(yaw)); this.pos.copy(p).setY(p.y + 3); this.sound.screech(0.7); }
+  call(p: THREE.Vector3, yaw: number, rank: number) { if (!this.ready) { this.load().catch(() => {}); } this.home.copy(p); const r = clamp(rank, 0, PHOENIX.span.length - 1); this.s = PHOENIX.span[r]; this.boost = 1 + r * 0.12; this.state = 'coil'; this.t = 0; this.dir.set(Math.sin(yaw), 0, Math.cos(yaw)); this.pos.copy(p).setY(p.y + 3); this.sound.screech(0.7); }
   release(goal: THREE.Vector3) { if (this.state !== 'coil') return; this.state = 'rush'; this.t = 0; this.a.copy(this.pos); this.side = Math.random() < 0.5 ? 1 : -1; const d = new V().subVectors(goal, this.pos), x = new V(-d.z, 0, d.x).normalize(); this.b.copy(this.pos).addScaledVector(d, 0.42).addScaledVector(x, this.side * d.length() * 0.24).setY(Math.max(this.pos.y, goal.y) + 7); this.sound.screech(1); this.sound.whoosh(1); }
   stop() { if (this.state === 'coil') { this.state = 'climb'; this.t = 0.9; } }
   clear() { this.state = 'off'; this.fire = null; this.flames.clear(); this.bird.visible = this.aura.visible = false; }
