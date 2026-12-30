@@ -9,7 +9,7 @@ import { Rack, SKIN } from './skin';
 
 const V = THREE.Vector3, M = new THREE.Matrix4(), S = new THREE.Sphere(), F = new THREE.Frustum(), P = new THREE.Matrix4();
 /** Một kiểu người: thân và đầu là hai tệp riêng, đầu có ảnh riêng cho mặt được nét. */
-export interface Look { rest: Rest; /** Tệp thân (`.bin`, `.avif`, `-n.avif`). */ body: string; head: string; /** Tà trong, lụa mỏng: nắng xuyên qua nhiều hay ít. */ thin?: number; /** Nhiều người mặc chung kiểu áo này: mỗi người một sắc hơi khác. */ many?: boolean }
+export interface Look { rest: Rest; /** Tệp thân (`.bin`, `.avif`, `-n.avif`). */ body: string; /** Ảnh màu riêng khi mượn thân của người khác. */ paint?: string; head: string; /** Tà trong, lụa mỏng: nắng xuyên qua nhiều hay ít. */ thin?: number; /** Nhiều người mặc chung kiểu áo này: mỗi người một sắc hơi khác. */ many?: boolean }
 /** Một người đang có mặt. Ai lái thì lái `m`; đoàn người tự cho thân cử động và vẽ. */
 export interface Actor {
   kind: number; body: Body; m: Motion; seed: number; tint: number; blink: number; wait: number; hide: boolean; /** Đổi ánh nhìn thì hay chớp mắt: đặt lên 1. */ wink: number;
@@ -46,9 +46,9 @@ export class Cast {
   get idle() { return !this.busy; }
   /** Tải một kiểu người; dịch và vẽ nháp xong mới cho hiện. Hỏng thì bỏ qua. */
   async fetch(i: number) {
-    const k = this.kinds[i], { body, head } = k.look; if (k.asked) return; k.asked = this.busy = true;
+    const k = this.kinds[i], { body, head, paint = body } = k.look; if (k.asked) return; k.asked = this.busy = true;
     try {
-      const mesh = (f: string) => this.once(`${f}.bin`, () => levels(`${f}.bin`)), pic = (f: string) => this.once<THREE.Texture>(`${f}.avif`, () => colour(`${f}.avif`)), bump = (f: string) => this.once<THREE.Texture>(`${f}-n.avif`, () => relief(`${f}-n.avif`)), [a, b, map, nor, map2, nor2] = await Promise.all([mesh(body), mesh(head), pic(body), bump(body), pic(head), bump(head)]);
+      const mesh = (f: string) => this.once(`${f}.bin`, () => levels(`${f}.bin`)), pic = (f: string) => this.once<THREE.Texture>(`${f}.avif`, () => colour(`${f}.avif`)), bump = (f: string) => this.once<THREE.Texture>(`${f}-n.avif`, () => relief(`${f}-n.avif`)), [a, b, map, nor, map2, nor2] = await Promise.all([mesh(body), mesh(head), pic(paint), bump(body), pic(head), bump(head)]);
       const [m, d] = this.dress(k.look, map, nor, map2, nor2), tmp = new THREE.Group();
       k.lod = a.map((q, j) => { const g = join(q, b[Math.min(j, b.length - 1)]); g.setAttribute('iSelf', new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4).setUsage(THREE.DynamicDrawUsage)); const o = new THREE.InstancedMesh(g, m, this.max); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.castShadow = j < 2; o.receiveShadow = j < 2; o.customDepthMaterial = d; o.count = 1; o.setMatrixAt(0, M.makeTranslation(0, -900, 0)); tmp.add(o); return o; });
       await ripen(tmp); for (const o of k.lod) { o.count = 0; this.group.add(o); } k.ready = true;
@@ -60,7 +60,7 @@ export class Cast {
       Object.assign(q.uniforms, u); q.vertexShader = q.vertexShader.replace('void main() {', `${SKIN}\nattribute vec4 aX; uniform vec3 uFace; ${VARY}\nvoid main() {`)
         .replace('#include <beginnormal_vertex>', 'bones(); vec3 objectNormal = normalize(way(normal)); vRest = position; vWear = vec4(aX.x, aX.y, iSelf.y, iSelf.z); vRound = normalMatrix * normalize(way(normalize((position - uFace) / vec3(1.0, 1.35, 1.12)))); vFlow = normalMatrix * way(vec3(0.0, -1.0, -0.12));').replace('#include <begin_vertex>', 'vec3 transformed = put(position);')
         // lớp vải trong so chiều sâu như thể nằm lùi vào vài phân, nên vải gập lại cũng không lòi qua lớp ngoài
-        .replace('#include <project_vertex>', '#include <project_vertex>\nif (aX.z > 0.0) { vec4 k = projectionMatrix * (mvPosition - vec4(0.0, 0.0, 0.016 * aX.z, 0.0)); gl_Position.z = k.z / k.w * gl_Position.w; }');
+        .replace('#include <project_vertex>', '#include <project_vertex>\nif (aX.z > 0.0) { vec4 k = projectionMatrix * (mvPosition - vec4(0.0, 0.0, mix(0.016, 0.032, smoothstep(0.20, 0.32, abs(position.x))) * aX.z, 0.0)); gl_Position.z = k.z / k.w * gl_Position.w; }');
       flesh(q); q.fragmentShader = q.fragmentShader.replace('varying vec3 vRest, vRound; ', '').replace('uniform float uBlink,', `${VARY}\n#define uBlink vWear.z\nuniform sampler2D uMap2, uNor2; uniform float uThin, uMany; vec4 pick(sampler2D a, sampler2D b, vec2 p){ vec2 x = dFdx(p), y = dFdy(p); return vWear.y > 0.5 ? textureGrad(b, p, x, y) : textureGrad(a, p, x, y); }\nuniform float`)
         .replace('texture2D(map, vMapUv)', 'pick(map, uMap2, vMapUv)').replace('#include <normal_fragment_maps>', 'vec3 mapN = pick(normalMap, uNor2, vNormalMapUv).xyz * 2.0 - 1.0; mapN.xy *= normalScale; normal = normalize(tbn * mapN);')
         // áo mỗi người một sắc hơi khác; lụa mỏng ngược nắng thì nắng xuyên qua

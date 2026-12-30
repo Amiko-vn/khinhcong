@@ -29,9 +29,15 @@ export class Sheet {
   /** Dời cả tấm: người vừa đi `(x, y, z)` mà vị trí thì tính từ chân người. */
   drift(x: number, y: number, z: number) { const p = this.p; for (let i = 0; i < p.length; i += 3) { p[i] -= x; p[i + 1] -= y; p[i + 2] -= z; } }
   get vel() { return this.v; }
-  /** Một bước `h` giây. `goal`: chỗ của vải nếu cứng theo thân; `(bx, by, bz)`: vận tốc của thân; `(wx, wy, wz)`: gió; `bell`: cách trục hông ít nhất bao xa ở hướng (x, z), độ cao y, để tay áo không chui vào váy; `face`: mỗi cột quay mặt ra phía nào, để váy luôn trùm ngoài chân dù chân bước nhanh tới đâu; `back`: mặt phẳng sau lưng (điểm, hướng, cách bao xa), để tóc không vắt ra trước ngực. */
-  step(h: number, tie: Float64Array, goal: Float64Array, bx: number, by: number, bz: number, wx: number, wy: number, wz: number, pills: Pill[], floor: number, t: number, bell: ((x: number, y: number, z: number) => number) | null = null, ox = 0, oz = 0, face: Float64Array | null = null, back: Float64Array | null = null) {
-    const { C, R, p, v, q, n, k, down, wide, out } = this, air = 1 - Math.exp(-k.drag * h), calm = 1 - Math.exp(-k.calm * h), sp = Math.hypot(wx - bx, wy - by, wz - bz), fl = Math.min(9, sp * 0.55 + 0.25);
+  /** Từ chỗ buộc xuống tới điểm hàng `r` của cột `c` dài bao nhiêu. */
+  length(c: number, r: number) { return this.run[c * this.R + r]; }
+  /** Một bước `h` giây. `hold`: 1 là vải nằm yên ở `goal` (váy trải quanh người lúc quỳ); `roof`: mặt vải bên dưới cao tới đâu ở chỗ (x, z), để tay áo và tóc nằm lên trên; `desk`: cái bàn trước mặt. `goal`: chỗ của vải nếu cứng theo thân; `(bx, by, bz)`: vận tốc của thân; `(wx, wy, wz)`: gió; `bell`: cách trục hông ít nhất bao xa ở hướng (x, z), độ cao y, để tay áo không chui vào váy; `face`: mỗi cột quay mặt ra phía nào, để váy luôn trùm ngoài chân dù chân bước nhanh tới đâu; `back`: mặt phẳng sau lưng (điểm, hướng, cách bao xa), để tóc không vắt ra trước ngực. */
+  step(h: number, tie: Float64Array, goal: Float64Array, bx: number, by: number, bz: number, wx: number, wy: number, wz: number, pills: Pill[], floor: number, t: number, bell: ((x: number, y: number, z: number) => number) | null = null, ox = 0, oz = 0, face: Float64Array | null = null, back: Float64Array | null = null, hold = 0, roof: ((x: number, z: number) => number) | null = null, desk: Float64Array | null = null) {
+    const { C, R, p, v, q, n, k, down, wide, out } = this;
+    if (hold > 0.98) { // váy đã trải yên trên đất: chỉ theo chỗ đã bày, mép vải hơi phập phồng
+      for (let i = 0; i < n; i++) { const o = i * 3, u = ((i % R) + 1) / R, a = t * 1.7 + i * 1.3; for (let e = 0; e < 3; e++) { const b = e ? (e > 1 ? bz : by) : bx; v[o + e] += ((goal[o + e] - p[o + e]) * 150 - (v[o + e] - b) * 21) * h; p[o + e] += v[o + e] * h; } p[o + 1] += Math.max(0, Math.sin(a)) * 0.012 * u * h; if (p[o + 1] < floor) p[o + 1] = floor; } return;
+    }
+    const air = 1 - Math.exp(-k.drag * h), calm = 1 - Math.exp(-k.calm * h), sp = Math.hypot(wx - bx, wy - by, wz - bz), fl = Math.min(9, sp * 0.55 + 0.25);
     for (let i = 0; i < n; i++) {
       const o = i * 3, r = i % R, c = (i / R) | 0, u = (r + 1) / R, a = t * (3.1 + Math.min(9, sp * 0.8)) - r * 1.5 + c * 1.9, g = fl * u; let vx = v[o], vy = v[o + 1], vz = v[o + 2];
       vx += (wx - vx) * air + (bx - vx) * calm + (goal[o] - p[o]) * k.keep * h; vy += (wy - vy) * air + (by - vy) * calm + (goal[o + 1] - p[o + 1]) * k.keep * h * 0.6 - 9.8 * h; vz += (wz - vz) * air + (bz - vz) * calm + (goal[o + 2] - p[o + 2]) * k.keep * h;
@@ -55,8 +61,10 @@ export class Sheet {
         else for (const s of pills) { const ex = s[3] - s[0], ey = s[4] - s[1], ez = s[5] - s[2], e2 = ex * ex + ey * ey + ez * ez || 1e-6; let u = ((q[o] - s[0]) * ex + (q[o + 1] - s[1]) * ey + (q[o + 2] - s[2]) * ez) / e2; u = u < 0 ? 0 : u > 1 ? 1 : u; const x = q[o] - s[0] - ex * u, y = q[o + 1] - s[1] - ey * u, z = q[o + 2] - s[2] - ez * u, l = Math.hypot(x, y, z) || 1e-6, w = s[6] + k.skin; if (l < w) { const e = (w - l) / l; q[o] += x * e; q[o + 1] += y * e; q[o + 2] += z * e; out[o] += x * e; out[o + 1] += y * e; out[o + 2] += z * e; } }
         if (back) { const e = back[6] - ((q[o] - back[0]) * back[3] + (q[o + 1] - back[1]) * back[4] + (q[o + 2] - back[2]) * back[5]); if (e > 0) { q[o] += back[3] * e; q[o + 1] += back[4] * e; q[o + 2] += back[5] * e; out[o] += back[3] * e; out[o + 1] += back[4] * e; out[o + 2] += back[5] * e; } }
         if (bell) { const x = q[o] - ox, z = q[o + 2] - oz, l = Math.hypot(x, z) || 1e-6; let w = bell(x, q[o + 1], z); if (w > 0) w += k.skin + 0.024; if (l < w) { const e = w / l - 1; q[o] += x * e; q[o + 2] += z * e; out[o] += x * e; out[o + 2] += z * e; } }
-        if (q[o + 1] < floor) q[o + 1] = floor; }
+        if (desk) { const x = q[o] * desk[1] - q[o + 2] * desk[0], z = q[o] * desk[0] + q[o + 2] * desk[1], a = z - desk[4] + 0.012, e = desk[6] - q[o + 1]; if (x > desk[2] && x < desk[3] && a > 0 && z < desk[5] && e > 0) { q[o] -= desk[0] * a; q[o + 2] -= desk[1] * a; out[o] -= desk[0] * a; out[o + 2] -= desk[1] * a; } }
+        if (roof) { const w = roof(q[o], q[o + 2]) + k.skin; if (q[o + 1] < w) { out[o + 1] += w - q[o + 1]; q[o + 1] = w; } } if (q[o + 1] < floor) q[o + 1] = floor; }
     }
+    if (hold > 0) { const e = Math.min(1, hold * hold * h * 34); for (let o = 0; o < n * 3; o++) q[o] += (goal[o] - q[o]) * e; }
     const inv = 1 / h, cap = 14; for (let o = 0; o < n * 3; o += 3) { let x = (q[o] - p[o] - out[o] * 0.9) * inv - bx, y = (q[o + 1] - p[o + 1] - out[o + 1] * 0.9) * inv - by, z = (q[o + 2] - p[o + 2] - out[o + 2] * 0.9) * inv - bz; const l = Math.hypot(x, y, z); if (l > cap) { x *= cap / l; y *= cap / l; z *= cap / l; } v[o] = x + bx; v[o + 1] = y + by; v[o + 2] = z + bz; p[o] = q[o]; p[o + 1] = q[o + 1]; p[o + 2] = q[o + 2]; }
   }
   /** Ghi ma trận 3×4 của từng điểm vào `row`, bắt đầu từ khúc `b`. */
