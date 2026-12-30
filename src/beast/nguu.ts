@@ -70,4 +70,4 @@ export class Nguu extends Thu {
   protected fall() { this.q.glow.uHit.value = 1.4; this.bolts.length = 0; this.a.sound.bellow(1); this.vel.multiplyScalar(0.3); }
 }
 /** Hai chót sừng trên khối đầu gốc; đo sau khi dựng khối. */
-export const HORNS: [number, number, number][] = [[0.17, 0.9, 0.6], [-0.17, 0.9, 0.6]];
+export const HORNS: [number, number, number][] = [[0.146, 0.848, 0.336], [-0.146, 0.848, 0.336]];

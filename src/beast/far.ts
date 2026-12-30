@@ -9,7 +9,7 @@ import { XA } from './xa';
 
 /** Một bầy sói quanh một chỗ: Lang Vương đứng giữa, sói đàn rải quanh ổ. */
 const pack = (n: number, x: number, y: number, z: number): Lair[] => [
-  { kind: 'lang', land: 'huyet', pack: n, at: [x, y, z], realm: 1, gain: 42, back: 420, k: 2.6, big: 1.36 },
+  { kind: 'lang', land: 'huyet', pack: n, at: [x, y, z], realm: 1, gain: 42, back: 420, k: 4.4, big: 1.36 },
   ...([[7, 4], [-6, 6], [1, -8]] as const).map(([a, b]): Lair => ({ kind: 'lang', land: 'huyet', pack: n, at: [x + a, y, z + b], realm: 1, gain: 11, back: 300 })),
 ];
 /** Ổ yêu thú ở bốn miền ngoài khơi, mỗi miền một loài: bầy sói ở Huyết Ma Uyên, mãng xà ở U Minh Cốc, gấu băng ở Huyền Băng Hải Vực, trâu sấm ở Cổ Chiến Trường. Chỗ nào cũng là bãi thoáng, xa doanh trại phe ác. Thêm ổ mới thì viết vào cuối, vì giờ hồi sinh được lưu theo thứ tự. */

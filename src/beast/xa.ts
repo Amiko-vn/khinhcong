@@ -10,10 +10,13 @@ import { Cry } from './aura';
 const V = THREE.Vector3, UP = new V(0, 1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** U Minh Mãng. `cock`: rụt cổ mấy giây trước khi mổ, `dart`: tốc độ mổ; `fang`, `venom`, `pool`, `crush`, `burst`: sát thương mổ, nọc, vũng nọc (mỗi nhịp), siết, trồi lên; `ring`: vòng siết rộng mấy mét. */
 export const XA = { hp: 320, see: 48, leash: 170, cock: 0.62, dart: 37, fang: 26, venom: 10, pool: 4, crush: 28, burst: 27, ring: 9.5, rest: 1.7 };
-const JADE: Hue = [0.32, 1.75, 0.95], FACE: FaceSpec = { eyes: [{ at: [0.46, 0.5, 1.4], out: [0.9, 0.1, 0.4], w: 0.12, h: 0.09, tilt: 0.25 }], nose: [0, 0.2, 2.4], iris: [0.10, 0.85, 0.40], core: [0.70, 1.0, 0.70], lid: [0.03, 0.06, 0.05], glow: [0.25, 1.5, 0.75], pupil: 1, fill: 0.95, lit: [0.5, 2.4], jaw: { at: [0.1, 0.8], shut: -0.45, wide: 0.3, rest: 0.05 }, soft: 0.04, fierce: 0.9 };
+const JADE: Hue = [0.32, 1.75, 0.95], FACE: FaceSpec = {
+  eyes: [{ at: [0.51, 0.63, 1.70], out: [0.76, 0.0, 0.65], w: 0.15, h: 0.13, tilt: 0.2 }], nose: [0, 0.56, 2.397], iris: [0.10, 0.85, 0.30], core: [0.75, 1.0, 0.55], lid: [0.02, 0.035, 0.03], glow: [0.25, 1.5, 0.75], pupil: 1, fill: 1.0, lit: [0.5, 2.2],
+  jaw: { at: [0.21, 0.77], shut: -0.62, wide: 0.12, rest: 0.05 }, soft: 0.04, fierce: 0.9,
+};
 const LEN = 27, GIRTH = 0.80;
 /** Thân mãng xà: cổ thon, bụng to đều một khúc dài rồi vuốt nhọn. */
-export const XA_FORM: Form = { len: LEN, joints: 50, sides: 24, rings: 140, turn: 2 * Math.PI * GIRTH, girth: k => GIRTH * (0.66 + 0.34 * sstep(0.02, 0.24, k)) * (1 - 0.985 * sstep(0.42, 1, k) ** 1.2), face: FACE, tone: 'vec3(0.25, 1.6, 0.85)', drop: 0, crawl: true, mouth: new V(0, 0.1, 1.9) };
+export const XA_FORM: Form = { len: LEN, joints: 50, sides: 24, rings: 140, turn: 2 * Math.PI * GIRTH, girth: k => GIRTH * (0.66 + 0.34 * sstep(0.02, 0.24, k)) * (1 - 0.985 * sstep(0.42, 1, k) ** 1.2), face: FACE, tone: 'vec3(0.25, 1.6, 0.85)', drop: 0, crawl: true, mouth: new V(0, 0.1, 1.92) };
 
 /** Cùng dáng ấy mà to gấp `z`: mãng vương. */
 const grown = (z: number): Form => ({ ...XA_FORM, len: LEN * z, turn: XA_FORM.turn * z, girth: k => XA_FORM.girth(k) * z, mouth: XA_FORM.mouth.clone().multiplyScalar(z), z });

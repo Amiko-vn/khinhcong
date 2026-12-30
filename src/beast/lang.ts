@@ -8,7 +8,7 @@ import { BREED, Thu } from './thu';
 
 const V = THREE.Vector3, rnd = (a: number, b: number) => a + Math.random() * (b - a), turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Huyết Nguyệt Lang. `see`: một con thấy là cả bầy biết; `ring`: vây quanh người ở bán kính này; `aim`: thu mình mấy giây trước khi vồ; `bite`, `claw`, `moonlit`: sát thương vồ, quào, vuốt trăng của Lang Vương; `moon`: huyết nguyệt treo mấy giây. */
-export const LANG = { hp: 78, see: 50, leash: 190, ring: 10.5, aim: 0.5, leap: 26, bite: 13, claw: 9, moonlit: 14, moon: 24 };
+export const LANG = { hp: 118, see: 50, leash: 190, ring: 10.5, aim: 0.5, leap: 26, bite: 13, claw: 9, moonlit: 14, moon: 24 };
 const RED: Hue = [2.1, 0.16, 0.12];
 
 /** Một bầy sói chung một ý: chia nhau đứng vòng quanh con mồi rồi lần lượt lao vào; dưới huyết nguyệt thì hai con đánh kẹp hai phía. */
@@ -49,7 +49,7 @@ export class Lang extends Thu {
     const K = this.pack, p = this.a.chest, pl = this.a.player, to = p.clone().sub(this.pos), d = Math.hypot(to.x, to.z), dist = to.length(), q = this.q, A = q.act, moon = K.moon > 0; this.t += dt; this.danger = false; let rage = moon && this.angry ? 0.42 : 0; const chase = p.y - 1.0 + this.rise, hot = moon ? 1.22 : 1;
     if (K.live[0] === this) K.step(dt, this.a); if (!this.dead && this.angry && p.distanceTo(this.home) > LANG.leash) this.calm();
     switch (this.state) {
-      case 'tuan': this.quiet(); if (this.t < this.wait && this.spd < 0.3 && this.wait > 4.5) A.lie = 1; this.roam(dt, 2.0, 17); if (this.angry || dist < LANG.see) K.wake(); break;
+      case 'tuan': this.quiet(); if (this.t < this.wait && this.spd < 0.3 && this.wait > 4.5) A.lie = 1; this.roam(dt, 2.0, 17); if (this.angry || dist < LANG.see) { K.wake(); if (this.state === 'tuan') this.rouse(); } break;
       case 'gam': // xù lông, nhe nanh; con đầu đàn ngửa cổ tru gọi trăng
         this.quiet(); q.look = p; A.crouch = 0.35; A.roar = this.t < 0.6 ? 0.45 : 0; rage = Math.max(rage, 0.6); this.run(new V(), 6, dt, chase, this.yawTo(p)); if (this.t < dt * 1.5 && dist < 60) this.a.sound.growl(0.4); if (this.t > this.wait) { if (this.lord && !this.sung) this.howl(); else this.go('vay', rnd(0.4, 1.2)); } break;
       case 'tru': { // tru: lúc này đánh trúng là trăng không lên
