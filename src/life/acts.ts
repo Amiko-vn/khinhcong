@@ -7,7 +7,7 @@ const V = THREE.Vector3, A = new V(), wrap = (a: number) => Math.atan2(Math.sin(
 /** Hỏi quanh đây còn chỗ nào trống đi thẳng tới được. */
 export type Spot = (from: THREE.Vector3, home: THREE.Vector3, near: number, far: number) => THREE.Vector3 | null;
 /** Phần của người đang nói: lúc nói thì đưa tay, lúc nghe thì đứng yên gật đầu. */
-const TALK: PoseName[] = ['moi', 'giang', 'mo', 'giang', 'tim', 'moi'], BROOM: PoseName[] = ['choi1', 'choi2', 'choi3'], TRAY: PoseName[] = ['bung1', 'bung2'], KNELT: PoseName[] = ['ngoi', 'moi', 'giang', 'tim'];
+const TALK: PoseName[] = ['moi', 'giang', 'mo', 'giang', 'tim', 'moi'], BROOM: PoseName[] = ['choi1', 'choi2', 'choi3'], TRAY: PoseName[] = ['bung1', 'bung2'], KNELT: PoseName[] = ['ngoi', 'moi', 'giang', 'tim'], RIDING: RideName[] = ['ky1', 'ky2', 'ky4', 'ky1'];
 /** Thở: vai nhô lên rồi hạ xuống theo nhịp của bài quyền. */
 const FORM: [PoseName, number, number][] = [['ch8', 1.5, 2.4], ['ch9', 1.4, 2.2], ['ch0', 1.5, 2.2], ['ch1', 1.9, 2.0], ['ch0_', 1.5, 2.2], ['ch1_', 1.9, 2.0], ['ch0', 1.4, 2.2], ['ch1', 1.8, 2.0], ['ch2', 2.4, 2.0], ['ch3', 1.8, 2.2], ['ch3_', 1.8, 2.2], ['ch3', 1.8, 2.2], ['ch4', 1.9, 2.3], ['ch5', 1.7, 1.9], ['ch5_', 1.7, 1.9], ['ch5', 1.7, 1.9], ['ch5_', 1.7, 1.9], ['ch7', 2.2, 2.1], ['ch7_', 2.2, 2.1], ['ch8', 1.6, 2.2], ['ch9', 1.8, 2.0]] as [PoseName, number, number][];
 /** Bài kiếm: nhát chém, nhích tới mấy mét, nghỉ bao lâu sau nhát ấy, dáng đứng giữa các nhát. */
@@ -52,8 +52,8 @@ export function* herbs(b: Being, beds: THREE.Vector3[], t: number): Act {
 }
 /** Đứng đọc sách, lâu lâu lật trang, ngẩng lên nghĩ. */
 export function* read(b: Being, t: number): Act { b.take('sach'); b.set = true; b.b.hold('sach', 5); b.b.pose('sach', 5); const eye = new V(); try { while (t > 0) { const s = some(3, 6.5); let u = 0; b.eye = eye; while (u < s) { u += yield; const y = b.m.yaw + Math.sin(u * 1.6) * 0.10; eye.set(Math.sin(y) * 0.44, 1.12 * b.grow, Math.cos(y) * 0.44).add(b.m.pos); } t -= s; b.eye = null; if (Math.random() < 0.4) { const w = some(1, 2.4); yield* b.wait(w); t -= w; } } } finally { b.eye = null; b.take(null); b.set = false; b.b.hold('dung', 5); b.b.rest_(5); } }
-/** Đứng thổi sáo, người đưa theo điệu. */
-export function* flute(b: Being, t: number, note: () => void): Act { b.take('sao'); b.set = true; b.b.hold('sao', 4); b.b.pose('sao', 4); let n = 1.2; try { while (t > 0) { const dt = yield; t -= dt; if ((n -= dt) < 0) { n = pick([0.5, 0.75, 1, 1.5, 2.2]); note(); } } } finally { b.take(null); b.set = false; b.b.hold('dung', 4); b.b.rest_(4); } }
+/** Đứng thổi sáo, người đưa theo điệu. `note`: thổi một hơi dài mấy giây. */
+export function* flute(b: Being, t: number, note: (len: number) => void): Act { b.take('sao'); b.set = true; b.b.hold('sao', 4); b.b.pose('sao', 4); let n = 1.4; try { while (t > 0) { const dt = yield; t -= dt; b.m.bear += Math.sin(b.age * 0.9) * dt * 0.5; if ((n -= dt) < 0 && t > 1) { n = pick([0.45, 0.6, 0.9, 1.2, 1.8]); note(n); if (Math.random() < 0.18) n += 0.7; } } } finally { b.take(null); b.set = false; b.b.hold('dung', 4); b.b.rest_(4); } }
 
 /** Chào người vừa tới: ngoái nhìn trước, xoay người lại rồi mới chắp tay cúi. */
 export function* greet(b: Being, who: () => THREE.Vector3, deep = true): Act {
@@ -64,7 +64,7 @@ export function* greet(b: Being, who: () => THREE.Vector3, deep = true): Act {
 /** Đang trò chuyện với người chơi: quay mặt lại, lời đang chạy thì đưa tay theo lời, hết lời thì đứng đợi. `saying`: lời có đang chạy không. */
 export function* talk(b: Being, who: () => THREE.Vector3, saying: () => boolean): Act {
   const eye = b.eye = new V(), hold = b.thing, say = hold === 'choi' ? BROOM : hold === 'gio' ? TRAY : b.on === 'ngoi' ? KNELT : b.on === 'kiem' ? [] : TALK, base: PoseName = hold === 'choi' ? 'choi' : hold === 'gio' ? 'bung' : hold === 'kiem' ? 'kdung' : b.on === 'ngoi' ? 'ngoi' : pick(['khep', 'dung', 'nang'] as PoseName[]); let next = 0.7, was = false, t = 0; b.set = true; if (b.on !== 'kiem') { b.b.hold(base, 4.5); b.b.pose(base, 4.5); }
-  try { for (;;) { const dt = yield; t += dt; eye.copy(who()); if (b.on === 'dat') b.face = Math.atan2(eye.x - b.m.pos.x, eye.z - b.m.pos.z); const on = saying(); if (on) eye.y += Math.sin(t * 5.1) * 0.035 + Math.max(0, Math.sin(t * 2.3)) * -0.05; next -= dt; if (on && !was) next = Math.min(next, 0.25); if (!on && was) next = 0.35; was = on; if (next < 0 && b.on !== 'kiem' && hold !== 'kiem') { if (on && say.length) { next = some(1.5, 2.9); b.b.pose(pick(say), 4.2); } else { next = some(4, 8); b.b.pose(base, 3.4); } } } }
+  try { for (;;) { const dt = yield; t += dt; eye.copy(who()); if (b.on === 'dat') b.face = Math.atan2(eye.x - b.m.pos.x, eye.z - b.m.pos.z); const on = saying(); if (on) eye.y += Math.sin(t * 5.1) * 0.035 + Math.max(0, Math.sin(t * 2.3)) * -0.05; next -= dt; if (on && !was) next = Math.min(next, 0.25); if (!on && was) next = 0.35; was = on; if (next < 0 && b.on === 'kiem') { next = some(1.8, 3.4); if (on) b.ride.sign(pick(RIDING), next); } else if (next < 0 && hold !== 'kiem') { if (on && say.length) { next = some(1.5, 2.9); b.b.pose(pick(say), 4.2); } else { next = some(4, 8); b.b.pose(base, 3.4); } } } }
   finally { b.eye = null; b.set = false; if (b.on === 'dat') { b.b.hold('dung', 4); b.b.rest_(4); } }
 }
 /** Hai người hẹn nhau ra một chỗ nói chuyện: đi tới, đứng cách nhau hơn một mét, chuyện trò, rồi chào nhau. Trả về việc của từng người. */
@@ -74,3 +74,15 @@ export function pair(a: Being, b: Being, at: THREE.Vector3, yaw: number, t: numb
 }
 /** Ra dấu trên kiếm. */
 export function* sign(b: Being, n: RideName, t: number): Act { b.ride.sign(n, t); yield* b.wait(t); }
+
+/** Đường bay một vòng: từ `from` lên cao, lượn ra xa rồi về `to`; `u` từ 0 tới 1, hai đầu êm. */
+export interface Loop { from: THREE.Vector3; to: THREE.Vector3; dir: number; R: number; high: number; T: number }
+export function along(l: Loop, u: number, out: THREE.Vector3) { const e = u * u * u * (u * (u * 6 - 15) + 10), a = e * Math.PI * 2, s = Math.sin(l.dir), c = Math.cos(l.dir), x = l.R * (1 - Math.cos(a)), z = l.R * Math.sin(a) * 0.8; return out.lerpVectors(l.from, l.to, e).add(A.set(x * s + z * c, l.high * Math.sin(Math.PI * e) ** 1.2, x * c - z * s)); }
+/** Gọi kiếm (nếu chưa đứng trên kiếm), bay theo đường `l` rồi đáp xuống cuối đường. */
+export function* flight(b: Being, l: Loop, face: number | null = null): Act {
+  const p = new V(), q = new V(); let t = 0; if (b.on !== 'kiem') { yield* b.mount(); while (t < 0.35) { const dt = yield; t += dt; b.f.chase(dt, l.from, q.set(0, 0, 0), 4, 26, b.f.yaw); } }
+  for (t = 0; t < l.T; ) { const dt = yield; t = Math.min(l.T, t + dt); along(l, t / l.T, p); along(l, Math.min(1, t / l.T + 0.01), q).sub(p).divideScalar(0.01 * l.T); b.f.chase(dt, p, q, 2.8, 30, t > l.T * 0.8 ? face : null); }
+  p.copy(l.to); for (t = 0; t < 0.9; ) { const dt = yield; t += dt; b.f.chase(dt, p, q.set(0, 0, 0), 3.4, 26, face); } b.face = face; yield* b.dismount(q.copy(l.to).setY(l.to.y - 0.34).clone());
+}
+/** Chào từ biệt rồi nhìn theo người ta một lúc. */
+export function* bye(b: Being, who: () => THREE.Vector3): Act { const eye = b.eye = who().clone(); try { let t = 0; while (t < 0.15) t += yield; if (b.on !== 'kiem') { const s = b.thing === null || b.thing === 'kiem' ? b.salute(5) : b.wait(0.6); for (;;) { const r = s.next(yield); eye.copy(who()); if (r.done) break; } } t = 0; while (t < 1.6) { t += yield; eye.copy(who()); } } finally { b.eye = null; } }

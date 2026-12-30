@@ -4,7 +4,7 @@ import type { Player } from '../player/controller';
 import type { Sound } from '../core/audio';
 import type { Effects } from '../core/fx';
 import { clamp } from '../core/noise';
-import type { Spot } from './acts';
+import { along, type Loop, type Spot } from './acts';
 import { Being, some, Turf, type Air } from './being';
 import { Bout, type Duelist, type Stage } from './bout';
 import { Cast } from './cast';
@@ -14,13 +14,15 @@ import { Props } from './props';
 import { Slash } from './slash';
 
 const V = THREE.Vector3, A = new V(), B = new V(), DOWN = new V(0, -1, 0), NAMES = Object.keys(LOOKS) as LookName[], wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Xa máy quay hơn chừng này thì đứng yên (bình phương). */
+const REST = 480 ** 2;
 /** Một trận tỉ thí đang diễn ra. */
 export interface Match { p: [Being, Being]; bout: Bout; over: boolean }
 
 /** Đời sống của mọi đạo hữu và môn sinh: ai cũng có xương khớp, vải vóc, biết đi đứng, nhìn nhau, nhường nhau, cầm đồ, tỉ thí. Hội nào có người thì xin thêm người ở đây, rồi tự soạn việc cho họ làm. */
 export class Life {
   readonly group = new THREE.Group(); readonly beings: Being[] = []; readonly cast = new Cast(NAMES.map(n => LOOKS[n])); readonly props = new Props(); readonly slash = new Slash(); readonly turf: Turf; readonly air: Air; readonly matches: Match[] = [];
-  private open = false; private wind = new V(); private t = 0; private look = 0; private heed = new Map<Being, number>(); private head = new V(); private rang = 0;
+  private begun = false; private wind = new V(); private t = 0; private look = 0; private heed = new Map<Being, number>(); private head = new V(); private rang = 0;
   constructor(private world: World, private player: Player, private sound: Sound, private fx: Effects) {
     const o = new V(), me = player.pos, near = (p: THREE.Vector3, r: number) => clamp(1 - p.distanceTo(me) / r, 0, 1) ** 2; this.turf = new Turf((x, y, z) => { const h = world.raycast(o.set(x, y, z), DOWN, 3.4); return h ? h.point.y : null; });
     this.air = {
@@ -30,14 +32,16 @@ export class Life {
     this.group.add(this.cast.group, this.props.group, this.slash.group);
   }
   /** Vào chơi rồi mới tải hình người. */
-  start() { this.open = true; void this.slash.load(); }
+  start() { this.begun = true; void this.slash.load(); }
   /** Thêm một người kiểu `name`; `f`: thanh kiếm người ấy hay bay, nếu đã có. */
   add(name: LookName, seed: number, grow = 1, f?: Being['f']) { const b = new Being(NAMES.indexOf(name), LOOKS[name], seed, this.air, this.turf, grow, f); this.beings.push(b); return b; }
   ready(b: Being) { return this.cast.kinds[b.a.kind].ready; }
   /** Tải ngay một kiểu người, để thử nhanh. */
   async load(...names: LookName[]) { for (const n of names.length ? names : NAMES) await this.cast.fetch(NAMES.indexOf(n)); }
+  /** Người này sắp có mặt: tải hình trước đi, hễ rảnh là tải. */
+  call(b: Being) { if (this.begun && this.cast.idle) void this.cast.fetch(b.a.kind); }
   /** Ai ở gần nhất mà chưa có hình thì tải trước, mỗi lúc một kiểu. */
-  private fetch(eye: THREE.Vector3) { if (!this.open || !this.cast.idle) return; let k = -1, d = 620; for (const b of this.beings) { if (this.cast.kinds[b.a.kind].asked || b.a.hide) continue; const q = eye.distanceTo(b.m.pos) + (b.on === 'kiem' ? 0 : 230); if (q < d) { d = q; k = b.a.kind; } } if (k >= 0) void this.cast.fetch(k); }
+  private fetch(eye: THREE.Vector3) { if (!this.begun || !this.cast.idle) return; let k = -1, d = 620; for (const b of this.beings) { if (this.cast.kinds[b.a.kind].asked || b.a.hide) continue; const q = eye.distanceTo(b.m.pos) + (b.on === 'kiem' ? 0 : 230); if (q < d) { d = q; k = b.a.kind; } } if (k >= 0) void this.cast.fetch(k); }
 
   /** Một chỗ gần đó đi thẳng tới được: không vướng tường, cột, và mặt đất không hụt bậc. */
   readonly spot: Spot = (from, home, near, far) => { for (let k = 0; k < 7; k++) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * far, t = new V(home.x + Math.sin(a) * r, from.y, home.z + Math.cos(a) * r), l = Math.hypot(t.x - from.x, t.z - from.z); if (l >= near && this.clear(from, t, home.y)) return t; } return null; };
@@ -45,6 +49,16 @@ export class Life {
   clear(from: THREE.Vector3, to: THREE.Vector3, level: number | null = null) {
     const l = Math.hypot(to.x - from.x, to.z - from.z), w = A.set((to.x - from.x) / l, 0, (to.z - from.z) / l).clone(), o = new V(); for (const y of [0.35, 1.0]) for (const s of [-0.38, 0.38]) if (this.world.raycast(o.set(from.x + w.z * s, from.y + y, from.z - w.x * s), w, l + 0.6)) return false; let y = from.y;
     for (let q = 0.4; q <= l + 0.4; q += 0.4) { const h = this.world.raycast(o.set(from.x + w.x * q, y + 1.1, from.z + w.z * q), DOWN, 2.2); if (!h || Math.abs(h.point.y - y) > 0.2 || h.normal.y < 0.88 || (level !== null && Math.abs(h.point.y - level) > 0.5)) return false; y = h.point.y; } to.y = y; return true;
+  }
+  /** Đường bay có vướng gì không. */
+  open(l: Loop) { const p = new V(), q = new V(), n = 22; along(l, 0.04, p); for (let i = 1; i <= n; i++) { along(l, 0.04 + 0.92 * (i / n), q); const d = A.subVectors(q, p), m = d.length(); if (m > 0.05 && this.world.raycast(p.setY(p.y + 0.5), d.divideScalar(m).clone(), m + 1.2)) return false; p.copy(q); } return true; }
+  /** Đường bay từ chỗ `b` đang đứng sang `to` (điểm trên mặt đất); không tìm được đường trống thì thôi. */
+  route(from: THREE.Vector3, to: THREE.Vector3): Loop | null { const l = Math.hypot(to.x - from.x, to.z - from.z); for (let k = 0; k < 5; k++) { const r: Loop = { from: from.clone().setY(from.y + 0.34), to: to.clone().setY(to.y + 0.34), dir: 0, R: 0, high: 5 + l * 0.12 + k * 9, T: 3 + l / 10 }; if (this.open(r)) return r; } return null; }
+  /** Một vòng bay dạo từ `at` rồi về lại đó. */
+  tour(at: THREE.Vector3, to: THREE.Vector3): Loop | null { for (let k = 0; k < 9; k++) { const R = some(15, 30), r: Loop = { from: at.clone().setY(at.y + 0.34), to: to.clone().setY(to.y + 0.34), dir: Math.random() * 6.283, R, high: some(9, 20) + k, T: 5 + R * 0.45 }; if (this.open(r)) return r; } return null; }
+  /** Dò tìm khoảnh sân trống bán kính `r` gần `home` nhất để hai người đấu với nhau; mỗi khung hình chỉ dò một chỗ cho nhẹ. Tìm được thì `out` là giữa sân, và trả về `true`. */
+  *arena(home: THREE.Vector3, r: number, far: number, out: THREE.Vector3): Generator<undefined, boolean, number> {
+    for (let d = 0; d <= far; d += 1.5) for (let i = 0, n = d ? Math.ceil(d * 2.2) : 1; i < n; i++) { const a = (i / n) * 6.2832 + d, c = new V(home.x + Math.sin(a) * d, home.y, home.z + Math.cos(a) * d), h = this.ground(c.x, c.z, home.y + 1.4, 3); if (h === null || Math.abs(h - home.y) > 0.6) continue; c.y = h; let ok = true; for (let k = 0; ok && k < 12; k++) { const q = (k / 12) * 6.2832; ok = this.clear(c, new V(c.x + Math.sin(q) * r, c.y, c.z + Math.cos(q) * r), c.y); } if (ok) { out.copy(c); return true; } yield; } return false;
   }
   /** Mặt đất ngay dưới (x, z), dò từ độ cao `y` xuống. */
   ground(x: number, z: number, y: number, far = 6) { const h = this.world.raycast(B.set(x, y, z), DOWN, far); return h ? h.point.y : null; }
@@ -61,8 +75,8 @@ export class Life {
 
   update(dt: number, cam: THREE.Camera, on: boolean) {
     this.t += dt; const t = this.t, P = this.player, eye = cam.position; this.head.copy(P.pos).setY(P.pos.y + 1.5); this.wind.set(1.2, 0, 0.6).multiplyScalar(0.55 + 0.45 * Math.sin(t * 0.31) + 0.35 * Math.sin(t * 0.83 + 1)); if ((this.look -= dt) < 0) { this.look = 0.25; this.fetch(eye); }
-    for (let i = this.matches.length - 1; i >= 0; i--) { const m = this.matches[i]; m.bout.update(dt); if (m.bout.done) this.part(m); }
-    for (const b of this.beings) { if (b.a.hide) continue; this.notice(b, dt, on); b.m.wind.copy(this.wind); b.update(dt); } this.apart(dt, on);
+    for (let i = this.matches.length - 1; i >= 0; i--) { const m = this.matches[i]; if (m.p[0].m.pos.distanceToSquared(eye) > REST) continue; m.bout.update(dt); if (m.bout.done) this.part(m); }
+    for (const b of this.beings) { if (b.a.hide || (b.on !== 'kiem' && b.m.pos.distanceToSquared(eye) > REST)) continue; /* ở xa quá thì để yên, lại gần mới sống tiếp */ this.notice(b, dt, on); b.m.wind.copy(this.wind); b.update(dt); } this.apart(dt, on);
     this.cast.update(dt, cam, this.actors); this.props.update(dt, this.beings, this.wind); this.slash.update(dt, this.beings);
   }
   private get actors() { if (this.list.length !== this.beings.length) this.list = this.beings.map(b => b.a); return this.list; } private list: Being['a'][] = [];

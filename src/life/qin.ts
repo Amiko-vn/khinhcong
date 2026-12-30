@@ -45,16 +45,16 @@ export class Qin {
 }
 
 /** Gảy đàn: tay phải gảy gần đầu đàn, tay trái ấn dây rồi rung, thỉnh thoảng vuốt dài; mắt lúc nhìn tay, lúc nhìn mây. `note`: vang lên một tiếng. */
-export function* zither(b: Being, q: Qin, t: number, note: (loud: number) => void): Act {
+export function* zither(b: Being, q: Qin, t: number, note: (loud: number) => void, /** Đang tiếp chuyện ai thì nhìn người ấy, gảy thưa đi. */ who: () => THREE.Vector3 | null = () => null): Act {
   const R = new V(), Lp = new V(), rt = { u: 0.13, s: 3 }, lt = { u: 0.62, s: 4 }, r = { u: 0.13, s: 3, h: 0.05 }, l = { u: 0.62, s: 4, h: 0.05 }; let next = 1.4, hit = -1, on = 0, press = 0, slide = 0, time = 0; const eye = new V(); let gaze = 2, down = true; b.set = true; q.place(b.m.pos, b.m.yaw); q.want = 1; for (let w = 0.7; w > 0; ) w -= yield; b.b.hold('dan', 3); b.b.pose('dan', 3); b.b.shelf = [-0.50, 0.58, AHEAD - 0.158, AHEAD + 0.17, TABLE + TOP + 0.02];
   try {
     while (t > 0 || on > 0.02) {
-      const dt = yield; t -= dt; time += dt; on = t > 0 ? Math.min(1, on + dt / 1.1) : Math.max(0, on - dt / 0.7); next -= dt; hit = hit < 0 ? -1 : hit + dt;
-      if (next < 0 && t > 0.6) { next = pick([0.42, 0.42, 0.84, 0.84, 1.26, 1.26, 2.5]); hit = 0; rt.s = Math.max(0, Math.min(6, rt.s + pick([-2, -1, -1, 1, 1, 2]))); rt.u = some(0.09, 0.17); if (Math.random() < 0.55) { lt.s = Math.max(0, Math.min(6, rt.s + pick([-1, 0, 1]))); lt.u = some(0.50, 0.80); press = 1; } slide = Math.random() < 0.22 ? some(-0.16, 0.16) : 0; }
-      if (hit >= 0.13 && hit - dt < 0.13) { q.pluck(rt.s); note(1); } const e = Math.min(1, dt * 11); r.u += (rt.u - r.u) * e; r.s += (rt.s - r.s) * e; const lift = hit < 0 ? 0.030 : hit < 0.13 ? 0.030 - 0.026 * Math.sin((hit / 0.13) * 1.57) : 0.004 + 0.034 * sstep(0.13, 0.42, hit); r.h += (lift - r.h) * Math.min(1, dt * 26);
+      const dt = yield, guest = who(); if (!guest) t -= dt; time += dt; on = t > 0 ? Math.min(1, on + dt / 1.1) : Math.max(0, on - dt / 0.7); next -= dt; hit = hit < 0 ? -1 : hit + dt;
+      if (next < 0 && t > 0.6) { next = pick([0.42, 0.42, 0.84, 0.84, 1.26, 1.26, 2.5]) * (guest ? 1.8 : 1); hit = 0; rt.s = Math.max(0, Math.min(6, rt.s + pick([-2, -1, -1, 1, 1, 2]))); rt.u = some(0.09, 0.17); if (Math.random() < 0.55) { lt.s = Math.max(0, Math.min(6, rt.s + pick([-1, 0, 1]))); lt.u = some(0.50, 0.80); press = 1; } slide = Math.random() < 0.22 ? some(-0.16, 0.16) : 0; }
+      if (hit >= 0.13 && hit - dt < 0.13) { q.pluck(rt.s); note(guest ? 0.35 : 1); } const e = Math.min(1, dt * 11); r.u += (rt.u - r.u) * e; r.s += (rt.s - r.s) * e; const lift = hit < 0 ? 0.030 : hit < 0.13 ? 0.030 - 0.026 * Math.sin((hit / 0.13) * 1.57) : 0.004 + 0.034 * sstep(0.13, 0.42, hit); r.h += (lift - r.h) * Math.min(1, dt * 26);
       if (press > 0 && hit > 0.2) { lt.u += slide * dt * 1.4; press -= dt * 0.5; } l.u += (lt.u - l.u) * Math.min(1, dt * 7); l.s += (lt.s - l.s) * Math.min(1, dt * 7); const lh = press > 0 ? 0.004 : 0.026 + 0.008 * Math.sin(time * 1.3); l.h += (lh - l.h) * Math.min(1, dt * 9);
       const shake = press > 0.2 && press < 0.85 ? Math.sin(time * 34) * 0.0045 : 0, k = on * on * (3 - 2 * on); q.at(r.s, r.u, r.h + 0.062, R); q.at(l.s, l.u + shake, l.h + 0.058, Lp); /* điểm nắm ở lòng bàn tay, đầu ngón thấp hơn chừng sáu phân */ A.set(Math.sin(b.m.yaw), 0, Math.cos(b.m.yaw)); R.addScaledVector(A, -0.055); Lp.addScaledVector(A, -0.055); b.reach(1, R, k); b.reach(0, Lp, k);
-      if ((gaze -= dt) < 0) { down = !down; gaze = down ? some(3, 8) : some(2, 4.5); } if (down) { b.eye = eye; q.at(3, 0.35 + 0.15 * Math.sin(time * 0.4), 0, eye); } else b.eye = null;
+      if ((gaze -= dt) < 0) { down = !down; gaze = down ? some(3, 8) : some(2, 4.5); } if (guest) { b.eye = eye; eye.copy(guest); } else if (down) { b.eye = eye; q.at(3, 0.35 + 0.15 * Math.sin(time * 0.4), 0, eye); } else b.eye = null;
     }
     q.want = 0; b.b.hold('ngoi', 3); b.b.pose('ngoi', 3); for (let w = 0.8; w > 0; ) w -= yield;
   } finally { b.b.shelf = null; q.want = 0; b.eye = null; b.set = false; b.b.hold('ngoi', 3); b.b.pose('ngoi', 3); }

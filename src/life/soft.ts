@@ -26,6 +26,10 @@ export class Sheet {
   }
   /** Bày lại từ đầu theo dáng gốc `goal`. */
   lay(goal: Float64Array) { this.p.set(goal); this.v.fill(0); this.fresh = false; }
+  /** Người ở xa: vải nằm ngay ở dáng gốc, riêng váy thì được chân đẩy ra cho khỏi lòi chân. */
+  cover(goal: Float64Array, face: Float64Array, pills: Pill[]) {
+    this.lay(goal); const { p, R, n } = this; for (let i = 0; i < n; i++) { const o = i * 3, c = (i / R) | 0, nx = face[c * 2], nz = face[c * 2 + 1]; for (let g = 0; g < pills.length; g++) { const s = pills[g], ex = s[3] - s[0], ey = s[4] - s[1], ez = s[5] - s[2], len = Math.hypot(ex, ey, ez) || 1e-6, u = ((p[o] - s[0]) * ex + (p[o + 1] - s[1]) * ey + (p[o + 2] - s[2]) * ez) / (len * len); if (u < -0.15 || u > 1.15) continue; const x = p[o] - s[0] - ex * u, z = p[o + 2] - s[2] - ez * u, r = s[6] + this.k.skin + 0.02, side = x * nz - z * nx, rr = r * r - side * side; if (rr <= 0) continue; const e = Math.sqrt(rr) - (x * nx + z * nz); if (e > 0) { p[o] += nx * e; p[o + 2] += nz * e; } } }
+  }
   /** Dời cả tấm: người vừa đi `(x, y, z)` mà vị trí thì tính từ chân người. */
   drift(x: number, y: number, z: number) { const p = this.p; for (let i = 0; i < p.length; i += 3) { p[i] -= x; p[i + 1] -= y; p[i + 2] -= z; } }
   get vel() { return this.v; }
