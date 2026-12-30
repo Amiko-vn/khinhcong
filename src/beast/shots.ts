@@ -5,20 +5,21 @@ import type { World } from '../world/world';
 import type { Effects } from '../core/fx';
 
 const V = THREE.Vector3;
-export type ShotKind = 'lua' | 'thuy';
+export type ShotKind = 'lua' | 'thuy' | 'ma' | 'ho';
 /** `r`: chạm trong tầm này là trúng; `turn`: bám theo người, radian mỗi giây; `size`: cỡ hạt sáng. */
 const KIND: Record<ShotKind, { r: number; turn: number; life: number; size: number; core: [number, number, number]; rim: [number, number, number]; long: number }> = {
   lua: { r: 1.0, turn: 0.15, life: 2.6, size: 0.24, core: [3.4, 2.2, 0.9], rim: [2.2, 0.5, 0.08], long: 3.2 },
   thuy: { r: 1.5, turn: 0.85, life: 5.5, size: 0.62, core: [1.6, 2.4, 2.8], rim: [0.15, 0.9, 1.5], long: 1 },
+  ma: { r: 1.1, turn: 0.75, life: 3.4, size: 0.34, core: [1.6, 3.0, 3.2], rim: [0.10, 1.15, 1.50], long: 2.2 }, ho: { r: 1.0, turn: 0.95, life: 3.2, size: 0.26, core: [3.4, 2.1, 1.2], rim: [2.2, 0.46, 0.22], long: 2.0 },
 };
 interface Shot { g: THREE.Group; m: THREE.Mesh; h: THREE.Sprite; u: Record<string, { value: THREE.Color | number }>; on: boolean; kind: ShotKind; v: THREE.Vector3; t: number; dmg: number; drip: number }
 
-/** Lông lửa của Xích Vũ Điêu và thuỷ châu của Bích Thuỷ Giao. Chưởng phong quét trúng thì vỡ. */
+/** Lông lửa của Xích Vũ Điêu, thuỷ châu của Bích Thuỷ Giao, quỷ hoả của U Minh Hổ, hồ hoả của Cửu Vĩ Yêu Hồ. Chưởng phong quét trúng thì vỡ. */
 export class Shots {
   private all: Shot[] = [];
   constructor(scene: THREE.Scene, private world: World, private fx: Effects) {
     const ball = new THREE.SphereGeometry(1, 24, 18), halo = haloTex();
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 40; i++) {
       const u = { uTime, uCore: { value: new THREE.Color() }, uRim: { value: new THREE.Color() } }, g = new THREE.Group();
       const m = new THREE.Mesh(ball, new THREE.ShaderMaterial({ transparent: true, uniforms: u, vertexShader: 'varying vec3 vN, vP, vL; void main(){ vL = position; vN = normalMatrix * normal; vec4 m = modelViewMatrix * vec4(position, 1.0); vP = m.xyz; gl_Position = projectionMatrix * m; }',
         fragmentShader: 'varying vec3 vN, vP, vL; uniform float uTime; uniform vec3 uCore, uRim; void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vP))), w = sin(vL.x * 5.0 + uTime * 7.0 + sin(vL.y * 6.0 - uTime * 5.0)) * 0.5 + 0.5; vec3 c = mix(uCore, uRim, smoothstep(0.05, 0.75, f + w * 0.25)); gl_FragColor = vec4(c * (0.75 + 0.5 * w), 1.0 - smoothstep(0.75, 1.0, f) * 0.7); }' }));

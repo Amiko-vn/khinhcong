@@ -14,6 +14,7 @@ import { Foe, type Arena, type Lair } from './foe';
 import { Shots } from './shots';
 import { Dieu, DIEU } from './dieu';
 import { Giao, GIAO } from './giao';
+import { Ho, HO, Ly, LY } from './thu';
 import { GLADES, gladeY } from '../world/lands';
 
 const V = THREE.Vector3;
@@ -24,10 +25,13 @@ export const LAIRS: Lair[] = [
   { kind: 'dieu', at: [81, 148.6, -154.5], realm: 0, gain: 14, back: 240 }, { kind: 'dieu', at: [-354.5, 92.5, -173], realm: 0, gain: 16, back: 240 }, { kind: 'dieu', at: [315, 59.7, 369], realm: 0, gain: 16, back: 240 },
   { kind: 'giao', at: [-409, 103.7, 20], realm: 1, gain: 60, back: 420 }, { kind: 'giao', at: [228, 102.6, 236], realm: 1, gain: 60, back: 420 }, { kind: 'giao', at: [130, 69.9, 332], realm: 1, gain: 60, back: 420 }, { kind: 'giao', at: [-246, 40.9, 335], realm: 1, gain: 60, back: 420 },
   // Vạn Thú Lâm: trảng chính là giao già, năm trảng quanh là điêu lớn
-  { kind: 'giao', at: glade(0), realm: 1, gain: 90, back: 600, k: 1.5 }, ...[1, 2, 3, 4, 5].map((i): Lair => ({ kind: 'dieu', at: glade(i), realm: 0, gain: 22, back: 300, k: 1.4 })),
+  { kind: 'giao', at: glade(0), realm: 1, gain: 90, back: 600, k: 1.5 }, ...(['dieu', 'ho', 'dieu', 'ly', 'ho'] as const).map((kind, i): Lair => ({ kind, at: glade(i + 1), realm: 0, gain: 22, back: 300, k: 1.4 })),
+  // hổ và hồ ly ở quần đảo cũ và trên đảo treo; thêm ổ mới thì nối vào cuối, giờ hồi sinh được lưu theo thứ tự
+  { kind: 'ho', at: [62, 41.7, -6], realm: 0, gain: 14, back: 240 }, { kind: 'ho', at: [-103, 39.5, 39], realm: 0, gain: 14, back: 240 }, { kind: 'ly', at: [114, 36.6, 129], realm: 0, gain: 14, back: 240 }, { kind: 'ly', at: [16, 229.3, -480], realm: 0, gain: 24, back: 300, k: 1.3 },
 ];
 /** Yêu thú mạnh lên theo cảnh giới người chơi (Luyện Khí, Trúc Cơ, Kim Đan): máu gấp mấy, đòn nặng gấp mấy. */
-export const GROW = { dieu: { hp: [1, 2.8, 8, 24, 62], hit: [1, 1.5, 2.2, 3, 4] }, giao: { hp: [1, 1, 2.6, 8.5, 22], hit: [1, 1, 1.5, 2.2, 3] } };
+export const GROW = { dieu: { hp: [1, 2.8, 8, 24, 62], hit: [1, 1.5, 2.2, 3, 4] }, giao: { hp: [1, 1, 2.6, 8.5, 22], hit: [1, 1, 1.5, 2.2, 3] }, ho: { hp: [1, 2.8, 8, 24, 62], hit: [1, 1.5, 2.2, 3, 4] }, ly: { hp: [1, 2.6, 7.5, 23, 60], hit: [1, 1.5, 2.2, 3, 4] } };
+const HP = { dieu: DIEU.hp, giao: GIAO.hp, ho: HO.hp, ly: LY.hp }, TONE = { dieu: FIRE, giao: JADE, ho: [0.3, 1.5, 1.8], ly: [2.2, 0.7, 0.5] } as const;
 /** Sát thương từng thế chưởng ở Luyện Khí (6: mỗi thanh kiếm, 7: mỗi tia sét, 8: cú đè); cảnh giới sau nhân thêm `might` trong `src/play/vital.ts`. */
 export const BITE: Record<PalmKind, number> = { 1: 10, 2: 10, 3: 22, 4: 18, 5: 48, 6: 5, 7: 19, 8: 150, 9: 36, 10: 320 };
 /** Đòn nặng cỡ nào: chớp to, hình khựng và máy rung theo. */
@@ -44,8 +48,8 @@ export class Beasts {
     LAIRS.forEach((_, i) => { this.foes.push(null); if ((save.slain[i] ?? 0) <= Date.now()) this.spawn(i); }); if (!this.foes.some(f => f instanceof Dieu)) this.spawn(0); if (!this.foes.some(f => f instanceof Giao)) this.spawn(6);
     const halo = haloTex(); for (let i = 0; i < 5; i++) { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 18), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.5, 0.5), fog: false })), h = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: 0xffb35a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.scale.setScalar(2.4); g.add(m, h); g.visible = false; this.group.add(g); this.pills.push({ g, t: -1, v: new V(), gain: 0, name: '' }); }
   }
-  private spawn(i: number) { const l = LAIRS[i], home = new V(...l.at), f = l.kind === 'dieu' ? new Dieu(l, home, this.arena, this.art.dieu) : new Giao(l, home, this.arena, this.art.giao); this.tune(f); this.foes[i] = f; this.group.add(f.group); f.show(0.016, true); f.group.visible = false; return f; }
-  private tune(f: Foe) { const l = f.lair, g = GROW[l.kind], r = Math.min(save.realm, g.hp.length - 1); f.scale((l.kind === 'dieu' ? DIEU : GIAO).hp * g.hp[r] * (l.k ?? 1), g.hit[r]); }
+  private spawn(i: number) { const l = LAIRS[i], home = new V(...l.at), a = this.arena, A = this.art, f = l.kind === 'dieu' ? new Dieu(l, home, a, A.dieu) : l.kind === 'giao' ? new Giao(l, home, a, A.giao) : l.kind === 'ho' ? new Ho(l, home, a, A.ho) : new Ly(l, home, a, A.ly); this.tune(f); this.foes[i] = f; this.group.add(f.group); f.show(0.016, true); f.group.visible = false; return f; }
+  private tune(f: Foe) { const l = f.lair, g = GROW[l.kind], r = Math.min(save.realm, g.hp.length - 1); f.scale(HP[l.kind] * g.hp[r] * (l.k ?? 1), g.hit[r]); }
   private hit(n: number, from: THREE.Vector3, push: number) {
     if (this.vital.dodging) { this.cb.dodged(); return false; } const p = this.player, r = this.vital.hurt(n); if (r === 'miss') return false;
     const d = new V().subVectors(this.chest, from).setY(0).normalize(); p.sitting = false; if (p.mode === 'ground') { p.vel.x += d.x * push; p.vel.z += d.z * push; } else p.vel.multiplyScalar(0.5).addScaledVector(d, push).setY(Math.max(p.vel.y * 0.5, 3)); if (p.palm && p.palm < 6) p.palm = 0; /* đang bắt quyết thì không bị ngắt */
@@ -82,7 +86,7 @@ export class Beasts {
   }
   private slain(f: Foe) {
     const i = this.foes.indexOf(f), l = f.lair; save.slain[i] = Date.now() + l.back * 1000; for (let k = 0; k < LAIRS.length; k++) save.slain[k] ??= 0; store(); if (this.lock === f) this.lock = null; if (this.last === f) this.last = null; this.shots.clear();
-    const q = this.pills.find(q => q.t < 0) ?? this.pills[0]; q.t = 0; q.gain = l.gain * [1, 2, 4][clamp(save.realm - l.realm, 0, 2)]; q.name = f.name; q.g.position.copy(f.balls()[0][0]); q.v.set(0, 5, 0); q.g.visible = true; const c = f.pos.clone(), B = this.fx.burst, big = l.kind === 'giao'; for (const r of big ? [6, 12, 20] : [4, 8]) this.fx.ring(c, r, undefined, true); B.flash(c, big ? 24 : 13, GOLD, 0.5); B.rune(c, new V(0, 1, 0), big ? 11 : 6, GOLD, 1.7, 1.2); B.pillar(c.clone().setY(c.y - (big ? 14 : 8)), big ? 80 : 46, big ? 13 : 7, GOLD, 1.5); B.petals(c, big ? 110 : 50, l.kind === 'giao' ? JADE : FIRE, big ? 13 : 9, 0.26);
+    const q = this.pills.find(q => q.t < 0) ?? this.pills[0]; q.t = 0; q.gain = l.gain * [1, 2, 4][clamp(save.realm - l.realm, 0, 2)]; q.name = f.name; q.g.position.copy(f.balls()[0][0]); q.v.set(0, 5, 0); q.g.visible = true; const c = f.pos.clone(), B = this.fx.burst, big = l.kind === 'giao'; for (const r of big ? [6, 12, 20] : [4, 8]) this.fx.ring(c, r, undefined, true); B.flash(c, big ? 24 : 13, GOLD, 0.5); B.rune(c, new V(0, 1, 0), big ? 11 : 6, GOLD, 1.7, 1.2); B.pillar(c.clone().setY(c.y - (big ? 14 : 8)), big ? 80 : 46, big ? 13 : 7, GOLD, 1.5); B.petals(c, big ? 110 : 50, [...TONE[l.kind]] as [number, number, number], big ? 13 : 9, 0.26);
   }
   step(dt: number, peace: boolean) {
     this.chest.copy(this.player.pos).setY(this.player.pos.y + 1); const now = Date.now(); if (this.realm !== save.realm) { this.realm = save.realm; for (const f of this.foes) if (f && !f.dead) this.tune(f); } // vừa đột phá thì cả đám cũng mạnh lên

@@ -22,5 +22,7 @@ export class Vital {
   }
   revive() { this.hp = this.max * VITAL.stay; this.safe = 3; this.quiet = 9; }
   full() { this.hp = this.max; }
+  /** Hồi thêm `k` phần máu. */
+  heal(k: number) { if (this.hp > 0) this.hp = Math.min(this.max, this.hp + this.max * k); }
   step(dt: number) { this.safe -= dt; this.edge = Math.max(0, this.edge - dt); if ((this.quiet += dt) > VITAL.calm && this.hp > 0) this.hp = Math.min(this.max, this.hp + this.max * (this.player.sitting ? VITAL.sit : VITAL.heal) * dt); if (this.hp > this.max) this.hp = this.max; }
 }

@@ -40,6 +40,7 @@ import { region } from './world/lands';
 import { Vital } from './play/vital';
 import { Arts } from './play/arts';
 import { loadBeasts } from './beast/art';
+import { Spirits, loadKin } from './beast/spirit';
 import { Beasts } from './beast/beasts';
 import { Folk } from './folk/folk';
 import type { Person } from './folk/people';
@@ -59,7 +60,7 @@ const aura = new Aura(); let titan: Titan, ghosts: Ghosts, /** Pháp tướng hi
 const core = new Core(), infant = new Infant(), blade = new FlySword();
 let atlas: Atlas, herbs: Herbs, reach: { s: Spot; t: number } | null = null, land = '', landT = 0, windT = 0;
 let veins: Veins, path: Path, storm: Storm, sat = 0, here = -1, glory = 0, savedT = 0;
-let folk: Folk, /** Khúc Thanh Tâm: còn mấy giây hút linh khí nhanh gấp rưỡi. */ calm = 0;
+let spirits: Spirits, folk: Folk, /** Khúc Thanh Tâm: còn mấy giây hút linh khí nhanh gấp rưỡi. */ calm = 0;
 let beasts: Beasts, vital: Vital, arts: Arts, fell = false, /** Hình khựng lại lúc trúng đòn, và chậm lại lúc hạ được yêu thú. */ stop = 0, slow = 0, wound = 0, /** Vừa tự tay bỏ khoá thì một lúc không tự khoá lại; và bao lâu nữa thì lại báo bị phát hiện. */ freeT = 0, foeT = 0;
 let lesson: Lesson, /** Đã nhắc cách ngự không mấy lần. */ soared = 0, playing = false, finished = false, dim = 0;
 const most = Math.min(devicePixelRatio, 1.5), pace = new Pace(most, most, () => post?.scale(pace.pr / most));
@@ -81,7 +82,7 @@ function keep() { save.orbs = [...orbs.got]; save.veins = [...veins.left]; save.
 const AGAIN = 'Tu luyện lại từ đầu';
 function menu() { $('go').textContent = started ? (lesson.on ? 'Tập tiếp' : 'Bay tiếp') : 'Xuất phát'; $('m-lesson').hidden = false; $('m-orbs').hidden = !finished; const w = $('m-again'); w.hidden = !save.power && !save.realm; w.textContent = AGAIN; $('go').focus({ preventScroll: true }); }
 /** Bày lại màn hình chơi theo việc đang làm: bay tự do hay tập. */
-function dress() { player.novice = lesson.on; document.querySelectorAll<HTMLElement>('[data-fly]').forEach(e => { e.hidden = !player.gift.fly; }); orbs.group.visible = veins.group.visible = beasts.group.visible = folk.group.visible = !lesson.on; $('arts').hidden = lesson.on; $('keys').hidden = lesson.on; $('path').hidden = lesson.on; }
+function dress() { player.novice = lesson.on; document.querySelectorAll<HTMLElement>('[data-fly]').forEach(e => { e.hidden = !player.gift.fly; }); orbs.group.visible = veins.group.visible = beasts.group.visible = folk.group.visible = spirits.group.visible = !lesson.on; $('arts').hidden = lesson.on; $('keys').hidden = lesson.on; $('path').hidden = lesson.on; }
 function teach() { storm.stop(); arts.clear(); beasts.calm(); vital.full(); lesson.start(); place(YARD, YARD_YAW); started = true; play(); }
 function play() { playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; dress(); canvas.focus(); if (!input.pad.on) input.lock(); sound.start(); }
 function tune(on: boolean) {
@@ -150,7 +151,7 @@ function fight(dt: number) {
 function hint() {
   const altar = path.ripe && atAltar(player.pos);
   const chat = player.sitting || beasts.focus ? '' : folk.say(); if (chat) return chat;
-  const herb = player.sitting || beasts.focus || player.mode !== 'ground' ? '' : herbs.say(); if (herb) return herb;
+  const herb = player.sitting || beasts.focus || player.mode !== 'ground' ? '' : herbs.say(); if (herb) return herb; const kin = player.sitting || beasts.focus ? '' : spirits.say(); if (kin) return kin;
   if (!player.sitting) return beasts.focus || player.mode !== 'ground' || player.onWater || player.speed > 9 ? '' : altar ? 'G Tĩnh toạ để dẫn thiên kiếp' : here >= 0 && !path.full && veins.left[here] > 0.04 ? (veins.open(here, save.realm) ? 'G Tĩnh toạ hút linh khí' : 'Linh khí ở đây quá đặc, Trúc Cơ mới hút nổi') : '';
   if (altar) return 'Đang dẫn thiên kiếp…'; if (path.ripe) return 'Tu vi viên mãn, lên đài độ kiếp trên đỉnh núi'; if (path.full) return 'Đã tới cảnh giới cao nhất của bản này';
   if (here < 0) return 'Chỗ này không có linh khí'; if (!veins.open(here, save.realm)) return 'Linh khí ở đây quá đặc, Trúc Cơ mới hút nổi'; return veins.left[here] > 0.01 ? `Linh khí còn ${Math.ceil(veins.left[here] * 100)}%` : 'Linh mạch đã cạn, vài phút nữa sẽ đầy lại';
@@ -232,7 +233,7 @@ function step(dt: number) {
     if (input.hit('KeyZ')) toast(player.walk ? 'Chạy' : 'Đi bộ', 1.2);
     if (!lesson.on && input.hit('KeyV')) { const was = beasts.lock, n = beasts.toggle(follow.forward); if (was) freeT = 8; if (!was) toast(n ? `Khoá ${n}` : 'Không có yêu thú ở gần', 1.1); }
     if (input.hit('KeyM')) toast(sound.toggle() ? 'Tắt tiếng' : 'Bật tiếng', 1.2);
-    meet(); garden(dt);
+    meet(); garden(dt); if (!lesson.on && !storm.on) { if (spirits.near && !player.sitting && !beasts.focus && !herbs.ready && !herbs.spot && input.take('KeyG')) spirits.press(); if (input.hit('KeyN')) spirits.cycle(); }
     // chia nhỏ bước vật lý khi khung hình chậm; phím vừa nhấn chỉ tính ở bước đầu
     const n = Math.ceil(dt / 0.0175);
     if (folk.talk && folk.age < 1.6 && player.speed < 1) { // quay mặt vào nhau, máy quay lùi sang bên cho thấy rõ người đối diện
@@ -241,7 +242,7 @@ function step(dt: number) {
     }
     freeT = Math.max(0, freeT - dt); follow.wide = folk.talk ? -2.3 : beasts.lock ? (beasts.lock.lair.kind === 'giao' ? 4 : 2.2) : 0; { const f = lesson.on || storm.on ? null : beasts.focus; if (f && !foeT) toast(`${f.name} phát hiện ra bạn. [V] khoá mục tiêu`, 3); foeT = f ? 6 : Math.max(0, foeT - dt); }
     const look = follow.forward; player.mark = art.mark = lesson.on ? null : beasts.aim(look);
-    if (beasts.lock && player.mode !== 'glide' && player.mode !== 'dive' && player.mode !== 'sword') { const d = beasts.lock.heart.sub(player.pos), h = Math.hypot(d.x, d.z), y = Math.atan2(d.x, d.z) - follow.yaw, k = damp(4, dt); follow.yaw += Math.atan2(Math.sin(y), Math.cos(y)) * k * clamp(h / 4, 0, 1); follow.pitch += (clamp(Math.atan2(d.y - 1.4, h) * 0.6 - 0.1, -0.8, (player.mode === 'ground' ? 0.26 : 0.5) - follow.tight * 0.15) - follow.pitch) * k; }
+    if (beasts.lock && player.mode !== 'glide' && player.mode !== 'dive' && player.mode !== 'sword') { const d = beasts.lock.heart.sub(player.pos), h = Math.hypot(d.x, d.z), foot = beasts.lock.lair.kind === 'ho' || beasts.lock.lair.kind === 'ly', y = Math.atan2(d.x, d.z) + (foot ? clamp(2.6 / Math.max(h, 5), 0.1, 0.36) : 0) - follow.yaw, k = damp(4, dt); /* thú chạy dưới đất: máy quay lệch sang vai, nhìn hơi chúc, để lưng mình không che nó */ follow.yaw += Math.atan2(Math.sin(y), Math.cos(y)) * k * clamp(h / 4, 0, 1); follow.pitch += (clamp(Math.atan2(d.y - 1.4, h) * 0.6 - (foot ? 0.2 : 0.1), -0.8, (player.mode === 'ground' ? 0.26 : 0.5) - follow.tight * 0.15) - follow.pitch) * k; }
     for (let i = 0; i < n; i++) { player.update(dt / n, input, follow.yaw, follow.pitch); if (i === 0) input.endFrame(); }
     for (const e of player.events) {
       hero.onEvent(e); fx.onEvent(e, player); blade.event(e); sound.event(e); if (e.startsWith('hit')) hits.push(e); if (e === 'hit5' && storm.parry(cam.position)) follow.kick(1); arts.onEvent(e, look); if (e.startsWith('palm') && !freeT && !lesson.on && !storm.on) { const n = beasts.grab(look); if (n) toast(`Khoá ${n}. [V] bỏ khoá`, 1.6); } if (e === 'sealed') toast('Cảnh giới chưa đủ để dùng pháp thuật này', 1.4); if (e === 'cooling') toast('Pháp thuật chưa hồi', 0.9); { const k = kindOf(e); if (k > 2 && e[0] === 'p') toast(PALMS[k as 3].name, 1.1); } aura.onEvent(e, player);
@@ -260,9 +261,9 @@ function step(dt: number) {
   }
   storm.update(dt, cam.position); post.dark = storm.dark; post.flash = storm.flash; post.gold = Math.max(0, post.gold - dt * 0.45);
   if (glory > 0) { glory -= dt; for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = 0.6 + Math.random() * 1.2; fx.mote(new THREE.Vector3(Math.cos(a) * r, Math.random() * 0.6, Math.sin(a) * r).add(player.pos), new THREE.Vector3(-Math.sin(a) * 3, 5 + Math.random() * 6, Math.cos(a) * 3), 0.16, 1.3, [1.7, 1.3, 0.6]); } }
-  calm = Math.max(0, calm - (playing ? dt : 0)); folk.update(dt, cam.position, playing && !lesson.on && !storm.on);
+  calm = Math.max(0, calm - (playing ? dt : 0)); folk.update(dt, cam.position, playing && !lesson.on && !storm.on); spirits.update(dt, cam.position, playing && !lesson.on && !storm.on, beasts.lock ?? beasts.focus);
   veins.update(dt, playing && sat > 1 && drinking() ? here : -1, cam.position, player.pos);
-  beasts.update(dt, cam.position); hero.update(dt, player); blade.dress(save.realm, path.step); blade.update(dt, player, hero.base, cam.position, fx); arts.update(dt); if (regal > 0 && (regal -= dt) <= 0) titan.fade(); titan.update(dt, player.pos, player.yaw); ghosts.update(dt, player.dash > 0 && player.gift.rank > 1, player.pos, rankOf(player.gift.rank).qi, 3 + player.gift.dash * 2); aura.update(dt, player, hero, cam.position, fx, glory > 0, playing && !lesson.on); core.update(dt, player.sitting && save.realm === 2, player.pos, player.yaw, player.vel, fx); hatch(dt);
+  beasts.update(dt, cam.position); hero.update(dt, player); blade.dress(save.realm, path.step); blade.update(dt, player, hero.base, cam.position, fx); arts.update(dt, cam.position); if (regal > 0 && (regal -= dt) <= 0) titan.fade(); titan.update(dt, player.pos, player.yaw); ghosts.update(dt, player.dash > 0 && player.gift.rank > 1, player.pos, rankOf(player.gift.rank).qi, 3 + player.gift.dash * 2); aura.update(dt, player, hero, cam.position, fx, glory > 0, playing && !lesson.on); core.update(dt, player.sitting && save.realm === 2, player.pos, player.yaw, player.vel, fx); hatch(dt);
   // hiệu ứng chưởng sinh ra sau khi tay đã vào vị trí của khung hình này
   for (const e of hits) { art.onEvent(e, player, hero); follow.kick(({ hit1: 0.22, hit2: 0.22, hit3: 0.45, hit4: 0.4, hit5: 0.9, hit6: 0.3, hit7: 0.5, hit8: 0.4, hit9: 0.5, hit10: 0.6 } as Record<string, number>)[e]); } hits.length = 0;
   if (playing || !ready) follow.update(dt, player, hero.side);
@@ -285,7 +286,7 @@ function frame(now: number) {
 
 async function boot() {
   resize(); $('all').textContent = String(ORB_SITES.length); $('guard').append(...Array.from({ length: TRIAL.guard }, () => document.createElement('i')));
-  const body = loadBody(), wild = loadBeasts(); body.catch(() => {}); wild.catch(() => {}); // tải song song với lúc dựng cảnh
+  const body = loadBody(), wild = loadBeasts(), kin = loadKin(); body.catch(() => {}); wild.catch(() => {}); kin.catch(() => {}); // tải song song với lúc dựng cảnh
   const show = (p: number, l = '') => { $('bar').style.width = `${p * 100}%`; if (l) $('go').textContent = `${l}…`; return new Promise(r => setTimeout(r, 16)); };
   await world.build((p, l) => { show(p * 0.45, l); });
   let nth = 0; await world.bakeEnvironment(renderer, () => show(0.40 + 0.015 * ++nth)); world.scene.add(orbs.group);
@@ -298,7 +299,8 @@ async function boot() {
     hurt: down => { wound = 1; follow.kick(0.9); if (down) fell = true; }, struck,
     dodged: () => { player.qi = Math.min(100, player.qi + 6); },
     feast: (gain, name) => { const up = path.add(gain); keep(); sound.ascend(false); fx.burst.flash(player.pos.clone().setY(player.pos.y + 1), 5, [2, 1.25, 0.42], 0.4); fx.ring(player.pos.clone().setY(player.pos.y + 0.3), 4, undefined, true); toast(path.full && !up ? `Hạ ${name}` : path.ripe ? 'Luyện hoá yêu đan, tu vi viên mãn' : up ? `Luyện hoá yêu đan, ${path.title}` : `Luyện hoá yêu đan, tu vi thêm ${gain}`, 3); },
-  }); world.scene.add(beasts.group); art.touch = (id, p, r, k, d) => beasts.touch(id, p, r, k, d); titan = new Titan(hero); ghosts = new Ghosts(hero); world.scene.add(titan.group, ghosts.group, aura.group); arts = new Arts(world.scene, world, player, fx, sound, storm, beasts, titan); storm.summon((await wild).giao); arts.summon((await wild).giao);
+  }); world.scene.add(beasts.group); art.touch = (id, p, r, k, d) => beasts.touch(id, p, r, k, d); titan = new Titan(hero); ghosts = new Ghosts(hero); world.scene.add(titan.group, ghosts.group, aura.group); arts = new Arts(world.scene, world, player, fx, sound, storm, beasts, titan); arts.swarm.mint = i => blade.mint(i); storm.summon((await wild).giao); arts.summon((await wild).giao);
+  spirits = new Spirits(world, player, fx, sound, await kin, { toast, heal: k => vital.heal(k), touch: (id, p, r, k, d) => beasts.touch(id, p, r, k, d) }); world.scene.add(spirits.group);
   folk = new Folk(world, player, sound, gift); world.scene.add(folk.group);
   await hero.robe.wear(save.realm); await hero.robe.ready(save.realm, renderer).catch(() => {});
   orbs.restore(save.orbs); finished = orbs.got.size === ORB_SITES.length;
@@ -323,12 +325,12 @@ async function boot() {
   $<HTMLButtonElement>('go').disabled = false; menu();
   $('go').onclick = () => { if (!started && !save.lesson) teach(); else { if (!started && !save.realm && !save.power) toast('Theo dấu vàng tới linh mạch, nhấn [G] để tĩnh toạ', 6); started = true; play(); } };
   $('m-lesson').onclick = teach; $('m-orbs').onclick = () => { finished = false; orbs.reset(); keep(); restart(); play(); };
-  $('m-again').onclick = () => { const b = $('m-again'); if (b.textContent === AGAIN) { b.textContent = 'Xoá hết tu vi? Nhấn lần nữa'; return; } storm.stop(); path.reset(); void hero.robe.wear(0); herbs.reset(); vital.full(); save.slain = []; folk.reset(); vital.edge = calm = 0; veins.left.fill(1); keep(); restart(); play(); };
+  $('m-again').onclick = () => { const b = $('m-again'); if (b.textContent === AGAIN) { b.textContent = 'Xoá hết tu vi? Nhấn lần nữa'; return; } storm.stop(); path.reset(); void hero.robe.wear(0); herbs.reset(); vital.full(); save.slain = []; folk.reset(); spirits.reset(); vital.edge = calm = 0; veins.left.fill(1); keep(); restart(); play(); };
   addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   addEventListener('keydown', e => { if (e.code === 'Escape' && playing) { if (atlas.open) chart(false); else pause(); } });
   for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => { if (playing) sound.start(); }); // vào game bằng tay cầm thì có trình duyệt còn khoá tiếng tới khi chạm phím hay chuột
   renderer.setAnimationLoop(frame);
   folk.start(renderer, cam, world.scene, post.rt); setTimeout(() => hero.robe.ready(save.realm + 1, renderer).catch(() => {}), 12000);
-  if (import.meta.env.DEV) { const kit = { titan, ghosts, aura, folk, infant, beasts, vital, arts, herbs, blade, chart, core, lesson, veins, path, storm, place, save, world, player, hero, follow, input, orbs, renderer, cam, step, post, fx, THREE, draw: () => draw(0.016), loop: (on: boolean) => renderer.setAnimationLoop(on ? frame : null), pace }; (await import('./debug')).installDebug(kit); }
+  if (import.meta.env.DEV) { const kit = { spirits, titan, ghosts, aura, folk, infant, beasts, vital, arts, herbs, blade, chart, core, lesson, veins, path, storm, place, save, world, player, hero, follow, input, orbs, renderer, cam, step, post, fx, THREE, draw: () => draw(0.016), loop: (on: boolean) => renderer.setAnimationLoop(on ? frame : null), pace }; (await import('./debug')).installDebug(kit); }
 }
 boot().catch(e => { console.error(e); $('go').textContent = 'Trình duyệt không dựng được cảnh 3D (cần WebGL 2)'; });

@@ -11,7 +11,7 @@ const V = THREE.Vector3, DOWN = new V(0, -1, 0);
 /** Những thứ yêu thú cần để đánh nhau. `hit`: đánh vào người chơi, trả về true nếu trúng. */
 export interface Arena { world: World; player: Player; fx: Effects; sound: Sound; shots: Shots; chest: THREE.Vector3; hit(dmg: number, from: THREE.Vector3, push: number): boolean }
 /** Một chỗ yêu thú ở: tên, loài, toạ độ mặt đất, cảnh giới tối thiểu nên có, tu vi cho khi hạ, và mấy giây thì có con khác tới. */
-export interface Lair { kind: 'dieu' | 'giao'; at: [number, number, number]; realm: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number }
+export interface Lair { kind: 'dieu' | 'giao' | 'ho' | 'ly'; at: [number, number, number]; realm: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number }
 
 /** Phần chung của mọi yêu thú: máu, choáng, tan xác, bay tránh núi. */
 export abstract class Foe {

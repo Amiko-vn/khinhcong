@@ -12,6 +12,8 @@ export const EDGE = 1060;
 
 /** Trảng trống trong Vạn Thú Lâm, chỗ cho yêu thú ở và đánh nhau: toạ độ so với tâm rừng, bán kính. Trảng đầu là trảng lớn nhất. */
 export const GLADES = [[-20, -30, 36], [-118, 58, 24], [22, 112, 26], [112, -12, 28], [-92, -112, 24], [66, -128, 23]].map(([x, z, r]) => ({ x: LANDS.thu.x + x, z: LANDS.thu.z + z, r }));
+/** Khoảnh rừng chừa trống ở quần đảo cũ và trên đảo treo cho ổ hổ, ổ hồ ly và nơi ở của linh thú: x, z, bán kính. Đất giữ nguyên, chỉ bớt cây. */
+export const DENS = [[62, -6, 20], [-103, 39, 18], [114, 129, 20], [16, -480, 14], [-52, 158, 15], [-72, -564, 13], [-266, -594, 13]] as const;
 /** Linh điền: ruộng phẳng để trồng tiên thảo. `hw`, `hd`: nửa cạnh; `h`: cao độ. */
 export const FIELDS = [[-50, -30, 15, 9, 41], [-58, 4, 15, 9, 38], [-50, 38, 15, 9, 41], [12, 62, 17, 9, 38]].map(([x, z, hw, hd, h]) => ({ x: LANDS.thuoc.x + x, z: LANDS.thuoc.z + z, hw, hd, h }));
 /** Nền dược lư, và hồ giữa cốc. */

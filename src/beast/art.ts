@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { DragonArt } from './dragon';
 import type { EagleArt } from './eagle';
+import { loadQuad, type QuadArt } from './quad';
 
 const at = (f: string) => `${import.meta.env.BASE_URL}${f.includes('/') ? f : `beast/${f}`}`;
 /** Khối nén gọn: số đỉnh, số chỉ số, góc hộp, cỡ hộp; rồi vị trí (16 bit), pháp tuyến (8 bit), uv (16 bit), chỉ số tam giác. */
@@ -16,12 +17,12 @@ function ember<T extends THREE.MeshStandardMaterial>(m: T) {
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 c = diffuseColor.rgb; float e = smoothstep(0.30, 0.75, c.r) * smoothstep(0.55, 0.85, 1.0 - c.b / max(c.r, 1e-3)) * smoothstep(0.10, 0.25, c.g); totalEmissiveRadiance += vec3(2.4, 0.75, 0.12) * e; }'); };
   return m;
 }
-export interface Art { giao: DragonArt; dieu: EagleArt }
+export interface Art { giao: DragonArt; dieu: EagleArt; ho: QuadArt; ly: QuadArt }
 export async function loadBeasts(): Promise<Art> {
-  const [head, hc, hn, leg, lc, ln, sc, sn, hair, bird, bc, bn] = await Promise.all([shape('rong-dau.bin'), image('rong-dau.jpg', true), image('rong-dau-n.jpg', false), shape('rong-chan.bin'), image('rong-chan.jpg', true), image('rong-chan-n.jpg', false), image('rong-da.jpg', true, true), image('rong-da-n.jpg', false, true), image('rong-bom.webp', true), shape('dieu.bin'), image('dieu.jpg', true), image('dieu-n.jpg', false)]);
+  const [head, hc, hn, leg, lc, ln, sc, sn, hair, bird, bc, bn, ho, ly] = await Promise.all([shape('rong-dau.bin'), image('rong-dau.jpg', true), image('rong-dau-n.jpg', false), shape('rong-chan.bin'), image('rong-chan.jpg', true), image('rong-chan-n.jpg', false), image('rong-da.jpg', true, true), image('rong-da-n.jpg', false, true), image('rong-bom.webp', true), shape('dieu.bin'), image('dieu.jpg', true), image('dieu-n.jpg', false), loadQuad('ho'), loadQuad('ly')]);
   const M = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
   return {
-    giao: { head, leg, headMat: M({ map: hc, normalMap: hn, roughness: 0.48, metalness: 0.05, side: THREE.DoubleSide }), legMat: M({ map: lc, normalMap: ln, roughness: 0.42, metalness: 0.05, side: THREE.DoubleSide }), skin: M({ map: sc, normalMap: sn, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.34, metalness: 0.08 }), hair: M({ map: hair, color: 0x7d9a90, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.6 }) },
+    ho, ly, giao: { head, leg, headMat: M({ map: hc, normalMap: hn, roughness: 0.48, metalness: 0.05, side: THREE.DoubleSide }), legMat: M({ map: lc, normalMap: ln, roughness: 0.42, metalness: 0.05, side: THREE.DoubleSide }), skin: M({ map: sc, normalMap: sn, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.34, metalness: 0.08 }), hair: M({ map: hair, color: 0x7d9a90, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.6 }) },
     dieu: { geo: bird, mat: ember(M({ map: bc, normalMap: bn, roughness: 0.72, side: THREE.DoubleSide })) },
   };
 }

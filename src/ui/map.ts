@@ -3,6 +3,7 @@ import type { Player } from '../player/controller';
 import { DAIS, FIELDS, FLOATS, LANDS, LODGE, rim, SKY_ISLE } from '../world/lands';
 import { GW, GX, GZ } from '../world/ground';
 import { VEINS, type Veins } from '../world/veins';
+import { KINS } from '../beast/spirit';
 import { PEOPLE } from '../folk/people';
 import { clamp, mix, noise2, sstep } from '../core/noise';
 
@@ -41,6 +42,7 @@ export class Atlas {
     for (const f of FLOATS) { const path = (d: number) => { x.beginPath(); for (let i = 0; i <= 48; i++) { const a = (i / 48) * 6.2832, r = rim(f, a); x.lineTo(P(f.x + Math.cos(a) * r) + d, P(f.z + Math.sin(a) * r) + d); } x.closePath(); }; x.save(); x.beginPath(); x.rect(0, 0, PX, PX); for (let i = 0; i <= 48; i++) { const a = (-i / 48) * 6.2832, r = rim(f, a); x[i ? 'lineTo' : 'moveTo'](P(f.x + Math.cos(a) * r), P(f.z + Math.sin(a) * r)); } x.clip('evenodd'); path(9); x.fillStyle = 'rgb(6 24 34 / .45)'; x.filter = 'blur(4px)'; x.fill(); x.restore(); path(0); x.strokeStyle = 'rgb(240 248 246 / .85)'; x.lineWidth = 1.6; x.stroke(); }
     const pin = $('map-pins'); for (const [n, X, Z, big] of NAMES) { const e = document.createElement('span'); e.className = big ? 'land' : 'spot'; e.textContent = n; e.style.left = at(X); e.style.top = at(Z); pin.append(e); }
     for (const p of PEOPLE) { const e = document.createElement('span'); e.className = 'folk'; e.textContent = p.name; e.style.left = at(p.at[0]); e.style.top = at(p.at[2]); const [mx, my] = { hac: [0, 15], nhuoc: [58, 3], lang: [0, -15], huyen: [0, 15] }[p.id]; e.style.margin = `${my}px 0 0 ${mx}px`; pin.append(e); }
+    for (const k of KINS) { const e = document.createElement('span'); e.className = 'kin'; e.textContent = k.name; e.style.left = at(k.at[0]); e.style.top = at(k.at[2]); e.style.margin = '15px 0 0 0'; pin.append(e); }
     this.dots = VEINS.map(v => { const e = document.createElement('i'); e.style.left = at(v[1]); e.style.top = at(v[3]); pin.append(e); return e; });
     const s = document.createElementNS(SVG, 'svg'); s.setAttribute('viewBox', '-12 -14 24 28'); s.innerHTML = '<path d="M0 -12 L8 9 L0 4 L-8 9 Z"/>'; $('map-me').append(s);
   }
