@@ -26,23 +26,25 @@ export const TU_BREED: Record<Tu, Breed> = {
   thaothiet: { hoof: true, size: 12.5, light: 1.25, walk: 4.4, run: 11, lift: 0.13, sway: 0.5, flex: 0.10, bow: 0.05, soft: 0.03, tone: 'vec3(0.3, 1.4, 2.2)', rough: 0.44, shine: 'vec3(0.12, 1.05, 1.9) * smoothstep(0.16, 0.42, c.b - c.r) * smoothstep(0.35, 0.65, c.b) * (0.7 + 0.5 * sin(uTime * 3.2 + vAt.z * 8.0))' },
   hondon: { fur: { k: 0.65, mask: '1.0' }, size: 14, light: 1.45, walk: 4.8, run: 12.5, lift: 0.15, sway: 0.9, flex: 0.16, bow: 0.08, soft: 0.10, tone: 'vec3(1.4, 0.4, 2.1)', rough: 0.88, shine: 'vec3(2.2, 1.45, 0.4) * smoothstep(0.42, 0.75, c.r) * smoothstep(0.18, 0.42, c.r - c.b) * (0.6 + 0.6 * sin(uTime * 2.2 + vAt.x * 40.0 + vAt.y * 31.0))' },
 };
-const V = THREE.Vector3, UP = new V(0, 1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a), SEE = 74, LEASH = 270;
+const V = THREE.Vector3, UP = new V(0, 1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a), SEE = 74, /** Người chơi rời hang quá chừng này thì nó bỏ, đi bộ về; lại gần hang thì đánh tiếp. */ LEASH = 380;
 
 export class TuHung extends Thu {
   readonly hue: Hue; private f: Fiend; private z: number; private n = 0; private last: Move | '' = ''; private way = Math.random() < 0.5 ? 1 : -1; private go3 = new V(0, 0, 1); private land = 0; private mad = false; private veil = 0; private gone2 = 0; private puffT = 0; private spots: THREE.Vector3[] = [];
   constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: QuadArt) { const k = lair.kind as Tu; super(lair, home, a, art, TU_BREED[k]); this.f = FIEND[k]; this.hue = this.f.hue; this.z = this.breed.size; this.max = this.hp = this.f.hp; this.go('ngu', 1e9); }
   get name() { return this.f.name; } get lore() { return this.f; }
-  calm() { super.calm(); this.mad = false; this.veil = 0; if (!this.dead) this.go('ngu', 1e9); }
-  private blow(k: keyof typeof BLOW) { return BLOW[k] * this.fierce; }
+  /** Bỏ cuộc thì về hang rồi mới ngủ, máu hồi dần chứ không đầy lại ngay. */
+  calm() { const h = this.hp; super.calm(); if (!this.dead) this.hp = h; this.mad = false; this.veil = 0; if (!this.dead) this.go(this.pos.distanceTo(this.home) > 14 ? 've' : 'ngu', 1e9); }
+  private blow(k: keyof typeof BLOW) { return BLOW[k] * this.fierce * (this.mad ? 1.7 : 1.45) /* đòn của hung thú nặng hơn yêu thú thường, nổi điên thì nặng thêm */; }
   private next(rest = this.f.rest) { this.quiet(); this.go('nghi', rest * (this.mad ? 0.6 : 1)); }
   private quake(k: number) { const P = this.a.perils; if (P) P.kick = Math.max(P.kick, k * clamp(1.5 - this.pos.distanceTo(this.a.chest) / 60, 0.1, 1)); }
   private under(p: THREE.Vector3) { return p.clone().setY(this.floor(p.clone().setY(p.y + 2))); }
   think(dt: number) {
     const p = this.a.chest, pl = this.a.player, to = p.clone().sub(this.pos), d = Math.hypot(to.x, to.z), dist = to.length(), q = this.q, A = q.act, z = this.z, F = this.f, fx = this.a.fx, B = fx.burst, P = this.a.perils, br = this.a.brush, S = this.a.sound; this.t += dt; this.danger = false; let rage = this.mad ? 0.45 : 0; const chase = Math.max(this.home.y, p.y - z * 0.42), flat = to.clone().setY(0).normalize(), once = (at: number) => this.t >= at && this.t - dt < at;
-    if (!this.dead && this.angry && p.distanceTo(this.home) > LEASH) this.calm(); this.veil = Math.max(0, this.veil - dt);
+    const near = p.distanceTo(this.home) < LEASH - 50; if (!this.dead && this.angry && p.distanceTo(this.home) > LEASH) this.calm(); if ((this.state === 've' || this.state === 'ngu') && this.t > 5) this.hp = Math.min(this.max, this.hp + this.max * 0.02 * dt); this.veil = Math.max(0, this.veil - dt);
     if (!this.mad && !this.dead && this.angry && this.hp < this.max * 0.5 && ['nghi', 'ap', 'choang'].includes(this.state)) { this.mad = true; this.n = 0; this.quiet(); this.go('dien', 2.1); }
     switch (this.state) {
-      case 'ngu': this.quiet(); q.look = null; A.lie = 1; this.run(new V(), 4, dt); if (Math.random() < dt * 3 && dist < 120) fx.mote(q.mouth, new V(rnd(-0.4, 0.4), 0.7, rnd(-0.4, 0.4)), 0.3, 1.8, this.hue); if (this.angry || dist < SEE) { this.angry = true; this.go('day', 1.1); } break;
+      case 'ngu': this.quiet(); q.look = null; A.lie = 1; this.run(new V(), 4, dt); if (Math.random() < dt * 3 && dist < 120) fx.mote(q.mouth, new V(rnd(-0.4, 0.4), 0.7, rnd(-0.4, 0.4)), 0.3, 1.8, this.hue); if (near && (this.angry || dist < SEE)) { this.angry = true; this.go('day', 1.1); } else this.angry = false; break;
+      case 've': { this.quiet(); q.look = null; const h = this.home.clone().sub(this.pos).setY(0), m = h.length(); if (m < 12) { this.go('ngu', 1e9); break; } if (this.t > 30 && dist > 90) { this.pos.copy(this.home); break; } if (near && (this.angry || dist < SEE)) { this.angry = true; this.go('gam', 2.3); break; } this.angry = false; h.divideScalar(m); this.run(h.multiplyScalar(7), 3, dt, null, Math.atan2(h.x, h.z)); break; }
       case 'day': this.quiet(); q.look = p; this.run(new V(), 4, dt, null, this.yawTo(p)); if (once(0.05)) S.growl(1); if (this.t > this.wait) this.go('gam', 2.3); break;
       case 'gam': case 'dien': { // tỉnh giấc hoặc nổi điên: gầm tới đâu đất trời đổi sắc tới đó
         this.quiet(); q.look = p; const mad = this.state === 'dien'; A.rear = this.t < 0.5 ? 0.6 : 0; A.roar = this.t > 0.4 && this.t < this.wait - 0.4 ? 1 : 0; rage = 1; this.run(new V(), 6, dt, this.fly ? chase : null, this.yawTo(p));
@@ -125,6 +127,6 @@ export class TuHung extends Thu {
   show(dt: number, near: boolean) { this.gone2 += ((this.veil > 0 ? 1 : 0) - this.gone2) * damp(14, dt); super.show(dt, near && this.gone2 < 0.9); if (!this.dead) this.q.glow.uDie.value = clamp(this.gone2 * 0.95, 0, 0.95); }
   balls() { return this.veil > 0 ? [[this.pos.clone().setY(this.pos.y + this.z * 0.5), 0.1, 0.3]] as [THREE.Vector3, number, number][] : super.balls(); }
   protected tread(d: number) { if (d < 90 && this.spd > 1) for (const s of this.q.steps) { this.a.fx.puff(s, this.spd > 7 ? 7 : 3, { v: 2.6, up: 1.4, size: 1.1, a: 0.28, life: 1 }); this.a.fx.mote(s, new V(rnd(-1, 1), rnd(1, 3), rnd(-1, 1)), 0.16, 0.6, this.hue); if (d < 44) this.a.sound.thud(0.08 + 0.12 * clamp(this.spd / 14, 0, 1)); } }
-  protected flinch(kind: PalmKind, dir: THREE.Vector3) { this.q.glow.uHit.value = 1; if (this.state === 'ngu') { this.angry = true; this.go('day', 0.6); return; } const top = kind === 5 || kind === 8 || kind === 10 || kind === 16, choke = this.state === 'nuot' && this.t > 0.9; if ((choke && (top || kind > 5)) || (top && (this.state === 'nghi' || this.state === 'ap'))) { if (this.daze(kind)) { this.a.sound.bellow(0.8); this.a.perils?.drag(() => this.pos, 0.01, 0, 1); this.vel.copy(dir).setY(0).multiplyScalar(6); this.go('choang', choke ? 2.6 : 1.5); } } }
+  protected flinch(kind: PalmKind, dir: THREE.Vector3) { this.q.glow.uHit.value = 1; if (this.state === 'ngu' || this.state === 've') { if (this.a.chest.distanceTo(this.home) > LEASH - 50) { this.angry = false; return; } this.angry = true; this.go('day', 0.6); return; } const top = kind === 5 || kind === 8 || kind === 10 || kind === 16, choke = this.state === 'nuot' && this.t > 0.9; if ((choke && (top || kind > 5)) || (top && (this.state === 'nghi' || this.state === 'ap'))) { if (this.daze(kind)) { this.a.sound.bellow(0.8); this.a.perils?.drag(() => this.pos, 0.01, 0, 1); this.vel.copy(dir).setY(0).multiplyScalar(6); this.go('choang', choke ? 2.6 : 1.5); } } }
   protected fall() { this.veil = 0; this.q.glow.uHit.value = 1.4; this.a.sound.roar(1, 0.55); this.a.sound.thunder(0.8, 0.2); this.vel.multiplyScalar(0.2); const c = this.pos.clone(), B = this.a.fx.burst; B.pillar(this.under(c), 160, this.z * 1.2, this.hue, 2.4); B.petals(this.q.at(2), 120, this.hue, 20, 0.34); this.quake(1.6); }
 }
