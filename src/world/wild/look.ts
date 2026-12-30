@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { U, farLit } from '../plant';
-import { COMMON } from '../land';
+import { COMMON as LAND } from '../land';
 import type { MatName } from '../builder';
 import type { Theme } from './regions';
 
@@ -11,6 +11,8 @@ const SOIL: Record<Exclude<Theme, 'thien'>, { flat: number; steep: number; tf: s
   huyet: { flat: G.dung, steep: G.vach, tf: '0.86, 0.74, 0.72', ts: '0.92, 0.72, 0.68' }, minh: { flat: G.minh, steep: G.vach, tf: '0.78, 0.86, 0.76', ts: '1.02, 1.12, 1.04' },
   bang: { flat: G.tuyet, steep: G.bang, tf: '0.96, 1.0, 1.06', ts: '0.92, 1.02, 1.12' }, chien: { flat: G.cat, steep: G.sa, tf: '1.0, 0.96, 0.88', ts: '1.0, 0.94, 0.86' },
 };
+/** Ảnh đất của miền ngoài khơi nằm trên card ở dạng còn mã sRGB, lấy màu ra thì giải mã. */
+const COMMON = LAND.replace(/textureGrad\(uLand, (vec3\([^)]*\)), dx, dy\)/g, 'sRGBTransferEOTF(textureGrad(uLand, $1, dx, dy))');
 /** Đất đá của một miền. `rock`: đá tảng, không có số liệu tính sẵn ở đỉnh. */
 export function wildLand(tex: { land: THREE.Texture; landN: THREE.Texture }, id: Exclude<Theme, 'thien'>, rock = false) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }), S = SOIL[id];
@@ -23,7 +25,7 @@ export function wildLand(tex: { land: THREE.Texture; landN: THREE.Texture }, id:
       #endif
       vWP = (wm * vec4(position, 1.0)).xyz; vWN = mat3(wm) * (normal / vec3(dot(wm[0].xyz, wm[0].xyz), dot(wm[1].xyz, wm[1].xyz), dot(wm[2].xyz, wm[2].xyz))); vLit = ${rock ? 'vec4(1.0, 1.0, 1.0, 0.0)' : 'aLit'};`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vLit; uniform float uTime;\n${COMMON}\nvec3 lN, lGlow = vec3(0.0); float lRough, lAO;
-      vec3 meanOf(float l){ return max(textureLod(uLand, vec3(0.5, 0.5, l), 20.0).rgb, 0.02); }`)
+      vec3 meanOf(float l){ return max(sRGBTransferEOTF(textureLod(uLand, vec3(0.5, 0.5, l), 20.0)).rgb, 0.02); }`)
       .replace('#include <map_fragment>', `
         vec3 N = normalize(vWN), w = pow(abs(N), vec3(6.0)); w /= w.x + w.y + w.z; w = max(w - 0.03, 0.0); w /= w.x + w.y + w.z; vec3 sg = sign(N); float dist = distance(vWP, cameraPosition), T = uTime;
         vec4 nb = mottle(vWP * 0.0085, w), nm = mottle(vWP * 0.047 + 0.31, w); const float FL = ${S.flat}.0, ST = ${S.steep}.0; vec3 ms = meanOf(ST), mf = meanOf(FL);
