@@ -21,7 +21,7 @@ const V = THREE.Vector3, N = 46, MAX = 22, T = new V(), S = new V(), M4 = new TH
 
 /** Linh văn khắc dọc rãnh kiếm: một dải chữ triện tự bịa. */
 let strip: THREE.CanvasTexture | null = null;
-function runes() {
+export function runes() {
   if (strip) return strip; const c = document.createElement('canvas'); c.width = 2048; c.height = 96; const g = c.getContext('2d')!; g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round'; let seed = 29; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 30; i++) { g.save(); g.translate(34 + i * 68, 48); g.lineWidth = 6; for (const m of [-1, 1]) { g.beginPath(); let x = 0, y = -34; g.moveTo(0, y); for (let k = 0; k < 4; k++) { x = m * (6 + r() * 20) * (k % 2 ? 1 : 0.3); y += 17; if (r() < 0.45) g.quadraticCurveTo(m * 26, y - 9, x, y); else g.lineTo(x, y); } g.stroke(); } if (r() < 0.6) { g.beginPath(); g.arc(0, 0, 5 + r() * 6, 0, 7); g.stroke(); } g.restore(); }
   strip = new THREE.CanvasTexture(c); strip.wrapS = THREE.RepeatWrapping; strip.anisotropy = 8; return strip;
@@ -111,7 +111,7 @@ export class FlySword {
   /** Thêm một thanh y hệt phi kiếm của cảnh giới `i`, để pháp thuật dùng riêng: mũi hướng +Z, kiếm cương cháy sẵn. Chuôi chưa tải xong thì thôi. */
   mint(i: number) {
     const f = this.made[i]; if (!f || (BLADES[i].hilt && !f.root.children.some(o => o.scale.x === BLADES[i].hilt![1]))) return null; const o = f.root.clone(); o.visible = true; o.traverse(m => { const q = m as THREE.Mesh, a = q.material as THREE.ShaderMaterial; if (q.isMesh && a.isShaderMaterial) { q.material = a.clone(); const u = (q.material as THREE.ShaderMaterial).uniforms; u.uTime = uTime; u.uA.value = 1; u.uFast.value = 1; } });
-    const g = new THREE.Group(); o.position.z = BLADES[i].len * (STAND - 0.42); g.add(o); g.userData.len = BLADES[i].len + (BLADES[i].hilt?.[1] ?? 0.3) * 0.6; g.userData.turn = 0; return g;
+    const g = new THREE.Group(); o.position.z = BLADES[i].len * (STAND - 0.42); g.add(o); g.userData.len = BLADES[i].len + (BLADES[i].hilt?.[1] ?? 0.3) * 0.6; g.userData.tip = BLADES[i].len * 0.58; g.userData.dim = [BLADES[i].wide, BLADES[i].len, -BLADES[i].len * STAND]; return g;
   }
   event(e: string) { if (e === 'mount') { this.k = 0; this.out = 0; this.seen = false; this.spread = 0; } if (e === 'unmount') this.out = Math.max(this.out, 1e-3); }
   /** `base`: gốc của người (chỗ hai bàn chân), tính sau khi dáng người đã xong. */

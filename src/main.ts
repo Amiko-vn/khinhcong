@@ -253,7 +253,7 @@ function step(dt: number) {
       if (e === 'drown') { drowned = true; dim = 1; if (!storm.on) toast('Hết khí, rơi xuống biển', 1.6); follow.snap(); }
     }
     lesson.step(dt, player.events); player.events.length = 0;
-    const peace = lesson.on || storm.on; beasts.step(dt, peace); vital.step(dt); follow.kick(arts.step(dt, cam.position)); follow.awe = arts.rites.awe;
+    const peace = lesson.on || storm.on; beasts.step(dt, peace); vital.step(dt); follow.kick(arts.step(dt, cam.position)); follow.awe = Math.max(arts.rites.awe, arts.swarm.awe);
     if (fell) { fell = false; dim = 1; storm.stop(); arts.clear(); beasts.calm(); place(START, START_YAW); vital.revive(); toast('Trọng thương. Tỉnh lại ở chùa, tu vi không mất', 4); }
     cultivate(dt, drowned); roam(dt);
     const f = lesson.on ? -1 : orbs.update(uTime.value, player.pos, cam.position);

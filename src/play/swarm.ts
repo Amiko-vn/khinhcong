@@ -3,6 +3,8 @@ import type { World } from '../world/world';
 import type { Player } from '../player/controller';
 import type { Effects } from '../core/fx';
 import type { Hue } from '../core/burst';
+import type { Sound } from '../core/audio';
+import { King } from './king';
 import { swordParts } from '../world/sword';
 import { NOISE } from '../core/qihand';
 import { uTime } from '../core/shading';
@@ -10,14 +12,14 @@ import { clamp, damp, mix, sstep } from '../core/noise';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), MAX = 190;
 /** Vạn Kiếm Quyết, mỗi cảnh giới một thế trận.
- * `real`: số kiếm gây sát thương, `ghost`: kiếm ảnh chỉ để nhìn; `form`: thế trận lúc bắt quyết; `size`: kiếm to gấp mấy; `span`: cả đàn rời trận trong mấy giây; `speed`: bay nhanh cỡ nào; `spread`: kiếm ảnh rơi quanh mục tiêu rộng bao nhiêu mét; `solid`: 0 là kiếm khí trong, 1 là thép thật; `steel`, `gold`: màu thép và màu chuôi; `edge`: màu mép lưỡi; `king`: thanh kiếm mẹ từ trời giáng xuống sau cùng, dài bao nhiêu mét (0 là không có). */
-interface Array_ { real: number; ghost: number; form: 'quat' | 'luan' | 'thien' | 'long' | 'mon'; size: number; span: number; speed: number; spread: number; solid: number; steel: number; gold: number; edge: Hue | null; king: number }
+ * `real`: số kiếm gây sát thương, `ghost`: kiếm ảnh chỉ để nhìn; `form`: thế trận lúc bắt quyết; `size`: kiếm to gấp mấy; `span`: cả đàn rời trận trong mấy giây; `speed`: bay nhanh cỡ nào; `spread`: kiếm ảnh rơi quanh mục tiêu rộng bao nhiêu mét; `solid`: 0 là kiếm khí trong, 1 là thép thật; `steel`, `gold`: màu thép và màu chuôi; `edge`: màu mép lưỡi. Thần kiếm giáng xuống sau cùng ở `KINGS` (`king.ts`). */
+interface Array_ { real: number; ghost: number; form: 'quat' | 'luan' | 'thien' | 'long' | 'mon'; size: number; span: number; speed: number; spread: number; solid: number; steel: number; gold: number; edge: Hue | null }
 export const ARRAYS: Array_[] = [
-  { real: 9, ghost: 0, form: 'quat', size: 1.15, span: 0.50, speed: 46, spread: 0, solid: 0, steel: 0x9fd4ea, gold: 0xbfe4f0, edge: null, king: 0 }, // Luyện Khí: chín thanh kiếm khí xoè quạt
-  { real: 14, ghost: 12, form: 'luan', size: 1.2, span: 0.62, speed: 48, spread: 2.2, solid: 0.75, steel: 0x8fd8cc, gold: 0xd9e6e2, edge: null, king: 0 }, // Trúc Cơ: hai vòng kiếm luân xoay ngược chiều
-  { real: 20, ghost: 44, form: 'thien', size: 1.35, span: 0.80, speed: 54, spread: 4.2, solid: 1, steel: 0xe8c987, gold: 0xe0a63c, edge: null, king: 9 }, // Kim Đan: thiên la kiếm trận, kiếm mưa từ trên cao
-  { real: 28, ghost: 82, form: 'long', size: 1.35, span: 1.00, speed: 56, spread: 5.0, solid: 1, steel: 0x9a8ad8, gold: 0xe6c98c, edge: null, king: 13 }, // Nguyên Anh: hai dòng kiếm quấn quanh người như song long, điện chạy giữa các thanh
-  { real: 40, ghost: 140, form: 'mon', size: 1.7, span: 1.25, speed: 72, spread: 7.5, solid: 1, steel: 0x6f92e0, gold: 0xf0b850, edge: [0.55, 1.0, 2.1], king: 22 }, // Hóa Thần: vạn kiếm quy tông, kiếm từ những cổng sáng trên trời chui ra
+  { real: 9, ghost: 0, form: 'quat', size: 1.15, span: 0.50, speed: 46, spread: 0, solid: 0, steel: 0x9fd4ea, gold: 0xbfe4f0, edge: null }, // Luyện Khí: chín thanh kiếm khí xoè quạt
+  { real: 14, ghost: 12, form: 'luan', size: 1.2, span: 0.62, speed: 48, spread: 2.2, solid: 0.75, steel: 0x8fd8cc, gold: 0xd9e6e2, edge: null }, // Trúc Cơ: hai vòng kiếm luân xoay ngược chiều
+  { real: 20, ghost: 44, form: 'thien', size: 1.35, span: 0.80, speed: 54, spread: 4.2, solid: 1, steel: 0xe8c987, gold: 0xe0a63c, edge: null }, // Kim Đan: thiên la kiếm trận, kiếm mưa từ trên cao
+  { real: 28, ghost: 82, form: 'long', size: 1.35, span: 1.00, speed: 56, spread: 5.0, solid: 1, steel: 0x9a8ad8, gold: 0xe6c98c, edge: null }, // Nguyên Anh: hai dòng kiếm quấn quanh người như song long, điện chạy giữa các thanh
+  { real: 40, ghost: 140, form: 'mon', size: 1.7, span: 1.25, speed: 72, spread: 7.5, solid: 1, steel: 0x6f92e0, gold: 0xf0b850, edge: [0.55, 1.0, 2.1] }, // Hóa Thần: vạn kiếm quy tông, kiếm từ những cổng sáng trên trời chui ra
 ];
 
 interface One { on: boolean; free: boolean; t: number; wait: number; /** Sát thương tính theo số này; kiếm ảnh thì bằng 0. */ id: number; k: number; r: number; r2: number; p: THREE.Vector3; v: THREE.Vector3; d: THREE.Vector3; mid: THREE.Vector3; end: THREE.Vector3; /** Cổng sáng nó chui ra. */ gate: THREE.Vector3; off: THREE.Vector3; to: THREE.Vector3; fix: boolean; plant: boolean; stuck: number; a: number; s: number; spin: number }
@@ -34,9 +36,10 @@ function forge() {
 /** Đàn kiếm của Vạn Kiếm Quyết. */
 export class Swarm {
   group = new THREE.Group(); private all: One[] = []; private A = ARRAYS[0]; private n = 0; private blades: THREE.InstancedMesh; private tails: THREE.Mesh; private gates: THREE.InstancedMesh; private hue = { value: new THREE.Color() }; private u = { uSolid: { value: 0 }, uSteel: { value: new THREE.Color() }, uGold: { value: new THREE.Color() }, uEdge: { value: new THREE.Color() } };
-  private tone: Hue = [1, 1, 1]; private t = 0; private arcT = 0; private aim = new V(0, 0, 1); private eye = new V(); private king: { o: THREE.Object3D | null; t: number; at: THREE.Vector3; low: number; done: boolean } = { o: null, t: -1, at: new V(), low: 0, done: false }; private spark = 0; private tier = 0;
-  /** Đúc một thanh phi kiếm của cảnh giới này để làm kiếm mẹ. */ mint: (tier: number) => THREE.Object3D | null = () => null;
-  constructor(private world: World, private player: Player, private fx: Effects) {
+  private tone: Hue = [1, 1, 1]; private t = 0; private arcT = 0; private aim = new V(0, 0, 1); private eye = new V(); /** Hai thanh thay phiên: phát chiêu liên tiếp thì thanh trước vẫn cắm đó mà tan từ từ. */ kings: King[]; private king: King; private spark = 0; private tier = 0;
+  /** Đúc một thanh phi kiếm của cảnh giới này để làm thần kiếm. */ mint: (tier: number) => THREE.Object3D | null = () => null;
+  constructor(private world: World, private player: Player, private fx: Effects, sound: Sound) {
+    this.kings = [0, 1].map(() => new King(world, fx, sound, i => this.mint(i))); this.king = this.kings[0]; for (const k of this.kings) this.group.add(k.group);
     const g = forge(), at = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array(MAX * n), n).setUsage(THREE.DynamicDrawUsage), aA = at(3); g.setAttribute('aA', aA);
     this.blades = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { uTime, uHue: this.hue, ...this.u },
       vertexShader: 'attribute vec3 aA; attribute float aE; varying vec3 vA, vN, vP, vL; varying float vE; void main(){ vA = aA; vE = aE; vL = position; vec4 m = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalMatrix * mat3(instanceMatrix) * normal; vP = m.xyz; gl_Position = projectionMatrix * m; }',
@@ -60,11 +63,12 @@ export class Swarm {
     for (const m of [this.blades, this.tails, this.gates]) { m.frustumCulled = m.visible = false; this.group.add(m); } this.gates.renderOrder = 6; this.tails.renderOrder = 7; this.blades.renderOrder = 7;
     for (let i = 0; i < MAX; i++) this.all.push({ on: false, free: false, t: 0, wait: 0, id: 0, k: 0, r: 0, r2: 0, p: new V(), v: new V(), d: new V(0, 1, 0), mid: new V(), end: new V(), gate: new V(), off: new V(), to: new V(), fix: false, plant: false, stuck: 0, a: 0, s: 1, spin: 0 });
   }
-  get busy() { return this.king.t >= 0 || this.all.some(s => s.on && !s.stuck); }
+  get awe() { return Math.max(...this.kings.map(k => k.awe)); } get veil() { return Math.max(...this.kings.map(k => k.veil)); }
+  get busy() { return this.king.busy || this.all.some(s => s.on && !s.stuck); }
   /** Bắt quyết: kiếm hiện ra thành trận. */
   cast(tier: number, tone: Hue, next: () => number, goal: THREE.Vector3) {
     const A = this.A = ARRAYS[clamp(tier, 0, ARRAYS.length - 1)], p = this.player; this.tier = clamp(tier, 0, ARRAYS.length - 1); this.tone = tone; this.t = 0; this.n = A.real + A.ghost; { const m = Math.max(...tone); this.hue.value.setRGB(...(tone.map(c => (c / m) ** 1.3 * 1.25) as Hue)); } this.u.uSolid.value = A.solid; this.u.uSteel.value.set(A.steel); this.u.uGold.value.set(A.gold); this.u.uEdge.value.setRGB(...(A.edge ?? (this.hue.value.toArray() as Hue)));
-    this.look(goal); let real = 0; this.all.forEach((s, i) => {
+    this.look(goal); this.king = this.kings.reduce((a, b) => (b.age > a.age ? b : a)); this.king.call(this.tier, goal, p.pos); let real = 0; this.all.forEach((s, i) => {
       s.on = i < this.n; if (!s.on) return; const hot = Math.floor(((i + 1) * A.real) / this.n) > real; if (hot) real++; s.id = hot ? next() : 0; s.k = i; s.r = Math.random(); s.r2 = Math.random(); s.free = s.fix = s.plant = false; s.stuck = 0; s.a = 0; s.spin = Math.random() * 6.283; s.s = A.size * (hot ? 1 : 0.72 + 0.3 * s.r); s.t = -(A.form === 'mon' ? s.r * 0.36 : (i / this.n) * 0.34);
       const q = new V(), d = new V(); this.slot(s, q, d); s.p.copy(q); if (A.form === 'quat' || A.form === 'luan') s.p.lerp(p.pos.clone().setY(p.pos.y + 1), 0.7); if (A.form === 'mon') s.p.addScaledVector(d, -1.6 * s.s); s.d.copy(d); s.mid.copy(s.p); s.end.copy(s.p);
     });
@@ -87,14 +91,14 @@ export class Swarm {
   release(goal: THREE.Vector3, ground: (p: THREE.Vector3) => number) {
     const A = this.A; this.look(goal); const L = this.all.filter(s => s.on); L.forEach((s, i) => { s.free = true; s.t = 0; const u = i / Math.max(1, L.length - 1); s.wait = A.span * (A.form === 'quat' ? Math.abs(u * 2 - 1) : A.form === 'mon' ? s.r : A.form === 'long' ? 1 - ((Math.floor(s.k / 2) / (this.n / 2) + this.t * 0.55) % 1) : u);
       if (s.id) s.off.set(0, 0, 0); else { const a = Math.random() * 6.283, r = A.spread * Math.sqrt(0.06 + 0.94 * Math.random()); s.off.set(Math.cos(a) * r, 0, Math.sin(a) * r); } });
-    if (A.king) { const K = this.king; if (K.o) this.group.remove(K.o); K.o = this.mint(this.tier); if (K.o) { this.group.add(K.o); K.o.visible = false; K.t = 0; K.done = false; K.at.copy(goal); K.low = ground(goal); } }
+    this.king.release();
   }
   /** Bị ngắt giữa chừng: trận tan. */
-  drop() { for (const s of this.all) if (s.on && !s.free) s.on = false; }
-  clear() { for (const s of this.all) s.on = false; this.king.t = -1; if (this.king.o) this.king.o.visible = false; }
+  drop() { this.king.stop(); for (const s of this.all) if (s.on && !s.free) s.on = false; }
+  clear() { for (const s of this.all) s.on = false; for (const k of this.kings) k.clear(); }
 
   step(dt: number, goal: THREE.Vector3, ground: (p: THREE.Vector3) => number, touch: (id: number, p: THREE.Vector3, r: number, d: THREE.Vector3) => THREE.Vector3 | null, next: () => number) {
-    if (!this.busy && !this.all.some(s => s.on)) return 0; this.t += dt; let kick = 0; const p = this.player, A = this.A, B = this.fx.burst, q = new V(), d = new V(); if (!this.all.some(s => s.on && s.free && s.t >= s.wait)) this.look(goal);
+    let kick = 0; for (const k of this.kings) kick = Math.max(kick, k.step(dt, goal, ground, (at, r) => touch(next(), at, r, new V(0, -1, 0)))); if (!this.all.some(s => s.on)) return kick; this.t += dt; const p = this.player, A = this.A, B = this.fx.burst, q = new V(), d = new V(); if (!this.all.some(s => s.on && s.free && s.t >= s.wait)) this.look(goal);
     for (const s of this.all) if (s.on) {
       s.t += dt; if (s.stuck) { s.stuck -= dt; if (s.stuck <= 0) s.on = false; continue; }
       if (!s.free || s.t < s.wait) {
@@ -109,21 +113,10 @@ export class Swarm {
       else { s.p.addScaledVector(s.v, dt); if (l < go + 0.5 || u > 1.7) { if (s.plant && u <= 1.7) { s.p.copy(goal).add(s.off).addScaledVector(s.d, -0.38 * s.s); s.stuck = 0.75 + s.r * 0.6; s.a = Math.max(s.a, 0.9); for (let i = 0; i < 3; i++) this.fx.mote(s.p, new V(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).multiplyScalar(9), 0.10, 0.5, this.tone); if (s.r < 0.3) this.fx.puff(s.p, 3, { v: 2.5, up: 2, size: 0.6, a: 0.22 }); if (s.r2 < 0.14) B.flash(s.p, 1.8, this.tone, 0.2); kick = Math.max(kick, 0.08); } else { s.on = false; this.fx.mote(s.p, s.v.clone().multiplyScalar(0.2), 0.14, 0.4, this.tone); } } }
     }
     if (A.form === 'long' && (this.arcT -= dt) <= 0) { this.arcT = 0.05; const L = this.all.filter(s => s.on && !s.stuck && s.t > 0), a = L[Math.floor(Math.random() * L.length)]; if (a) { const b = L.filter(s => s !== a && s.p.distanceToSquared(a.p) < 20)[0]; if (b) B.arc(() => a.p, () => b.p, 0.02, this.tone, 0.16, 0.2); } }
-    kick = Math.max(kick, this.reign(dt, goal, ground, touch, next)); return kick;
+    return kick;
   }
-  /** Kiếm mẹ: hiện ra giữa trời, giáng thẳng xuống mục tiêu, cắm đó một lúc rồi tan. */
-  private reign(dt: number, goal: THREE.Vector3, ground: (p: THREE.Vector3) => number, touch: (id: number, p: THREE.Vector3, r: number, d: THREE.Vector3) => THREE.Vector3 | null, next: () => number) {
-    const K = this.king, o = K.o; if (K.t < 0 || !o) return 0; const was = K.t, A = this.A, L = A.king, on = A.span * 0.45, hold = 0.42, fall = 0.20, B = this.fx.burst; K.t += dt; const t = K.t - on; if (t < 0) return 0; if (t < hold + fall * 0.5) { K.at.lerp(goal, was < on ? 1 : damp(14, dt)); K.low = ground(K.at); }
-    const deep = goal.y - K.low < 6 ? K.low : K.at.y - L * 0.25, high = L * 0.9 + 9, f = clamp((t - hold) / fall, 0, 1), y = mix(deep + high, deep, f * f), show = sstep(0, 0.30, t); o.visible = true; o.position.set(K.at.x, y + L * 0.44, K.at.z); o.scale.setScalar((L / (o.userData.len as number)) * (0.35 + 0.65 * show) * (1 - sstep(hold + fall + 0.75, hold + fall + 1.05, t)));
-    o.rotation.set(Math.PI / 2, 0, (1 - show) * 2.4 + o.userData.turn, 'YXZ'); o.rotation.y = Math.atan2(this.aim.x, this.aim.z);
-    if (was < on) { const c = K.at.clone().setY(deep + high + L * 0.4); B.rune(c, UP, L * 0.55, this.tone, hold + 0.7, 1.6); B.flash(c, L * 0.8, this.tone, 0.35); }
-    if (Math.random() < dt * 90) this.fx.mote(o.position.clone().add(new V((Math.random() - 0.5) * L * 0.2, (Math.random() - 0.5) * L, (Math.random() - 0.5) * L * 0.2)), new V(0, 2 + Math.random() * 3, 0), 0.16, 0.7, this.tone);
-    if (f >= 1 && !K.done) { K.done = true; const c = K.at.clone().setY(deep + 0.15); touch(next(), K.at, 2 + L * 0.16, new V(0, -1, 0)); B.flash(c.clone().setY(c.y + 1.2), L * 1.1, this.tone, 0.32); B.rune(c, UP, Math.min(L * 0.62, 9), this.tone, 1.5, 1); B.pillar(c, L * 2.4, L * 0.24, this.tone, 0.45); for (const r of [0.45, 0.85, 1.3]) this.fx.ring(c, L * r, undefined, this.tone); this.fx.puff(c, 34, { v: L * 0.8, up: 5, size: 1.2, a: 0.3, life: 1.3 }); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283; this.fx.mote(c, new V(Math.cos(a) * L, 3 + Math.random() * L, Math.sin(a) * L).multiplyScalar(0.4 + Math.random() * 0.7), 0.2, 1.0, this.tone); } if (this.tier === 3) for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283; B.arc(c.clone().setY(c.y + L * 0.7), c.clone().add(new V(Math.cos(a) * L * 0.7, 0.2, Math.sin(a) * L * 0.7)), 0.07, this.tone, 0.5, 0.2, 1); } return 0.5 + L * 0.03; }
-    if (t > hold + fall + 1.06) { K.t = -1; o.visible = false; this.group.remove(o); K.o = null; } return 0;
-  }
-
   update(dt: number, cam: THREE.Vector3) {
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), S = new V(), Z = new V(0, 0, 1), aA = this.blades.geometry.getAttribute('aA') as THREE.InstancedBufferAttribute, G = this.tails.geometry as THREE.InstancedBufferGeometry, aP = G.getAttribute('aP') as THREE.InstancedBufferAttribute, aM = G.getAttribute('aM') as THREE.InstancedBufferAttribute, aQ = G.getAttribute('aQ') as THREE.InstancedBufferAttribute, gA = this.gates.geometry.getAttribute('aA') as THREE.InstancedBufferAttribute; let n = 0, g = 0; void cam;
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), S = new V(), Z = new V(0, 0, 1), aA = this.blades.geometry.getAttribute('aA') as THREE.InstancedBufferAttribute, G = this.tails.geometry as THREE.InstancedBufferGeometry, aP = G.getAttribute('aP') as THREE.InstancedBufferAttribute, aM = G.getAttribute('aM') as THREE.InstancedBufferAttribute, aQ = G.getAttribute('aQ') as THREE.InstancedBufferAttribute, gA = this.gates.geometry.getAttribute('aA') as THREE.InstancedBufferAttribute; let n = 0, g = 0; void cam; for (const k of this.kings) k.update(dt);
     for (const s of this.all) {
       const fly = s.free && s.t >= s.wait && !s.stuck, show = s.on && s.t > 0; s.a = show ? (s.stuck ? Math.min(s.a, s.stuck / 0.4) : Math.min(1, s.a + dt * (this.A.form === 'mon' ? 7 : 5))) : Math.max(0, s.a - dt * 7); if (s.a <= 0.01) { s.mid.copy(s.p); s.end.copy(s.p); continue; }
       s.mid.lerp(s.p, damp(s.stuck ? 9 : 17, dt)); s.end.lerp(s.mid, damp(s.stuck ? 8 : 12, dt)); Q.setFromUnitVectors(Z, s.d); Q.multiply(R.setFromAxisAngle(Z, s.spin + (fly ? s.t * 7 : 0))); this.blades.setMatrixAt(n, M.compose(s.p, Q, S.setScalar(s.s))); aA.setXYZ(n, s.a, fly ? 0.12 : s.stuck ? 0.25 * clamp(s.stuck, 0, 1) : 0.5 * (1 - s.a) + 0.03, s.r);

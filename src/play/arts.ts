@@ -27,7 +27,7 @@ export class Arts {
   swarm: Swarm; rites: Rites; hand = new SkyHand(); private to = new V(0, 0, 1); private ready = 0;
   private foe: Foe | null = null; private spot = new V(); private id = -1; private bolts = 0; private boltT = 0; private field = 0; private slam = -1; private from = new V(); private kick = 0; private loose = false; private way = new V(); private casting: PalmKind | 0 = 0; private wyrm: Wyrm | null = null; private press = -1; private rain: { t: number; p: THREE.Vector3; r: number }[] = []; private scene: THREE.Scene; private next = () => this.id--; private floor = (p: THREE.Vector3) => this.ground(p); private bite = (id: number, p: THREE.Vector3, r: number, d: THREE.Vector3) => this.beasts.touch(id, p, r, 6, d);
   constructor(scene: THREE.Scene, private world: World, private player: Player, private fx: Effects, private sound: Sound, private storm: Storm, private beasts: Beasts, private titan: Titan) {
-    this.scene = scene; this.swarm = new Swarm(world, player, fx); scene.add(this.swarm.group);
+    this.scene = scene; this.swarm = new Swarm(world, player, fx, sound); scene.add(this.swarm.group);
     scene.add(this.hand.group); this.rites = new Rites(scene, world, player, fx, sound, storm, beasts);
   }
   private get tier() { return clamp(this.player.gift.rank, 0, ARTS.bolts.length - 1); }
@@ -79,7 +79,7 @@ export class Arts {
     if (this.loose) { if (!this.busy) this.loose = false; else { const was = this.spot.clone(); this.spot.addScaledVector(p.vel, dt).lerp(this.lead(new V()), damp(9, dt)); if (this.casting === 10 || this.press >= 0) this.titan.move(was.subVectors(this.spot, was)); } }
     const goal = this.goal; kick = Math.max(kick, this.swarm.step(dt, goal, this.floor, this.bite, this.next));
     // lôi trận: trời tối lại, sét giáng liên tiếp vào giữa trận
-    this.field = Math.max(0, this.field - dt); this.storm.veil = this.field > 0 ? 0.72 : 0;
+    this.field = Math.max(0, this.field - dt); this.storm.veil = Math.max(this.field > 0 ? 0.72 : 0, this.swarm.veil);
     if (this.bolts > 0 && (this.boltT -= dt) <= 0) {
       this.bolts--; this.boltT = 1.1 / ARTS.bolts[this.tier] * (0.8 + Math.random() * 0.4); const last = this.bolts === 0, at = goal.clone(); if (!last) { const w = 3 + this.tier; at.add(new V((Math.random() - 0.5) * w, 0, (Math.random() - 0.5) * w)); } const sky = at.clone().add(new V((Math.random() - 0.5) * 16, 95, (Math.random() - 0.5) * 16)), g = this.ground(at), f = this.foe;
       B.arc(sky, at, last ? 0.30 : 0.15, VIOLET, last ? 0.55 : 0.34, 0.11, last ? 6 : 3); if (last) for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + Math.random(); B.arc(new V(at.x + Math.cos(a) * ARTS.field, g, at.z + Math.sin(a) * ARTS.field), at, 0.07, VIOLET, 0.6, 0.2, 1); } if (f && !f.gone) B.shock(() => f.balls(), last ? 9 : 4, VIOLET, last ? 1.1 : 0.6); { const a = Math.random() * 6.283, e = new V(at.x + Math.cos(a) * ARTS.field * 1.3, 0, at.z + Math.sin(a) * ARTS.field * 1.3); e.y = this.ground(e.setY(at.y)); B.arc(at.clone(), e, 0.06, VIOLET, 0.35, 0.22, 1); fx.puff(e, 6, { v: 3, up: 3, size: 0.5, a: 0.25 }); }
