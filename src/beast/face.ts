@@ -16,7 +16,7 @@ export interface FaceSpec {
   /** Gốc hai tai (bên +x trước), góc cụp ra sau lúc giận. */ ears?: { at: [[number, number, number], [number, number, number]]; back: number };
   /** Bờm, râu, lông cổ phất phơ: biên độ (theo đơn vị lưới). */ soft?: number;
   /** Loài không có xương cổ (chim): đầu tự xoay quanh điểm `at`; phần thân có z từ `from` tới `to` xoay dần theo, chỉ trong bề ngang `wide` quanh sống lưng; `reach` là góc xoay ngang, dọc xa nhất (radian). */ neck?: { at: [number, number, number]; from: number; to: number; wide: number; reach: [number, number] };
-  /** Tính khí: hiền thì ít nhe nanh, mắt mở tròn; dữ thì mí xếch sẵn. 0 hiền, 1 dữ. */ fierce: number;
+  /** Tính khí: hiền thì ít nhe nanh, mắt mở tròn; dữ thì mí xếch sẵn. 0 hiền, 1 dữ. */ fierce: number; /** Mí trên rủ sẵn lúc thanh thản, 0 tới 1: nét hiền từ. */ droop?: number;
 }
 /** Những gì thân thể báo cho gương mặt mỗi khung hình; mọi thứ 0 tới 1. */
 export interface Mood { /** Sắp ra đòn. */ rage: number; /** Đang gầm. */ roar: number; /** Vừa trúng đòn. */ hit: number; /** Đang nằm nghỉ. */ rest: number; /** Đã gục. */ dead: number; /** Được vuốt ve, mừng rỡ. */ joy: number; /** Đang rình, thu mình. */ stalk: number; /** Chạy nhanh cỡ nào: thở dốc. */ pant: number; /** Nhìn vào đâu (toạ độ thế giới). */ look: THREE.Vector3 | null }
@@ -114,7 +114,7 @@ export class Face {
     }
     const sleepy = M.rest * calm, pant = S.jaw ? M.pant * (0.5 + 0.5 * Math.sin(this.t * 9)) * 0.22 : 0, want = {
       jaw: clamp(Math.max(M.roar, yw, M.rage * (0.22 + 0.28 * F), M.hit * 0.5, pant, (S.jaw?.rest ?? 0) * alive, M.stalk * 0.12 * F) * (1 - M.dead * 0.6), 0, 1),
-      lid: clamp(Math.max(bl, sleepy * 0.78 + (sleepy > 0.6 ? 0.2 * Math.sin(this.t * 0.9) ** 2 : 0), M.hit * 0.85, M.dead, yw * 0.95, M.joy * 0.25) - M.roar * 0.1, 0, 1),
+      lid: clamp(Math.max(bl, sleepy * 0.78 + (sleepy > 0.6 ? 0.2 * Math.sin(this.t * 0.9) ** 2 : 0), M.hit * 0.85, M.dead, yw * 0.95, M.joy * 0.25, (S.droop ?? 0) * (1 - Math.max(M.rage, M.stalk * 0.6, M.hit))) - M.roar * 0.1, 0, 1),
       anger: clamp(Math.max(M.rage, M.roar * 0.9, M.stalk * 0.7) * (0.55 + 0.45 * F) + 0.16 * F * alive - sleepy * 0.2 - M.joy * 0.5, 0, 1), joy: M.joy * (1 - M.rage),
       wide: clamp((M.look ? 0.35 : 0) * calm + M.roar * 0.6 + M.rage * 0.3 - sleepy * 0.5, 0, 1), pupil: clamp(0.5 + (M.look ? 0.12 : 0) + M.joy * 0.3 + sleepy * 0.2 - M.rage * 0.42 - M.roar * 0.3 - M.stalk * 0.25 - M.hit * 0.2, 0.04, 1),
       glow: mix(S.lit[0], S.lit[1], Math.max(M.rage, M.roar, M.stalk * 0.6)) * (1 + 0.12 * Math.sin(this.t * 3.1)) * alive + M.hit * 0.4,
