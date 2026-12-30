@@ -22,7 +22,7 @@ const FACE: FaceSpec = {
 export interface SerpentArt { head: THREE.BufferGeometry; headMat: THREE.MeshStandardMaterial; skin: THREE.MeshStandardMaterial }
 export interface DragonArt extends SerpentArt { leg: THREE.BufferGeometry; legMat: THREE.MeshStandardMaterial; hair: THREE.MeshStandardMaterial }
 /** Hình dáng của một loài thân dài. `girth`: bán kính ở chỗ `k` (0 là cổ, 1 là chót đuôi); `drop`: thân nối vào đầu thấp hơn tâm đầu mấy mét; `crawl`: loài bò sát đất, thân nặng rơi xuống nằm trên đất chứ không lượn giữa trời; `mouth`: chỗ miệng trên khối đầu. */
-export interface Form { len: number; joints: number; sides: number; rings: number; turn: number; girth(k: number): number; face: FaceSpec; tone: string; drop: number; crawl: boolean; mouth: THREE.Vector3 }
+export interface Form { len: number; joints: number; sides: number; rings: number; turn: number; girth(k: number): number; face: FaceSpec; tone: string; drop: number; crawl: boolean; mouth: THREE.Vector3; /** Khối đầu phóng to gấp mấy; không ghi là 1. */ z?: number }
 const GIAO_FORM: Form = { ...LONG, turn: 2 * Math.PI * LONG.girth, girth: girthGiao, face: FACE, tone: 'vec3(0.25, 1.5, 1.2)', drop: 0.95, crawl: false, mouth: new V(0, 0, 2.9) };
 
 /** Một lọn bờm: gốc ở đâu trên thân, chĩa ra góc nào quanh thân, dài rộng bao nhiêu, xoay mặt bao nhiêu. */
@@ -55,7 +55,7 @@ export class Dragon {
     for (let r = 0; r <= R; r++) for (let s = 0; s <= S; s++) { const o = r * (S + 1) + s; uv[o * 2] = s / S; uv[o * 2 + 1] = -(r / R) * F.len / turn; if (r < R && s < S) I.push(o, o + S + 1, o + 1, o + 1, o + S + 1, o + S + 2); }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(uv.length / 2 * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(uv.length / 2 * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(I);
     this.body = new THREE.Mesh(g, own(art.skin));
-    const hm = new THREE.Mesh(art.head, this.face.dress(enchant(art.headMat.clone(), this.glow, tone))); this.head.add(hm);
+    const hm = new THREE.Mesh(art.head, this.face.dress(enchant(art.headMat.clone(), this.glow, tone))); this.head.add(hm); this.head.scale.setScalar(F.z ?? 1);
     this.group.add(this.body, this.head); if ('leg' in art) this.trim(art, own);
     this.group.traverse(o => { if ((o as THREE.Mesh).isMesh) { o.castShadow = o.receiveShadow = true; } }); for (const m of [this.body, this.mane, this.whisk]) if (m) m.geometry.boundingSphere = this.ball; // thân uốn mỗi khung nên tự lo khối bao; ngoài tầm nhìn thì khỏi vẽ
   }
