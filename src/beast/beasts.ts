@@ -24,6 +24,7 @@ import { Hung } from './hung';
 import { Nguu } from './nguu';
 import { Xa } from './xa';
 import { GLADES, gladeY } from '../world/lands';
+import { HOLE, Hole } from '../play/hole';
 import type { Brush } from '../ma/brush';
 import type { Perils } from '../ma/perils';
 
@@ -68,12 +69,13 @@ export class Beasts {
   also: Also | null = null; private get all(): Foe[] { const l = this.foes.filter((f): f is Foe => !!f); return this.also ? l.concat(this.also.list()) : l; }
   group = new THREE.Group(); foes: (Foe | null)[] = []; shots: Shots; /** Yêu thú người chơi đang khoá mắt (phím V). */ lock: Foe | null = null; private last: Foe | null = null; private realm = -1; private pills: Pill[] = []; private arena: Arena; private chest = new V();
   /** Hình các loài, tới gần ổ mới tải. */
-  private stock = new Larder<Art>(LOAD, (k, a) => { const l = LAIRS.find(q => q.kind === k)!, f = BORN[k](l, new V(...l.at), this.arena, a as never); f.show(0.016, true); if (f instanceof Lang) f.leave(); /* con mẫu không thuộc bầy nào */ if (k === 'giao') this.twins = this.loong(a as DragonArt); return [f.group, ...(k === 'giao' ? this.twins.map(t => t.g) : [])]; }, k => { if (k === 'giao') for (const t of this.twins) t.on(); if (this.gl) for (const q of FAR_BRUSH[k as Far | Tu] ?? []) void this.arena.brush?.load(q, this.gl); if (k === 'hung' || k === 'thaothiet') void this.arena.perils?.icy(); });
-  private gl: THREE.WebGLRenderer | null = null;
+  private stock = new Larder<Art>(LOAD, (k, a) => { const l = LAIRS.find(q => q.kind === k)!, f = BORN[k](l, new V(...l.at), this.arena, a as never); f.show(0.016, true); if (f instanceof Lang) f.leave(); /* con mẫu không thuộc bầy nào */ if (k === 'giao') this.twins = this.loong(a as DragonArt); return [f.group, ...(k === 'giao' ? this.twins.map(t => t.g) : []), ...(k === 'hondon' ? [this.arena.abyss!().group] : [])]; }, k => { if (k === 'giao') for (const t of this.twins) t.on(); if (this.gl) for (const q of FAR_BRUSH[k as Far | Tu] ?? []) void this.arena.brush?.load(q, this.gl); if (k === 'hung' || k === 'thaothiet') void this.arena.perils?.icy(); });
+  private gl: THREE.WebGLRenderer | null = null; private pit: Hole | null = null; private dig() { const h = new Hole(this.fx); this.world.scene.add(h.group); return h; }
+  /** Chiêu lớn của hung thú kéo mây đen tới cỡ nào. */ get gloom() { return Math.min(1, this.arena.gloom); }
   /** Có hình giao long rồi thì dựng luôn hai con rồng của pháp thuật và thiên kiếp: `g` là vật cần vẽ nháp, `on` gọi khi dùng được. */ loong: (a: DragonArt) => { g: THREE.Object3D; on(): void }[] = () => []; private twins: { g: THREE.Object3D; on(): void }[] = [];
   /** Cần hình giao long ngay (đã học phép gọi rồng, hay sắp độ kiếp) dù quanh đây không có ổ nào. */ urge = false; private fresh = LAIRS.map(() => true); private eye = new V(0, 0, 1); private look = 0;
   constructor(private world: World, private player: Player, private fx: Effects, private sound: Sound, private vital: Vital, private cb: { hurt(down: boolean): void; dodged(): void; feast(gain: number, name: string, great: boolean): void; /** Vừa đánh trúng: nặng cỡ nào, có hạ được không. */ struck(k: number, dead: boolean): void; /** Một hung thú vừa tỉnh giấc. */ wake(name: string, title: string, say: string): void }) {
-    this.shots = new Shots(world.scene, world, fx); this.arena = { world, player, fx, sound, shots: this.shots, chest: this.chest, hit: (n, from, push) => this.hit(n, from, push) };
+    this.shots = new Shots(world.scene, world, fx); this.arena = { world, player, fx, sound, shots: this.shots, chest: this.chest, gloom: 0, abyss: () => this.pit ??= this.dig(), hit: (n, from, push) => this.hit(n, from, push) };
     LAIRS.forEach(() => this.foes.push(null)); this.group.add(...chips());
     const halo = haloTex(); for (let i = 0; i < 5; i++) { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 18), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.5, 0.5), fog: false })), h = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: 0xffb35a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.scale.setScalar(2.4); g.add(m, h); g.visible = false; this.group.add(g); this.pills.push({ g, t: -1, v: new V(), gain: 0, name: '' }); }
   }
@@ -143,6 +145,7 @@ export class Beasts {
   step(dt: number, peace: boolean) {
     this.chest.copy(this.player.pos).setY(this.player.pos.y + 1); const now = Date.now(); if (this.realm !== save.realm) { this.realm = save.realm; for (const f of this.foes) if (f && !f.dead) this.tune(f); } // vừa đột phá thì cả đám cũng mạnh lên
     if ((this.look -= dt) < 0) { this.look = 0.5; this.scout(now); }
+    this.arena.gloom = Math.max(0, this.arena.gloom - dt * 1.2); const pit = this.pit; if (pit?.busy) { if (pit.state !== 'fall' && !this.foes.some(f => f instanceof TuHung && f.folding)) { pit.state = 'fall'; pit.t = 0.12; } pit.step(dt, pit.at.clone().setY(pit.at.y - HOLE.high)); } // đánh nó choáng thì hố đen tan
     this.foes.forEach((f, i) => {
       if (!f) return;
       const d = f.pos.distanceTo(this.chest); if (f.dead) f.ice = 0; else if (f.ice > 0) { f.ice -= dt; f.vel.set(0, 0, 0); f.danger = false; return; } if (d < 480 || f.angry || f.dead) { const was = f.angry; f.think(dt); if (!was && f.angry && !f.dead && f instanceof TuHung) this.cb.wake(f.name, f.lore.title, f.lore.say); if (peace && f.angry && !f.dead) f.calm(); }
@@ -156,5 +159,5 @@ export class Beasts {
     }
   }
   /** Phần nhìn; chạy cả khi đang ở bảng mở đầu. */
-  update(dt: number, cam: THREE.Vector3, ahead?: THREE.Vector3) { if (ahead) this.eye.copy(ahead); for (const f of this.foes) if (f) { const d = f.pos.distanceTo(cam); f.show(f.ice > 0 ? dt * 0.02 : dt, d < 420, d); } }
+  update(dt: number, cam: THREE.Vector3, ahead?: THREE.Vector3) { if (ahead) this.eye.copy(ahead); if (this.pit?.busy || this.pit?.group.visible) this.pit.update(dt, cam, this.eye, Math.max(0, this.world.floor(this.pit.at.x, this.pit.at.y, this.pit.at.z, 60))); for (const f of this.foes) if (f) { const d = f.pos.distanceTo(cam); f.show(f.ice > 0 ? dt * 0.02 : dt, d < 420, d); } }
 }

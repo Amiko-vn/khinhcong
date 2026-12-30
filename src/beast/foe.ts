@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Hole } from '../play/hole';
 import type { World } from '../world/world';
 import type { Player } from '../player/controller';
 import type { Effects } from '../core/fx';
@@ -12,7 +13,7 @@ import { damp } from '../core/noise';
 
 const V = THREE.Vector3, DOWN = new V(0, -1, 0);
 /** Những thứ yêu thú cần để đánh nhau. `hit`: đánh vào người chơi, trả về true nếu trúng. */
-export interface Arena { world: World; player: Player; fx: Effects; sound: Sound; shots: Shots; chest: THREE.Vector3; /** Cọ vẽ chiêu thức và đồ nghề của phe ác, yêu thú miền xa mượn dùng; chưa dựng xong thì chưa có. */ brush?: Brush; perils?: Perils; hit(dmg: number, from: THREE.Vector3, push: number): boolean }
+export interface Arena { world: World; player: Player; fx: Effects; sound: Sound; shots: Shots; chest: THREE.Vector3; /** Cọ vẽ chiêu thức và đồ nghề của phe ác, yêu thú miền xa mượn dùng; chưa dựng xong thì chưa có. */ brush?: Brush; perils?: Perils; /** Hố đen của Hỗn Độn. */ abyss?(): Hole; /** Chiêu lớn đang làm trời tối cỡ nào, tự sáng lại. */ gloom: number; hit(dmg: number, from: THREE.Vector3, push: number): boolean }
 /** Một chỗ yêu thú ở: tên, loài, toạ độ mặt đất, cảnh giới tối thiểu nên có, tu vi cho khi hạ, và mấy giây thì có con khác tới. */
 /** Bốn loài của bốn miền ngoài khơi: hình chỉ tải khi người chơi tới gần. */
 export type Far = 'lang' | 'hung' | 'nguu' | 'xa';

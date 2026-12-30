@@ -307,7 +307,7 @@ function step(dt: number) {
     if ((burnT -= dt) < 0 && world.wild.here === 'huyet' && player.mode === 'ground') { const r = REGION.huyet; if (player.pos.y - wildGround('huyet', player.pos.x - r.x, player.pos.z - r.z, player.pos.y + 1) < 0.5 && mark > 0.55) { burnT = 0.7; beasts.hit(vital.max * 0.12, player.pos.clone().setY(player.pos.y - 1), 0); player.vel.y = 15; player.mode = 'air'; } } // giẫm phải dung nham: bỏng và bị hất lên
     { const d = world.wild.turn(player.pos); if (d) { horde.carry(d); sect.carry(d); player.carry(d); follow.carry(d); hero.snap(); } } // vòng quanh thế giới
     lesson.step(dt, player.events); player.events.length = 0;
-    const peace = lesson.on || storm.on; beasts.step(dt, peace); follow.kick(horde.step(dt, peace)); if (cardT > 0 && (cardT -= dt) <= 0) $('card').classList.remove('on'); vital.step(dt); follow.kick(arts.step(dt, cam.position)); follow.awe = Math.max(arts.rites.awe, arts.swarm.awe);
+    const peace = lesson.on || storm.on; beasts.step(dt, peace); follow.kick(horde.step(dt, peace)); if (cardT > 0 && (cardT -= dt) <= 0) $('card').classList.remove('on'); vital.step(dt); follow.kick(arts.step(dt, cam.position)); storm.veil = Math.max(storm.veil, beasts.gloom); follow.awe = Math.max(arts.rites.awe, arts.swarm.awe);
     if (fell) { fell = false; dim = 1; storm.stop(); ascent.clear(); arts.clear(); beasts.calm(); place(START, START_YAW); vital.revive(); toast('Trọng thương. Tỉnh lại ở chùa, tu vi không mất', 4); }
     cultivate(dt, drowned); roam(dt);
     const f = lesson.on ? -1 : orbs.update(uTime.value, player.pos, cam.position);
