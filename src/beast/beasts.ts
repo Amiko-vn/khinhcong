@@ -40,8 +40,8 @@ export const LAIRS: Lair[] = [
   // bốn miền ngoài khơi
   ...FAR,
 ];
-/** Yêu thú mạnh lên theo cảnh giới người chơi (Luyện Khí, Trúc Cơ, Kim Đan): máu gấp mấy, đòn nặng gấp mấy. */
-export const GROW = { dieu: { hp: [1, 2.8, 8, 24, 62, 150], hit: [1, 1.5, 2.2, 3, 4, 5.6] }, giao: { hp: [1, 1, 2.6, 8.5, 22, 54], hit: [1, 1, 1.5, 2.2, 3, 4.2] }, ho: { hp: [1, 2.8, 8, 24, 62, 150], hit: [1, 1.5, 2.2, 3, 4, 5.6] }, ly: { hp: [1, 2.6, 7.5, 23, 60, 146], hit: [1, 1.5, 2.2, 3, 4, 5.6] }, ...FAR_GROW };
+/** Yêu thú mạnh lên theo cảnh giới người chơi (Luyện Khí tới Đại Đế): máu gấp mấy, đòn nặng gấp mấy. */
+export const GROW = { dieu: { hp: [1, 2.8, 8, 24, 62, 150, 290, 570, 1100, 2150], hit: [1, 1.5, 2.2, 3, 4, 5.6, 8, 11.3, 16, 22.8] }, giao: { hp: [1, 1, 2.6, 8.5, 22, 54, 105, 205, 400, 780], hit: [1, 1, 1.5, 2.2, 3, 4.2, 6, 8.5, 12, 17] }, ho: { hp: [1, 2.8, 8, 24, 62, 150, 290, 570, 1100, 2150], hit: [1, 1.5, 2.2, 3, 4, 5.6, 8, 11.3, 16, 22.8] }, ly: { hp: [1, 2.6, 7.5, 23, 60, 146, 285, 555, 1080, 2100], hit: [1, 1.5, 2.2, 3, 4, 5.6, 8, 11.3, 16, 22.8] }, ...FAR_GROW };
 const HP = { dieu: DIEU.hp, giao: GIAO.hp, ho: HO.hp, ly: LY.hp, ...FAR_HP }, TONE = { dieu: FIRE, giao: JADE, ho: [0.3, 1.5, 1.8], ly: [2.2, 0.7, 0.5], ...FAR_TONE } as const;
 /** Sát thương từng thế chưởng ở Luyện Khí (6: mỗi thanh kiếm, 7: mỗi tia sét, 8: cú đè); cảnh giới sau nhân thêm `might` trong `src/play/vital.ts`. */
 export const BITE: Record<PalmKind, number> = { 1: 10, 2: 10, 3: 22, 4: 18, 5: 48, 6: 5, 7: 19, 8: 150, 9: 36, 10: 320, 11: 44, 12: 18, 13: 32, 14: 32, 15: 20 };

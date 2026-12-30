@@ -18,7 +18,7 @@ export const FAR: Lair[] = [
   { kind: 'hung', land: 'bang', at: [32, 65.4, -1889], realm: 2, gain: 72, back: 420 }, { kind: 'hung', land: 'bang', at: [-457, 56.4, -1913], realm: 2, gain: 72, back: 420 }, { kind: 'hung', land: 'bang', at: [184, 67.5, -2337], realm: 2, gain: 115, back: 600, k: 1.6, big: 1.28 },
   { kind: 'nguu', land: 'chien', at: [2225, 19.3, -479], realm: 2, gain: 72, back: 420 }, { kind: 'nguu', land: 'chien', at: [1905, 17.2, -855], realm: 2, gain: 72, back: 420 }, { kind: 'nguu', land: 'chien', at: [1697, 18.6, -495], realm: 2, gain: 115, back: 600, k: 1.6, big: 1.25 },
 ];
-const grow = { hp: [1, 2.8, 8, 24, 62, 150], hit: [1, 1.5, 2.2, 3, 4, 5.6] };
+const grow = { hp: [1, 2.8, 8, 24, 62, 150, 290, 570, 1100, 2150], hit: [1, 1.5, 2.2, 3, 4, 5.6, 8, 11.3, 16, 22.8] };
 /** Mạnh lên theo cảnh giới người chơi, máu gốc, và màu cánh hoa lúc tan xác. */
 export const FAR_GROW: Record<Far, { hp: number[]; hit: number[] }> = { lang: grow, hung: grow, nguu: grow, xa: grow };
 export const FAR_HP: Record<Far, number> = { lang: LANG.hp, hung: HUNG.hp, nguu: NGUU.hp, xa: XA.hp };
