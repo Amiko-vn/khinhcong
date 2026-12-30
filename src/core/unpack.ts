@@ -22,8 +22,18 @@ export async function unwrap(buf: ArrayBuffer): Promise<ArrayBuffer> {
   return out;
 }
 
-const read = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r; };
-const bitmap = async (url: string, flip: boolean) => createImageBitmap(await (await read(url)).blob(), { imageOrientation: flip ? 'flipY' : 'from-image', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+/** Mạng chập chờn làm rớt một tệp thì tự tải lại vài lần, lần sau đợi lâu hơn lần trước; thiếu tệp thật (404…) thì báo ngay. */
+const TRIES = [250, 700, 1600, 3200];
+export async function read<K extends 'blob' | 'arrayBuffer'>(url: string, as: K): Promise<K extends 'blob' ? Blob : ArrayBuffer> {
+  for (let i = 0; ; i++) {
+    let why: unknown; try { const r = await fetch(url); if (r.ok) return await r[as]() as K extends 'blob' ? Blob : ArrayBuffer; why = r.status; } catch (e) { why = e; }
+    if (typeof why === 'number' && why < 500 && why !== 408 && why !== 429) throw new Error(`${url}: ${why}`); if (i >= TRIES.length) throw new Error(`${LOST}: ${url} (${why})`);
+    await new Promise(f => setTimeout(f, TRIES[i] * (0.7 + 0.6 * Math.random())));
+  }
+}
+/** Mở đầu câu lỗi khi mạng rớt hẳn, để trang chủ báo đúng lý do. */
+export const LOST = 'Mất mạng';
+const bitmap = async (url: string, flip: boolean) => createImageBitmap(await read(url, 'blob'), { imageOrientation: flip ? 'flipY' : 'from-image', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 /** Lấy điểm ảnh, từng dải một cho đỡ tốn bộ nhớ: `put(dữ liệu, từ hàng nào, mấy hàng)`. `k`: ảnh gốc nhỏ bằng mấy phần tấm cần có. */
 function scan(b: ImageBitmap, x: number, y: number, w: number, h: number, put: (d: Uint8ClampedArray, y: number, n: number) => void, k = 1) {
   const S = 1024, c = new OffscreenCanvas(w, Math.min(S, h)), g = c.getContext('2d', { willReadFrequently: true })!; g.globalCompositeOperation = 'copy';
@@ -51,5 +61,5 @@ async function bumps(url: string, flip: boolean) {
 }
 export type Ask = { kind: 'bytes'; url: string } | { kind: 'photo'; url: string; flip: boolean } | { kind: 'bumps'; url: string; flip: boolean } | { kind: 'plates'; parts: Part[] };
 export async function answer(q: Ask): Promise<unknown> {
-  switch (q.kind) { case 'bytes': return unwrap(await (await read(q.url)).arrayBuffer()); case 'photo': return bitmap(q.url, q.flip); case 'bumps': return bumps(q.url, q.flip); case 'plates': return plates(q.parts); }
+  switch (q.kind) { case 'bytes': return unwrap(await read(q.url, 'arrayBuffer')); case 'photo': return bitmap(q.url, q.flip); case 'bumps': return bumps(q.url, q.flip); case 'plates': return plates(q.parts); }
 }

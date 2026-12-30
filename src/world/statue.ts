@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { read as grab } from '../core/unpack';
 
 /** Tượng tiên ông đứng trên bệ sen. Hình nằm trong `public/world/tuong.bin`; `body`, `base` để nhìn và đặt chân, `solid` là khối va chạm gọn hơn. */
 export interface Statue { body: THREE.BufferGeometry; base: THREE.BufferGeometry; solid: THREE.BufferGeometry }
@@ -7,8 +8,7 @@ const SIZE = 36.3, STEP = 0.9;
 type Mesh = { p: Float32Array; n: Float32Array; uv: Float32Array | null; ix: Uint32Array };
 
 export async function loadStatue(): Promise<Statue> {
-  const r = await fetch(import.meta.env.BASE_URL + 'world/tuong.bin'); if (!r.ok) throw new Error('thiếu tượng đá');
-  let buf = await r.arrayBuffer(); const z = new Uint8Array(buf, 0, 2); if (z[0] === 0x1f && z[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  let buf = await grab(import.meta.env.BASE_URL + 'world/tuong.bin', 'arrayBuffer'); const z = new Uint8Array(buf, 0, 2); if (z[0] === 0x1f && z[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const u = new Uint8Array(buf), len = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(u.subarray(4, 4 + len))); let at = 4 + len;
   // số được tách thành từng lớp byte; toạ độ ghi hiệu với đỉnh trước, chỉ số ghi khoảng lùi so với đỉnh mới nhất
   const take = (n: number, nb: number) => { const o = new Uint32Array(n); for (let k = 0; k < nb; k++, at += n) for (let i = 0; i < n; i++) o[i] |= u[at + i] << (8 * k); return o; };
