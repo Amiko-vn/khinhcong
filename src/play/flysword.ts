@@ -29,6 +29,7 @@ export function runes() {
   for (let i = 0; i < 30; i++) { g.save(); g.translate(34 + i * 68, 48); g.lineWidth = 6; for (const m of [-1, 1]) { g.beginPath(); let x = 0, y = -34; g.moveTo(0, y); for (let k = 0; k < 4; k++) { x = m * (6 + r() * 20) * (k % 2 ? 1 : 0.3); y += 17; if (r() < 0.45) g.quadraticCurveTo(m * 26, y - 9, x, y); else g.lineTo(x, y); } g.stroke(); } if (r() < 0.6) { g.beginPath(); g.arc(0, 0, 5 + r() * 6, 0, 7); g.stroke(); } g.restore(); }
   strip = new THREE.CanvasTexture(c); strip.wrapS = THREE.RepeatWrapping; strip.anisotropy = 8; return strip;
 }
+const HUB = new V(), TAN = new V(), NOR = new V(), M5 = new THREE.Matrix4(); // nháp cho kiếm luân
 /** Dải kiếm quang: điểm mới sinh ở đốc kiếm, nằm lại trong không trung rồi mờ dần. */
 class Ribbon {
   mesh: THREE.Mesh; private pts: { p: THREE.Vector3; s: THREE.Vector3; a: number }[] = []; private wait = 0;
@@ -134,19 +135,27 @@ export class FlySword {
       t.step(dt, this.at[j], side, a * 0.8 * this.spread, cam); }
   }
   private get count() { const g = BLADES[this.tier].guard; return g[Math.min(this.step, g.length - 1)]; }
+  /** Mặt phẳng của kiếm luân: nghiêng theo người chậm hơn một nhịp. */
+  private disc = new THREE.Quaternion();
+  /** Đặt thanh thứ `i` của kiếm luân: tâm bánh xe luôn ở sau lưng, mọi thanh cách đều và cứng một khối, chỉ cả mặt bánh xe ngả theo người chậm một nhịp. Trước đây mỗi thanh tự rượt theo chỗ của mình, thanh nhanh thanh chậm nên lao gấp là dồn vào nhau. Trả về cỡ kiếm. */
+  private wheel(i: number, n: number, e: number, fast: number, out: THREE.Vector3) {
+    const long = n % 2 ? 0.5 : 1 - (i % 2), an = (i / n) * Math.PI * 2 + this.turn, up = Math.cos(an), rad = Math.max(1.34, 0.476 + n * 0.0325) + long * 0.16, open = mix(0.25, 1, e); // càng đông kiếm vòng càng rộng, vừa đủ để chắn tay hai thanh cạnh nhau không chạm
+    T.set(Math.sin(an), up, -0.22 - fast * 0.5).normalize(); TAN.set(up, -Math.sin(an), 0); NOR.crossVectors(T, TAN); TAN.multiplyScalar(0.848).addScaledVector(NOR, 0.53); NOR.crossVectors(T, TAN); Q2.setFromRotationMatrix(M5.makeBasis(TAN, NOR, T)); // lưỡi nghiêng như cánh quạt, thanh sau nép dưới thanh trước
+    out.set(Math.sin(an) * rad * open, up * rad * open, 0).applyQuaternion(this.disc).add(HUB); return (0.92 + long * 0.28) * sstep(0.48, 0.96, 1.38 + up * rad); // thanh nào xuống tới chuôi kiếm lớn thì thu lại rồi hiện ra ở bên kia
+  }
   /** Kiếm hộ vệ: đội hình chữ V hai bên, hoặc xoè thành đôi cánh; rượt theo có độ trễ nên khi rẽ gắt thì uốn thành đường cong. */
   private escort(dt: number, on: boolean, fast: number, B: Blade, f: Forged, fx: Effects, p: Player) {
     const m = f.small; if (!m) return; const n = this.count, b = this.body, t = uTime.value; this.spread = clamp(this.spread + (on && this.k >= 1 ? dt / 0.55 : -dt / 0.3), 0, 1); m.visible = this.spread > 0.01; if (!m.visible) return; m.count = n;
     const turn = clamp(Math.atan2(Math.sin(p.yaw - this.yaw0), Math.cos(p.yaw - this.yaw0)) / Math.max(dt, 1e-3), -3, 3); this.yaw0 = p.yaw; if (B.wheel) this.turn += dt * (0.45 + fast * 0.9); this.roll += (turn - this.roll) * damp(4, dt);
+    if (B.wheel) { if (this.spread < 0.08) this.disc.copy(b.quaternion); else this.disc.slerp(b.quaternion, damp(7, dt)); const lag = this.disc.angleTo(b.quaternion); if (lag > 0.38) this.disc.rotateTowards(b.quaternion, lag - 0.38); HUB.set(0, 1.38, -0.85 - fast * 0.35).applyQuaternion(b.quaternion).add(b.position); }
     for (let i = 0; i < n; i++) {
       const s = i % 2 ? 1 : -1, r = i >> 1, half = Math.ceil(n / 2), e = sstep(0, 1, clamp(this.spread * 1.8 - (r / half) * 0.8, 0, 1)), sway = Math.sin(t * 1.7 + i * 1.3) * 0.05, late = this.roll * (r + 1) * 0.05;
       let big = B.wing ? 1.05 + 0.25 * (1 - Math.abs(r / Math.max(1, half - 1) - 0.45)) : 0.9;
-      if (B.wheel) { // kiếm luân: xoè tròn sau lưng, mũi chĩa ra ngoài; thanh nào xuống tới chuôi kiếm lớn thì thu lại rồi hiện ra ở bên kia
-        const an = (i / n) * Math.PI * 2 + this.turn, up = Math.cos(an), long = i % 2 ? 0 : 1, rad = 1.34 + long * 0.16; W.set(Math.sin(an) * rad, 1.38 + up * rad, -0.85 - fast * 0.35 - Math.abs(late) * 0.3); T.set(Math.sin(an), up, -0.22 - fast * 0.5).normalize(); Q2.setFromUnitVectors(Z, T); big = (0.92 + long * 0.28) * sstep(-0.66, -0.30, up);
-      } else if (B.wing) { // đôi cánh: gốc cánh sau vai, mũi kiếm toả ra ngoài và ngả về sau
+      if (B.wheel) { big = this.wheel(i, n, e, fast, this.at[i]); m.setMatrixAt(i, M4.compose(this.at[i], Q.copy(this.disc).multiply(Q2), S.setScalar(Math.max(1e-4, this.size[i] = big * e)))); continue; }
+      if (B.wing) { // đôi cánh: gốc cánh sau vai, mũi kiếm toả ra ngoài và ngả về sau
         const k = r / Math.max(1, half - 1), an = mix(0.34, 1.50, k) + Math.sin(t * 1.25 - r * 0.35) * 0.05 * (1 - fast * 0.6) + fast * 0.10, rad = mix(0.95, 1.16, 1 - Math.abs(k - 0.45) * 1.6); W.set(s * Math.sin(an) * rad, 1.15 + Math.cos(an) * rad, -0.75 - k * 0.28 - fast * 0.25 - Math.abs(late)); T.set(s * Math.sin(an), Math.cos(an), -0.42 - fast * 0.5).normalize(); Q2.setFromUnitVectors(Z, T); Q.setFromAxisAngle(Z, s * 0.5); Q2.multiply(Q);
       } else { W.set(s * (0.72 + r * 0.44), 0.10 + r * 0.17 + sway, -0.35 - r * 0.62 - fast * 0.2); W.x += late * 1.4; Q2.setFromAxisAngle(X, -0.05 + sway * 0.4); Q.setFromAxisAngle(Z, s * 0.35 + late); Q2.multiply(Q); }
-      W.multiplyScalar(mix(0.25, 1, e)).applyQuaternion(b.quaternion); const a = this.at[i], o = this.off[i]; if (this.spread < 0.08) o.copy(W); else o.lerp(W, damp(13 - r * 1.1, dt)); a.copy(o).add(b.position); m.setMatrixAt(i, M4.compose(a, Q.copy(b.quaternion).multiply(Q2), S.setScalar(Math.max(1e-4, this.size[i] = big * e))));
+      W.multiplyScalar(mix(0.25, 1, e)).applyQuaternion(b.quaternion); const a = this.at[i], o = this.off[i]; if (this.spread < 0.08) o.copy(W); else o.lerp(W, damp(Math.max(5, 13 - r * 1.1), dt)); a.copy(o).add(b.position); m.setMatrixAt(i, M4.compose(a, Q.copy(b.quaternion).multiply(Q2), S.setScalar(Math.max(1e-4, this.size[i] = big * e))));
     }
     m.instanceMatrix.needsUpdate = true;
     if (B.bolt && on && this.spread > 0.9 && (this.spark -= dt) < 0) { this.spark = 0.10 + Math.random() * 0.28; const i = Math.floor(Math.random() * (n - 2)), j = i + (B.wheel ? 1 : 2); if (Math.min(this.size[i], this.size[j]) > 0.6) fx.burst.arc(() => this.at[i], () => this.at[j], 0.018, B.bolt, 0.16, 0.16, 0); }
