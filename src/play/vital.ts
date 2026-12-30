@@ -15,9 +15,10 @@ export class Vital {
   get might() { return BODY[Math.min(save.realm, BODY.length - 1)].might * (this.edge > 0 ? 1.25 : 1); }
   get part() { return Math.max(0, this.hp / this.max); }
   get dodging() { return this.player.dash > 0; }
+  /** Đang tỉ thí điểm tới là dừng: trúng đòn gì cũng còn lại từng này phần khí huyết. */ mercy = 0;
   /** Trúng một đòn; trả về 'miss' khi né được, 'down' khi gục. */
   hurt(n: number): 'miss' | 'hit' | 'down' {
-    if (this.dodging || this.safe > 0 || this.hp <= 0) return 'miss';
+    if (this.dodging || this.safe > 0 || this.hp <= 0) return 'miss'; if (this.mercy > 0) n = Math.min(n, Math.max(0, this.hp - this.max * this.mercy));
     this.hp -= n * (this.ward > 0 ? 0.67 : 1); this.quiet = 0; this.safe = VITAL.safe; return this.hp <= 0 ? 'down' : 'hit';
   }
   revive() { this.hp = this.max * VITAL.stay; this.safe = 3; this.quiet = 9; }

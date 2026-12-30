@@ -7,6 +7,7 @@ import { blade, bye, flight, flute, greet, herbs, idle, palms, read, stroll, swe
 import { pick, some, type Act, type Being } from '../life/being';
 import type { Life } from '../life/life';
 import { Qin, zither } from '../life/qin';
+import { RIVALS } from '../life/rivals';
 import { PEOPLE, type Ctx, type Person } from './people';
 
 const V = THREE.Vector3;
@@ -17,8 +18,9 @@ export interface One { p: Person; b: Being; /** Đang ở đâu (cùng một đi
 /** Các đạo hữu sống trên quần đảo, và bốn vị cao nhân ở những nơi riêng của mình: mỗi người có nếp sống riêng, thấy người tới gần thì chào, trò chuyện, tặng quà. */
 export class Folk {
   group = new THREE.Group(); readonly all: One[] = []; near: One | null = null; talk: One | null = null; /** Đã nói chuyện được mấy giây. */ age = 0; private lines: string[] = []; private i = 0; private giving = false; private shown = 0; private to = new V(); private head = new V(); private ear = new V(); private on = false;
+  /** Có người nhận lời tỉ thí: gọi ra chỗ này. */ duel: ((o: One) => void) | null = null; private offer = false; private asks = 0;
   constructor(private life: Life, private player: Player, private sound: Sound, private give: (id: Person['id']) => void) {
-    PEOPLE.forEach((p, i) => { const at = new V(...p.at), h = life.ground(at.x, at.z, at.y + 2.2, 8); if (h !== null) at.y = h; const b = life.add(p.look, 0.31 + i * 0.19); b.put(at, p.yaw); const o: One = { p, b, at: b.m.pos, home: at.clone(), met: false, busy: false, guest: 0, qin: p.id === 'huyen' ? new Qin() : null, turns: 0 }; this.all.push(o); if (o.qin) this.group.add(o.qin.group); b.idle = p.id === 'lang' ? ['dung', 'chap', 'dung'] : p.id === 'nhuoc' ? ['khep', 'dung', 'nang'] : p.id === 'coco' || p.id === 'loitrach' ? ['chap', 'dung'] : p.id === 'nude' ? ['khep', 'nang'] : ['dung', 'khep', 'nang']; });
+    PEOPLE.forEach((p, i) => { const at = new V(...p.at), h = life.ground(at.x, at.z, at.y + 2.2, 8); if (h !== null) at.y = h; const b = life.add(p.look, 0.31 + i * 0.19); b.put(at, p.yaw); const o: One = { p, b, at: b.m.pos, home: at.clone(), met: false, busy: false, guest: 0, qin: p.id === 'huyen' ? new Qin() : null, turns: 0 }; this.all.push(o); if (o.qin) this.group.add(o.qin.group); b.idle = p.id === 'lang' ? ['dung', 'chap', 'dung'] : p.id === 'nhuoc' ? ['khep', 'dung', 'nang'] : p.id === 'coco' || p.id === 'loitrach' ? ['chap', 'dung'] : p.id === 'nude' ? ['khep', 'nang'] : ['dung', 'khep', 'nang']; if (p.id === 'lang') life.slash.hue.set(b, [1.2, 0.46, 0.34]); });
   }
   /** Từ lúc này mới được tải: gọi khi đã vào game, để không ai phải đợi thêm ở màn mở đầu. */
   start() { this.life.start(); }
@@ -35,16 +37,19 @@ export class Folk {
   press(c: Omit<Ctx, 'talks'>, /** Lời đáp khi vừa nhận được thư. */ extra = '') {
     if (!this.talk) {
       const o = this.near; if (!o) return; const r = this.rec(o), first = !r[0], due = this.due(o); this.talk = o; this.age = 0; this.i = 0; this.shown = 0; this.giving = due; o.met = true; if (!o.qin?.want) this.call(o, talk(o.b, () => this.head, () => this.talk === o && this.shown < this.line.length));
-      this.lines = first ? [...o.p.first] : due ? o.p.again({ ...c, talks: r[0] }) : [o.p.idle[r[0] % o.p.idle.length]]; if (due) this.lines.push(o.p.gift); if (extra) this.lines.unshift(extra); r[0]++; this.sound.word(o.p.id); return;
+      this.lines = first ? [...o.p.first] : due ? o.p.again({ ...c, talks: r[0] }) : [o.p.idle[r[0] % o.p.idle.length]]; if (due) this.lines.push(o.p.gift); if (extra) this.lines.unshift(extra); const q = RIVALS[o.p.id]; if ((this.offer = !!q && !!this.duel)) this.lines.push(q.ask[this.asks++ % q.ask.length]); r[0]++; this.sound.word(o.p.id); return;
     }
     if (this.shown < this.line.length) { this.shown = this.line.length; return; }
     if (this.last) { const o = this.talk; this.leave(); if (this.giving) { this.rec(o)[1] = Date.now(); this.give(o.p.id); } return; }
     this.i++; this.shown = 0; this.sound.word(this.talk.p.id);
   }
+  /** Hai câu đáp khi được rủ tỉ thí. */
+  get choices() { return this.talk && this.offer && this.last && this.shown >= this.line.length ? ['Xin chỉ giáo', 'Để hôm khác'] : null; }
+  choose(i: number) { const o = this.talk; if (!o || !this.choices) return; if (this.giving) { this.rec(o)[1] = Date.now(); this.give(o.p.id); } if (i) { this.leave(); return; } this.talk = null; this.duel!(o); }
   leave() { const o = this.talk; if (!o) return; this.talk = null; if (o.qin?.want) o.guest = 2.5; else this.call(o, bye(o.b, () => this.head)); }
   /** Phần câu đã hiện ra: chữ chạy dần như đang nói. */
   get text() { return this.line.slice(0, Math.ceil(this.shown)); }
-  reset() { save.folk = []; this.talk = null; }
+  reset() { save.folk = []; save.duel = {}; this.talk = null; }
   /** Bỏ việc đang làm để làm việc `a`; đang cầm chổi, bưng khay thì vẫn cầm. */
   call(o: One, a: Act) { const t = o.b.thing; o.b.begin(a); if (t === 'choi' || t === 'gio') o.b.take(t); }
 

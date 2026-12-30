@@ -21,7 +21,8 @@ export class Guests {
   stop() { this.scene?.return(); this.scene = null; this.wait = GUEST.first; }
 
   private *visit(o: One, g: Being): Act {
-    const L = this.life, h = o.b, id = o.p.id; let c = this.rings.get(id) ?? null; if (!c) { c = new V(); const ok = yield* L.arena(o.home, 3.7, 14, c); this.rings.set(id, ok ? c : null); if (!ok) return; }
+    const L = this.life, h = o.b, id = o.p.id; let c = this.rings.get(id) ?? null; if (!c) { c = new V(); const ok = (yield* L.arena(o.home, 3.7, 14, c)) || (yield* L.arena(o.home, 3.35, 20, c)); // kiếm đài của Hồng Lăng nhiều bậc nên chỗ phẳng hẹp hơn
+    this.rings.set(id, ok ? c : null); if (!ok) return; }
     // tìm hướng trời thoáng để bay tới; ưu tiên phía trước mặt người chơi cho dễ thấy
     const base = Math.atan2(c.x - this.player.pos.x, c.z - this.player.pos.z), spot = new V(), sky = new V(); let y = 0, go: Loop | null = null; for (let k = 0; k < 14 && !go; k++) { y = base + (k % 2 ? 1 : -1) * (0.35 + k * 0.2); spot.set(c.x + Math.sin(y) * GUEST.gap, c.y, c.z + Math.cos(y) * GUEST.gap); sky.set(c.x + Math.sin(y) * GUEST.sky, c.y + 52 + k * 2, c.z + Math.cos(y) * GUEST.sky); const l: Loop = { from: sky.clone(), to: spot.clone().setY(c.y + 0.34), dir: 0, R: 0, high: 7, T: 10.5 }; if (L.open(l)) go = l; yield; } if (!go || this.folk.talk === o || o.busy) return;
     let match: ReturnType<Life['duel']> | null = null; o.busy = true; this.host = o; try {
