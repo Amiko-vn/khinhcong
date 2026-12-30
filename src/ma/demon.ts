@@ -16,7 +16,7 @@ export const DEMON = { hp: 720, bite: 0.10, far: 11, dash: 92 };
 export interface Guise { name: string; title: string; say: string; hue: Hue; base: Hue; eye: Hue; hp: number; bite: number }
 export const GUISES: Record<'tamma' | 'thiendao', Guise> = {
   tamma: { name: 'Tâm Ma', title: 'Bóng tối của chính đạo hữu', say: 'Ta là mọi nỗi sợ ngươi từng nuốt xuống. Bước qua ta, hoặc ở lại đây mãi mãi.', hue: [1.35, 0.30, 1.9], base: [0.016, 0.009, 0.026], eye: [3.4, 0.35, 0.55], hp: 1, bite: 1 },
-  thiendao: { name: 'Thiên Đạo Hoá Thân', title: 'Ý chí của trời đất', say: 'Vạn cổ đến nay chưa ai được đứng trên trời. Ngươi cũng không.', hue: [2.3, 1.45, 0.70], base: [0.50, 0.44, 0.34], eye: [3.2, 3.0, 2.6], hp: 1.45, bite: 1.15 },
+  thiendao: { name: 'Thiên Đạo Hoá Thân', title: 'Ý chí của trời đất', say: 'Vạn cổ đến nay chưa ai được đứng trên trời. Ngươi cũng không.', hue: [2.3, 1.45, 0.70], base: [0.50, 0.44, 0.34], eye: [3.2, 3.0, 2.6], hp: 5, bite: 1.15 },
 };
 type Act = 'xuyen' | 'kiemkhi' | 'amkhi' | 'vay' | 'an';
 const FRAG = `uniform float uTime, uA, uRage; uniform vec3 uC, uBase, uIris, uEyeL, uEyeR; uniform sampler2D uNoise;

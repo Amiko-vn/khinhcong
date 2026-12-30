@@ -111,16 +111,18 @@ export class Storm {
     this.sound.charge(big ? TRIAL.slow : this.trial.warn); if (big) this.note((this.fired === this.total - 1 ? 'Đạo cuối cùng' : 'Cột sét khổng lồ') + ': lướt ra thật xa, hoặc tung Phá Vân Chưởng [E] đỡ lấy');
   }
   private get tone() { return TONE[this.trial.hue]; }
+  /** Đánh tan được một đạo: lấy lại một lớp hộ thể. */
+  private mend() { this.hits = Math.max(0, this.hits - 1); this.feed(); }
   private feed() {
     const p = this.player; p.qi = Math.min(100, p.qi + TRIAL.feed); p.jumps = 0;
     for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, o = new V(Math.cos(a) * 2, Math.random() * 2, Math.sin(a) * 2); this.fx.mote(o.clone().add(p.pos), o.multiplyScalar(-1.2).add(p.vel), 0.16, 0.6, this.tone); }
   }
   /** Phá Vân Chưởng vừa đánh ra: đạo khổng lồ sắp giáng xuống đầu thì bị đánh tan. */
   parry(cam: THREE.Vector3) {
-    const L = this.loong; if (this.on && L?.facing(this.player.palmDir)) { L.shatter(); while (this.trial.strikes[this.fired]?.[1] === 'loong') this.fired++; this.wait = 2.2; this.flash = 1; for (const r of [8, 15, 24]) this.fx.ring(L.head.clone(), r, L.dir, true); this.feed(); this.sound.thunder(1, 0); this.note('Một chưởng đánh tan lôi long'); return true; }
-    if (this.on && this.hand.parry()) { this.fired++; this.wait = 1.2; this.flash = 1; this.feed(); this.sound.thunder(1, 0); this.note('Một chưởng đánh thủng Thiên Đạo Thủ'); return true; }
+    const L = this.loong; if (this.on && L?.facing(this.player.palmDir)) { L.shatter(); while (this.trial.strikes[this.fired]?.[1] === 'loong') this.fired++; this.wait = 2.2; this.flash = 1; for (const r of [8, 15, 24]) this.fx.ring(L.head.clone(), r, L.dir, true); this.mend(); this.sound.thunder(1, 0); this.note('Một chưởng đánh tan lôi long'); return true; }
+    if (this.on && this.hand.parry()) { this.fired++; this.wait = 1.2; this.flash = 1; this.mend(); this.sound.thunder(1, 0); this.note('Một chưởng đánh thủng Thiên Đạo Thủ'); return true; }
     const k = this.marks.find(q => q.on && q.main && q.r === TRIAL.big), p = this.player.pos; if (!this.on || !k || k.t < k.warn - 1 || Math.hypot(p.x - k.p.x, p.z - k.p.z) > k.r) return false;
-    k.on = false; k.m.visible = false; this.fired++; this.wait = 1.2; this.bolt(p.clone().add(new V(0, 14, 0)), cam, false, p.y + 14); for (const r of [6, 11, 17]) this.fx.ring(p.clone().setY(p.y + 14), r, undefined, true); this.feed(); this.note('Một chưởng phá tan thiên lôi'); return true;
+    k.on = false; k.m.visible = false; this.fired++; this.wait = 1.2; this.bolt(p.clone().add(new V(0, 14, 0)), cam, false, p.y + 14); for (const r of [6, 11, 17]) this.fx.ring(p.clone().setY(p.y + 14), r, undefined, true); this.mend(); this.note('Một chưởng phá tan thiên lôi'); return true;
   }
 
   /** `drowned`: vừa rơi xuống biển, tính như trúng một đạo. */
