@@ -313,14 +313,15 @@ async function boot() {
   // vẽ thử một khung có đủ mọi thứ, kể cả vật đang ẩn, ở xa hay khuất sau lưng, để dịch sẵn chương trình vẽ, lúc chơi khỏi khựng
   await show(0.5, 'Thắp đèn'); world.update(cam, hero.stand); hero.prepare(renderer, cam);
   const hid: THREE.Object3D[] = [], cut: THREE.Object3D[] = [], into = <R>(f: () => R) => { renderer.setRenderTarget(post.rt); const x = f(); renderer.setRenderTarget(null); return x; };
-  world.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cut.push(o); o.frustumCulled = false; } });
+  const bare: (() => void)[] = []; /* lưới nhân bản đang có 0 bản, hình đang có 0 mặt thì three bỏ qua không vẽ, tới lúc ra chiêu mới dịch và khựng: cho vẽ tạm một */
+  world.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cut.push(o); o.frustumCulled = false; } const m = o as THREE.InstancedMesh, g = m.geometry as THREE.InstancedBufferGeometry | undefined; if (m.isInstancedMesh && !m.count) { m.count = 1; bare.push(() => { m.count = 0; }); } if (g?.isInstancedBufferGeometry && !g.instanceCount) { g.instanceCount = 1; bare.push(() => { g.instanceCount = 0; }); } if (g?.drawRange && !g.drawRange.count) { g.drawRange.count = 3; bare.push(() => { g.drawRange.count = 0; }); } });
   const t0 = performance.now(); await into(() => renderer.compileAsync(world.scene, cam)); // card dịch song song hơn trăm chương trình, nhanh hơn hẳn dịch lần lượt
   if (performance.now() - t0 > 500) { // máy mở game lần đầu: còn lâu nữa, nên vẽ thử từng nhóm chất liệu cho thanh chờ nhích dần, trang không đứng hình
     const all = new Map<THREE.Object3D, number>(), one = new Map<string, THREE.Object3D>(); world.scene.traverse(o => { const m = [(o as THREE.Mesh).material].flat()[0]; if (m) { all.set(o, o.layers.mask); one.set(m.uuid + ((o as THREE.InstancedMesh).isInstancedMesh ? 'i' : ''), o); o.layers.mask = 0; } });
     const list = [...one.values()]; for (let i = 0; i < list.length; i += 6) { const g = list.slice(i, i + 6); for (const o of g) o.layers.mask = all.get(o)!; into(() => renderer.render(world.scene, cam)); for (const o of g) o.layers.mask = 0; await show(0.6 + 0.35 * i / list.length); }
     for (const [o, m] of all) o.layers.mask = m;
   }
-  post.render(0.016, player, 0); for (const o of hid) o.visible = false; for (const o of cut) o.frustumCulled = true;
+  post.render(0.016, player, 0); for (const p of renderer.info.programs!) { p.getUniforms(); p.getAttributes(); } for (const f of bare) f(); renderer.debug.checkShaderErrors = false; /* đã soát lỗi xong; từ đây khỏi hỏi card, vì mỗi lần hỏi là phải đợi nó vẽ hết việc đang dở */ for (const o of hid) o.visible = false; for (const o of cut) o.frustumCulled = true;
   { // vẽ thử vài khung liền để biết máy này kham nổi độ nét nào
     const gl = renderer.getContext(), px = new Uint8Array(4), wait = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; draw(0.016); wait(); const t = performance.now(); for (let i = 0; i < 6; i++) draw(0.016); wait(); pace.guess((performance.now() - t) / 6000);
   }

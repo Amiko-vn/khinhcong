@@ -82,35 +82,38 @@ class Limb {
 /** Bán kính chân kể cả quần và ủng, đo trên hero.glb: trên hông, hông, gối, cổ chân, mũi chân (gót); mặt trước và mặt sau. Quần rộng hơn thì sửa ở đây. `LAT`: bề ngang so với bề trước sau. */
 export const LEG = { fore: [0.032, 0.080, 0.073, 0.072, 0.045], rear: [0.032, 0.080, 0.078, 0.073, 0.045] }; const LAT = 0.95;
 /** Kết quả của `touch`: quãng cần dời, độ sâu tính về phía đúng, độ lệch ngang, bán kính, hướng về phía đúng. */
-let mx = 0, my = 0, mz = 0, ts = 0, tw = 0, tr = 0, gy = 0, gz = 0, soft = 0; /** Đang xét dải lót: phía trong chân chỉ chắn đúng bề rộng của chân, không chắn cả khoảng giữa hai chân. */ let slim = false;
+/** Kết quả của `touch` và vài số truyền vào nó: 0-2 đoạn đẩy ra, 3 `ts`, 4 `tw`, 5 `tr`, 6-7 hướng ra khỏi mặt chân, 8 `soft`, 9 bề dày đệm, 10 phần tốc độ được truyền, 11-13 một điểm nháp.
+ * Để trong một mảng số thực chứ không để biến rời: mỗi khung hình gọi mấy vạn lần, biến rời và tham số số thực làm máy đẻ ra hàng MB rác rồi phải dừng để dọn. */
+const HIT = new Float64Array(14), PAD = 9, CALM = 10, DOT = 11; /** Đang xét dải lót: phía trong chân chỉ chắn đúng bề rộng của chân, không chắn cả khoảng giữa hai chân. */ let slim = false;
 /**
  * Điểm (x, y, z) có chạm chân không; nếu có thì (mx, my, mz) là quãng cần dời. Nửa "tường" của chân (w <= 0) chỉ cho vải ở đúng phía `face`,
  * nửa kia tròn nên vải trượt qua được; `face` = 0: phía nào gần thì ra phía đó. Trả về 0: không chạm, 1: chạm, 2: đang ở sai phía, cần đưa về từ từ.
  */
-function touch(L: Limb, x: number, y: number, z: number, pad: number, face: number, o: number, mid: boolean): number {
-  ts = 1; if (o > 0 ? x > L.hi : x < L.lo) return 0;
+function touch(L: Limb, A: Float64Array, i: number, face: number, o: number, mid: boolean): number {
+  const x = A[i], y = A[i + 1], z = A[i + 2], pad = HIT[PAD];
+  HIT[3] = 1; if (o > 0 ? x > L.hi : x < L.lo) return 0;
   let b = 1e9, bs = 0, bt = 0, by = 0, bz = 0, w = 0, q0 = 1, near = 1e9;
   for (let s = 0; s < 4; s++) { // đoạn chân gần nhất; phía ngoài chân thì tính cả độ lệch ngang, vì đùi có thể dang ra
     const wy = y - L.y[s], wz = z - L.z[s]; let t = (wy * L.ey[s] + wz * L.ez[s]) * L.il[s]; t = t < 0 ? 0 : t > 1 ? 1 : t;
     const dy = wy - t * L.ey[s], dz = wz - t * L.ez[s], d = dy * dy + dz * dz, q = L.wl[s] + (L.wl[s + 1] - L.wl[s]) * t, v = o * (x - L.x[s] - (L.x[s + 1] - L.x[s]) * t) * q, e = v > 0 ? d + v * v : d;
     if (e < near) { near = e; b = d; bs = s; bt = t; by = dy; bz = dz; w = v; q0 = q; }
   }
-  const r = tr = L.r[bs] + (L.r[bs + 1] - L.r[bs]) * bt + pad; tw = w; if (w >= r) return 0;
+  const r = HIT[5] = L.r[bs] + (L.r[bs + 1] - L.r[bs]) * bt + pad; HIT[4] = w; if (w >= r) return 0;
   const d = Math.sqrt(b) || 1e-6;
   if (bs === 3 && bt >= 1) { // qua khỏi mũi chân hoặc gót: chỉ là một đầu tròn
-    const e = w > 0 ? Math.sqrt(b + w * w) : d; if (e >= r) return 0; const q = (r - e) / e; mx = w > 0 ? o * w * q / q0 : 0; my = by * q; mz = bz * q; return 1;
+    const e = w > 0 ? Math.sqrt(b + w * w) : d; if (e >= r) return 0; const q = (r - e) / e; HIT[0] = w > 0 ? o * w * q / q0 : 0; HIT[1] = by * q; HIT[2] = bz * q; return 1;
   }
   let ny = L.ny[bs], nz = L.nz[bs]; if (bt <= 0 && bs > 0) { ny += L.ny[bs - 1]; nz += L.nz[bs - 1]; } else if (bt >= 1 && bs < 3) { ny += L.ny[bs + 1]; nz += L.nz[bs + 1]; }
-  const sg = !face ? 1 : by * ny + bz * nz >= 0 ? face : -face, s = ts = sg * d; gy = by * sg / d; gz = bz * sg / d;
+  const sg = !face ? 1 : by * ny + bz * nz >= 0 ? face : -face, s = HIT[3] = sg * d; HIT[6] = by * sg / d; HIT[7] = bz * sg / d;
   if (w > 0 && (s > 0 || !mid)) {
-    const e = Math.sqrt(w * w + b); if (e >= r) return 0; const q = (r - e) / e; mx = o * w * q / q0; my = by * q; mz = bz * q;
-    if (soft > 0 && s > 0.3 * e) { const v = soft * sstep(0.3, 0.9, s / e), f = (Math.sqrt(r * r - w * w) - s) * v, u = 1 - v; mx *= u; my = my * u + gy * f; mz = mz * u + gz * f; } // đứng yên: vải vắt thẳng qua gối, không trượt sang bên
+    const e = Math.sqrt(w * w + b); if (e >= r) return 0; const q = (r - e) / e; HIT[0] = o * w * q / q0; HIT[1] = by * q; HIT[2] = bz * q;
+    if (HIT[8] > 0 && s > 0.3 * e) { const v = HIT[8] * sstep(0.3, 0.9, s / e), f = (Math.sqrt(r * r - w * w) - s) * v, u = 1 - v; HIT[0] *= u; HIT[1] = HIT[1] * u + HIT[6] * f; HIT[2] = HIT[2] * u + HIT[7] * f; } // đứng yên: vải vắt thẳng qua gối, không trượt sang bên
     return 1;
   }
   if (s >= r) return 0;
-  if (slim && w <= 0) { if (w <= -r) return 0; const f = Math.sqrt(r * r - w * w) - s; if (f <= 0) return 0; mx = 0; my = gy * f; mz = gz * f; return s < 0 ? 2 : 1; }
-  if (s < 0) { const side = r - w; if (w > 0 || side < r - s) { mx = o * side / q0; my = mz = 0; return 2; } }
-  mx = 0; my = gy * (r - s); mz = gz * (r - s); return s < 0 ? 2 : 1;
+  if (slim && w <= 0) { if (w <= -r) return 0; const f = Math.sqrt(r * r - w * w) - s; if (f <= 0) return 0; HIT[0] = 0; HIT[1] = HIT[6] * f; HIT[2] = HIT[7] * f; return s < 0 ? 2 : 1; }
+  if (s < 0) { const side = r - w; if (w > 0 || side < r - s) { HIT[0] = o * side / q0; HIT[1] = HIT[2] = 0; return 2; } }
+  HIT[0] = 0; HIT[1] = HIT[6] * (r - s); HIT[2] = HIT[7] * (r - s); return s < 0 ? 2 : 1;
 }
 
 /** Trọng số B-spline bậc ba tại x trên n điểm; hai đầu đi đúng qua điểm biên. */
@@ -185,10 +188,12 @@ export class Drape {
   }
 
   reset() { this.fresh = true; this.ope = 0; }
+  /** Người vừa được dời sang chỗ khác: vải đi theo nguyên vẹn, không bị quăng. */ moved = false;
 
   /** Tiến một khung hình: thân trượt dần từ tư thế trước tới tư thế này qua các bước nhỏ. */
   step(dt: number, now: Stance, w: Weather) {
     { const up = w.floor < -1 ? 1 : 0; this.loft = this.fresh ? up : mix(this.loft, up, 1 - Math.exp(-4 * dt)); } // rời đất một lúc thì tà mới bung hết
+    if (this.moved) { this.moved = false; this.was.q.copy(now.q); this.was.o.copy(now.o); this.was.belt.copy(now.belt); }
     if (this.fresh) { // vừa đặt vào chỗ mới: áo mặc vào lúc chân còn đứng thẳng, rồi chân mới co dần tới tư thế này, nên vải luôn nằm đúng phía của chân; rủ xong mới vẽ
       this.fresh = false; this.was.copy(now); this.was.joint.set(STAND); this.P.set(this.R); this.V.fill(0); this.normals(); this.RN.set(this.N); this.aim(now, w); this.S.set(this.T); for (let i = 1; i <= 100; i++) { this.sub(0.004, now, Math.min(1, i / 50), w, 0.86); if (i % 8 === 0) this.normals(); }
     } else if (dt > 0) { this.aim(now, w); const n = Math.max(3, Math.min(14, Math.ceil(dt / 0.0022))); for (let i = 1; i <= n; i++) this.sub(dt / n, now, i / n, w, 1, 1 / n); }
@@ -206,7 +211,7 @@ export class Drape {
     const e = this.m.makeRotationFromQuaternion(this.qd.setFromUnitVectors(UP, up).slerp(inv.identity(), lean)).elements, dx = -e[4], dy = -e[5], dz = -e[6];
     const sp = A.length(), blow = sstep(1.5, 7, sp), au = -(A.x * dx + A.y * dy + A.z * dz), hx = A.x + dx * au, hy = A.y + dy * au, hz = A.z + dz * au, free = 1 - w.calm, loft = this.loft * free;
     // gối bên nào co lên thì tà trước dạt về phía chân kia, rủ dọc chân trụ
-    const J = now.joint, bent = (j: number) => sstep(0.12, 0.38, J[j * 15 + 5] - J[j * 15 + 2]), dodge = 0.075 * (bent(1) - bent(0)), b1 = now.belt.elements; for (let j = 0; j < 2; j++) this.fore[j].set(J, J, 0, j * 5, 3); soft = 0; slim = false;
+    const J = now.joint, bent = (j: number) => sstep(0.12, 0.38, J[j * 15 + 5] - J[j * 15 + 2]), dodge = 0.075 * (bent(1) - bent(0)), b1 = now.belt.elements; for (let j = 0; j < 2; j++) this.fore[j].set(J, J, 0, j * 5, 3); HIT[8] = 0; slim = false;
     cuts.forEach((q, m) => {
       const a = this.at[m], C = q.cols, kap = (0.15 + this.sail * loft) * q.drag * sp, G = Math.max(3.4, 9.8 - kap * au), mid = q.rows >> 1, web = !q.own && q.face(0) > 0, aside = web ? dodge : 0, amp = q.wave * (0.08 + 0.92 * sstep(1, 11, sp)) * free;
       for (let c = 0; c < C; c++) {
@@ -221,7 +226,7 @@ export class Drape {
           const i = (a + r * C + c) * 3, j = i - C * 3, k = r / (q.rows - 1), rx = R[i] - R[j], ry = R[i + 1] - R[j + 1], rz = R[i + 2] - R[j + 2], l = Math.sqrt(rx * rx + ry * ry + rz * rz), s = sstep(0, 0.5, k) * free, v0 = k * 1.7 - 0.8;
           let ux = (e[0] * rx + e[4] * ry + e[8] * rz) / l, uy = (e[1] * rx + e[5] * ry + e[9] * rz) / l, uz = (e[2] * rx + e[6] * ry + e[10] * rz) / l; ux += (fx + cx * v0 - ux) * s; uy += (fy + cy * v0 - uy) * s; uz += (fz + cz * v0 - uz) * s; const g = l / (Math.sqrt(ux * ux + uy * uy + uz * uz) || 1); ux *= g; uy *= g; uz *= g;
           if (web && !q.stiff) for (let n = 0; n < 3; n++) { // gặp đùi co lên: trườn theo mặt đùi về phía gối, qua khỏi gối mới rủ tiếp, chứ không dồn đống trên đùi
-            let deep = 0, hy = 0, hz = 0; for (let j = 0; j < 2; j++) if (touch(this.fore[j], tx + x + ux, ty + y + uy, tz + z + uz, pad, 1, j ? 1 : -1, true)) { const d = (tw > 0 ? Math.sqrt(Math.max(0, tr * tr - tw * tw)) : tr) - ts; if (d > deep) { deep = d; hy = gy; hz = gz; } }
+            let deep = 0, hy = 0, hz = 0; HIT[PAD] = pad; HIT[DOT] = tx + x + ux; HIT[DOT + 1] = ty + y + uy; HIT[DOT + 2] = tz + z + uz; for (let j = 0; j < 2; j++) if (touch(this.fore[j], HIT, DOT, 1, j ? 1 : -1, true)) { const d = (HIT[4] > 0 ? Math.sqrt(Math.max(0, HIT[5] * HIT[5] - HIT[4] * HIT[4])) : HIT[5]) - HIT[3]; if (d > deep) { deep = d; hy = HIT[6]; hz = HIT[7]; } }
             if (deep < 1e-4) break; const h = clamp(uy * hy + uz * hz + deep, -l, l), t = Math.sqrt(Math.max(0, l * l - h * h - ux * ux)); uy = hy * h - hz * t; uz = hz * h + hy * t;
           }
           x += ux; y += uy; z += uz;
@@ -248,7 +253,7 @@ export class Drape {
       });
     }
     for (let j = 0; j < 2; j++) { this.fore[j].set(was.joint, now.joint, t, j * 5, 3); this.rear[j].set(was.joint, now.joint, t, j * 5, 4); }
-    const { T, S } = this, calm = w.calm, inv = this.qa.copy(qb).invert(), up = vc.set(0, 1, 0).applyQuaternion(inv), lay = sstep(0.2, 0.65, up.z), J = vd.copy(w.push).applyQuaternion(inv), wy = mix(was.o.y, now.o.y, t), sp = w.air.length(), blow = sstep(1.5, 7, sp), dn = 1 - 1 / (1 + h * 5 * (1 - calm)); soft = mix(w.floor < -1 ? 0.15 : 0.5, 1, calm);
+    const { T, S } = this, calm = w.calm, inv = this.qa.copy(qb).invert(), up = vc.set(0, 1, 0).applyQuaternion(inv), lay = sstep(0.2, 0.65, up.z), J = vd.copy(w.push).applyQuaternion(inv), wy = mix(was.o.y, now.o.y, t), sp = w.air.length(), blow = sstep(1.5, 7, sp), dn = 1 - 1 / (1 + h * 5 * (1 - calm)); HIT[8] = mix(w.floor < -1 ? 0.15 : 0.5, 1, calm);
     this.ope += (Math.max(sstep(2, 8, sp), sstep(12, 50, om)) * (1 - calm) - this.ope) * (1 - Math.exp(-7 * h)); this.swing += h * (1.0 + 0.09 * sp); if (this.swing > 1e4) this.swing -= 1e4;
     // --- lực: lò xo kéo về dáng của `aim`, gấu mềm hơn đai nên luôn theo sau một nhịp; ngả người ra sau (chạy lên vách) thì gió và sức nặng cùng ép tà trước xuống chân ---
     for (let m = 0; m < cuts.length; m++) {
@@ -275,9 +280,9 @@ export class Drape {
     for (let m = 0; m < cuts.length; m++) {
       const q = cuts[m], a = this.at[m];
       for (let c = 0; c < q.cols; c++) {
-        const side = q.face(c), pad = q.pad(c), L = side > 0 ? this.fore : this.rear, hip = aside(q, c) ? 3 : 0; slim = c < (q.tag ?? 0);
+        const side = q.face(c), pad = q.pad(c), L = side > 0 ? this.fore : this.rear, hip = aside(q, c) ? 3 : 0; slim = c < (q.tag ?? 0); HIT[PAD] = pad; HIT[CALM] = q.stiff ? 1 : mix(this.kick[0], this.kick[1], blow);
         for (let r = 1; r < q.rows; r++) {
-          const i = (a + r * q.cols + c) * 3, face = r > hip ? side : 0; if (!q.stiff) this.tuck(P, i, tie, Q); this.push(i, q.own, face, pad, L, q.stiff ? 1 : mix(this.kick[0], this.kick[1], blow)); // chân nói sau cùng: đùi co cao hơn vành đai thì vải vắt lên theo đùi
+          const i = (a + r * q.cols + c) * 3, face = r > hip ? side : 0; if (!q.stiff) this.tuck(P, i, tie, Q); this.push(i, q.own, face, L); // chân nói sau cùng: đùi co cao hơn vành đai thì vải vắt lên theo đùi
           const x = P[i], y = P[i + 1], z = P[i + 2]; let g = x * up.x + y * up.y + z * up.z - floor; if (soil && g < 0) g += soil.top - soil.at(x * ex.x + y * ex.y + z * ex.z + wx, x * ez.x + y * ez.y + z * ez.z + wz); if (g < 0) { P[i] -= up.x * g; P[i + 1] -= up.y * g; P[i + 2] -= up.z * g; for (let k = 0; k < 3; k++) Q[i + k] += (P[i + k] - Q[i + k]) * 0.4; }
         }
       }
@@ -334,17 +339,20 @@ export class Drape {
   }
 
   /** Đẩy một điểm điều khiển ra khỏi hông và chân. */
-  private push(i: number, own: number, face: number, pad: number, L: Limb[], calm: number) {
-    const { P, Q } = this;
+  private push(i: number, own: number, face: number, L: Limb[]) {
+    const { P } = this, pad = HIT[PAD];
     { const ax = 0.124 + pad, ay = 0.15 + pad, az = 0.080 + pad, x = P[i] / ax, y = (P[i + 1] - 0.01) / ay, z = (P[i + 2] - 0.030) / az, q = x * x + y * y + z * z; if (q < 1 && q > 1e-6) { const s = 1 / Math.sqrt(q) - 1; P[i] += P[i] * s; P[i + 1] += (P[i + 1] - 0.01) * s; P[i + 2] += (P[i + 2] - 0.03) * s; } }
-    // chân đẩy vải đi nhưng chỉ truyền một phần tốc độ, nên đá gối không hất tung tà lên
-    const back = (k: number) => { let e = 1, g = calm; if (k === 2) { const l = Math.sqrt(mx * mx + my * my + mz * mz); e = Math.min(1, 0.018 / l); g = 1; } P[i] += mx * e; P[i + 1] += my * e; P[i + 2] += mz * e; e *= g; Q[i] += mx * e; Q[i + 1] += my * e; Q[i + 2] += mz * e; };
-    if (own) { let k = touch(L[own > 0 ? 1 : 0], P[i], P[i + 1], P[i + 2], pad, face, own, true); if (k) back(k); k = touch(L[own > 0 ? 0 : 1], P[i], P[i + 1], P[i + 2], pad, face, own, false); if (k) back(k); return; } // chân kia trước, chân cùng bên sau
-    const k0 = touch(L[0], P[i], P[i + 1], P[i + 2], pad, face, -1, true), s0 = ts, r0 = tr, y0 = gy, z0 = gz, x0 = mx, a0 = my, b0 = mz, k1 = touch(L[1], P[i], P[i + 1], P[i + 2], pad, face, 1, true);
+    if (own) { let k = touch(L[own > 0 ? 1 : 0], P, i, face, own, true); if (k) this.back(i, k); k = touch(L[own > 0 ? 0 : 1], P, i, face, own, false); if (k) this.back(i, k); return; } // chân kia trước, chân cùng bên sau
+    const k0 = touch(L[0], P, i, face, -1, true), s0 = HIT[3], r0 = HIT[5], y0 = HIT[6], z0 = HIT[7], x0 = HIT[0], a0 = HIT[1], b0 = HIT[2], k1 = touch(L[1], P, i, face, 1, true);
     if (k0 === 2 && k1 === 2) { // lọt ra sau cả hai chân: đưa thẳng về trước chân gần hơn
-      if (s0 > ts) { mx = 0; my = y0 * (r0 - s0); mz = z0 * (r0 - s0); } else { mx = 0; my = gy * (tr - ts); mz = gz * (tr - ts); } back(2); return;
+      if (s0 > HIT[3]) { HIT[0] = 0; HIT[1] = y0 * (r0 - s0); HIT[2] = z0 * (r0 - s0); } else { HIT[0] = 0; HIT[1] = HIT[6] * (HIT[5] - HIT[3]); HIT[2] = HIT[7] * (HIT[5] - HIT[3]); } this.back(i, 2); return;
     }
-    if (k1) back(k1); if (k0) { mx = x0; my = a0; mz = b0; back(k0); }
+    if (k1) this.back(i, k1); if (k0) { HIT[0] = x0; HIT[1] = a0; HIT[2] = b0; this.back(i, k0); }
+  }
+  /** Chân đẩy vải đi nhưng chỉ truyền một phần tốc độ, nên đá gối không hất tung tà lên. */
+  private back(i: number, k: number) {
+    const { P, Q } = this, x = HIT[0], y = HIT[1], z = HIT[2]; let e = 1, g = HIT[CALM]; if (k === 2) { e = Math.min(1, 0.018 / Math.sqrt(x * x + y * y + z * z)); g = 1; }
+    P[i] += x * e; P[i + 1] += y * e; P[i + 2] += z * e; e *= g; Q[i] += x * e; Q[i + 1] += y * e; Q[i + 2] += z * e;
   }
 
   /** Đai thắt ngoài áo: vải ra khỏi đai phải luồn xuống dưới vành đai, đi xa thân rồi mới được bốc lên cao hơn, nên không bao giờ phủ lên mặt đai. */
@@ -369,7 +377,7 @@ export class Drape {
       if (tie) { nx = nx * 0.6 + tie[8]; ny = ny * 0.6 + tie[9]; nz = nz * 0.6 + tie[10]; const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); nx *= l; ny *= l; nz *= l; } // mép tà cong ra sau: xét theo phía trước của đai
       const h = (px - P[j] * u - P[j + 3] * t) * nx + (py - P[j + 1] * u - P[j + 4] * t) * ny + (pz - P[j + 2] * u - P[j + 5] * t) * nz; if (gap > 0 ? h >= gap : h <= gap) continue;
       const s = Math.max(-0.006, Math.min(gap - h, 0.006)) * hold, f = s * (1 - share), g = -s * share, e = tie ? 1 : this.dull; // chỗ chồng lớp chỉ dời vải đi, hầu như không truyền tốc độ: nếu không, hai lớp cứ hất nhau ra xa
-      const add = (k: number, w: number) => { const x = nx * w, y = ny * w, z = nz * w; P[k] += x; P[k + 1] += y; P[k + 2] += z; Q[k] += x * e; Q[k + 1] += y * e; Q[k + 2] += z * e; }; add(i, f); add(j, g * u); add(j + 3, g * t);
+      for (let v = 0; v < 3; v++) { const k = v === 0 ? i : v === 1 ? j : j + 3, w = v === 0 ? f : v === 1 ? g * u : g * t, x = nx * w, y = ny * w, z = nz * w; P[k] += x; P[k + 1] += y; P[k + 2] += z; Q[k] += x * e; Q[k + 1] += y * e; Q[k + 2] += z * e; }
     }
   }
 
@@ -396,8 +404,8 @@ export class Drape {
   }
 
   /** Đưa một điểm của mặt vẽ ra khỏi chân. Còn ở phía bên kia chân thì chỉ lách ngang cho khỏi lún. */
-  private clear(M: Float64Array, o: number, own: number, face: number, L: Limb[], pad: number) {
-    for (let g = 0; g < 2; g++) { const sd = g ? -1 : 1, k = touch(L[g], M[o], M[o + 1], M[o + 2], pad, face, own || -sd, own !== sd); if (k === 1) { M[o] += mx; M[o + 1] += my; M[o + 2] += mz; } else if (k && !my && !mz) { const l = (Math.sqrt(Math.max(0, tr * tr - ts * ts)) - tw) / (tr - tw); if (l > 0) M[o] += mx * l * (1 - sstep(0.03, 0.06, Math.abs(mx * l))); } }
+  private clear(M: Float64Array, o: number, own: number, face: number, L: Limb[]) {
+    for (let g = 0; g < 2; g++) { const sd = g ? -1 : 1, k = touch(L[g], M, o, face, own || -sd, own !== sd); if (k === 1) { M[o] += HIT[0]; M[o + 1] += HIT[1]; M[o + 2] += HIT[2]; } else if (k && !HIT[1] && !HIT[2]) { const l = (Math.sqrt(Math.max(0, HIT[5] * HIT[5] - HIT[3] * HIT[3])) - HIT[4]) / (HIT[5] - HIT[4]); if (l > 0) M[o] += HIT[0] * l * (1 - sstep(0.03, 0.06, Math.abs(HIT[0] * l))); } }
   }
 
   /** Dựng mặt áo từ lưới điều khiển. */
@@ -408,8 +416,8 @@ export class Drape {
       const q = cuts[f.cut], a = this.at[f.cut], W = f.cols, H = f.rows, { iu, wu, ir, wr, B, M, N, fd } = f, own = q.own;
       for (let r = 0; r < q.rows; r++) for (let i = 0; i < W; i++) { let x = 0, y = 0, z = 0; for (let k = i * 4; k < i * 4 + 4; k++) { const j = (a + r * q.cols + iu[k]) * 3, w = wu[k]; x += P[j] * w; y += P[j + 1] * w; z += P[j + 2] * w; } const o = (r * W + i) * 3; B[o] = x; B[o + 1] = y; B[o + 2] = z; }
       // gạt chân ngay trên lưới thưa: đường cong tự uốn vòng qua gối, không lồi thành cục
-      slim = !!f.plain;
-      for (let i = 0; i < W; i++) { const c = mix(f.from, f.to, f.us[i]), side = q.face(Math.round(c)), L = side > 0 ? this.fore : this.rear, hip = aside(q, c) ? 3 : 0; for (let r = 1; r < q.rows; r++) this.clear(B, (r * W + i) * 3, own, r > hip ? side : 0, L, f.clear + this.ease); }
+      slim = !!f.plain; HIT[PAD] = f.clear + this.ease;
+      for (let i = 0; i < W; i++) { const c = mix(f.from, f.to, f.us[i]), side = q.face(Math.round(c)), L = side > 0 ? this.fore : this.rear, hip = aside(q, c) ? 3 : 0; for (let r = 1; r < q.rows; r++) this.clear(B, (r * W + i) * 3, own, r > hip ? side : 0, L); }
       const fk = 1 + 1.1 * this.ope, rip = f.plain ? 0 : 0.0005 * Math.min(9, sp) * sstep(2.5, 7, sp);
       for (let j = 0, v = 0; j < H; j++) for (let i = 0; i < W; i++, v++) {
         const b = (ir[v] * W + i) * 3, s = W * 3, w = v * 4, w0 = wr[w], w1 = wr[w + 1], w2 = wr[w + 2], w3 = wr[w + 3], o = v * 3, k = f.ks[j], e = f.lift + fd[v] * fk + (rip ? rip * k * Math.sin(TAU * (k * 3.1 - time * 3.4) + f.us[i] * 5 + q.phase * 2) : 0);
@@ -418,8 +426,8 @@ export class Drape {
       if (f.plain && this.wide < 0.99) for (let j = 0; j < H; j++) { const e = (j * W + W - 1) * 3; for (let i = 0; i < W - 1; i++) { const o = (j * W + i) * 3, s = this.wide; M[o] = M[e] + (M[o] - M[e]) * s; M[o + 1] = M[e + 1] + (M[o + 1] - M[e + 1]) * s; M[o + 2] = M[e + 2] + (M[o + 2] - M[e + 2]) * s; } }
       // lần cuối: mặt áo không lún vào chân
       for (let i = 0; i < W; i++) {
-        const c = mix(f.from, f.to, f.us[i]), side = q.face(Math.round(c)), L = side > 0 ? this.fore : this.rear, pad = f.clear, hip = aside(q, c) ? H * 0.26 : 0;
-        for (let j = 1; j < H; j++) { const o = (j * W + i) * 3; if (j < H * 0.45) this.tuck(M, o, tie); this.clear(M, o, own, j > hip ? side : 0, L, pad); }
+        const c = mix(f.from, f.to, f.us[i]), side = q.face(Math.round(c)), L = side > 0 ? this.fore : this.rear, hip = aside(q, c) ? H * 0.26 : 0; HIT[PAD] = f.clear;
+        for (let j = 1; j < H; j++) { const o = (j * W + i) * 3; if (j < H * 0.45) this.tuck(M, o, tie); this.clear(M, o, own, j > hip ? side : 0, L); }
       }
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
         const l = (j * W + (i ? i - 1 : 0)) * 3, e = (j * W + (i < W - 1 ? i + 1 : i)) * 3, u = ((j ? j - 1 : 0) * W + i) * 3, d = ((j < H - 1 ? j + 1 : j) * W + i) * 3, o = (j * W + i) * 3;

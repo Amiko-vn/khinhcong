@@ -92,9 +92,17 @@ export function bend<T extends THREE.Material>(m: T, U: Record<string, any>): T 
   m.customProgramCacheKey = () => key + '-uon'; return m;
 }
 
+/** Số truyền vào `pair` (dài bao nhiêu, đẩy ra, kéo lại, phần dịch của nút a) và `push` (4: bề dày đệm, 5: mức đẩy). Đi qua mảng vì tham số số thực gọi mấy vạn lần mỗi khung hình thì đẻ rác, máy phải dừng để dọn. */
+const K = new Float64Array(6);
+/** Giữ khoảng cách hai nút. */
+function pair(p: Float32Array, a: number, b: number) {
+  const L = K[0], i = a * 3, j = b * 3, x = p[j] - p[i], y = p[j + 1] - p[i + 1], z = p[j + 2] - p[i + 2], l = Math.sqrt(x * x + y * y + z * z) || 1e-6, g = ((l - L) / l) * (l < L ? K[1] : K[2]); if (g === 0) return;
+  const A = g * K[3], C = g * (1 - K[3]); p[i] += x * A; p[i + 1] += y * A; p[i + 2] += z * A; p[j] -= x * C; p[j + 1] -= y * C; p[j + 2] -= z * C;
+}
+
 export class Mane {
   mesh: THREE.Mesh; /** Số liệu tấm sợi dẫn cho shader, để vẽ lại mái tóc bằng chất liệu khác. */ uniforms: Record<string, { value: any }>; private p: Float32Array; private o: Float32Array; private w: Float32Array; private rest: THREE.Vector3[] = []; private len: Float32Array; private side: Float32Array; private diag: Float32Array; private far: Float32Array; private room: Float32Array; private row0: number[] = [];
-  private tex: THREE.DataTexture; private flow = new V(); private sway = 0.7; private fresh = true; private v = new V(); private wind = new V(); private e = new THREE.Matrix4(); private h = new THREE.Matrix4(); private at = new V(); private kick = new V(); private one: Cap[] = [];
+  private tex: THREE.DataTexture; private flow = new V(); private sway = 0.7; private fresh = true; private v = new V(); private wind = new V(); private e = new THREE.Matrix4(); private h = new THREE.Matrix4(); private at = new V(); private kick = new V(); private one: Cap[] = []; private hem = 0.1;
 
   /** `skull`: từ điểm `at` trong hệ của đầu nhìn theo một phương, mặt ngoài của đầu (da và tóc chải) cách bao xa. */
   constructor(private bone: THREE.Object3D, private spine: THREE.Object3D, private sheets: Sheet[], locks: Lock[], private body: Cap[], private arms: Cap[], private skull: { at: THREE.Vector3; r: (x: number, y: number, z: number) => number }, mat: THREE.MeshLambertMaterial) {
@@ -113,6 +121,8 @@ export class Mane {
     m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.name = 'tóc dài';
   }
   reset() { this.fresh = true; this.kick.set(0, 0, 0); }
+  /** Khung này không tính tóc: cả mái đi theo đầu. */
+  ride(origin: THREE.Vector3) { const B = this.bone.matrixWorld.elements; if (!this.fresh) this.mesh.position.set(B[12] - this.at.x, B[13] - this.at.y, B[14] - this.at.z); else this.mesh.position.copy(origin); }
   /** Khối vật lý đổi tốc tức thì (chạm đất, bật nhảy, đạp vách) còn thân thì đi tiếp bằng đà cũ `x, y, z` rồi mới theo kịp: tóc cũng giữ đà ấy. Nhờ vậy đáp xuống thì tóc đổ theo người, bật lên thì tóc trễ lại phía dưới, chứ không bị bỏ lơ lửng trên đầu. */
   jolt(x: number, y: number, z: number) { this.kick.x += x * (1 - CARRY); this.kick.y += y * (1 - CARRY); this.kick.z += z * (1 - CARRY); }
 
@@ -133,6 +143,7 @@ export class Mane {
     const sp = wind.length(), nx = wind.x / (sp + 1e-3), ny = wind.y / (sp + 1e-3), nz = wind.z / (sp + 1e-3), sn = S[4] * nx + S[5] * ny + S[6] * nz, ux = S[4] - nx * sn, uy = S[5] - ny * sn, uz = S[6] - nz * sn;
     this.flow.x += dt * (2.2 + sp * 1.0); this.flow.y = clamp(sp / 8, 0, 1); const T = this.flow.x;
     const { x: kx, y: ky, z: kz } = this.kick; this.kick.set(0, 0, 0); const erect = sstep(0.2, 0.7, B[5]); // lộn vai xong đầu bật lên, đà quất tóc dựng ngược: đầu đã thẳng thì ghìm lại, tóc đổ về sau
+    this.hem = mix(0.10, 0.02, fly);
     this.sheets.forEach((q, k) => {
       const a0 = this.row0[k], { cols, rows, pin } = q, d = q.drag;
       for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) { // vận tốc của từng nút; nút ghim đi theo đầu
@@ -149,14 +160,11 @@ export class Mane {
         if (high > 0) { const m = high * this.far[n] * (1 - Math.exp(-13 * dt)); p[i + 1] -= m; o[i + 1] -= m * 0.7; }
         const h = q.hold(r) * mix(1, q.calm ?? 0.16, fly); if (h > 0) { home(n); const m = 1 - Math.exp(-h * dt); p[i] += (v.x - p[i]) * m; p[i + 1] += (v.y - p[i + 1]) * m; p[i + 2] += (v.z - p[i + 2]) * m; }
       }
-      const fold = q.fold ?? 0.98, pair = (a: number, b: number, L: number, squash: number, stretch: number, wa: number) => { // giữ khoảng cách hai nút; wa: phần dịch của nút a
-        const i = a * 3, j = b * 3, x = p[j] - p[i], y = p[j + 1] - p[i + 1], z = p[j + 2] - p[i + 2], l = Math.sqrt(x * x + y * y + z * z) || 1e-6, g = ((l - L) / l) * (l < L ? squash : stretch); if (g === 0) return;
-        const A = g * wa, C = g * (1 - wa); p[i] += x * A; p[i + 1] += y * A; p[i + 2] += z * A; p[j] -= x * C; p[j + 1] -= y * C; p[j + 2] -= z * C;
-      };
+      const fold = q.fold ?? 0.98, len = this.len, diag = this.diag, wide = this.side;
       for (let it = 0; it < 7; it++) {
         for (let c = 0; c < cols; c++) for (let r = pin; r < rows; r++) {
-          const n = (a0 + c) * NODES + r; pair(n - 1, n, this.len[n], 1, 1, r === pin ? 0 : 0.38); if (r > 1) { const w = r < pin + 2 ? 0 : 0.4; pair(n - 2, n, this.diag[n], q.bend, 0, w); pair(n - 2, n, this.diag[n] * fold, 0.7, 0, w); } // cong mềm thì được, gập gắt thì không
-          if (c) { const L = this.side[n], s = (r - pin) / (rows - pin); pair(n - NODES, n, L * mix(1, q.spread, s), 0, 0.5, 0.5); pair(n - NODES, n, L * mix(0.92, 0.55, s), 0.35, 0, 0.5); }
+          const n = (a0 + c) * NODES + r; K[0] = len[n]; K[1] = K[2] = 1; K[3] = r === pin ? 0 : 0.38; pair(p, n - 1, n); if (r > 1) { K[0] = diag[n]; K[1] = q.bend; K[2] = 0; K[3] = r < pin + 2 ? 0 : 0.4; pair(p, n - 2, n); K[0] = diag[n] * fold; K[1] = 0.7; pair(p, n - 2, n); } // cong mềm thì được, gập gắt thì không
+          if (c) { const L = wide[n], s = (r - pin) / (rows - pin); K[0] = L * mix(1, q.spread, s); K[1] = 0; K[2] = K[3] = 0.5; pair(p, n - NODES, n); K[0] = L * mix(0.92, 0.55, s); K[1] = 0.35; K[2] = 0; pair(p, n - NODES, n); }
         }
         if (it % 2 === 0) for (let c = 0; c < cols; c++) {
           const root = ((a0 + c) * NODES + pin - 1) * 3;
@@ -166,7 +174,7 @@ export class Mane {
               const X = p[i] + origin.x, Y = p[i + 1] + origin.y, Z = p[i + 2] + origin.z, ly = inv[1] * X + inv[5] * Y + inv[9] * Z + inv[13], lz = inv[2] * X + inv[6] * Y + inv[10] * Z + inv[14] - mix(-0.075, 0.02, sstep(0.36, 0.56, ly));
               if (lz > 0 && ly < 0.62) { const m = Math.min(0.02, lz); p[i] -= S[8] * m; p[i + 1] -= S[9] * m; p[i + 2] -= S[10] * m; o[i] -= S[8] * m * 0.8; o[i + 1] -= S[9] * m * 0.8; o[i + 2] -= S[10] * m * 0.8; }
             }
-            this.clear(i, this.room[n], origin, B, H); this.push(i, q.pad, it === 6, this.body); if (q.back) this.drape(i, q.pad, origin, S, mix(0.10, 0.02, fly), it === 6); else this.push(i, q.pad, it === 6, this.arms); if (p[i + 1] < floor) p[i + 1] = floor;
+            this.clear(i, this.room[n], origin, B, H); K[4] = q.pad; K[5] = 1; this.push(i, it === 6, this.body); if (q.back) this.drape(i, origin, S, it === 6); else this.push(i, it === 6, this.arms); if (p[i + 1] < floor) p[i + 1] = floor;
           }
         }
         if (q.over && it > 2 && fly < 0.9) this.above(a0, q, this.row0[q.over.sheet], this.sheets[q.over.sheet], q.over.gap, 0.6 * (1 - fly)); // bay thì hai luồng tóc hoà vào nhau, khỏi tách
@@ -180,9 +188,9 @@ export class Mane {
     const s = Math.min(0.025, g) / l, a = (B[0] * x + B[4] * y + B[8] * z) * s, b = (B[1] * x + B[5] * y + B[9] * z) * s, c = (B[2] * x + B[6] * y + B[10] * z) * s; p[i] += a; p[i + 1] += b; p[i + 2] += c; o[i] += a * 0.9; o[i + 1] += b * 0.9; o[i + 2] += c * 0.9;
   }
   /** Đẩy một nút ra khỏi cơ thể; bỏ phần vận tốc do va chạm sinh ra và ma sát bớt ở lượt cuối để tóc nằm yên. */
-  private push(i: number, pad: number, last: boolean, caps: Cap[], k = 1) {
-    const { p, o } = this;
-    for (const { a, b, ra, rb } of caps) {
+  private push(i: number, last: boolean, caps: Cap[]) {
+    const { p, o } = this, pad = K[4], k = K[5];
+    for (let e = 0; e < caps.length; e++) { const { a, b, ra, rb } = caps[e];
       const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, wx = p[i] - a.x, wy = p[i + 1] - a.y, wz = p[i + 2] - a.z, t = clamp((wx * ux + wy * uy + wz * uz) / (ux * ux + uy * uy + uz * uz + 1e-9), 0, 1);
       const x = wx - ux * t, y = wy - uy * t, z = wz - uz * t, l2 = x * x + y * y + z * z, R = ra + (rb - ra) * t + pad; if (l2 >= R * R || l2 < 1e-9) continue;
       const l = Math.sqrt(l2), s = (Math.min(0.025, R - l) / l) * k; p[i] += x * s; p[i + 1] += y * s; p[i + 2] += z * s; o[i] += x * s * 0.9; o[i + 1] += y * s * 0.9; o[i + 2] += z * s * 0.9;
@@ -193,22 +201,22 @@ export class Mane {
    * Tóc sau lưng với cánh tay. Tay ở bên người: đẩy ra như mọi khối khác. Tay chắp sau lưng: tóc phủ ra ngoài cánh tay chứ không kẹt giữa tay và lưng,
    * xét trên mặt phẳng song song với lưng rồi đẩy thẳng ra sau; quanh cánh tay một khoảng `hem` tóc thoải dần về lưng như vải vắt qua sào, nên không có chỗ nào nhảy bậc.
    */
-  private drape(i: number, pad: number, at: THREE.Vector3, S: ArrayLike<number>, hem: number, last: boolean) {
-    const { p, o, one } = this, bx = -S[8], by = -S[9], bz = -S[10], c = (S[12] - at.x) * bx + (S[13] - at.y) * by + (S[14] - at.z) * bz, h = p[i] * bx + p[i + 1] * by + p[i + 2] * bz - c;
+  private drape(i: number, at: THREE.Vector3, S: ArrayLike<number>, last: boolean) {
+    const { p, o, one, hem } = this, pad = K[4], bx = -S[8], by = -S[9], bz = -S[10], c = (S[12] - at.x) * bx + (S[13] - at.y) * by + (S[14] - at.z) * bz, h = p[i] * bx + p[i + 1] * by + p[i + 2] * bz - c;
     for (const q of this.arms) {
-      const { a, b, ra, rb } = q, da = a.x * bx + a.y * by + a.z * bz - c, db = b.x * bx + b.y * by + b.z * bz - c; one[0] = q; if (Math.max(da, db) < 0.05) { this.push(i, pad, last, one); continue; }
+      const { a, b, ra, rb } = q, da = a.x * bx + a.y * by + a.z * bz - c, db = b.x * bx + b.y * by + b.z * bz - c; one[0] = q; if (Math.max(da, db) < 0.05) { K[5] = 1; this.push(i, last, one); continue; }
       const D = db - da, H = h - da, ux = b.x - a.x - bx * D, uy = b.y - a.y - by * D, uz = b.z - a.z - bz * D, wx = p[i] - a.x - bx * H, wy = p[i + 1] - a.y - by * H, wz = p[i + 2] - a.z - bz * H, t = clamp((wx * ux + wy * uy + wz * uz) / (ux * ux + uy * uy + uz * uz + 1e-9), 0, 1);
-      const x = wx - ux * t, y = wy - uy * t, z = wz - uz * t, R = ra + (rb - ra) * t + pad, l = Math.sqrt(x * x + y * y + z * z), d = da + D * t, k = sstep(0.05, 0.10, d); if (k < 1) this.push(i, pad, last, one, 1 - k); if (k === 0 || l > R + hem) continue;
+      const x = wx - ux * t, y = wy - uy * t, z = wz - uz * t, R = ra + (rb - ra) * t + pad, l = Math.sqrt(x * x + y * y + z * z), d = da + D * t, k = sstep(0.05, 0.10, d); if (k < 1) { K[5] = 1 - k; this.push(i, last, one); } if (k === 0 || l > R + hem) continue;
       const m = (l < R ? d + Math.sqrt(R * R - l * l) : d * (1 - sstep(0, hem, l - R))) - h; if (m <= 0) continue; const s = Math.min(0.02, m) * k; p[i] += bx * s; p[i + 1] += by * s; p[i + 2] += bz * s; o[i] += bx * s * 0.9; o[i + 1] += by * s * 0.9; o[i + 2] += bz * s * 0.9;
     }
   }
   /** Tấm ngoài (đuôi ngựa) luôn nằm ngoài tấm trong một khoảng, tính theo pháp tuyến tấm trong tại nút gần nhất. */
   private above(a0: number, q: Sheet, b0: number, w: Sheet, gap: number, k: number) {
-    const { p, o } = this, at = (C: number, R: number) => ((b0 + clamp(C, 0, w.cols - 1)) * NODES + clamp(R, 0, w.rows - 1)) * 3;
+    const { p, o } = this, ce = w.cols - 1, re = w.rows - 1;
     for (let c = 0; c < q.cols; c++) for (let r = q.pin; r < q.rows; r++) {
       const i = ((a0 + c) * NODES + r) * 3; let best = 1e9, bc = 0, br = 0;
       for (let C = 0; C < w.cols; C++) for (let R = 1; R < w.rows; R++) { const j = ((b0 + C) * NODES + R) * 3, x = p[i] - p[j], y = p[i + 1] - p[j + 1], z = p[i + 2] - p[j + 2], d = x * x + y * y + z * z; if (d < best) { best = d; bc = C; br = R; } }
-      const j = at(bc, br), l = at(bc - 1, br), m = at(bc + 1, br), u = at(bc, br - 1), d = at(bc, br + 1), ax = p[m] - p[l], ay = p[m + 1] - p[l + 1], az = p[m + 2] - p[l + 2], bx = p[d] - p[u], by = p[d + 1] - p[u + 1], bz = p[d + 2] - p[u + 2];
+      const j = ((b0 + bc) * NODES + br) * 3, l = bc > 0 ? j - NODES * 3 : j, m = bc < ce ? j + NODES * 3 : j, u = br > 0 ? j - 3 : j, d = br < re ? j + 3 : j, ax = p[m] - p[l], ay = p[m + 1] - p[l + 1], az = p[m + 2] - p[l + 2], bx = p[d] - p[u], by = p[d + 1] - p[u + 1], bz = p[d + 2] - p[u + 2];
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const L = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= L; ny /= L; nz /= L;
       const h = (p[i] - p[j]) * nx + (p[i + 1] - p[j + 1]) * ny + (p[i + 2] - p[j + 2]) * nz; if (h > gap || h < -0.12 || best - h * h > 0.0064) continue;
       const s = Math.min(0.02, gap - h) * k; p[i] += nx * s; p[i + 1] += ny * s; p[i + 2] += nz * s; o[i] += nx * s * 0.9; o[i + 1] += ny * s * 0.9; o[i + 2] += nz * s * 0.9;

@@ -59,6 +59,7 @@ export class Character {
   private air = new V(); private skins: THREE.SkinnedMesh[]; private lids: { value: number }; private blink = 2; private jumpPose = true;
   private mane: Mane; private gown: Gown; private limbs: Limbs; /** Trang phục theo cảnh giới. */ robe: Wardrobe; private cloak: Cloak; private sash: Sash;
   /** Khối va chạm của cơ thể; mỗi mảnh vải chỉ xét những khối nó chạm tới. */
+  /** Tính áo và tóc so le mỗi khung một phần, cho người khổng lồ đi kèm. */ thrift = false; private beat = false; private dtRobe = 0; private dtHair = 0;
   private bodies: { cap: Cap; a: THREE.Object3D; pa: THREE.Vector3; b: THREE.Object3D; pb: THREE.Vector3; a0: THREE.Vector3; b0: THREE.Vector3; a1: THREE.Vector3; b1: THREE.Vector3 }[] = [];
 
   constructor(scene: THREE.Scene, body: Body) {
@@ -95,7 +96,8 @@ export class Character {
   }
 
   /** Vào thẳng tư thế đúng và thả lại vải, dùng khi dịch chuyển tức thời. */
-  snap() { this.jumpPose = true; this.wallK = this.mood.brake = 0; for (const q of [...this.lag, this.dip]) q.reset(); for (const q of [this.flip, this.spin, this.roll]) q.left = 0; this.foot.reset(); for (const w of [...this.wide, ...this.wideV, ...this.fold, ...this.foldV, ...this.tuck, ...this.tuckV, ...this.skirt, ...this.skirtV, ...this.reach.flat()]) w.set(0, 0, 0); this.gown.reset(); this.mane.reset(); this.cloak.reset(); this.sash.reset(); }
+  /** `keep`: giữ tà áo đang rủ (vải nằm trong hệ hông nên dời đi đâu, quay hướng nào cũng đúng), khỏi rủ lại từ đầu mất mấy chục mili giây. */
+  snap(keep = false) { this.jumpPose = true; this.wallK = this.mood.brake = 0; for (const q of [...this.lag, this.dip]) q.reset(); for (const q of [this.flip, this.spin, this.roll]) q.left = 0; this.foot.reset(); for (const w of [...this.wide, ...this.wideV, ...this.fold, ...this.foldV, ...this.tuck, ...this.tuckV, ...this.skirt, ...this.skirtV, ...this.reach.flat()]) w.set(0, 0, 0); if (keep) this.gown.hold(); else this.gown.reset(); this.mane.reset(); this.cloak.reset(); this.sash.reset(); }
 
   /** Dựng bóng riêng trước khi vẽ cảnh. */
   prepare(r: THREE.WebGLRenderer, view: THREE.Camera) { { const b = A1.set(0, 0, -1).transformDirection(this.chest.matrixWorld), e = A2.copy(view.position).sub(this.root.position).normalize(); LIFT.value = this.cloak.mesh.visible ? 0.055 * sstep(-0.1, 0.35, b.dot(e)) : 0; } this.shadow.render(r, new V().copy(this.root.position).setY(this.root.position.y + 0.9), view); }
@@ -322,16 +324,19 @@ export class Character {
     const s = p.speed, m = s > 0.01 ? (9.5 * Math.tanh(s / 15)) / s : 0, gust = 0.9 + Math.sin(this.time * 0.7) * 0.5, t = this.time;
     this.loft = mix(this.loft, p.mode === 'glide' ? 1 : p.mode === 'air' ? 0.35 : sword ? 0.5 : p.mode === 'fly' ? 0.75 : 0, damp(3, dt)); const cross = this.loft * m * s * (this.mood.side * WIND.side + WIND.sway * Math.sin(t * 0.95) + WIND.gust * Math.sin(t * 1.7 + 1)), lift = this.loft * m * s * (WIND.lift + WIND.swell * Math.sin(t * 1.23 + 0.6));
     this.air.lerp(new V(-vel.x * m + gust * 0.9 + Math.cos(yw) * cross, -vel.y * m * 0.85 + lift, -vel.z * m + gust * 0.35 - Math.sin(yw) * cross), damp(14, dt));
-    for (const b of this.bodies) {
+    // hình lớn đi kèm (`thrift`): khung này tính tà áo, khung sau tính tóc và áo choàng; phần nghỉ vẫn bám theo hông, theo đầu nên không rời ra
+    const even = this.beat = !this.beat, robeT = !this.thrift || snap || even, hairT = !this.thrift || snap || !even; this.dtRobe += dt; this.dtHair += dt;
+    if (hairT) for (const b of this.bodies) {
       b.a0.copy(b.a1); b.b0.copy(b.b1); b.a1.copy(b.pa).applyMatrix4(b.a.matrixWorld).sub(p.pos); b.b1.copy(b.pb).applyMatrix4(b.b.matrixWorld).sub(p.pos);
       if (snap) { b.a0.copy(b.a1); b.b0.copy(b.b1); } b.cap.a.copy(b.a1); b.cap.b.copy(b.b1);
     }
-    if (land) this.patch.follow(p.world, p.pos, p.groundN); const solid = land && !p.onWater, floor = land ? (solid ? this.patch.at(0, 0) : 0) + 0.02 : -9, N = dt > 0.012 ? 2 : 1;
-    this.gown.update(dt, p.pos, A1.copy(vel).setY(vel.y + this.dip.v), this.air, floor, this.time, land && !p.palm && Math.hypot(p.vel.x, p.vel.z) < 0.9, solid ? this.patch : undefined);
-    this.robe.update(dt); this.cloak.show(this.robe.has('cape'), this.robe.cut('cape')); this.sash.show(this.robe.has('sash'), this.robe.cut('sash')); this.cloak.update(dt, p.pos, this.air, floor, land && !p.palm && Math.hypot(p.vel.x, p.vel.z) < 0.9); this.sash.update(dt, p.pos, this.air, floor);
+    if (land) this.patch.follow(p.world, p.pos, p.groundN); const solid = land && !p.onWater, floor = land ? (solid ? this.patch.at(0, 0) : 0) + 0.02 : -9;
+    if (!robeT) this.gown.ride(); else this.gown.update(this.dtRobe, p.pos, A1.copy(vel).setY(vel.y + this.dip.v), this.air, floor, this.time, land && !p.palm && Math.hypot(p.vel.x, p.vel.z) < 0.9, solid ? this.patch : undefined);
+    if (robeT) this.dtRobe = 0; this.robe.update(dt); this.cloak.show(this.robe.has('cape'), this.robe.cut('cape')); this.sash.show(this.robe.has('sash'), this.robe.cut('sash')); if (!hairT) { this.cloak.ride(p.pos); this.mane.ride(p.pos); } else {
+    const h = this.dtHair, N = h > 0.012 ? 2 : 1; this.dtHair = 0; this.cloak.update(h, p.pos, this.air, floor, land && !p.palm && Math.hypot(p.vel.x, p.vel.z) < 0.9); if (!this.thrift) this.sash.update(h, p.pos, this.air, floor);
     // khối cơ thể trượt dần từ vị trí khung trước tới khung này, để tay và vai vung nhanh không nhảy cóc qua mặt tóc
-    for (let i = 1; i <= N; i++) { for (const b of this.bodies) { b.cap.a.lerpVectors(b.a0, b.a1, i / N); b.cap.b.lerpVectors(b.b0, b.b1, i / N); } this.mane.step(dt / N, p.pos, this.air, floor, 1 / (N + 1 - i)); }
-    this.mane.sync(p.pos);
+    for (let i = 1; i <= N; i++) { for (const b of this.bodies) { b.cap.a.lerpVectors(b.a0, b.a1, i / N); b.cap.b.lerpVectors(b.b0, b.b1, i / N); } this.mane.step(h / N, p.pos, this.air, floor, 1 / (N + 1 - i)); }
+    this.mane.sync(p.pos); }
     // chớp mắt
     this.blink -= dt; if (this.blink < -0.16) this.blink = 1.8 + Math.random() * 3.6;
     this.lids.value = this.blink < 0 ? sstep(0, 0.055, -this.blink) * sstep(0.16, 0.08, -this.blink) : 0; this.lids.value = Math.max(this.lids.value, sstep(0.45, 1, this.mood.sit)); // khép nhanh, mở chậm hơn

@@ -29,7 +29,7 @@ export abstract class Foe {
   abstract balls(): [THREE.Vector3, number, number][];
   /** Chỗ pháp thuật nhắm vào. */
   get heart() { return this.balls()[0][0].clone(); }
-  abstract think(dt: number): void; abstract show(dt: number, near: boolean): void; abstract calm(): void;
+  abstract think(dt: number): void; abstract show(dt: number, near: boolean, far?: number): void; abstract calm(): void;
   protected abstract flinch(kind: PalmKind, dir: THREE.Vector3, weak: boolean): void; protected abstract fall(): void;
   /** Luồng chưởng số `id` lướt qua `p`, bán kính `r`. Mỗi luồng chỉ trúng một lần. */
   touch(id: number, p: THREE.Vector3, r: number, dmg: number, kind: PalmKind, dir: THREE.Vector3): THREE.Vector3 | null {

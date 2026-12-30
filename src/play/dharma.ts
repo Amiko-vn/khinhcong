@@ -62,7 +62,7 @@ export class Dharma {
   }
   /** Những bàn tay đang đánh ra. */ pool = new THREE.Group();
   /** Nhập thân: một người cử động được, mặc theo người chơi. */
-  embody(body: Body, hero: Character) { this.body = new Puppet(this.world, body, hero, src => this.mat({}, src), 5); this.pool.add(this.body.group); }
+  embody(body: Body, hero: Character) { this.body = new Puppet(this.world, body, hero, src => this.mat({}, src), 5); this.pool.add(this.body.group); this.body.dress(); }
   /** Hào quang: cầu sáng và tia nắng sau lưng, lửa vàng viền thân, hai vòng kinh văn xoay quanh người, trận đồ dưới chân. */
   private glow!: THREE.Mesh; private bands: THREE.Mesh[] = []; private seal!: THREE.Mesh; private hu = { uTime, uA: { value: 0 }, uHot: this.u.uHot }; private su = { uA: { value: 0 }, uC: { value: new THREE.Color(1.9, 1.15, 0.40) } };
   private halo() {

@@ -84,6 +84,11 @@ export class Figure {
   /** Dáng thân: xoay vai, dồn trọng tâm sang bên, ngả trước (radian). */
   get pose() { return this.u.uPose.value as THREE.Vector3; }
   set bow(k: number) { this.u.uBow.value = k * this.b.bow; }
+  private dark() {
+    const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); d.onBeforeCompile = (s: any) => { Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('void main() {', `${HEAD}\nvoid main() {`); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 livePos = position, liveN = vec3(0.0, 1.0, 0.0); vRest = position; live(livePos, liveN); vec3 transformed = livePos;'); }; d.customProgramCacheKey = () => 'dao-huu-bong'; return d;
+  }
+  /** Mảnh tí hon đổ bóng cùng kiểu với người, chỉ để dịch sẵn chương trình vẽ bóng lúc nạp game. */
+  chip() { const g = new THREE.PlaneGeometry(0.001, 0.001), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); m.customDepthMaterial = this.dark(); m.castShadow = true; m.visible = false; return m; }
   async build() {
     const [than, dau] = await Promise.all([art(this.b.file), art(`${this.b.file}-dau`)]), bend = (s: any) => {
       Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('void main() {', `${HEAD}\nvoid main() {`);
@@ -108,7 +113,7 @@ export class Figure {
       s.fragmentShader = s.fragmentShader.replace('uniform vec4 uEyeA', 'uniform float uHair; uniform vec3 uFace; float hairK = 0.0, skinK = 0.0;\nuniform vec4 uEyeA');
     };
     m.customProgramCacheKey = () => 'dao-huu'; return outdoors(m), m; };
-    const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); d.onBeforeCompile = (s: any) => { bend(s); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 livePos = position, liveN = vec3(0.0, 1.0, 0.0); vRest = position; live(livePos, liveN); vec3 transformed = livePos;'); }; d.customProgramCacheKey = () => 'dao-huu-bong';
+    const d = this.dark();
     const o = this.mesh = new THREE.Group(); // thân một khối, đầu một khối có ảnh riêng cho mặt được nét
     for (const p of [than, dau]) { const g = new THREE.Mesh(p.geo, cloth(p.map, p.nor)); g.customDepthMaterial = d; g.castShadow = g.receiveShadow = true; p.geo.computeBoundingSphere(); p.geo.boundingSphere!.radius += 0.15; o.add(g); }
     return o;

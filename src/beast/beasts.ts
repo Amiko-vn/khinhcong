@@ -106,5 +106,5 @@ export class Beasts {
     }
   }
   /** Phần nhìn; chạy cả khi đang ở bảng mở đầu. */
-  update(dt: number, cam: THREE.Vector3) { for (const f of this.foes) if (f) f.show(f.ice > 0 ? dt * 0.02 : dt, f.pos.distanceTo(cam) < 420); }
+  update(dt: number, cam: THREE.Vector3) { for (const f of this.foes) if (f) { const d = f.pos.distanceTo(cam); f.show(f.ice > 0 ? dt * 0.02 : dt, d < 420, d); } }
 }
