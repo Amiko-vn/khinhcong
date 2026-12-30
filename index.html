@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Đạp Vân – Khinh công trên đảo</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 20c8-1 12-5 24-14-4 9-8 15-15 17-4 1-7 0-9-3z' fill='%2386a9c0'/></svg>" />
-  <script type="module" crossorigin src="./assets/index-5ef53HgO.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BHgGxM7u.css">
+  <script type="module" crossorigin src="./assets/index-Di8_JEB_.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Csc4lA3P.css">
 </head>
 <body>
   <canvas id="view"></canvas>
@@ -100,10 +100,10 @@
     <div class="tune" id="tune" hidden><h2>Cảm giác bay</h2><p>Vừa bay vừa chỉnh. Kéo chuột trên cảnh để xoay, bấm T để đóng.</p></div>
   </div>
   <main id="menu">
-    <div class="card">
+    <div class="card" id="home">
       <h1>Đạp Vân</h1>
       <p class="sub">Mượn gió mà đi, hút linh khí trời đất mà tu. Linh mạch nằm rải rác khắp quần đảo, có yêu thú canh giữ; tu vi viên mãn thì lên đỉnh núi độ kiếp.</p>
-      <button id="go" disabled>Đang mài mực…</button>
+      <div class="start"><button id="go" disabled>Đang mài mực…</button><button class="side" id="m-set" hidden>Cài đặt</button></div>
       <div class="bar"><i id="bar"></i></div>
       <dl class="for-keys">
         <div><dt>W A S D</dt><dd>chạy, đẩy vào vách để chạy lên tường</dd></div>
@@ -146,6 +146,17 @@
       <p class="pad-note for-keys" id="pad-note">Có tay cầm thì kết nối rồi nhấn một nút bất kỳ để dùng.</p>
       <p class="more"><button class="link" id="m-lesson" hidden>Tập bay lại từ đầu</button><button class="link" id="m-orbs" hidden>Nhặt lại Phong Linh từ đầu</button><button class="link" id="m-again" hidden></button></p>
     </div>
+    <section class="card setup" id="setup" aria-labelledby="s-name" hidden>
+      <h2 id="s-name">Cài đặt</h2>
+      <form class="ticket" id="code">
+        <div><label for="code-box">Nhập mã</label><input id="code-box" type="text" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" /></div>
+        <b class="stamp" id="code-stamp" aria-hidden="true">Đã nhận</b>
+        <p><button class="seal">Nhận</button></p>
+      </form>
+      <div class="stand"><p><b id="s-realm"></b><span id="s-power"></span></p><div class="meter"><i id="s-fill"></i></div><p class="say" id="code-say" role="status"></p></div>
+      <div class="opts" id="opts"></div>
+      <div class="start"><button class="main" id="s-go"></button><button class="side" id="s-back">Trở lại</button></div>
+    </section>
   </main>
 </body>
 </html>
