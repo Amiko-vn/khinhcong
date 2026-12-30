@@ -79,7 +79,7 @@ export class Being {
   }
   /** Mắt nhìn một chỗ một lúc rồi mới liếc sang chỗ khác, đổi chỗ nhìn thì hay chớp mắt. */
   private gaze(dt: number) {
-    const m = this.m, g = this.grow, e = this.eye ?? this.peek; this.gt -= dt; if (e) { if (this.gt < 0) { this.gt = some(0.8, 2.6); this.gx = some(-0.05, 0.05); this.gy = some(-0.05, 0.03); } this.look.copy(e); this.look.x += this.gx * 1.4; this.look.y += this.gy * 1.4; m.keen = this.eye ? 5.5 : 4; return; }
+    const m = this.m, g = this.grow, e = this.eye ?? this.peek; m.look = this.look; /* lúc bay, lúc đấu thì chỗ nhìn do người khác giữ */ this.gt -= dt; if (e) { if (this.gt < 0) { this.gt = some(0.8, 2.6); this.gx = some(-0.05, 0.05); this.gy = some(-0.05, 0.03); } this.look.copy(e); this.look.x += this.gx * 1.4; this.look.y += this.gy * 1.4; m.keen = this.eye ? 5.5 : 4; return; }
     if (this.gt < 0) { const was = this.gx, far = Math.random(); this.gt = some(1.2, 5.2); if (this.go > 0.3) { this.gx = far < 0.66 ? some(-0.12, 0.12) : some(-0.75, 0.75); this.gy = some(-0.16, 0.05); } else { this.gx = far < 0.35 ? some(-0.18, 0.18) : some(-0.95, 0.95); this.gy = Math.random() < 0.16 ? some(0.16, 0.42) : some(-0.20, 0.08); } if (Math.abs(this.gx - was) > 0.35) this.a.wink = 1; }
     const y = m.yaw + this.gx; this.look.set(Math.sin(y) * 6, 1.5 * g + this.gy * 6, Math.cos(y) * 6).add(m.pos); m.keen = 3.4;
   }

@@ -19,6 +19,7 @@ const LIKE: Partial<Record<PalmKind, PalmKind>> = { 12: 6, 13: 6, 14: 9, 15: 7 }
 export abstract class Foe {
   abstract readonly name: string; abstract readonly group: THREE.Object3D; pos = new V(); vel = new V(); dir = new V(0, 0, 1);
   hp = 1; max = 1; state = 'nghi'; t = 0; wait = 0; /** Đã phát hiện người chơi. */ angry = false; /** Đang lấy đà hoặc đang ra đòn: màn hình báo hướng. */ danger = false; dead = false; gone = false; private marks = new Set<number>();
+  /** Người nhà đang tỉ thí với mình: linh thú và đồng môn không xen vào. */ readonly friendly: boolean = false;
   constructor(readonly lair: Lair, readonly home: THREE.Vector3, protected a: Arena) {}
   /** Đòn nặng gấp mấy, theo cảnh giới người chơi. */ fierce = 1;
   /** Đặt lại máu và sức đánh; đang đánh dở thì giữ nguyên phần máu đã mất. */

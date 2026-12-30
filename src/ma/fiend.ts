@@ -11,7 +11,7 @@ import { MOVES, type Move, type MoveName } from './moves';
 import type { Perils } from './perils';
 import type { Fiend } from './roster';
 /** Mỗi phái rút hồn vía ra thành thứ gì. */
-const SOUL: Record<Sect, string> = { huyet: 'huyet', quy: 'quy', bang: 'han', chien: 'huyet', kiem: 'am' };
+const SOUL: Record<Sect, string> = { huyet: 'huyet', quy: 'quy', bang: 'han', chien: 'huyet', kiem: 'am', chinh: 'am' };
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0), RED: Hue = [1.7, 0.16, 0.10];
 /** Những thứ một ma đầu cần hỏi cả đám: chiêu thức chung, khí huyết người chơi, xin lượt đánh, gọi thêm quân, báo đổi giai đoạn.
@@ -54,7 +54,7 @@ export class Ma extends Foe {
   dart(d: number, t = 0.2) { if (d <= 0.05) { this.vel.multiplyScalar(0.3); this.dartT = 0.08; return; } const v = this.a.chest.clone().sub(this.heart); if (v.y < 0 && this.pos.y - this.floor < 1) v.y = 0; this.vel.copy(v.normalize()).multiplyScalar(d / t); this.dartT = t; this.dir.copy(v).setY(0).normalize(); this.yaw = Math.atan2(v.x, v.z); if (this.soar < 0.4 && d > 2.5) this.a.fx.puff(this.pos.clone().setY(this.pos.y + 0.1), 6, { v: 2.4, up: 1.2, size: 0.8 * this.big, a: 0.22, life: 0.8 }); }
   /** Nhảy vọt lên rồi rơi trúng chỗ người đang đứng sau `t` giây. */
   leap(t: number) { const to = this.lead(0.25); to.y = this.floorY(to); const d = to.sub(this.pos); this.vel.set(d.x / t, d.y / t + 21 * t, d.z / t); this.dartT = 0; this.drop = true; this.a.fx.puff(this.pos.clone().setY(this.pos.y + 0.1), 10, { v: 4, up: 2, size: 1 * this.big, a: 0.26, life: 0.9 }); }
-  private floorY(p: THREE.Vector3) { const h = this.a.world.raycast(new V(p.x, p.y + 1, p.z), DOWN, 90); return Math.max(0.1, h ? h.point.y : 0); }
+  protected floorY(p: THREE.Vector3) { const h = this.a.world.raycast(new V(p.x, p.y + 1, p.z), DOWN, 90); return Math.max(0.1, h ? h.point.y : 0); }
   /** Vừa chạm đất sau cú nhảy. */
   landed(_dt: number) { return !this.drop; }
   slam(r: number, wave: number, k: number) { const p = this.floorAt(), fx = this.a.fx; this.peril.zone('no', p, r, 0.02, this.dmg(k), this.hue); if (wave) this.peril.ring(p, wave, 19, this.dmg(0.8), this.hue); this.sound.thud(1); this.peril.kick = wave ? 1 : 0.5; fx.puff(p, wave ? 46 : 20, { v: wave ? 13 : 7, up: 5, size: 1.6, a: 0.32, life: 1.5 }); this.crack(r * 1.25, p); }
@@ -225,8 +225,8 @@ export class Ma extends Foe {
   // ——— trúng đòn
   private get limit() { return this.max * (this.k.poise ? this.k.poise * 1.5 : 0.42); }
   /** Thế lung lay thêm `n`. Vừa vỡ thế xong thì một lúc sau khó vỡ lại. */ private firm = 0;
-  private sway(n: number) { this.poise += n * (this.firm > 0 ? 0.4 : 1); }
-  private stun(t: number) { this.go('choang', t); this.move = null; this.ghost = 0; this.dartT = 0; this.drop = false; this.armed = false; this.after.length = 0; this.plan = null; this.links = 0; this.roll = null; this.bare = Math.max(this.bare, t); this.pose('bat', 20); this.body.u.uHit.value = 1; }
+  protected sway(n: number) { this.poise += n * (this.firm > 0 ? 0.4 : 1); }
+  protected stun(t: number) { this.go('choang', t); this.move = null; this.ghost = 0; this.dartT = 0; this.drop = false; this.armed = false; this.after.length = 0; this.plan = null; this.links = 0; this.roll = null; this.bare = Math.max(this.bare, t); this.pose('bat', 20); this.body.u.uHit.value = 1; }
   private front_(dir: THREE.Vector3) { return dir.x * this.dir.x + dir.z * this.dir.z < 0.25; }
   /** Đỡ thì đòn nhẹ đi, hở sườn thì nặng thêm. */
   touch(id: number, p: THREE.Vector3, r: number, dmg: number, kind: PalmKind, dir: THREE.Vector3) { const ward = this.state === 'do' && this.front_(dir) && kind !== 5 ? (kind > 5 ? 0.5 : MA.ward) : this.bare > 0 ? MA.open : 1, at = super.touch(id, p, r, dmg * ward, kind, dir); if (at && this.bare > 0 && !this.dead) this.soft = true; return at; }
