@@ -99,13 +99,13 @@ export class Horde implements Band {
       const home = this.world.body(P.pos) === this.world.bodies[0] && Math.hypot(P.pos.x, P.pos.z) < 1050 && P.pos.y < 420; if (home && save.realm >= 1 && !P.sitting && !this.raid && !this.beasts.focus && Math.hypot(P.pos.x, P.pos.z) > HORDE.shy && (this.raidT -= dt) < 0) { this.raidT = HORDE.raid[0] + Math.random() * (HORDE.raid[1] - HORDE.raid[0]); this.attack(); }
       if (this.raid && this.raid.men.every(m => m.pos.distanceTo(P.pos) > 260)) for (const m of [...this.raid.men]) this.remove(m);
     }
-    for (const m of [...this.all]) { if (!m.dead && !m.angry && Math.abs(m.pos.x - P.pos.x) + Math.abs(m.pos.z - P.pos.z) > 260) continue; m.think(dt); if (m.gone) this.remove(m); }
-    if (this.demon) { this.demon.think(dt); if (this.demon.gone) this.banish(); }
-    if (!peace || this.demon) { this.arena.shots.step(dt, chest, (n, from) => this.beasts.hit(n, from, 7)); this.perils.step(dt); } this.perils.kick *= 1 - damp(8, dt); const k = this.perils.kick; this.perils.kick = 0; return k;
+    for (const m of [...this.all]) { if (!m.dead && !m.angry && Math.abs(m.pos.x - P.pos.x) + Math.abs(m.pos.z - P.pos.z) > 260) continue; if (!m.dead && m.ice > 0) { m.ice -= dt; m.vel.set(0, 0, 0); m.danger = false; continue; } m.think(dt); if (m.gone) this.remove(m); }
+    if (this.demon) { if (!this.demon.dead && this.demon.ice > 0) { this.demon.ice -= dt * 2; /* thiên đạo chỉ chịu đứng một nửa thời gian */ this.demon.vel.set(0, 0, 0); this.demon.danger = false; } else this.demon.think(dt); if (this.demon.gone) this.banish(); }
+    if ((!peace || this.demon) && !this.beasts.still) { this.arena.shots.step(dt, chest, (n, from) => this.beasts.hit(n, from, 7)); this.perils.step(dt); } this.perils.kick *= 1 - damp(8, dt); const k = this.perils.kick; this.perils.kick = 0; return k;
   }
   /** Tâm Ma chép dáng người chơi nên phải vẽ sau khi người chơi đã vào dáng. */
   mirror(dt: number) { this.demon?.show(dt, true); }
-  update(dt: number, cam: THREE.Vector3) { DUSK.value = THREE.MathUtils.clamp((1 - this.world.wild.motes.sun) * 2.6, 0, 1); for (const m of this.all) { const d = m.pos.distanceTo(cam); m.show(dt, d < (m.boss ? 420 : 230)); for (const o of m.group.children) o.castShadow = d < 80; } this.arena.shots.draw(); this.brush.update(dt, cam); }
+  update(dt: number, cam: THREE.Vector3) { DUSK.value = THREE.MathUtils.clamp((1 - this.world.wild.motes.sun) * 2.6, 0, 1); for (const m of this.all) { const d = m.pos.distanceTo(cam); m.show(m.ice > 0 && !m.dead ? dt * 0.02 : dt, d < (m.boss ? 420 : 230)); for (const o of m.group.children) o.castShadow = d < 80; } this.arena.shots.draw(); this.brush.update(dt, cam); }
   /** Có trùm nào đang đánh: thanh khí huyết to, nhạc trầm. */
   get boss(): Foe | null { return this.demon ?? this.all.find(m => m.boss && m.angry && !m.dead) ?? null; }
 }
