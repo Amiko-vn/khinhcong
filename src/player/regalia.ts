@@ -1,7 +1,8 @@
+import { relief, send } from '../core/files';
 import * as THREE from 'three';
 import type { Hue } from '../core/burst';
 
-/** Trang phục và thần thái theo cảnh giới. Đổi màu áo, màu chưởng, số dấu tay ở `RANKS`; ảnh thêu nằm ở `public/hero/ao-<cảnh giới>.jpg` và `choang-<cảnh giới>.jpg`. */
+/** Trang phục và thần thái theo cảnh giới. Đổi màu áo, màu chưởng, số dấu tay ở `RANKS`; ảnh thêu nằm ở `public/hero/ao-<cảnh giới>.avif` và `choang-<cảnh giới>.avif`. */
 export interface Rank {
   /** Vải sáng, vải nhuộm, vải sẫm, chỉ thêu và viền; `gem`: màu đá quý. */ main: number; mid: number; dark: number; trim: number; gem: number;
   /** Chỉ thêu ánh kim tới đâu, hoa văn gấm nổi cỡ nào, vải tự phát sáng (sao, chỉ vàng) cỡ nào. */ metal: number; brocade: number; shine: number;
@@ -20,10 +21,7 @@ export const RANKS: Rank[] = [
 export const rankOf = (r: number) => RANKS[Math.min(Math.max(0, r), RANKS.length - 1)];
 
 /** Ảnh giải mã sẵn ngoài luồng chính, đưa lên card như ảnh thường (giải mã màu trong shader): không khựng lúc đang chơi. */
-export async function bitmap(name: string, repeat = false) {
-  const r = await fetch(`${import.meta.env.BASE_URL}hero/${name}`); if (!r.ok) throw new Error(`thiếu ảnh ${name}`);
-  const t = new THREE.Texture(await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t;
-}
+export async function bitmap(name: string, repeat = false) { const t = await relief(`hero/${name}`); if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t as THREE.Texture; }
 const dot = (r: number, g: number, b: number) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; }, BLANK = dot(0, 0, 0);
 
 /** Hai bộ áo: bộ đang cởi (0) và bộ đang mặc (1), ngăn nhau ở độ cao `uRgWipe` (mét, tính ở dáng đứng). Dùng chung cho mọi chất liệu trên người. */
@@ -75,10 +73,11 @@ interface Set { gown: THREE.Texture; cape: THREE.Texture }
 /** Tủ áo: nạp ảnh, mặc ngay hoặc thay áo dần từ chân lên trong ánh khí. */
 export class Wardrobe {
   rank = 0; private sets = new Map<number, Promise<Set>>(); private from = 0; private t = 9; private span = 1.6;
-  constructor(private hair: { m: THREE.MeshLambertMaterial; base: THREE.Color }[]) { bitmap('gam.jpg', true).then(t => { LOOK.uRgGam.value = t; }).catch(e => console.warn(e)); }
-  private load(r: number) { let p = this.sets.get(r); if (!p) { const k = rankOf(r); p = Promise.all([k.gown ? bitmap(`ao-${r}.jpg`) : BLANK, k.cape ? bitmap(`choang-${r}.jpg`) : BLANK].map(q => Promise.resolve(q).catch(e => { console.warn(e); return BLANK; }))).then(([gown, cape]) => ({ gown, cape })); this.sets.set(r, p); } return p; }
+  constructor(private hair: { m: THREE.MeshLambertMaterial; base: THREE.Color }[]) {}
+  /** Gấm thêu, từ Trúc Cơ mới mặc. */ private gam: Promise<void> | null = null;
+  private load(r: number) { if (r) this.gam ??= bitmap('gam.avif', true).then(t => { LOOK.uRgGam.value = t; }).catch(e => console.warn(e)); let p = this.sets.get(r); if (!p) { const k = rankOf(r); p = Promise.all([k.gown ? bitmap(`ao-${r}.avif`) : BLANK, k.cape ? bitmap(`choang-${r}.avif`) : BLANK].map(q => Promise.resolve(q).catch(e => { console.warn(e); return BLANK; }))).then(([gown, cape]) => ({ gown, cape })); this.sets.set(r, p); } return p; }
   /** Nạp sẵn và đẩy lên card, mỗi khung hình một tấm. */
-  async ready(r: number, gl: THREE.WebGLRenderer) { const s = await this.load(Math.min(r, RANKS.length - 1)); for (const t of [s.gown, s.cape, LOOK.uRgGam.value]) if (t !== BLANK) { await new Promise(f => requestAnimationFrame(f)); gl.initTexture(t); } }
+  async ready(r: number, gl: THREE.WebGLRenderer) { const s = await this.load(Math.min(r, RANKS.length - 1)); await this.gam; await send(gl, [s.gown, s.cape, LOOK.uRgGam.value].filter(t => t !== BLANK)); }
   private put(i: 0 | 1, r: number, s: Set) {
     const k = rankOf(r), C = LOOK.uRgC.value, on = r > 0 ? 1 : 0; [k.main, k.mid, k.dark, k.trim, k.gem].forEach((c, j) => C[i * 5 + j].setHex(c)); LOOK.uRgK.value[i].set(on, k.metal, k.brocade, k.shine); LOOK.uRgF.value[i].set(k.hair ? 1 : 0, k.eye, k.mark, 0); LOOK.uRgHair.value[i].setHex(k.hair ?? 0x2f2c2a);
     (i ? LOOK.uRgB : LOOK.uRgA).value = s.gown; (i ? LOOK.uRgCb : LOOK.uRgCa).value = s.cape;

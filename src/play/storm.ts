@@ -76,7 +76,7 @@ export class Storm {
     }
   }
   /** Lôi long dựng từ hình của giao long; chưa có hình thì các lượt lôi long thành cột khổng lồ. */
-  summon(art: DragonArt) { this.loong = new Loong(art, this.player, this.fx, this.sound); this.world.scene.add(this.loong.group); }
+  summon(art: DragonArt) { const l = new Loong(art, this.player, this.fx, this.sound); return { g: l.group, on: () => { this.world.scene.add(l.group); this.loong = l; } }; }
   get total() { return this.trial.strikes.length; }
   /** `i`: thiên kiếp của cảnh giới thứ i. */
   start(i: number) { this.trial = TRIALS[Math.min(i, TRIALS.length - 1)]; this.hue.value = this.trial.hue; this.on = true; this.note(this.trial.say); this.t = this.hits = this.fired = 0; this.safe = 0; this.wait = 3.4 + this.trial.strikes[0][0]; this.sound.thunder(0.5, 0.4); }

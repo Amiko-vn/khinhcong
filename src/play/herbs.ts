@@ -7,7 +7,7 @@ import { rng, sstep } from '../core/noise';
 import type { World } from '../world/world';
 import { save } from './save';
 
-/** Tiên thảo: tên, số giây từ lúc gieo tới lúc chín, tu vi khi thu hoạch, cỡ cây (mét), màu linh quang. Thêm loài mới thì viết vào cuối, vì túi hạt lưu theo thứ tự; ảnh là ô cùng thứ tự trong `thao.jpg`. */
+/** Tiên thảo: tên, số giây từ lúc gieo tới lúc chín, tu vi khi thu hoạch, cỡ cây (mét), màu linh quang. Thêm loài mới thì viết vào cuối, vì túi hạt lưu theo thứ tự; ảnh là ô cùng thứ tự trong `thao.avif`. */
 export interface Herb { name: string; grow: number; gain: number; size: number; glow: [number, number, number] }
 export const HERBS: Herb[] = [
   { name: 'Thanh Linh Thảo', grow: 180, gain: 3, size: 0.78, glow: [0.35, 1.25, 1.0] },

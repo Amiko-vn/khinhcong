@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { uTime } from '../core/shading';
 import { outdoors } from '../world/plant';
 import { shape } from '../beast/art';
+import { relief } from '../core/files';
 
 /** Số đo của một người, lấy từ khối 3D (mét, chân ở y = 0, mặt quay về +Z). */
 export interface Build {
@@ -80,13 +81,10 @@ export function flesh(s: any) {
   s.fragmentShader = s.fragmentShader.replace('uniform vec4 uEyeA', 'uniform float uHair; uniform vec3 uFace; float hairK = 0.0, skinK = 0.0;\nuniform vec4 uEyeA');
 }
 
-/** Đọc ảnh và giải nén ở luồng nền: để tới lúc đưa lên card mới giải nén thì khựng 25 tới 60 ms mỗi tấm. */
-export async function image(f: string) {
-  const r = await fetch(`${import.meta.env.BASE_URL}${f}`); if (!r.ok) throw new Error(`${f}: ${r.status}`);
-  const t = new THREE.Texture(await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.anisotropy = 8; t.needsUpdate = true; return t;
-}
+/** Ảnh màu hay vân nổi, giải mã sẵn ở luồng nền; ảnh màu giữ nguyên mã sRGB, chất liệu tự giải lúc vẽ. */
+export const image = relief;
 const load = new Map<string, Promise<{ geo: THREE.BufferGeometry; map: THREE.Texture; nor: THREE.Texture }>>();
-const art = (f: string) => load.get(f) ?? load.set(f, Promise.all([shape(`daohuu/${f}.bin`), image(`daohuu/${f}.jpg`), image(`daohuu/${f}-n.jpg`)]).then(([geo, map, nor]) => ({ geo, map, nor }))).get(f)!;
+const art = (f: string) => load.get(f) ?? load.set(f, Promise.all([shape(`daohuu/${f}.bin`), image(`daohuu/${f}.avif`), image(`daohuu/${f}-n.avif`)]).then(([geo, map, nor]) => ({ geo, map, nor }))).get(f)!;
 
 /** Một người: khối liền, cử động tính ngay trong chương trình vẽ. */
 export class Figure {

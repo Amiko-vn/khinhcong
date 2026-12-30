@@ -3,6 +3,7 @@ import type { World } from '../world/world';
 import { clamp, damp, mix, sstep } from '../core/noise';
 import { uTime } from '../core/shading';
 import { shape, image } from './art';
+import { bytes, photo } from '../core/files';
 import { enchant, glow } from './skin';
 import { ease, rnd, type Pair } from './spring';
 import { Face, mood, type FaceSpec } from './face';
@@ -16,12 +17,12 @@ export interface QuadArt { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMat
 /** Dáng riêng của từng loài. `size`: cao gấp mấy khối gốc; `walk`, `run`: tới tốc độ nào thì đổi sang chạy nước kiệu, phi; `lift`: nhấc chân cao cỡ nào; `sway`: đuôi vẫy; `flex`: lưng cong duỗi lúc phi; `bow`: cúi đầu lúc phi; `soft`: lông đuôi, bờm phất phơ; `tone`: màu đốm tan; `shine`: chỗ nào trên da tự sáng, viết bằng GLSL (`c` là màu da), trả về vec3. */
 export interface Breed { size: number; walk: number; run: number; lift: number; sway: number; flex: number; bow: number; soft: number; tone: string; shine: string; rough: number; /** Loài có móng guốc: lúc rảnh thì cào đất thay vì vươn vai. */ hoof?: boolean; /** Da sáng gấp mấy ảnh gốc. */ light: number; /** Lông mịn phủ thân; loài có vảy thì không ghi. */ fur?: Fur }
 
-/** Lông mịn dùng chung cho cả bầy: một tấm lông ngắn vẽ sẵn (`long-min.jpg`, độ cao, 0.5 là phẳng), chiếu lên da theo ba phía ở tư thế gốc nên nhìn sát vẫn thấy từng sợi, lông mượt từ mũi về đuôi, từ lưng xuống chân. `mask`: chỗ nào có lông, viết bằng GLSL (`c` là màu da, `vAt` là chỗ trên thân gốc). */
+/** Lông mịn dùng chung cho cả bầy: một tấm lông ngắn vẽ sẵn (`long-min.avif`, độ cao, 0.5 là phẳng), chiếu lên da theo ba phía ở tư thế gốc nên nhìn sát vẫn thấy từng sợi, lông mượt từ mũi về đuôi, từ lưng xuống chân. `mask`: chỗ nào có lông, viết bằng GLSL (`c` là màu da, `vAt` là chỗ trên thân gốc). */
 export interface Fur { k: number; mask: string }
 const furMap = { value: null as THREE.Texture | null };
 /** Từ ảnh độ cao tính sẵn độ dốc theo hai chiều (g, b), để lông gồ ghề mượt chứ không sần như khi lấy vi phân trên màn hình. */
 async function loadFur() {
-  const img = (await image('long-min.jpg', false)).image as HTMLImageElement, n = img.width, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0);
+  const img = await photo('beast/long-min.avif', false), n = img.width, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0);
   const d = g.getImageData(0, 0, n, n).data, o = new Uint8Array(n * n * 4), h = (x: number, y: number) => d[(((n - 1 - y) & (n - 1)) * n + (x & (n - 1))) * 4]; // hàng dưới cùng của ảnh là v = 0
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4; o[i] = h(x, y); o[i + 1] = clamp(128 + (h(x + 1, y) - h(x - 1, y)) * 0.5, 0, 255); o[i + 2] = clamp(128 + (h(x, y + 1) - h(x, y - 1)) * 0.5, 0, 255); o[i + 3] = 255; }
   const t = new THREE.DataTexture(o, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
@@ -34,7 +35,7 @@ const PAR = [-1, 0, 1, 2, 3, 4, 2, 6, 7, 8, 2, 10, 11, 12, 0, 14, 15, 16, 0, 18,
 let furLoad: Promise<THREE.Texture> | null = null;
 export async function loadQuad(n: string): Promise<QuadArt> {
   furMap.value ??= await (furLoad ??= loadFur());
-  const [geo, map, nor, buf] = await Promise.all([shape(`${n}.bin`), image(`${n}.jpg`, true), image(`${n}-n.jpg`, false), fetch(`${import.meta.env.BASE_URL}beast/${n}-xuong.bin`).then(r => r.arrayBuffer())]);
+  const [geo, map, nor, buf] = await Promise.all([shape(`${n}.bin`), image(`${n}.avif`, true), image(`${n}-n.avif`, false), bytes(`beast/${n}-xuong.bin`)]);
   const [k, m] = new Uint32Array(buf, 0, 2), F = new Float32Array(buf, 8, k * 6), at = (o: number) => Array.from({ length: k }, (_, i) => new V(F[o + i * 3], F[o + i * 3 + 1], F[o + i * 3 + 2])), b = 8 + k * 24;
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(buf, b, m * 4), 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(buf, b + m * 4, m * 4), 4, true));
   return { geo, mat: new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.75, side: THREE.DoubleSide }), head: at(0), tail: at(k * 3), face: await loadHead(n) };
@@ -42,7 +43,7 @@ export async function loadQuad(n: string): Promise<QuadArt> {
 /** Đầu mới của một loài (nếu đã có): `<n>-dau.bin` kèm ảnh, và `<n>-dau-xuong.bin` = số đỉnh, rồi chỉ số xương và trọng số (mỗi thứ bốn byte một đỉnh). */
 async function loadHead(n: string): Promise<QuadHead | undefined> {
   const F = HEADS[n]; if (!F) return undefined;
-  const [geo, map, nor, buf] = await Promise.all([shape(`${n}-dau.bin`, true), image(`${n}-dau.jpg`, true), image(`${n}-dau-n.jpg`, false), fetch(`${import.meta.env.BASE_URL}beast/${n}-dau-xuong.bin`).then(r => r.arrayBuffer())]), m = new Uint32Array(buf, 0, 1)[0];
+  const [geo, map, nor, buf] = await Promise.all([shape(`${n}-dau.bin`, true), image(`${n}-dau.avif`, true), image(`${n}-dau-n.avif`, false), bytes(`beast/${n}-dau-xuong.bin`)]), m = new Uint32Array(buf, 0, 1)[0];
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(buf, 4, m * 4), 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(buf, 4 + m * 4, m * 4), 4, true));
   return { geo, mat: new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.7, side: THREE.DoubleSide }), spec: F.spec, light: F.light, shine: F.shine, mouth: F.mouth, fur: F.fur };
 }

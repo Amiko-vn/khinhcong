@@ -9,8 +9,10 @@ import { save, store } from '../play/save';
 import { haloTex } from '../world/orbs';
 import { FIRE, GOLD, JADE, VIOLET, type Hue } from '../core/burst';
 import { clamp } from '../core/noise';
-import type { Art } from './art';
+import { LOAD, type Art } from './art';
+import { chips, Larder } from '../core/larder';
 import { Foe, type Arena, type Lair } from './foe';
+import type { DragonArt } from './dragon';
 import { Shots } from './shots';
 import { Dieu, DIEU } from './dieu';
 import { Giao, GIAO } from './giao';
@@ -40,6 +42,11 @@ const HUES: Partial<Record<PalmKind, Hue>> = { 7: VIOLET, 12: GOLD, 13: [0.75, 1
 /** Chưởng tự bắt mục tiêu trong tầm `far` mét, lệch hướng nhìn không quá `wide` radian. */
 export const LOCK = { far: 34, wide: 0.5, hold: 75 };
 
+/** Ổ còn cách người chơi chừng này mét thì bắt đầu tải hình loài ấy. */
+const REACH = 700;
+/** Mỗi loài sinh ra thế nào. */
+const BORN: { [K in keyof Art]: (l: Lair, home: THREE.Vector3, a: Arena, art: Art[K]) => Foe } = { dieu: (l, h, a, g) => new Dieu(l, h, a, g), giao: (l, h, a, g) => new Giao(l, h, a, g), ho: (l, h, a, g) => new Ho(l, h, a, g), ly: (l, h, a, g) => new Ly(l, h, a, g) };
+
 interface Pill { g: THREE.Group; t: number; v: THREE.Vector3; gain: number; name: string }
 
 /** Đám kẻ địch khác (phe ác) cùng chịu ngắm, khoá, trúng chưởng như yêu thú. */
@@ -47,12 +54,27 @@ export interface Also { list(): Foe[]; fell(f: Foe): void; calm(): void; sweep(p
 export class Beasts {
   also: Also | null = null; private get all(): Foe[] { const l = this.foes.filter((f): f is Foe => !!f); return this.also ? l.concat(this.also.list()) : l; }
   group = new THREE.Group(); foes: (Foe | null)[] = []; shots: Shots; /** Yêu thú người chơi đang khoá mắt (phím V). */ lock: Foe | null = null; private last: Foe | null = null; private realm = -1; private pills: Pill[] = []; private arena: Arena; private chest = new V();
-  constructor(world: World, private art: Art, private player: Player, private fx: Effects, private sound: Sound, private vital: Vital, private cb: { hurt(down: boolean): void; dodged(): void; feast(gain: number, name: string): void; /** Vừa đánh trúng: nặng cỡ nào, có hạ được không. */ struck(k: number, dead: boolean): void }) {
+  /** Hình các loài, tới gần ổ mới tải. */
+  private stock = new Larder<Art>(LOAD, (k, a) => { const l = LAIRS.find(q => q.kind === k)!, f = BORN[k](l, new V(...l.at), this.arena, a as never); f.show(0.016, true); if (k === 'giao') this.twins = this.loong(a as DragonArt); return [f.group, ...(k === 'giao' ? this.twins.map(t => t.g) : [])]; }, k => { if (k === 'giao') for (const t of this.twins) t.on(); });
+  /** Có hình giao long rồi thì dựng luôn hai con rồng của pháp thuật và thiên kiếp: `g` là vật cần vẽ nháp, `on` gọi khi dùng được. */ loong: (a: DragonArt) => { g: THREE.Object3D; on(): void }[] = () => []; private twins: { g: THREE.Object3D; on(): void }[] = [];
+  /** Cần hình giao long ngay (đã học phép gọi rồng, hay sắp độ kiếp) dù quanh đây không có ổ nào. */ urge = false; private fresh = LAIRS.map(() => true); private eye = new V(0, 0, 1); private look = 0;
+  constructor(private world: World, private player: Player, private fx: Effects, private sound: Sound, private vital: Vital, private cb: { hurt(down: boolean): void; dodged(): void; feast(gain: number, name: string): void; /** Vừa đánh trúng: nặng cỡ nào, có hạ được không. */ struck(k: number, dead: boolean): void }) {
     this.shots = new Shots(world.scene, world, fx); this.arena = { world, player, fx, sound, shots: this.shots, chest: this.chest, hit: (n, from, push) => this.hit(n, from, push) };
-    LAIRS.forEach((_, i) => { this.foes.push(null); if ((save.slain[i] ?? 0) <= Date.now()) this.spawn(i); }); if (!this.foes.some(f => f instanceof Dieu)) this.spawn(0); if (!this.foes.some(f => f instanceof Giao)) this.spawn(6);
+    LAIRS.forEach(() => this.foes.push(null)); this.group.add(...chips());
     const halo = haloTex(); for (let i = 0; i < 5; i++) { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 18), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.5, 0.5), fog: false })), h = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: 0xffb35a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.scale.setScalar(2.4); g.add(m, h); g.visible = false; this.group.add(g); this.pills.push({ g, t: -1, v: new V(), gain: 0, name: '' }); }
   }
-  private spawn(i: number) { const l = LAIRS[i], home = new V(...l.at), a = this.arena, A = this.art, f = l.kind === 'dieu' ? new Dieu(l, home, a, A.dieu) : l.kind === 'giao' ? new Giao(l, home, a, A.giao) : l.kind === 'ho' ? new Ho(l, home, a, A.ho) : new Ly(l, home, a, A.ly); this.tune(f); this.foes[i] = f; this.group.add(f.group); f.show(0.016, true); f.group.visible = false; return f; }
+  /** Từ lúc này thú được tải dần và thả ra. */
+  start(r: THREE.WebGLRenderer, cam: THREE.Camera, scene: THREE.Scene, rt: THREE.WebGLRenderTarget) { this.stock.start({ r, cam, scene, rt }); }
+  /** Nhìn quanh xem loài nào ở gần mà chưa có hình, và ổ nào thả thú được rồi. */
+  private scout(now: number) {
+    const near = LAIRS.map((l, i) => [i, Math.hypot(l.at[0] - this.chest.x, l.at[2] - this.chest.z)] as const).filter(q => q[1] < REACH).sort((a, b) => a[1] - b[1]), all = near.map(([i]) => LAIRS[i].kind as keyof Art); if (this.urge) all.unshift('giao'); this.stock.want(all);
+    LAIRS.forEach((l, i) => {
+      if (this.foes[i] || !(l.kind in this.stock.got)) return; if ((save.slain[i] ?? 0) > now) { this.fresh[i] = false; return; }
+      if (l.land && !this.world.bodies.some(b => b.id === l.land)) { this.fresh[i] = true; return; } // miền ấy chưa dựng xong
+      const d = new V(...l.at).sub(this.chest), far = d.length(); if (far > 60 || (this.fresh[i] && far > 22 && d.dot(this.eye) < far * 0.35)) this.spawn(i); // con mới không hiện ra ngay trước mắt
+    });
+  }
+  private spawn(i: number) { const l = LAIRS[i], k = l.kind as keyof Art, at = new V(...l.at); if (l.land) { const h = this.world.raycast(at.clone().setY(at.y + 60), new V(0, -1, 0), 200); if (!h) return; at.y = h.point.y; } const f = BORN[k](l, at, this.arena, this.stock.got[k] as never); this.fresh[i] = false; this.tune(f); this.foes[i] = f; this.group.add(f.group); f.show(0.016, true); f.group.visible = false; }
   private tune(f: Foe) { const l = f.lair, kd = l.kind as keyof typeof GROW, g = GROW[kd], r = Math.min(save.realm, g.hp.length - 1); f.scale(HP[kd] * g.hp[r] * (l.k ?? 1), g.hit[r]); }
   hit(n: number, from: THREE.Vector3, push: number) {
     if (this.vital.dodging) { this.cb.dodged(); return false; } const p = this.player, r = this.vital.hurt(n); if (r === 'miss') return false;
@@ -98,8 +120,9 @@ export class Beasts {
   }
   step(dt: number, peace: boolean) {
     this.chest.copy(this.player.pos).setY(this.player.pos.y + 1); const now = Date.now(); if (this.realm !== save.realm) { this.realm = save.realm; for (const f of this.foes) if (f && !f.dead) this.tune(f); } // vừa đột phá thì cả đám cũng mạnh lên
+    if ((this.look -= dt) < 0) { this.look = 0.5; this.scout(now); }
     this.foes.forEach((f, i) => {
-      if (!f) { if ((save.slain[i] ?? 0) <= now && new V(...LAIRS[i].at).distanceTo(this.chest) > 60) this.spawn(i); return; }
+      if (!f) return;
       const d = f.pos.distanceTo(this.chest); if (f.dead) f.ice = 0; else if (f.ice > 0) { f.ice -= dt; f.vel.set(0, 0, 0); f.danger = false; return; } if (d < 480 || f.angry || f.dead) { f.think(dt); if (peace && f.angry && !f.dead) f.calm(); }
       if (f.gone) { this.group.remove(f.group); f.group.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; (m.material as THREE.Material).dispose(); if (f instanceof Giao && m.geometry.getAttribute('position').array instanceof Float32Array && (m === f.body.group.children[0] || m === f.body.group.children[2] || m === f.body.group.children[3])) m.geometry.dispose(); }); this.foes[i] = null; }
     });
@@ -111,5 +134,5 @@ export class Beasts {
     }
   }
   /** Phần nhìn; chạy cả khi đang ở bảng mở đầu. */
-  update(dt: number, cam: THREE.Vector3) { for (const f of this.foes) if (f) { const d = f.pos.distanceTo(cam); f.show(f.ice > 0 ? dt * 0.02 : dt, d < 420, d); } }
+  update(dt: number, cam: THREE.Vector3, ahead?: THREE.Vector3) { if (ahead) this.eye.copy(ahead); for (const f of this.foes) if (f) { const d = f.pos.distanceTo(cam); f.show(f.ice > 0 ? dt * 0.02 : dt, d < 420, d); } }
 }

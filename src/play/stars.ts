@@ -34,7 +34,7 @@ export class Stars {
             float r = length(vU), an = atan(vU.y, vU.x), rag = n2(vec2(an * 2.5 + 9.0, r * 3.0 - uT * 0.3)) * 0.6 + n2(vec2(an * 7.0, r * 6.0)) * 0.4, lim = vC.y * (0.62 + 0.34 * rag), in_ = smoothstep(lim, lim - 0.30, r); float l = dot(S, vec3(0.33)); a = in_ * vC.x; float tw = 0.75 + 0.5 * n2(gl_FragCoord.xy * 0.12 + uT * 1.5); c = S * mix(0.34, 1.0, smoothstep(0.02, 0.42, r)) * (0.85 + 1.1 * l * tw) + vec3(0.12, 0.22, 0.65) * hoop(r, lim - 0.12, 0.10) * 0.55; solid = 0.92; }
           if (a < 0.004) discard; gl_FragColor = vec4(c * a, min(0.95, a * solid)); }` })); m.frustumCulled = false; m.renderOrder = 9; this.group.add(m); this.mat = m.material as THREE.ShaderMaterial; this.group.visible = false;
   }
-  async load() { const [a, b] = await Promise.all([picture('thuat/tinh.jpg'), picture('thuat/sbang.jpg')]); this.mat.uniforms.uSky.value = a; this.mat.uniforms.uMeteor.value = b; return [a, b]; }
+  async load() { const [a, b] = await Promise.all([picture('thuat/tinh.avif'), picture('thuat/sbang.avif')]); this.mat.uniforms.uSky.value = a; this.mat.uniforms.uMeteor.value = b; return [a, b]; }
   private mat: THREE.ShaderMaterial;
   get busy() { return this.fire >= 0 && this.n < 7; }
   get live() { return this.t >= 0; }
