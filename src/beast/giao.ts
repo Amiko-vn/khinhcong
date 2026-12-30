@@ -70,7 +70,8 @@ export class Giao extends Foe {
     this.body.glow.uHit.value = kind === 5 || kind > 6 ? 1 : 0.6; if (kind === 8 || kind === 10) { this.a.sound.roar(0.8); this.vel.set(0, -14, 0); this.go('choang', 3); } else if (this.state === 'gam' && ((kind === 5) || (kind === 3 && head))) { this.a.sound.roar(0.7); this.vel.copy(dir).multiplyScalar(9); this.go('choang', 2.4); } else this.vel.addScaledVector(dir, kind === 5 ? 5 : 1.5);
   }
   protected fall() { this.body.glow.uHit.value = 1.2; this.a.sound.roar(1); this.vel.multiplyScalar(0.5); }
-  show(dt: number, near: boolean) { if (near && !this.shown && !this.angry && !this.dead) this.rest(); /* nãy giờ ở xa nên thân không trườn theo */ this.shown = near; this.body.group.visible = near; if (!near) return; this.body.pose(dt, this.seen, this.vel.length()); this.might(dt); }
+  private skip = 0; private owed = 0;
+  show(dt: number, near: boolean, far = 0) { if (near && !this.shown && !this.angry && !this.dead) this.rest(); /* nãy giờ ở xa nên thân không trườn theo */ this.shown = near; this.body.group.visible = near; if (!near) return; this.owed += dt; if (!this.angry && !this.dead && far > 90 && ++this.skip < (far > 200 ? 4 : 2)) return; /* ở xa thì uốn mình thưa hơn, mắt không thấy khác */ this.skip = 0; this.body.pose(Math.min(0.05, this.owed), this.seen, this.vel.length()); this.might(this.owed); this.owed = 0; }
   private cry = new Cry(); private due = 0;
   /** Khí thế: gầm thì sóng khí bật khỏi miệng; thân lướt tới đâu hơi nước rơi tới đó, nổi giận thì dày hẳn lên. */
   private might(dt: number) {

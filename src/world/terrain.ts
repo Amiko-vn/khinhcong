@@ -44,7 +44,7 @@ export function buildTerrain(mat: THREE.Material, inner: THREE.Material) {
 }
 
 /** Một hòn đảo treo: mặt trên lấy đúng độ cao của `floatTop`, dưới là khối đá thắt dần thành nhiều mũi nhọn. */
-function floating(f: Float) {
+export function floating(f: Float) {
   const A = Math.round(clamp(f.R * 3.2, 90, 240)), T = Math.round(f.R / 1.5), B = 30, P: number[] = [f.x, floatTop(f, f.x, f.z), f.z], I: number[] = [], w = (i: number) => i % A;
   for (let j = 1; j <= T + B; j++) for (let i = 0; i < A; i++) {
     const a = (i / A) * 6.28318530718, c = Math.cos(a), s = Math.sin(a), r0 = rim(f, a), under = j > T, t = under ? (j - T) / B : 0; let r = r0 * (under ? 1 : (j / T) * 0.9995), y: number;
@@ -101,7 +101,7 @@ export function buildFarMountains(mat: THREE.Material) {
   return g;
 }
 
-function rockGeo(seed: number, detail: number) {
+export function rockGeo(seed: number, detail: number) {
   let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, detail);
   g.deleteAttribute('uv'); g.deleteAttribute('normal');
   g = mergeVertices(g, 1e-4);

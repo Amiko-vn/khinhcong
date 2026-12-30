@@ -9,7 +9,7 @@ import { rng } from '../core/noise';
 const V = THREE.Vector3;
 
 /** Tấm khói mềm luôn quay về camera, tự mờ khi camera tới gần. */
-export function billboards(list: { p: THREE.Vector3; s: number; a: number }[], drift: number) {
+export function billboards(list: { p: THREE.Vector3; s: number; a: number }[], drift: number, tint = '1.0, 1.0, 1.0') {
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   geo.setIndex([0, 1, 2, 0, 2, 3]);
@@ -18,7 +18,7 @@ export function billboards(list: { p: THREE.Vector3; s: number; a: number }[], d
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { uTime, uTex: { value: pfoamTex() } },
     vertexShader: `attribute vec4 aP; attribute float aA; uniform float uTime; varying vec2 vU; varying float vA; varying vec3 vW; varying float vR;
-      void main(){ vec3 c = aP.xyz; float id = aP.x * 1.37 + aP.z;
+      void main(){ vec3 c = (modelMatrix * vec4(aP.xyz, 1.0)).xyz; float id = aP.x * 1.37 + aP.z;
         c.x += sin(uTime * 0.05 * ${drift.toFixed(2)} + id) * aP.w * 0.6; c.y += sin(uTime * 0.16 * ${drift.toFixed(2)} + id * 2.0) * aP.w * 0.10;
         vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
         vec3 w = c + (r * position.x * 1.5 + u * position.y) * aP.w; vW = w; vU = position.xy * 0.5 + 0.5; vR = id;
@@ -27,7 +27,7 @@ export function billboards(list: { p: THREE.Vector3; s: number; a: number }[], d
     fragmentShader: `uniform sampler2D uTex; uniform float uTime; varying vec2 vU; varying float vA; varying vec3 vW; varying float vR; ${SKY_GLSL}
       void main(){ float a = texture2D(uTex, vU).r; float n = texture2D(uTex, vU * 0.5 + vec2(uTime * 0.006 + vR, vR * 0.7)).g;
         vec3 ray = vW - cameraPosition; float s = max(dot(normalize(ray), SUN_DIR), 0.0);
-        vec3 c = mix(vec3(0.70,0.79,0.88), vec3(1.05,0.98,0.88), 0.25 + pow(s, 4.0) * 0.6);
+        vec3 c = mix(vec3(0.70,0.79,0.88), vec3(1.05,0.98,0.88), 0.25 + pow(s, 4.0) * 0.6) * vec3(${tint});
         gl_FragColor = vec4(applyAir(c, ray, cameraPosition.y), a * smoothstep(0.2, 0.8, n) * vA * smoothstep(0.0, 14.0, vW.y)); }`,
   });
   const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 4;

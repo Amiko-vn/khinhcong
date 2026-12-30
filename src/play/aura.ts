@@ -9,7 +9,7 @@ import { clamp, damp, sstep } from '../core/noise';
 
 const V = THREE.Vector3;
 /** Thần thái theo cảnh giới. `halo`: pháp luân sau đầu sáng cỡ nào lúc thường và lúc vận công; `motes`: mỗi giây mấy đốm khí bay quanh người; `lotus`: hoa sen nở dưới mỗi bước chân, rộng mấy mét (0 là không có). */
-export const AURA = { halo: [[0, 0], [0, 0], [0, 0.28], [0.14, 0.6], [0.42, 1]], motes: [0, 2, 5, 9, 14], lotus: [0, 0, 0.62, 0.80, 1.05] };
+export const AURA = { halo: [[0, 0], [0, 0], [0, 0.28], [0.14, 0.6], [0.42, 1], [0.38, 0.8]], motes: [0, 2, 5, 9, 14, 20], lotus: [0, 0, 0.62, 0.80, 1.05, 1.25] };
 const N = 14;
 
 /** Hào quang, đốm khí quanh người, và "bộ bộ sinh liên": mỗi bước chân một đoá sen. */
@@ -23,13 +23,13 @@ export class Aura {
   }
   private bloom(p: THREE.Vector3, n: THREE.Vector3, s: number, life: number, r: number) { const l = this.lotus[this.next = (this.next + 1) % N]; l.t = 0; l.life = life; l.s = s; l.m.visible = true; l.m.position.copy(p).addScaledVector(n, 0.035); l.m.quaternion.setFromUnitVectors(new V(0, 1, 0), n).multiply(new THREE.Quaternion().setFromAxisAngle(new V(0, 1, 0), Math.random() * 6.283)); l.u.uC.value.setRGB(...rankOf(r).qi); }
   onEvent(e: string, p: Player) {
-    const r = p.gift.rank, s = AURA.lotus[Math.min(r, 4)]; if (!s || p.novice) return; const f = p.pos.clone(), up = new V(0, 1, 0);
+    const r = p.gift.rank, s = AURA.lotus[Math.min(r, AURA.lotus.length - 1)]; if (!s || p.novice) return; const f = p.pos.clone(), up = new V(0, 1, 0);
     if (e === 'step' && p.mode === 'ground') { this.side *= -1; f.x += Math.cos(p.yaw) * 0.09 * this.side; f.z -= Math.sin(p.yaw) * 0.09 * this.side; f.y -= p.lift; this.bloom(f, p.onWater ? up : p.groundN, s, 1.25, r); }
     if (/^air|^(jump|tree|soar|leap|dash)$/.test(e)) this.bloom(f, up, s * (e === 'leap' ? 5 : e === 'soar' ? 3 : 2), e === 'leap' ? 1.1 : 0.9, r); if (e === 'land' || e === 'hardland') this.bloom(f, p.onWater ? up : p.groundN, s * (e === 'land' ? 2.2 : 4), 1.3, r);
   }
   /** `glory`: đang trong khoảnh khắc đột phá. */
   update(dt: number, p: Player, ch: Character, cam: THREE.Vector3, fx: Effects, glory: boolean, show: boolean) {
-    const r = Math.min(p.gift.rank, 4), c = rankOf(r).qi, act = p.palm > 5 || p.sitting || glory, [a, b] = AURA.halo[r], want = !show ? 0 : act ? b : a * (1 - 0.75 * sstep(16, 34, p.speed)); this.k += (want - this.k) * damp(act ? 5 : 2.5, dt); const o = this.halo; o.visible = this.k > 0.01;
+    const r = Math.min(p.gift.rank, AURA.halo.length - 1), c = rankOf(r).qi, act = p.palm > 5 || p.sitting || glory, [a, b] = AURA.halo[r], want = !show ? 0 : act ? b : a * (1 - 0.75 * sstep(16, 34, p.speed)); this.k += (want - this.k) * damp(act ? 5 : 2.5, dt); const o = this.halo; o.visible = this.k > 0.01;
     if (o.visible) { ch.skull.getWorldPosition(o.position); const q = ch.torso.getWorldQuaternion(new THREE.Quaternion()), back = new V(0, 0, -1).applyQuaternion(q); o.position.addScaledVector(back, 0.30).add(new V(0, 0.14, 0).applyQuaternion(q)); o.quaternion.copy(q); this.hu.uA.value = Math.min(1, this.k) * clamp((cam.distanceTo(o.position) - 1.2) / 2, 0, 1); this.hu.uC.value.setRGB(...c); o.scale.setScalar(1 + 0.015 * Math.sin(uTime.value * 1.6) + (act ? 0.12 : 0) * this.k); }
     this.debt += show ? dt * AURA.motes[r] * (act ? 3 : 1) : 0; while (this.debt > 1) { this.debt--; const w = Math.random() * 6.283, R = 0.45 + Math.random() * 0.55, q = new V(Math.cos(w) * R, 0.1 + Math.random() * 1.5, Math.sin(w) * R).add(p.pos); fx.mote(q, new V(-Math.sin(w) * 0.5, 0.45 + Math.random() * 0.7, Math.cos(w) * 0.5).addScaledVector(p.vel, 0.85), 0.045 + Math.random() * 0.045, 1.1 + Math.random() * 0.7, c); }
     for (const l of this.lotus) if (l.t < 1) { l.t += dt / l.life; if (l.t >= 1) { l.m.visible = false; continue; } const k = l.t; l.u.uT.value = k; l.u.uA.value = sstep(0, 0.12, k) * (1 - sstep(0.45, 1, k)); l.m.scale.setScalar(l.s * (1.4 + 0.5 * k)); }

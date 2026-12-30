@@ -11,7 +11,7 @@ const V = THREE.Vector3, DOWN = new V(0, -1, 0);
 /** Những thứ yêu thú cần để đánh nhau. `hit`: đánh vào người chơi, trả về true nếu trúng. */
 export interface Arena { world: World; player: Player; fx: Effects; sound: Sound; shots: Shots; chest: THREE.Vector3; hit(dmg: number, from: THREE.Vector3, push: number): boolean }
 /** Một chỗ yêu thú ở: tên, loài, toạ độ mặt đất, cảnh giới tối thiểu nên có, tu vi cho khi hạ, và mấy giây thì có con khác tới. */
-export interface Lair { kind: 'dieu' | 'giao' | 'ho' | 'ly'; at: [number, number, number]; realm: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number }
+export interface Lair { kind: 'dieu' | 'giao' | 'ma' | 'ho' | 'ly'; at: [number, number, number]; realm: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number }
 
 /** Bí thuật làm yêu thú choáng như pháp thuật nào: chưởng của Pháp Tướng chỉ như kiếm khí, chứ không thì nó đứng khựng mãi. */
 const LIKE: Partial<Record<PalmKind, PalmKind>> = { 12: 6, 13: 6, 14: 9, 15: 7 };
@@ -29,7 +29,7 @@ export abstract class Foe {
   abstract balls(): [THREE.Vector3, number, number][];
   /** Chỗ pháp thuật nhắm vào. */
   get heart() { return this.balls()[0][0].clone(); }
-  abstract think(dt: number): void; abstract show(dt: number, near: boolean): void; abstract calm(): void;
+  abstract think(dt: number): void; abstract show(dt: number, near: boolean, far?: number): void; abstract calm(): void;
   protected abstract flinch(kind: PalmKind, dir: THREE.Vector3, weak: boolean): void; protected abstract fall(): void;
   /** Luồng chưởng số `id` lướt qua `p`, bán kính `r`. Mỗi luồng chỉ trúng một lần. */
   touch(id: number, p: THREE.Vector3, r: number, dmg: number, kind: PalmKind, dir: THREE.Vector3): THREE.Vector3 | null {

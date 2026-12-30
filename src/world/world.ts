@@ -14,22 +14,26 @@ import { FAR_HALF, U, outdoors } from './plant';
 import { buildMist, buildPetals, buildUpdrafts } from './environment';
 import { buildSea, buildWaterfall } from './water';
 import { bakeSky, skyDome } from './sky';
+import { clamp } from '../core/noise';
 import { buildButterflies, buildCranes } from './life';
+import { Wild, type Body } from './wild/wild';
+import { LOOP } from './wild/regions';
 
 export interface Hit { point: THREE.Vector3; normal: THREE.Vector3; distance: number; /** Đất đá, không phải nhà cửa. */ earth: boolean }
 
 export class World {
   scene = new THREE.Scene();
   sun = new THREE.DirectionalLight(0xffe2b8, 3.6);
-  bvh!: MeshBVH;
+  /** Các khối đất đang có va chạm: đầu tiên luôn là quần đảo cũ, sau đó là các miền xa và đảo nhỏ. */ bodies: Body[] = []; wild!: Wild; private last!: Body; private ring!: THREE.Object3D; private ocean!: THREE.Object3D;
   sky!: THREE.Mesh;
+  /** Những khối không bao giờ dời chỗ. */ private still: THREE.Object3D[] = [];
   /** Mặt trong của đất đá. */ private hollow: THREE.Group[] = []; private rocks: (p: THREE.Vector3) => void = () => {}; ground!: Ground; /** Ảnh tiên thảo. */ herbs!: THREE.Texture;
   veg!: ReturnType<typeof buildVegetation>;
   private detail: (p: THREE.Vector3) => void = () => {};
   private treeGrid = new Map<string, TreeTop[]>();
   private ray = new THREE.Ray();
   /** Gờ mái, bậc thềm, lưng ngói: nhìn thấy mà không va chạm. Từ đỉnh thứ `ghost` trong khối va chạm trở đi là các tấm vô hình. */
-  private treads!: MeshBVH; private ghost = 0; /** Trước đỉnh này là đất và đá, từ đó trở đi là công trình. */ private built = 0;
+  private treads!: MeshBVH;
 
   async build(progress: (p: number, label: string) => void) {
     const tick = (p: number, l: string) => { progress(p, l); return new Promise<void>(r => setTimeout(r, 16)); };
@@ -39,25 +43,26 @@ export class World {
     const { detail, dip } = makeDetailTexture(), [art, old] = await Promise.all([loadArt(), loadStatue()]);
     U.uNoise.value = detail; U.uDip.value = dip; U.uSpray.value = art.spray; U.uFlora.value = art.flora; this.herbs = art.herbs; U.uBark.value = art.bark;
     await tick(0.18, 'Dựng núi');
-    const inner = landMaterial(art, 'inner'), terrain = buildTerrain(landMaterial(art, 'terrain'), inner); s.add(terrain.group, terrain.hollow);
-    s.add(buildFarMountains(landMaterial(art, 'far')));
+    const inner = landMaterial(art, 'inner'), terrain = buildTerrain(landMaterial(art, 'terrain'), inner); s.add(terrain.group, terrain.hollow); this.still.push(terrain.group, terrain.hollow);
+    this.ring = buildFarMountains(landMaterial(art, 'far')); this.ring.scale.setScalar(2.5); s.add(this.ring); // đẩy ra xa và cao lên cùng tỉ lệ: nhìn từ quần đảo vẫn như cũ, mà chừa chỗ cho các miền mới
     this.ground = new Ground(terrain.patches, FLOATS);
     await tick(0.42, 'Xếp đá');
-    const rocks = buildRocks(landMaterial(art, 'rock'), inner); s.add(rocks.group, rocks.hollow); this.hollow = [terrain.hollow, rocks.hollow]; this.rocks = rocks.update;
+    const rocks = buildRocks(landMaterial(art, 'rock'), inner); s.add(rocks.group, rocks.hollow); this.still.push(rocks.group, rocks.hollow); this.hollow = [terrain.hollow, rocks.hollow]; this.rocks = rocks.update;
     await tick(0.52, 'Cất chùa');
     const b = buildStructures(old);
-    const mats = buildMaterials(art, outdoors); s.add(b.build(mats)); const fine = b.details(mats); s.add(fine.group); this.detail = fine.update;
+    const mats = buildMaterials(art, outdoors), house = b.build(mats); s.add(house); const fine = b.details(mats); s.add(fine.group); this.still.push(house, fine.group); this.detail = fine.update;
     await tick(0.64, 'Trồng tùng');
-    const veg = this.veg = buildVegetation(this.ground, footprint(this.ground, [...b.colliders.filter(g => !b.sow.hide.has(g)), ...b.sow.plot])); s.add(veg.group);
+    const veg = this.veg = buildVegetation(this.ground, footprint(this.ground, [...b.colliders.filter(g => !b.sow.hide.has(g)), ...b.sow.plot])); s.add(veg.group); this.still.push(veg.group);
     U.uGH.value = this.ground.hTex; U.uGM.value = this.ground.mTex; U.uGF.value = this.ground.fTex;
     for (const t of veg.tops) { const k = `${Math.floor(t.x / 8)},${Math.floor(t.z / 8)}`; (this.treeGrid.get(k) ?? this.treeGrid.set(k, []).get(k)!).push(t); }
     await tick(0.78, 'Thả thác');
-    this.sky = skyDome(); s.add(this.sky, buildSea(this.ground));
+    this.sky = skyDome(); this.ocean = buildSea(this.ground); s.add(this.sky, this.ocean);
     const wf = buildWaterfall(art.flora); s.add(wf.group, buildMist(), buildUpdrafts(), buildPetals(), buildCranes(), buildButterflies(veg.blooms));
     await tick(0.88, 'Vận khí');
-    const seen = [...terrain.geos, ...rocks.colliders, ...b.colliders.filter(g => !b.ghosts.has(g))]; const count = (l: THREE.BufferGeometry[]) => l.reduce((n, g) => n + g.getAttribute('position').count, 0); this.ghost = count(seen); this.built = count([...terrain.geos, ...rocks.colliders]);
-    this.bvh = new MeshBVH(merge([...seen, ...b.ghosts])); this.treads = new MeshBVH(merge(b.treads));
+    const seen = [...terrain.geos, ...rocks.colliders, ...b.colliders.filter(g => !b.ghosts.has(g))]; const count = (l: THREE.BufferGeometry[]) => l.reduce((n, g) => n + g.getAttribute('position').count, 0);
+    this.last = { id: 'nha', at: new THREE.Vector3(), R: 1150, bvh: new MeshBVH(merge([...seen, ...b.ghosts])), built: count([...terrain.geos, ...rocks.colliders]), ghost: count(seen) }; this.bodies.push(this.last); this.treads = new MeshBVH(merge(b.treads));
 
+    this.wild = new Wild(this, art); s.add(this.wild.group);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(4096, 4096);
     const c = this.sun.shadow.camera; c.left = c.bottom = -105; c.right = c.top = 105; c.near = 1; c.far = 520;
@@ -74,6 +79,7 @@ export class World {
     this.scene.environmentIntensity = 0.62;
     pm.dispose(); await tick();
     this.veg.forest.bake(renderer); await tick(); this.bakeFarShadow(renderer); await tick();
+    for (const g of this.still) { g.updateMatrixWorld(true); g.updateMatrixWorld = () => {}; } // núi đá, nhà cửa, cây cối không bao giờ dời chỗ: khỏi duyệt lại mấy trăm vật ở mỗi lượt vẽ
   }
   /** Chụp bóng đổ của cả quần đảo một lần; vùng quanh người chơi vẫn dùng bóng nét tính theo từng khung hình. */
   private bakeFarShadow(r: THREE.WebGLRenderer) {
@@ -88,9 +94,11 @@ export class World {
   }
   private farM = new THREE.Matrix4();
   /** Trời tối vì thiên kiếp (`k` từ 0 tới 1), `f`: đang loé chớp. */
-  gloom(k: number, f: number) { this.sun.intensity = 3.6 * (1 - 0.82 * k) + f * 2.5 * k; this.scene.environmentIntensity = 0.62 * (1 - 0.35 * k) + f * 0.9 * k; }
+  gloom(k: number, f: number) { this.sun.intensity = 3.6 * this.wild.motes.sun * (1 - 0.82 * k) + f * 2.5 * k; this.scene.environmentIntensity = 0.62 * (0.35 + 0.65 * this.wild.motes.sun) * (1 - 0.35 * k) + f * 0.9 * k; }
   /** Gọi mỗi khung hình trước khi vẽ: chọn cây, cỏ quanh camera và nối bóng gần với bóng xa. */
   update(cam: THREE.PerspectiveCamera, hero: THREE.Vector3) {
+    // vòng núi xa trôi theo người một phần nên không bao giờ tới nơi, và nối liền khi vòng quanh thế giới; mặt biển đi theo máy
+    { const c = cam.position, u = (v: number) => v - 850 * Math.sin((v / LOOP) * Math.PI * 2); this.ring.position.set(u(c.x), 0, u(c.z)); this.ocean.position.set(Math.round(c.x / 50) * 50, 0, Math.round(c.z / 50) * 50); }
     for (const h of this.hollow) h.visible = U.uSunk.value > 0.01; this.rocks(cam.position); cam.updateMatrixWorld(); this.eye.copy(cam.matrixWorld); U.uCloudT.value.set(U.uTime.value * 0.0052, U.uTime.value * 0.0024); U.uHero.value.copy(hero); U.uHeroV.value.set(hero.x, hero.y + 1, hero.z).applyMatrix4(cam.matrixWorldInverse).negate();
     const v = this.veg, sh = this.sun.shadow; v.forest.update(cam, U.uSunk.value, this.buried); v.forest.shadows(this.sun.target.position); v.grass.update(cam); v.flowers.update(cam); this.detail(cam.position);
     this.sun.updateMatrixWorld(); this.sun.target.updateMatrixWorld(); sh.updateMatrices(this.sun);
@@ -107,13 +115,24 @@ export class World {
     this.sun.position.set(x, y, z).addScaledVector(SUN_DIR, 260);
   }
 
+  /** Khối đất mà điểm `p` đang ở trong phạm vi; ngoài khơi thì là quần đảo cũ. */
+  body(p: THREE.Vector3) { const l = this.last, at = (b: Body) => (p.x - b.at.x) ** 2 + (p.z - b.at.z) ** 2 < b.R * b.R; if (at(l) && this.bodies.includes(l)) return l; for (const b of this.bodies) if (at(b)) return (this.last = b); return (this.last = this.bodies[0]); }
+  private lo = new THREE.Vector3(); private hitN = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 };
+  /** Điểm trên đất đá gần `p` nhất trong vòng `far` mét. */
+  touch(p: THREE.Vector3, far: number, out: { point: THREE.Vector3; distance: number; faceIndex: number }) { const b = this.body(p), h = b.bvh.closestPointToPoint(this.lo.subVectors(p, b.at), out, 0, far); if (!h) return null; out.point.add(b.at); return out; }
+  /** Hướng của mặt vừa chạm (chưa kể phía nào). `p` là điểm đã hỏi `touch`. */
+  faceOf(p: THREE.Vector3, i: number, n: THREE.Vector3) { const g = this.body(p).bvh.geometry, q = g.getAttribute('position') as THREE.BufferAttribute, x = g.index!, a = this.va.fromBufferAttribute(q, x.getX(i * 3)), b = this.vb.fromBufferAttribute(q, x.getX(i * 3 + 1)), c = this.vc.fromBufferAttribute(q, x.getX(i * 3 + 2)); return n.subVectors(b, a).cross(c.sub(a)).normalize(); }
+  private va = new THREE.Vector3(); private vb = new THREE.Vector3(); private vc = new THREE.Vector3();
+  /** Bắn tia vào một khối. */
+  private shot(b: Body, side: THREE.Side, far: number) { const r = this.ray; r.origin.sub(b.at); const h = b.bvh.raycastFirst(r, side, 0, far); r.origin.add(b.at); if (h) h.point.add(b.at); return h; }
+
   private near = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 }; private way = new THREE.Vector3();
   /** Giữ điểm `p` cách đất đá ít nhất `r` mét, biết trước đó nó ở `from` (chỗ trống): đi xuyên mặt nào thì đặt lại trước mặt ấy, gần quá thì đẩy ra. Trả về khoảng trống quanh nó, dò xa nhất `far` mét. */
   keep(from: THREE.Vector3, p: THREE.Vector3, r: number, far = r) {
     let gap = far;
     for (let i = 0; i < 3; i++) {
       const l = this.way.subVectors(p, from).length(); if (l > 1e-5) { const h = this.raycast(from, this.way.divideScalar(l), l); if (h) p.copy(h.point).addScaledVector(h.normal, 0.04); }
-      const q = this.bvh.closestPointToPoint(p, this.near, 0, far); if (!q) return far; gap = q.distance; if (gap >= r - 1e-3 || gap < 1e-5) return gap;
+      const q = this.touch(p, far, this.near); if (!q) return far; gap = q.distance; if (gap >= r - 1e-3 || gap < 1e-5) return gap;
       from = this.held.copy(p); p.addScaledVector(this.way.subVectors(p, q.point), (r - gap) / gap); gap = r; // đẩy ra có thể lại đụng vách bên kia khe: dò thêm lượt nữa
     }
     return gap;
@@ -121,30 +140,32 @@ export class World {
   private held = new THREE.Vector3();
   raycast(o: THREE.Vector3, d: THREE.Vector3, far: number): Hit | null {
     this.ray.origin.copy(o); this.ray.direction.copy(d);
-    const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
+    let h: THREE.Intersection | null = null, of = this.bodies[0]; for (const b of this.bodies) { // chỉ thử những khối mà tia đi ngang qua trụ đứng của nó
+      const x = b.at.x - o.x, z = b.at.z - o.z, t = clamp(x * d.x + z * d.z, 0, far * (d.x * d.x + d.z * d.z)), q = d.x * d.x + d.z * d.z, k = q > 1e-9 ? t / q : 0; if ((x - d.x * k) ** 2 + (z - d.z * k) ** 2 > b.R * b.R) continue; const n = this.shot(b, THREE.DoubleSide, h ? h.distance : far); if (n && (!h || n.distance < h.distance)) { h = n; of = b; }
+    }
     if (!h || h.distance > far) return null;
     const n = h.face!.normal.clone();
     if (n.dot(d) > 0) n.negate();
-    return { point: h.point, normal: n, distance: h.distance, earth: h.face!.a < this.built };
+    return { point: h.point, normal: n, distance: h.distance, earth: h.face!.a < of.built };
   }
 
   /** Từ `o` nhìn về hướng `d` thấy gì chắn: 0 là thoáng, 1 đất đá, 2 nhà cửa. Chỉ kể mặt ngoảnh về phía người nhìn: đứng trong lòng tường hay lòng núi nhìn ra thì mặt trong không vẽ, coi như thoáng. */
-  facing(o: THREE.Vector3, d: THREE.Vector3, far: number) { this.ray.origin.copy(o); this.ray.direction.copy(d); const h = this.bvh.raycastFirst(this.ray, THREE.FrontSide, 0, far); return !h || h.distance > far ? 0 : h.face!.a < this.built ? 1 : 2; }
+  facing(o: THREE.Vector3, d: THREE.Vector3, far: number) { this.ray.origin.copy(o); this.ray.direction.copy(d); const b = this.body(o), h = this.shot(b, THREE.FrontSide, far); return !h || h.distance > far ? 0 : h.face!.a < b.built ? 1 : 2; }
 
   /** Nền đất hiện ra ở nửa dưới khung hình của `cam` gần máy nhất là bao xa, tính theo hướng nhìn. Vách dựng đứng, mép đá nhìn nghiêng cạnh thì không kể. */
   lawn(cam: THREE.PerspectiveCamera, far: number) {
     let z = far; const h = Math.tan((cam.fov * Math.PI) / 360), o = this.ray.origin.copy(cam.position), d = this.ray.direction; for (const v of [-1, -0.55]) for (const u of [-1, -0.5, 0, 0.5, 1]) {
-      d.set(u * h * cam.aspect, v * h, -1); const l = d.length(); d.divideScalar(l).applyQuaternion(cam.quaternion); this.ray.origin.copy(o); const q = this.bvh.raycastFirst(this.ray, THREE.FrontSide, 0, far * l); if (q && q.face!.normal.y > 0.4 && -q.face!.normal.dot(d) > 0.22) z = Math.min(z, q.distance / l);
+      d.set(u * h * cam.aspect, v * h, -1); const l = d.length(); d.divideScalar(l).applyQuaternion(cam.quaternion); this.ray.origin.copy(o); const q = this.shot(this.body(cam.position), THREE.FrontSide, far * l); if (q && q.face!.normal.y > 0.4 && -q.face!.normal.dot(d) > 0.22) z = Math.min(z, q.distance / l);
     }
     return z;
   }
   /** Từ máy quay tới gốc cây ở (x, y, z) có phải toàn là lòng đất: mặt trong đầu tiên gặp phải nằm ngay dưới gốc. */
-  private buried = (x: number, y: number, z: number) => { const o = this.ray.origin.setFromMatrixPosition(this.eye), d = this.ray.direction.set(x, y + 0.6, z).sub(o), l = d.length(); d.divideScalar(l); const h = this.bvh.raycastFirst(this.ray, THREE.BackSide, 0, l + 1); return !!h && h.distance > l - 2.5; };
+  private buried = (x: number, y: number, z: number) => { const o = this.ray.origin.setFromMatrixPosition(this.eye), d = this.ray.direction.set(x, y + 0.6, z).sub(o), l = d.length(); d.divideScalar(l); const h = this.shot(this.body(o), THREE.BackSide, l + 1); return !!h && h.distance > l - 2.5; };
   private eye = new THREE.Matrix4();
   /** Mặt nhìn thấy ngay dưới điểm (x, z), dò từ cao độ `top` xuống một quãng `far`: đất, đá, ngói, gờ mái, bậc thềm. Trả về cao độ, không có thì -Infinity; hướng ngửa của mặt ghi vào `n`. */
   floor(x: number, top: number, z: number, far: number, n?: THREE.Vector3) {
     const r = this.ray, D = THREE.DoubleSide; r.origin.set(x, top, z); r.direction.set(0, -1, 0);
-    const a = this.treads.raycastFirst(r, D, 0, far); let b = this.bvh.raycastFirst(r, D, 0, far); if (b && b.face!.a >= this.ghost) { const d = b.distance + 1e-3; r.origin.y -= d; b = this.bvh.raycastFirst(r, D, 0, far - d); }
+    const B = this.body(r.origin), a = B === this.bodies[0] ? this.treads.raycastFirst(r, D, 0, far) : null; let b = this.shot(B, D, far); if (b && b.face!.a >= B.ghost) { const d = b.distance + 1e-3; r.origin.y -= d; b = this.shot(B, D, far - d); }
     const h = a && (!b || a.point.y > b.point.y) ? a : b; if (!h) return -Infinity;
     if (n) { n.copy(h.face!.normal); if (n.y < 0) n.negate(); } return h.point.y;
   }

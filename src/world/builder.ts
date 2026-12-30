@@ -338,6 +338,8 @@ export class Builder {
     flush.call(this);
   }
 
+  /** Chi tiết nhỏ gom theo ô, để luồng dựng nền tự gộp lấy. */
+  fineList() { return [...this.fine].map(([k, l]): [MatName, THREE.BufferGeometry[]] => [k.split('|')[0] as MatName, l]); }
   /** Các khối chi tiết nhỏ, kèm hàm bật tắt theo khoảng cách tới camera. */
   details(mats: Record<MatName, THREE.Material>) {
     const g = new THREE.Group(), list: { m: THREE.Mesh; s: THREE.Sphere }[] = [];

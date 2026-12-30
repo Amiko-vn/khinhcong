@@ -12,11 +12,12 @@ import { relicNow } from './relic';
 const V = THREE.Vector3, UP = new V(0, 1, 0), MAX = 40, ROCK = 44, RINGS = 7, SEG = 24;
 /** Thần kiếm giáng thế, đòn kết của Vạn Kiếm Quyết, mỗi mục theo cảnh giới (từ Luyện Khí; `null` là chưa gọi được).
  * `len`: kiếm dài bao nhiêu mét; `script`: linh văn khắc giữa lưỡi rõ cỡ nào; `glow`: màu linh văn và kiếm khí; `fx`: màu cổng trời, sóng chấn động; `spikes`: mấy mũi kiếm khí trồi lên quanh chỗ cắm; `guard`: mấy thanh kiếm ảnh hộ vệ giáng theo; `bolts`: mấy tia sét toé ra. */
-interface Lord { len: number; script: number; glow: Hue; fx: Hue; spikes: number; guard: number; bolts: number }
+interface Lord { /** Dùng tranh kiếm của bậc nào; bỏ trống là bậc của chính nó. */ art?: number; len: number; script: number; glow: Hue; fx: Hue; spikes: number; guard: number; bolts: number }
 export const KINGS: (Lord | null)[] = [null, null,
   { len: 12.5, script: 1, glow: [2.0, 1.02, 0.26], fx: [1.9, 1.1, 0.36], spikes: 9, guard: 0, bolts: 0 },
   { len: 15.5, script: 0, glow: [1.15, 0.62, 2.3], fx: [1.05, 0.72, 2.1], spikes: 13, guard: 4, bolts: 7 },
   { len: 19.5, script: 0.35, glow: [0.45, 1.05, 2.4], fx: [1.95, 1.15, 0.40], spikes: 18, guard: 8, bolts: 5 },
+  { len: 21, script: 0, glow: [1.25, 0.60, 2.5], fx: [1.30, 0.85, 2.3], spikes: 24, guard: 12, bolts: 11 },
 ];
 /** Nhịp của cú giáng, giây tính từ lúc phát chiêu: `rise` kiếm trồi ra khỏi cổng trời, `hang` lơ lửng lấy đà, `fall` bổ xuống, `stay` cắm tại chỗ, `fade` tan. `tilt`: nghiêng ra xa người chơi bao nhiêu, để thấy trọn thân kiếm. */
 export const REIGN = { wait: 0.10, rise: 0.66, hang: 0.20, fall: 0.15, stay: 1.25, fade: 0.95, tilt: 0.44 };
@@ -77,7 +78,7 @@ float i = K.r, l = dot(texture2D(uMap, ku).rgb, vec3(0.3, 0.55, 0.15)), rim = sm
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 18, 0, 6.2832, 0, 1.5708), new THREE.ShaderMaterial({ ...over, uniforms: this.du, vertexShader: 'varying vec3 vN, vE, vL; void main(){ vL = position; vec4 m = modelViewMatrix * vec4(position, 1.0); vE = -m.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * m; }', fragmentShader: `varying vec3 vN, vE, vL; uniform float uK; uniform vec3 uC; ${NOISE} void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vE))), 2.6), n = nn(vL * 7.0), k = 1.0 - uK, a = (f * (0.55 + 0.6 * n) + 0.55 * exp(-vL.y * 9.0) * n) * k * k * smoothstep(1.0, 5.0, length(vE)); gl_FragColor = vec4((uC * 0.9 + 0.3 * f) * a, a * 0.35); }` })); this.dome.renderOrder = 7;
     const rg = new THREE.IcosahedronGeometry(1, 0), rp = rg.getAttribute('position'); for (let i = 0; i < rp.count; i++) { const k = 0.7 + 0.5 * Math.abs(Math.sin(rp.getX(i) * 9 + rp.getY(i) * 5 + rp.getZ(i) * 7)); rp.setXYZ(i, rp.getX(i) * k, rp.getY(i) * k * 0.8, rp.getZ(i) * k); } rg.computeVertexNormals();
     this.rocks = new THREE.InstancedMesh(rg, new THREE.MeshStandardMaterial({ color: 0x9a8f7c, roughness: 0.95, flatShading: true }), ROCK); for (let i = 0; i < ROCK; i++) this.bits.push({ p: new V(), v: new V(), r: new V(), s: 0 });
-    const chip = new THREE.PlaneGeometry(0.01, 0.01); chip.setAttribute('aSide', new THREE.Float32BufferAttribute([1, 1, 1, 1], 1)); const warm = [new THREE.Mesh(chip, this.blade)]; for (const m of [this.gate, this.lamp, this.crack, this.dome, this.rocks, ...warm]) { m.frustumCulled = m.visible = false; this.group.add(m); } // tấm tí hon chỉ để dịch sẵn chương trình vẽ lúc nạp game
+    const chip = new THREE.PlaneGeometry(0.01, 0.01); chip.deleteAttribute('normal'); /* thanh kiếm thật cũng không có pháp tuyến; có hay không là hai chương trình khác nhau */ chip.setAttribute('aSide', new THREE.Float32BufferAttribute([1, 1, 1, 1], 1)); const warm = [new THREE.Mesh(chip, this.blade)]; warm[0].castShadow = true; for (const m of [this.gate, this.lamp, this.crack, this.dome, this.rocks, ...warm]) { m.frustumCulled = m.visible = false; this.group.add(m); } // tấm tí hon chỉ để dịch sẵn chương trình vẽ lúc nạp game
   }
   /** Còn chưa đánh trúng. */ get busy() { return this.t >= 0 && this.t < HIT; }
   get idle() { return this.t < 0 && this.open < 0; } get age() { return this.idle ? 1e9 : Math.max(this.t, 0); }
@@ -90,7 +91,7 @@ float i = K.r, l = dot(texture2D(uMap, ku).rgb, vec3(0.3, 0.55, 0.15)), rim = sm
     for (const [a, b] of [[this.u.uGlow, q.glow], [this.gu.uC, q.fx], [this.gu.uG, q.glow], [this.lu.uC, q.fx], [this.lu.uG, q.glow], [this.cu.uC, q.fx], [this.du.uC, q.fx]] as const) a.value.set(...b); this.u.uScript.value = q.script; this.sound.thunder(0.35, 0.1);
   }
   release() {
-    if (this.open < 0 || this.shut) return; const r = relicNow(this.tier); if (!r) { this.stop(); return; } this.t = 0; this.sound.shimmer(true);
+    if (this.open < 0 || this.shut) return; const r = relicNow(this.lord.art ?? this.tier); if (!r) { this.stop(); return; } this.t = 0; this.sound.shimmer(true);
     if (this.sword) this.group.remove(this.sword); const o = this.sword = new THREE.Mesh(r.geo, this.blade); this.u.uMap.value = r.map; this.u.uNor.value = r.nor; this.u.uMask.value = r.mask; this.wide = r.wide; o.castShadow = true; o.frustumCulled = false; o.visible = false; this.group.add(o);
   }
   /** Bị ngắt giữa lúc bắt quyết: cổng trời khép lại. */ stop() { if (this.open >= 0 && this.t < 0) this.shut = Math.max(this.shut, 0.001); }

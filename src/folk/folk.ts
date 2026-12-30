@@ -5,6 +5,7 @@ import type { Sound } from '../core/audio';
 import { save } from '../play/save';
 import { Figure } from './figure';
 import { PEOPLE, type Ctx, type Person } from './people';
+import { warm } from '../core/warm';
 
 const V = THREE.Vector3, DOWN = new V(0, -1, 0), wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), clip = (x: number, m: number) => Math.min(m, Math.max(-m, x));
 /** `rest`: tặng quà xong thì chừng này giây sau mới tặng tiếp; `see`: xa hơn chừng này mét thì khỏi vẽ; `load`: lại gần chừng này mới tải khối và ảnh. */
@@ -17,7 +18,7 @@ export class Folk {
   group = new THREE.Group(); readonly all: One[] = []; near: One | null = null; talk: One | null = null; /** Đã nói chuyện được mấy giây. */ age = 0; private lines: string[] = []; private i = 0; private giving = false; private shown = 0; private to = new V(); private head = new V();
   constructor(private world: World, private player: Player, private sound: Sound, private give: (id: Person['id']) => void) {
     const ray = new V(), down = new V(0, -1, 0);
-    PEOPLE.forEach((p, i) => { const h = world.raycast(ray.set(p.at[0], p.at[1] + 2.2, p.at[2]), down, 8); const at = new V(p.at[0], h ? h.point.y : p.at[1], p.at[2]); this.all.push({ p, f: new Figure(p.build, i + 1), at, home: at.clone(), to: null, go: 0, phase: 0, amt: 0, rest: 4 + i * 2, face: p.yaw, spin: 0, lift: at.y, seed: i * 7.3 + 1, yaw: p.yaw, ready: false, asked: false, bowT: 0, met: false, note: 0, hand: 0 }); });
+    PEOPLE.forEach((p, i) => { const h = world.raycast(ray.set(p.at[0], p.at[1] + 2.2, p.at[2]), down, 8); const at = new V(p.at[0], h ? h.point.y : p.at[1], p.at[2]); this.all.push({ p, f: new Figure(p.build, i + 1), at, home: at.clone(), to: null, go: 0, phase: 0, amt: 0, rest: 4 + i * 2, face: p.yaw, spin: 0, lift: at.y, seed: i * 7.3 + 1, yaw: p.yaw, ready: false, asked: false, bowT: 0, met: false, note: 0, hand: 0 }); }); this.group.add(this.all[0].f.chip());
   }
   private kit: [THREE.WebGLRenderer, THREE.Camera, THREE.Scene, THREE.WebGLRenderTarget] | null = null; private busy = false;
   /** Từ lúc này mới được tải: gọi khi đã vào game, để không ai phải đợi thêm ở màn mở đầu. */
@@ -25,7 +26,7 @@ export class Folk {
   /** Tải một người, mỗi lúc một người thôi. Hỏng thì bỏ qua, game vẫn chơi được. */
   private async fetch(o: One) {
     const [r, cam, scene, rt] = this.kit!; o.asked = this.busy = true;
-    try { const m = await o.f.build(); m.position.copy(o.at); m.rotation.y = o.yaw; r.setRenderTarget(rt); const made = r.compileAsync(m, cam, scene); r.setRenderTarget(null); /* chương trình vẽ vào khung HDR khác chương trình vẽ thẳng ra màn hình, phải dựng đúng loại */ await made; for (const g of m.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]) for (const t of [g.material.map, g.material.normalMap]) if (t) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(t); } /* đẩy ảnh lên card trước, mỗi khung hình một tấm, kẻo khựng lúc hiện ra */ this.group.add(m); o.ready = true; } catch (e) { console.warn(`Không tải được ${o.p.name}`, e); }
+    try { const m = await o.f.build(); m.position.copy(o.at); m.rotation.y = o.yaw; await warm(r, m, cam, scene, rt); /* chương trình vẽ vào khung HDR khác chương trình vẽ thẳng ra màn hình, phải dựng đúng loại */ for (const g of m.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]) for (const t of [g.material.map, g.material.normalMap]) if (t) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(t); } /* đẩy ảnh lên card trước, mỗi khung hình một tấm, kẻo khựng lúc hiện ra */ this.group.add(m); o.ready = true; } catch (e) { console.warn(`Không tải được ${o.p.name}`, e); }
     this.busy = false;
   }
   /** Tải hết cả bốn người, để thử nhanh. */

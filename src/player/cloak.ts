@@ -17,7 +17,7 @@ const table = (n: number, m: number) => Array.from({ length: m }, (_, i) => { co
 
 export class Cloak {
   mesh: THREE.Mesh; private P = new Float32Array(COLS * ROWS * 3); private O = new Float32Array(COLS * ROWS * 3); private R: THREE.Vector3[] = []; private fresh = true; private t = 0; private at = new V(); private calm = 1; private tc = table(COLS, W); private tr = table(ROWS, H); private row = new Float32Array(ROWS * W * 3); private uv: { value: number }[];
-  private cut = { value: 0 }; private lv = Array.from({ length: COLS * ROWS }, () => [0, 0, 0, 0]);
+  private cut = { value: 0 }; /** Khối chặn: gốc, hướng, bình phương dài, bán kính, chênh bán kính. */ private cn = new Float64Array(9 * 16); private lv = Array.from({ length: COLS * ROWS }, () => [0, 0, 0, 0]);
   constructor(private f: Frame) {
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) this.R.push(rest((c / (COLS - 1)) * 2 - 1, r / (ROWS - 1))); const L = (a: number, b: number) => this.R[a].distanceTo(this.R[b]); this.uv = [];
     this.R.forEach((_, i) => { const c = i % COLS, r = (i / COLS) | 0; this.lv[i] = [r ? L(i, i - COLS) : 0, c ? L(i, i - 1) : 0, r > 1 ? L(i, i - 2 * COLS) : 0, r ? (this.lv[i - COLS]?.[3] ?? 0) + L(i, i - COLS) : 0]; });
@@ -28,6 +28,8 @@ export class Cloak {
     this.mesh = new THREE.Mesh(g, m); this.mesh.name = 'áo choàng'; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
   reset() { this.fresh = true; }
+  /** Khung này không tính vải: cả tấm đi theo ngực. */
+  ride(origin: THREE.Vector3) { const M = this.f.chest.matrixWorld.elements; if (!this.fresh) this.mesh.position.set(M[12] - this.at.x, M[13] - this.at.y, M[14] - this.at.z); else this.mesh.position.copy(origin); }
   show(on: boolean, cut: number) { if (on && !this.mesh.visible) this.fresh = true; this.mesh.visible = on; this.cut.value = cut; }
 
   /** `still`: đứng yên trên đất; `floor`: mặt đất so với chỗ đứng. */
@@ -38,27 +40,37 @@ export class Cloak {
     // khối chặn: hai đùi, hai ống chân (đã kể cả vạt áo), hai cánh tay
     const caps: [THREE.Vector3, THREE.Vector3, number, number][] = []; for (const [t, k, a] of f.legs) { const A = t.getWorldPosition(new V()).sub(origin), B = k.getWorldPosition(new V()).sub(origin), C = a.getWorldPosition(new V()).sub(origin); caps.push([A, B, 0.135, 0.115], [B, C, 0.115, 0.10]); } for (const c of f.arms) caps.push([c.a, c.b, c.ra + 0.018, c.rb + 0.018]);
     const inv = new THREE.Matrix4().copy(f.chest.matrixWorld).invert(), E = inv.elements, X = new V(M[0], M[1], M[2]), Y = new V(M[4], M[5], M[6]), Z = new V(M[8], M[9], M[10]), wind = air.clone(), fw = wind.dot(Z); if (fw > 0) wind.addScaledVector(Z, -fw * 0.8); { const u = wind.dot(Y); if (u > 0) wind.addScaledVector(Z, -u * 0.62); } // gió từ sau lưng chỉ ép áo vào người; gió hất từ dưới lên thì hất cả ra sau cho áo bay thẳng, không phồng như bong bóng
-    const sp = wind.length(), wd = wind.clone().divideScalar(sp + 1e-3), up = Y.clone().addScaledVector(wd, -Y.dot(wd)), n = dt > 0.012 ? 3 : 2, h = dt / n; if (h <= 0) { this.draw(origin); return; } const step = c0.clone().sub(this.at).divideScalar(n); this.at.copy(c0); this.t += dt * (1.5 + sp * 0.62); const T = this.t, d = new V(), e = new V();
-    const pair = (i: number, j: number, L: number, st: number, sq: number, wa: number, wb: number) => { const a = i * 3, b = j * 3, x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], l = Math.sqrt(x * x + y * y + z * z) || 1e-6, g = ((l - L) / l) * (l > L ? st : sq); if (!g) return; P[a] += x * g * wa; P[a + 1] += y * g * wa; P[a + 2] += z * g * wa; P[b] -= x * g * wb; P[b + 1] -= y * g * wb; P[b + 2] -= z * g * wb; };
+    const sp = wind.length(), wd = wind.clone().divideScalar(sp + 1e-3), up = Y.clone().addScaledVector(wd, -Y.dot(wd)), n = dt > 0.012 ? 3 : 2, h = dt / n; if (h <= 0) { this.draw(origin); return; } const step = c0.clone().sub(this.at).divideScalar(n); this.at.copy(c0); this.t += dt * (1.5 + sp * 0.62); const T = this.t, d = new V();
+    const { x: ox, y: oy, z: oz } = origin, { x: wx, y: wy, z: wz } = wind, { x: ux, y: uy, z: uz } = up, { x: sx, y: sy, z: sz } = step, cn = this.cn, nc = caps.length, still0 = this.calm, top1 = 1 - Math.exp(-mix(26, 30, still0) * h), top2 = 1 - Math.exp(-mix(9, 30, still0) * h), low3 = 1 - Math.exp(-mix(4, 7, still0) * h), rest4 = 1 - Math.exp(-mix(0.4, 7, still0) * h), D = 3.1;
+    caps.forEach(([A, B, ra, rb], k) => { const o = k * 9; cn[o] = A.x; cn[o + 1] = A.y; cn[o + 2] = A.z; d.subVectors(B, A); cn[o + 3] = d.x; cn[o + 4] = d.y; cn[o + 5] = d.z; cn[o + 6] = d.lengthSq() || 1; cn[o + 7] = ra; cn[o + 8] = rb - ra; });
+    // tính thẳng trên số, không gọi hàm nhỏ và không tạo vectơ trong vòng lặp: chỗ này chạy mấy vạn lượt mỗi khung hình
     for (let s = 1; s <= n; s++) {
-      for (let i = 0; i < P.length; i += 3) { P[i] += step.x * CARRY; P[i + 1] += step.y * CARRY; P[i + 2] += step.z * CARRY; O[i] += step.x * CARRY; O[i + 1] += step.y * CARRY; O[i + 2] += step.z * CARRY; }
+      for (let i = 0; i < P.length; i += 3) { P[i] += sx * CARRY; P[i + 1] += sy * CARRY; P[i + 2] += sz * CARRY; O[i] += sx * CARRY; O[i + 1] += sy * CARRY; O[i + 2] += sz * CARRY; }
       for (let i = 0; i < R.length; i++) {
-        const j = i * 3, r = (i / COLS) | 0, c = i % COLS, k = r / (ROWS - 1); home(i, q); if (!r) { const m = 1 / (n - s + 1); for (let a = 0; a < 3; a++) { const x = q.getComponent(a); P[j + a] += (x - P[j + a]) * (s === n ? 1 : m); O[j + a] = P[j + a]; } continue; }
+        const j = i * 3, r = (i / COLS) | 0, c = i % COLS, k = r / (ROWS - 1), g = R[i], qx = M[0] * g.x + M[4] * g.y + M[8] * g.z + M[12] - ox, qy = M[1] * g.x + M[5] * g.y + M[9] * g.z + M[13] - oy, qz = M[2] * g.x + M[6] * g.y + M[10] * g.z + M[14] - oz;
+        if (!r) { const m = s === n ? 1 : 1 / (n - s + 1); O[j] = P[j] += (qx - P[j]) * m; O[j + 1] = P[j + 1] += (qy - P[j + 1]) * m; O[j + 2] = P[j + 2] += (qz - P[j + 2]) * m; continue; }
         // sóng chạy từ vai xuống gấu, mạnh dần; gió càng lớn càng phồng
-        const ph = c * 0.42, w1 = Math.sin(T * 1.05 - k * 7 + ph) * (0.25 + sp * 1.5) * k, w2 = Math.sin(T * 0.8 - k * 5.4 + ph * 0.6 + 1.7) * (0.12 + sp * 1.0) * k, D = 3.1;
-        for (let a = 0; a < 3; a++) { const v = clamp((P[j + a] - O[j + a]) / h, -26, 26), g = (a === 1 ? -9.8 : 0) + (wind.getComponent(a) * 1.12 - v) * D + up.getComponent(a) * w1 + X.getComponent(a) * w2; O[j + a] = P[j + a]; P[j + a] += (v + g * h) * h; }
-        const hold = mix([0, 26, 9, 4][r] ?? 0.4, r < 3 ? 30 : 7, this.calm), m = 1 - Math.exp(-hold * h); P[j] += (q.x - P[j]) * m; P[j + 1] += (q.y - P[j + 1]) * m; P[j + 2] += (q.z - P[j + 2]) * m;
+        const ph = c * 0.42, w1 = Math.sin(T * 1.05 - k * 7 + ph) * (0.25 + sp * 1.5) * k, w2 = Math.sin(T * 0.8 - k * 5.4 + ph * 0.6 + 1.7) * (0.12 + sp * 1.0) * k;
+        let vx = (P[j] - O[j]) / h, vy = (P[j + 1] - O[j + 1]) / h, vz = (P[j + 2] - O[j + 2]) / h; vx = vx > 26 ? 26 : vx < -26 ? -26 : vx; vy = vy > 26 ? 26 : vy < -26 ? -26 : vy; vz = vz > 26 ? 26 : vz < -26 ? -26 : vz;
+        O[j] = P[j]; P[j] += (vx + ((wx * 1.12 - vx) * D + ux * w1 + X.x * w2) * h) * h; O[j + 1] = P[j + 1]; P[j + 1] += (vy + (-9.8 + (wy * 1.12 - vy) * D + uy * w1 + X.y * w2) * h) * h; O[j + 2] = P[j + 2]; P[j + 2] += (vz + ((wz * 1.12 - vz) * D + uz * w1 + X.z * w2) * h) * h;
+        const m = r === 1 ? top1 : r === 2 ? top2 : r === 3 ? low3 : rest4; P[j] += (qx - P[j]) * m; P[j + 1] += (qy - P[j + 1]) * m; P[j + 2] += (qz - P[j + 2]) * m;
       }
       for (let it = 0; it < 5; it++) {
-        for (let i = COLS; i < R.length; i++) { const r = (i / COLS) | 0, c = i % COLS, [a, b, u] = lv[i], top = r === 1; pair(i - COLS, i, a, 1, 1, top ? 0 : 0.42, top ? 1 : 0.58); if (c) pair(i - 1, i, b, 0.9, 0.22, 0.5, 0.5); if (r > 1) pair(i - 2 * COLS, i, u, 0, 0.16, r === 2 ? 0 : 0.45, 0.55); }
+        for (let i = COLS; i < R.length; i++) { // giữ khoảng cách với nút trên, nút bên, nút cách hai hàng
+          const r = (i / COLS) | 0, c = i % COLS, z0 = lv[i];
+          for (let e = 0; e < 3; e++) {
+            if ((e === 1 && !c) || (e === 2 && r < 2)) continue; const a = (i - (e === 0 ? COLS : e === 1 ? 1 : 2 * COLS)) * 3, b = i * 3, L = z0[e], x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], l = Math.sqrt(x * x + y * y + z * z) || 1e-6, g = ((l - L) / l) * (l > L ? (e === 0 ? 1 : e === 1 ? 0.9 : 0) : e === 0 ? 1 : e === 1 ? 0.22 : 0.16); if (!g) continue;
+            const wa = e === 0 ? (r === 1 ? 0 : 0.42) : e === 1 ? 0.5 : r === 2 ? 0 : 0.45, wb = e === 0 ? (r === 1 ? 1 : 0.58) : e === 1 ? 0.5 : 0.55; P[a] += x * g * wa; P[a + 1] += y * g * wa; P[a + 2] += z * g * wa; P[b] -= x * g * wb; P[b + 1] -= y * g * wb; P[b + 2] -= z * g * wb;
+          }
+        }
         if (it % 2) continue;
         for (let i = COLS; i < R.length; i++) {
-          const j = i * 3, r = (i / COLS) | 0; let x = P[j], y = P[j + 1], z = P[j + 2];
+          const j = i * 3; let x = P[j], y = P[j + 1], z = P[j + 2];
           // luôn ở sau lưng: trong hệ ngực, chỗ ngang thân không được vượt ra trước mặt lưng
-          { const wx = x + origin.x, wy = y + origin.y, wz = z + origin.z, lx = E[0] * wx + E[4] * wy + E[8] * wz + E[12], ly = E[1] * wx + E[5] * wy + E[9] * wz + E[13], lz = E[2] * wx + E[6] * wy + E[10] * wz + E[14], s2 = 1 - (lx / 0.27) ** 2; if (s2 > 0 && ly < 0.42 && ly > -0.95) { const bk = -0.028 - Math.sqrt(s2) * mix(0.118, 0.150, sstep(0.1, -0.4, ly)); if (lz > bk) { const g = bk - lz; x += Z.x * g; y += Z.y * g; z += Z.z * g; } } }
-          for (const [A, B, ra, rb] of caps) { d.subVectors(B, A); const t = clamp(((x - A.x) * d.x + (y - A.y) * d.y + (z - A.z) * d.z) / (d.lengthSq() || 1), 0, 1), rad = ra + (rb - ra) * t; e.set(x - A.x - d.x * t, y - A.y - d.y * t, z - A.z - d.z * t); const l = e.length(); if (l < rad && l > 1e-5) { const g = (rad - l) / l; x += e.x * g; y += e.y * g; z += e.z * g; } }
+          { const ax = x + ox, ay = y + oy, az = z + oz, lx = E[0] * ax + E[4] * ay + E[8] * az + E[12], ly = E[1] * ax + E[5] * ay + E[9] * az + E[13], lz = E[2] * ax + E[6] * ay + E[10] * az + E[14], s2 = 1 - (lx / 0.27) ** 2; if (s2 > 0 && ly < 0.42 && ly > -0.95) { const bk = -0.028 - Math.sqrt(s2) * mix(0.118, 0.150, sstep(0.1, -0.4, ly)); if (lz > bk) { const g = bk - lz; x += Z.x * g; y += Z.y * g; z += Z.z * g; } } }
+          for (let o = 0; o < nc * 9; o += 9) { const ax = x - cn[o], ay = y - cn[o + 1], az = z - cn[o + 2], dx = cn[o + 3], dy = cn[o + 4], dz = cn[o + 5]; let t = (ax * dx + ay * dy + az * dz) / cn[o + 6]; t = t < 0 ? 0 : t > 1 ? 1 : t; const rad = cn[o + 7] + cn[o + 8] * t, ex = ax - dx * t, ey = ay - dy * t, ez = az - dz * t, l2 = ex * ex + ey * ey + ez * ez; if (l2 >= rad * rad) continue; const l = Math.sqrt(l2); if (l > 1e-5) { const g = (rad - l) / l; x += ex * g; y += ey * g; z += ez * g; } }
           if (y < floor + 0.012) { y = floor + 0.012; O[j] = mix(O[j], x, 0.5); O[j + 2] = mix(O[j + 2], z, 0.5); } P[j] = x; P[j + 1] = y; P[j + 2] = z;
-          const a = (i % COLS) * 3, L = lv[i][3] * 1.02, l = Math.hypot(x - P[a], y - P[a + 1], z - P[a + 2]); if (l > L) { const g = L / l; P[j] = P[a] + (x - P[a]) * g; P[j + 1] = P[a + 1] + (y - P[a + 1]) * g; P[j + 2] = P[a + 2] + (z - P[a + 2]) * g; } void r;
+          const a = (i % COLS) * 3, L = lv[i][3] * 1.02, bx = x - P[a], by = y - P[a + 1], bz = z - P[a + 2], l = Math.sqrt(bx * bx + by * by + bz * bz); if (l > L) { const g = L / l; P[j] = P[a] + bx * g; P[j + 1] = P[a + 1] + by * g; P[j + 2] = P[a + 2] + bz * g; }
         }
       }
     }

@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import type { World } from '../world/world';
 import type { Input } from '../core/input';
 import { UPDRAFTS } from '../world/environment';
-import { EDGE } from '../world/lands';
 import { clamp, damp, mix, sstep } from '../core/noise';
 import { cycleTime, PICK } from './motion';
 import { LUNGE, lungeAt, PALMS, RITES, SPELLS, type PalmKind } from './palm';
@@ -21,9 +20,9 @@ export const TUNE = {
   glideSink: 0.085, glideMin: 9, glideTurn: 2.3, glideThrust: 2.9, glideDrag: 0.0042,
   wallSpeed: 11.5, diveAccel: 46, diveMax: 62,
   /** Ngự kiếm: bay thong thả, bay nhanh (Shift), lùi, lên xuống bằng phím, tốc độ bẻ lái, tầm cao nhất. */
-  sword: { cruise: 24, fast: 42, back: 6, climb: 13, turn: 2.7, top: 560 },
+  sword: { cruise: 24, fast: 42, back: 6, climb: 13, turn: 2.7, top: 2400 },
   /** Ngự không (Nguyên Anh): bay thong thả, bay nhanh (Shift), lên xuống bằng phím, cú vọt lúc nhấn Shift và tốc độ còn lại sau cú vọt, tầm cao nhất, khí hồi mỗi giây. */
-  fly: { cruise: 21, fast: 50, climb: 14, zip: [66, 46], top: 560, regen: 12 },
+  fly: { cruise: 21, fast: 50, climb: 14, zip: [66, 46], top: 2400, regen: 12 },
   qi: { airJump: 7, dash: 14, leap: 30, glide: 2.6, wall: 13, water: 11, regen: 42, updraft: 45, /** Ngự kiếm mỗi giây: đứng lơ lửng, bay, bay nhanh. */ sword: [0.7, 2.5, 5.5] },
 };
 /** Hệ số người chơi tự chỉnh (phím T). 1 là mặc định. */
@@ -61,7 +60,7 @@ export class Player {
   eta = 9;
   events: Ev[] = [];
   /** Cảnh giới cho thêm: `cost` hao khí bao nhiêu phần, `water` riêng lúc đạp nước, `dash` lướt dài gấp mấy, `leap` đại khinh công cao gấp mấy, `palm` chưởng mạnh gấp mấy. Đặt ở `src/play/realm.ts`. */
-  gift = { cost: 1, water: 1, dash: 1, leap: 1, palm: 1, /** Dùng được mấy pháp thuật (phím 1 tới 5). */ arts: 1, /** Cảnh giới thứ mấy, từ 0: quyết định trang phục, màu khí, số dấu tay. */ rank: 0, /** Ngự kiếm hao khí bao nhiêu phần, bay nhanh gấp mấy. */ sword: [1, 1], /** Ngự không được: bay hẳn, không rơi. */ fly: false }; /** Mỗi pháp thuật còn mấy giây mới hồi chiêu. */ cool = SPELLS.map(() => 0); /** Hồi chiêu của bốn bí thuật, theo thứ tự `RITES`. */ wane = RITES.map(() => 0);
+  gift = { cost: 1, water: 1, dash: 1, leap: 1, palm: 1, /** Dùng được mấy pháp thuật (phím 1 tới 5). */ arts: 1, /** Cảnh giới thứ mấy, từ 0: quyết định trang phục, màu khí, số dấu tay. */ rank: 0, /** Ngự kiếm hao khí bao nhiêu phần, bay nhanh gấp mấy. */ sword: [1, 1], /** Ngự không được: bay hẳn, không rơi. */ fly: false, /** Đạp hư: cú lướt nhanh gấp mấy; ngự không nhanh gấp mấy. */ blink: 1, soar: 1 }; /** Mỗi pháp thuật còn mấy giây mới hồi chiêu. */ cool = SPELLS.map(() => 0); /** Hồi chiêu của bốn bí thuật, theo thứ tự `RITES`. */ wane = RITES.map(() => 0);
   /** Đang tĩnh toạ (phím G). */
   sitting = false; /** Đang cúi xuống hái hoặc gieo: còn bao nhiêu giây, và hướng tới cây. */ pick = 0; private pickYaw = 0;
   /** Đang ở màn tập: học lượn như người mới, chưa ngự không. */ novice = false;
@@ -132,7 +131,7 @@ export class Player {
         const p = clamp(camPitch + 0.18, -0.9, 0.75);
         const d = moving && ax.f < 0.3 ? wish.clone() : new V(fwd.x, 0, fwd.z).addScaledVector(right, ax.r * 0.5).normalize();
         this.dashDir.set(d.x * Math.cos(p), Math.sin(p), d.z * Math.cos(p));
-        this.dashBuf = 0; this.dash = T.dashTime * this.gift.dash; this.zip = [T.dashSpeed, T.dashExit]; this.vel.copy(this.dashDir).multiplyScalar(T.dashSpeed * FEEL.dash); this.boost = 1; this.yaw = Math.atan2(d.x, d.z); this.mode = 'air';
+        this.dashBuf = 0; this.dash = T.dashTime * this.gift.dash; this.zip = [T.dashSpeed * this.gift.blink, T.dashExit]; this.vel.copy(this.dashDir).multiplyScalar(this.zip[0] * FEEL.dash); this.boost = 1; this.yaw = Math.atan2(d.x, d.z); this.mode = 'air';
         this.emit('dash');
       } else if (space) {
         const tree = this.world.treeTopNear(this.pos);
@@ -167,7 +166,7 @@ export class Player {
     if (this.pick > 0) { this.pick -= dt; if (moving || space || this.palm || this.mode !== 'ground') this.pick = 0; else this.turn(this.pickYaw, 12, dt); }
 
     this.updraft(dt);
-    this.move(dt); this.border(dt);
+    this.move(dt);
     if (this.mode === 'wall' && this.world.raycast(this.a.copy(this.pos).setY(this.pos.y + 1.2), this.b.set(0, 1, 0), 0.9)) this.ceil = true;
     if (this.ceil && moving && this.mode !== 'ground' && this.mode !== 'sword' && !this.aloft) this.overEave(this.mode === 'wall' ? this.wallN : wish.clone().negate());
     if (this.bump && moving && this.mode === 'ground' && !this.onWater) this.stepUp(wish);
@@ -365,9 +364,9 @@ export class Player {
     const go = new V().addScaledVector(fwd, ax.f).addScaledVector(right, ax.r * (1 - 0.8 * this.wing)), m = Math.min(1, go.length()); if (m > 0) go.normalize(); const climb = up * (m > 0 ? on / Math.max(on, Math.abs(ax.f) + Math.abs(ax.r)) : 0); go.multiplyScalar(Math.cos(climb)).setY(Math.sin(climb));
     if (zip && this.qi >= T.qi.dash * this.thrift && this.spend(T.qi.dash)) {
       this.dashDir.copy(m > 0 ? go : lift ? new V(0, lift, 0) : new V(fwd.x * Math.cos(up), Math.sin(up), fwd.z * Math.cos(up))); if (lift && m > 0) this.dashDir.setY(this.dashDir.y + lift * 0.5).normalize();
-      this.dashBuf = 0; this.dash = T.dashTime * this.gift.dash * 0.8; this.zip = [S.zip[0], S.zip[1]]; this.vel.copy(this.dashDir).multiplyScalar(S.zip[0] * FEEL.dash); this.boost = 1; this.mode = 'air'; if (Math.hypot(this.dashDir.x, this.dashDir.z) > 0.2) this.yaw = Math.atan2(this.dashDir.x, this.dashDir.z); this.emit('dash'); return;
+      this.dashBuf = 0; this.dash = T.dashTime * this.gift.dash * 0.8; this.zip = [S.zip[0] * this.gift.blink * (this.gift.blink > 1 ? 0.8 : 1), S.zip[1] * this.gift.soar]; this.vel.copy(this.dashDir).multiplyScalar(this.zip[0] * FEEL.dash); this.boost = 1; this.mode = 'air'; if (Math.hypot(this.dashDir.x, this.dashDir.z) > 0.2) this.yaw = Math.atan2(this.dashDir.x, this.dashDir.z); this.emit('dash'); return;
     }
-    const want = go.clone().multiplyScalar((fast ? S.fast : S.cruise) * m * FEEL.glide); want.y += lift * S.climb * (fast ? 1.9 : 1);
+    const want = go.clone().multiplyScalar((fast ? S.fast * this.gift.soar : S.cruise * Math.min(1.35, this.gift.soar)) * m * FEEL.glide); want.y += lift * S.climb * (fast ? 1.9 : 1);
     const h = this.world.raycast(this.a.copy(this.pos).setY(this.pos.y + 0.6), this.b.set(0, -1, 0), 5.6), floor = h ? h.distance - 0.6 : 9, room = Math.min(floor, this.pos.y), rest = m === 0 && lift === 0 && floor < 1.9;
     this.sink = (lift < 0 || rest) && !!h && this.pos.y > 1.2;
     if (this.sink) want.y = rest ? -1.6 - floor * 1.8 : Math.max(want.y, -2.5 - floor * 4); // chạm đất êm
@@ -378,12 +377,8 @@ export class Player {
     if (m > 0 && !this.palm) this.turn(mix(0, 1, this.wing) > 0.5 && Math.hypot(this.vel.x, this.vel.z) > 6 ? Math.atan2(this.vel.x, this.vel.z) : Math.atan2(go.x, go.z), 6.5, dt);
     this.glidePitch = mix(this.glidePitch, Math.atan2(this.vel.y, Math.max(9, Math.hypot(this.vel.x, this.vel.z))), damp(7, dt));
   }
-  /** Rìa biển: gió ngược đẩy người trở vào, càng ra xa càng mạnh. */
-  private border(dt: number) {
-    const r = Math.hypot(this.pos.x, this.pos.z); this.outside = r > EDGE; if (r <= EDGE) return;
-    const k = Math.min(60, (r - EDGE) * 0.9) * dt / r; this.pos.x -= this.pos.x * k; this.pos.z -= this.pos.z * k;
-  }
-  outside = false;
+  /** Vòng quanh thế giới: dời người sang phía bên kia mà không đổi gì khác. */
+  carry(d: THREE.Vector3) { this.pos.add(d); this.safe.add(d); }
 
   private tryWall(wish: THREE.Vector3) {
     if (this.qi < 6 || this.dash > 0) return;
@@ -478,7 +473,7 @@ export class Player {
   }
   /** Từ lúc rời chỗ bám tới khi ra khỏi rìa mái, hông có lúc nào lướt sát cột hay xà không: khoảng hở hẹp nhất trên đường, tính bằng mét. */
   private spare(way: Knot[], rim: number) {
-    if (rim < 0.6) return 9; const q = new V(), near = { point: new V(), distance: 0, faceIndex: 0 }, D: number[] = []; for (let i = 0; i <= 14; i++) { along(way, way[1].t * i / 14, q); q.y += 0.93; const c = this.world.bvh.closestPointToPoint(q, near, 0, 1); D.push(c ? c.distance : 1); }
+    if (rim < 0.6) return 9; const q = new V(), near = { point: new V(), distance: 0, faceIndex: 0 }, D: number[] = []; for (let i = 0; i <= 14; i++) { along(way, way[1].t * i / 14, q); q.y += 0.93; const c = this.world.touch(q, 1, near); D.push(c ? c.distance : 1); }
     let m = 9; for (let i = 1; i < 14; i++) if (D[i] <= D[i - 1] && D[i] <= D[i + 1]) m = Math.min(m, D[i]); return Math.min(m, D[13]); // chỉ kể chỗ lại gần rồi mới rời xa: lúc đầu đang bám tường thì đương nhiên là sát
   }
   /** Trèo cao thêm `lift` tới đụng gầm mái thì có thật sự nhào ra được không: có lối ra rìa mà vướng cột cũng như không. */
@@ -609,11 +604,11 @@ export class Player {
   }
 
   private collide() {
-    const s = this.seg, bx = this.box, before = this.t.copy(this.pos).clone();
-    s.start.copy(this.pos).y += R; s.end.copy(this.pos).y += HGT - R;
+    const s = this.seg, bx = this.box, before = this.t.copy(this.pos).clone(), B = this.world.body(this.pos), o = B.at; // tính trong toạ độ riêng của khối đất
+    s.start.copy(this.pos).sub(o).y += R; s.end.copy(this.pos).sub(o).y += HGT - R;
     bx.makeEmpty().expandByPoint(s.start).expandByPoint(s.end).expandByScalar(R);
     const p = this.a, q = this.b; let hit = false;
-    this.world.bvh.shapecast({
+    B.bvh.shapecast({
       intersectsBounds: (b: THREE.Box3) => b.intersectsBox(bx),
       intersectsTriangle: (tri: any) => {
         const d = tri.closestPointToSegment(s, p, q);
@@ -621,7 +616,7 @@ export class Player {
       },
     });
     if (!hit) return null;
-    this.pos.copy(s.start).y -= R;
+    this.pos.copy(s.start).add(o).y -= R;
     return this.pos.clone().sub(before);
   }
 
