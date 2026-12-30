@@ -12,35 +12,41 @@ import { Shots } from '../beast/shots';
 import { save, store } from '../play/save';
 import { GOLD } from '../core/burst';
 import { damp } from '../core/noise';
-import { Body, DUSK, skin, type Skin } from './body';
+import { Body, chip, DUSK, skin, type Skin } from './body';
 import { Ma, type Band } from './fiend';
 import { Perils } from './perils';
+import { Brush } from './brush';
 import { Demon } from './demon';
 import type { Character } from '../player/character';
 import { FIENDS, POSTS, type Fiend, type FiendId } from './roster';
 import { lay, REGION, wrap, YARDS } from '../world/wild/regions';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0);
-/** `near`: tới gần chừng này thì quân canh hiện ra; `drop`: đi xa thì cất đi; `both`: nhiều nhất mấy tên quèn cùng ra đòn; `raid`: mấy giây một lần bị tập kích quanh quần đảo (ít nhất, nhiều nhất); `shy`: quanh chùa chừng này mét thì không ai tới quấy. */
-export const HORDE = { near: 430, drop: 720, both: 2, raid: [260, 420], shy: 130 };
+/** `near`: tới gần chừng này thì quân canh hiện ra; `drop`: đi xa thì cất đi; `both`: nhiều nhất mấy tên quèn cùng ra đòn; `gap`: hai tên ra đòn cách nhau ít nhất mấy giây; `raid`: mấy giây một lần bị tập kích quanh quần đảo (ít nhất, nhiều nhất); `shy`: quanh chùa chừng này mét thì không ai tới quấy. */
+export const HORDE = { near: 430, drop: 720, both: 2, gap: 0.5, raid: [260, 420], shy: 130 };
 interface Camp { key: string; who: FiendId; n: number; at: THREE.Vector3; yaw: number; spread: number; land: string | null; back: number; men: Ma[]; out: boolean; /** Còn mấy tên chưa hạ. */ left: number }
-export interface HordeEvents { /** Trùm vừa thấy người: hiện thẻ tên. */ card(name: string, title: string, say: string): void; /** Vừa hạ một tên; trùm hay quân quèn. */ felled(gain: number, name: string, boss: boolean): void; warn(s: string): void }
+export interface HordeEvents { /** Trùm vừa thấy người: hiện thẻ tên. */ card(name: string, title: string, say: string): void; /** Vừa hạ một tên; trùm hay quân quèn. */ felled(gain: number, name: string, boss: boolean): void; warn(s: string): void; /** Người chơi vừa phá chiêu, né sát nút, đánh vỡ thế, hay bị đỡ. */ feat(kind: 'pha' | 'ne' | 'vo' | 'do', boss: boolean): void }
 
 /** Phe ác: quân canh ở các miền xa, tiền đồn trên đảo lẻ, bốn ma đầu trấn giữ, và những toán tập kích quanh quần đảo. */
 export class Horde implements Band {
-  group = new THREE.Group(); perils: Perils; all: Ma[] = []; private camps: Camp[] = []; private arena: Arena; private skins = new Map<FiendId, [Skin, Skin | null]>(); private asked = new Set<FiendId>(); private kit: [THREE.WebGLRenderer, THREE.Camera, THREE.WebGLRenderTarget] | null = null; private raidT = HORDE.raid[0] * 0.7; private raid: Camp | null = null; private met = new Set<Ma>(); private seed = 1; private isleT = 0; private dead = new Map<string, number>();
+  group = new THREE.Group(); brush: Brush; perils: Perils; all: Ma[] = []; private camps: Camp[] = []; private arena: Arena; private kept: THREE.Object3D[] = []; private skins = new Map<FiendId, [Skin, Skin | null]>(); private asked = new Set<FiendId>(); private kit: [THREE.WebGLRenderer, THREE.Camera, THREE.WebGLRenderTarget] | null = null; private raidT = HORDE.raid[0] * 0.7; private raid: Camp | null = null; private met = new Set<Ma>(); private seed = 1; private isleT = 0; private dead = new Map<string, number>();
   constructor(private world: World, private player: Player, private fx: Effects, sound: Sound, private vital: Vital, private beasts: Beasts, private cb: HordeEvents) {
-    const chest = new V(), shots = new Shots(world.scene, world, fx); this.arena = { world, player, fx, sound, shots, chest, hit: (n, from, push) => beasts.hit(n, from, push) }; this.perils = new Perils(this.arena); this.group.add(this.perils.group); beasts.also = { list: () => (this.demon ? [this.demon as Foe] : (this.all as Foe[])), fell: f => { if (f !== this.demon) this.felled(f as Ma); }, calm: () => this.calm(), sweep: (p, r) => shots.sweep(p, r) };
+    const chest = new V(), shots = new Shots(world.scene, world, fx); this.arena = { world, player, fx, sound, shots, chest, hit: (n, from, push) => beasts.hit(n, from, push) }; this.brush = new Brush(fx); shots.art = this.brush; this.perils = new Perils(this.arena, this.brush); this.group.add(this.perils.group, this.brush.group, chip()); beasts.also = { list: () => (this.demon ? [this.demon as Foe] : (this.all as Foe[])), fell: f => { if (f !== this.demon) this.felled(f as Ma); }, calm: () => this.calm(), sweep: (p, r) => shots.sweep(p, r) };
     for (const p of POSTS) { const y = YARDS[p.land][p.yard], q = lay(p.land, y.t + p.t, y.s + p.s), r = REGION[p.land]; this.camps.push({ key: `${p.land}${p.yard}${p.who}`, who: p.who, n: p.n, at: new V(r.x + q.x, y.h + 3, r.z + q.z), yaw: Math.atan2(-r.x, -r.z), spread: Math.min(9, y.r * 0.4), land: p.land, back: FIENDS[p.who].back, men: [], out: false, left: p.n }); }
   }
   /** Tâm Ma của thiên kiếp lên Luyện Hư; còn nó thì mọi kẻ khác đứng ngoài. */ demon: Demon | null = null;
   haunt(hero: Character) { this.banish(); this.demon = new Demon(hero, this.arena, this.perils, () => this.life(), BODY[Math.min(save.realm, BODY.length - 1)].might); this.group.add(this.demon.group); this.beasts.lock = this.demon; this.cb.card('Tâm Ma', 'Bóng tối của chính đạo hữu', 'Ta là mọi nỗi sợ ngươi từng nuốt xuống. Bước qua ta, hoặc ở lại đây mãi mãi.'); }
   banish() { if (!this.demon) return; this.group.remove(this.demon.group); if (this.beasts.lock === this.demon) this.beasts.lock = null; this.demon = null; this.perils.clear(); this.arena.shots.clear(); }
-  start(r: THREE.WebGLRenderer, cam: THREE.Camera, rt: THREE.WebGLRenderTarget) { this.kit = [r, cam, rt]; }
+  start(r: THREE.WebGLRenderer, cam: THREE.Camera, rt: THREE.WebGLRenderTarget) { this.kit = [r, cam, rt]; void this.brush.load('chung', r); /* Tâm Ma lúc độ kiếp cũng dùng mấy nét chung này */ }
   // ——— trả lời từng tên
   life() { return BODY[Math.min(save.realm, BODY.length - 1)].hp; }
-  may(m: Ma) { return this.all.filter(q => q !== m && !q.boss && (q.state === 'lay' || q.state === 'danh')).length < HORDE.both + (save.realm > 2 ? 1 : 0); }
-  mates(m: Ma) { return this.all.filter(q => q !== m && !q.dead && Math.abs(q.pos.x - m.pos.x) < 6 && Math.abs(q.pos.z - m.pos.z) < 6); }
+  /** Xin lượt đánh: không quá đông cùng lúc, tên này cách tên kia một nhịp để người chơi còn đáp được. */
+  private clock = 0; private lastGo = -9;
+  may(m: Ma) { if (this.clock - this.lastGo < HORDE.gap || this.all.some(q => q !== m && q.boss && q.angry && !q.dead && (q.state === 'lay' || q.state === 'danh') && Math.random() < 0.8)) return false; const ok = this.all.filter(q => q !== m && !q.boss && (q.state === 'lay' || q.state === 'danh')).length < HORDE.both + (save.realm > 2 ? 1 : 0); if (ok) this.lastGo = this.clock; return ok; }
+  mates(m: Ma) { return this.all.filter(q => q !== m && !q.dead && q.angry && Math.abs(q.pos.x - m.pos.x) < 26 && Math.abs(q.pos.z - m.pos.z) < 26); }
+  /** Đầu mục hô: từng tên nối nhau xông vào. */
+  order(m: Ma) { this.mates(m).filter(q => !q.boss).sort((a, b) => a.gap - b.gap).slice(0, 4).forEach((q, i) => q.charge(0.15 + i * 0.55)); this.cb.warn('Đầu mục hô xung trận!'); }
+  feat(kind: 'pha' | 'ne' | 'vo' | 'do', m: Ma) { this.cb.feat(kind, m.boss); }
   wake(m: Ma) { for (const c of this.camps.concat(this.raid ?? [])) if (c.men.includes(m)) for (const q of c.men) if (!q.dead) q.angry = true; if (m.boss && !this.met.has(m)) { this.met.add(m); this.cb.card(m.k.name, m.k.title ?? '', m.k.say ?? ''); } }
   rage(m: Ma) { this.cb.card(m.k.name, '', m.k.roar ?? ''); }
   call(m: Ma, n: number) {
@@ -54,7 +60,7 @@ export class Horde implements Band {
   // ——— nạp và dựng
   private async fetch(id: FiendId) {
     if (this.asked.has(id) || !this.kit) return; this.asked.add(id); const k = FIENDS[id], [r, cam, rt] = this.kit, tick = () => new Promise(f => requestAnimationFrame(f));
-    try { const [a, b] = await Promise.all([skin(k.build.file), k.build.arm ? skin(k.build.arm.file).catch(e => { console.warn(e); return null; }) : null]); for (const t of [a.map, a.nor, ...(b ? [b.map, b.nor] : [])]) { await tick(); r.initTexture(t); } const q = new Body(k.build, a, b, k.hue, 0); await warm(r, q.group, cam, this.world.scene, rt); q.dispose(); this.skins.set(id, [a, b]); } catch (e) { console.warn(`Không tải được ${k.name}`, e); }
+    try { const [a, b] = await Promise.all([skin(k.build.file), k.build.arm ? skin(k.build.arm.file).catch(e => { console.warn(e); return null; }) : null, this.brush.load(k.sect, r)]); for (const t of [a.map, a.nor, ...(b ? [b.map, b.nor] : [])]) { await tick(); r.initTexture(t); } const q = new Body(k.build, a, b, k.hue, 0); const g = q.echo(k.hue); q.group.add(g.m); await warm(r, q.group, cam, this.world.scene, rt); this.kept.push(q.group); /* giữ lại một bộ: bỏ chất liệu cuối cùng đi là chương trình vẽ cũng bị xoá theo, lần sau lại phải dịch */ this.skins.set(id, [a, b]); } catch (e) { console.warn(`Không tải được ${k.name}`, e); }
   }
   private floor(p: THREE.Vector3) { const h = this.world.raycast(new V(p.x, p.y + 6, p.z), DOWN, 60); return h && h.point.y > 0.6 ? h.point.y : null; }
   private make(k: Fiend, p: THREE.Vector3, yaw: number, chief: boolean, key: string) {
@@ -68,7 +74,7 @@ export class Horde implements Band {
     else for (let i = 0; i < c.n; i++) { const a = (i / c.n) * 6.283 + 0.6, p = i ? c.at.clone().add(new V(Math.cos(a) * c.spread * 0.7, 0, Math.sin(a) * c.spread * 0.7)) : c.at.clone(), y = this.floor(p); if (y !== null) list.push([p.setY(y), i === 0 && c.n > 3]); }
     if (!list.length) return; c.out = true; c.left = list.length; c.men = list.map(([p, chief]) => this.make(k, p, c.n === 1 ? c.yaw : Math.atan2(p.x - c.at.x, p.z - c.at.z) || c.yaw, chief, c.key));
   }
-  private remove(m: Ma) { this.group.remove(m.group); m.body.dispose(); this.all.splice(this.all.indexOf(m), 1); this.met.delete(m); for (const c of this.camps) { const i = c.men.indexOf(m); if (i >= 0) c.men.splice(i, 1); } if (this.raid) { const i = this.raid.men.indexOf(m); if (i >= 0) this.raid.men.splice(i, 1); if (!this.raid.men.length) this.raid = null; } }
+  private remove(m: Ma) { this.brush.drop(m.body); this.group.remove(m.group); m.body.dispose(); this.all.splice(this.all.indexOf(m), 1); this.met.delete(m); for (const c of this.camps) { const i = c.men.indexOf(m); if (i >= 0) c.men.splice(i, 1); } if (this.raid) { const i = this.raid.men.indexOf(m); if (i >= 0) this.raid.men.splice(i, 1); if (!this.raid.men.length) this.raid = null; } }
   /** Tiền đồn trên các đảo lẻ quanh người chơi: đảo nào có thì tính từ số của đảo nên lần nào tới cũng gặp. */
   private outposts() {
     const seen = new Set<string>(); for (const { isle: o, id } of this.world.wild.near()) { if (o.seed % 5 > 1 || o.kind === 1) continue; const key = `dao${id}`; seen.add(key); if (this.camps.some(c => c.key === key)) continue; const r = Math.min(9, o.R * 0.16), a = (o.seed % 11) * 0.57; this.camps.push({ key, who: o.seed % 3 ? 'huyetdo' : 'quytot', n: 3 + (o.seed % 3), at: new V(o.x + Math.cos(a) * o.R * 0.3, o.h + 20, o.z + Math.sin(a) * o.R * 0.3), yaw: 0, spread: r, land: id, back: 300, men: [], out: false, left: 0 }); }
@@ -80,11 +86,12 @@ export class Horde implements Band {
     this.raid = { key: 'tapkich', who, n, at: c, yaw: 0, spread: 0, land: null, back: 0, men, out: true, left: n }; if (!ban) this.cb.warn('Huyết Ma Giáo tập kích!');
   }
   /** Vòng quanh thế giới: cả đám dời theo. */
-  carry(d: THREE.Vector3) { for (const m of this.all) { m.pos.add(d); m.home.add(d); } this.perils.clear(); this.arena.shots.clear(); for (const c of this.camps) if (c.men.length) c.at.add(d); }
+  carry(d: THREE.Vector3) { for (const m of this.all) m.carry(d); this.perils.carry(d); this.brush.carry(d); this.arena.shots.carry(d); for (const c of this.camps) if (c.men.length) c.at.add(d); }
   /** Yên hết: người chơi gục, về chùa, vào màn tập hay độ kiếp. */
   calm() { this.perils.clear(); this.arena.shots.clear(); for (const m of [...this.all]) if (!m.dead) { if (this.raid?.men.includes(m) || !this.camps.some(c => c.men.includes(m))) this.remove(m); else if (m.angry) m.calm(); } this.met.clear(); }
   /** Rung máy của khung này. */
   step(dt: number, peace: boolean) {
+    this.clock += dt;
     const P = this.player, now = Date.now(), chest = this.arena.chest.copy(P.pos).setY(P.pos.y + 1); if (peace && this.all.some(m => m.angry && !m.dead)) this.calm();
     if (!peace && this.kit) {
       if ((this.isleT -= dt) < 0) { this.isleT = 1.5; this.outposts(); }
@@ -98,7 +105,7 @@ export class Horde implements Band {
   }
   /** Tâm Ma chép dáng người chơi nên phải vẽ sau khi người chơi đã vào dáng. */
   mirror(dt: number) { this.demon?.show(dt, true); }
-  update(dt: number, cam: THREE.Vector3) { DUSK.value = THREE.MathUtils.clamp((1 - this.world.wild.motes.sun) * 2.6, 0, 1); for (const m of this.all) { const d = m.pos.distanceTo(cam); m.show(dt, d < (m.boss ? 420 : 230)); for (const o of m.group.children) o.castShadow = d < 80; } }
+  update(dt: number, cam: THREE.Vector3) { DUSK.value = THREE.MathUtils.clamp((1 - this.world.wild.motes.sun) * 2.6, 0, 1); for (const m of this.all) { const d = m.pos.distanceTo(cam); m.show(dt, d < (m.boss ? 420 : 230)); for (const o of m.group.children) o.castShadow = d < 80; } this.arena.shots.draw(); this.brush.update(dt, cam); }
   /** Có trùm nào đang đánh: thanh khí huyết to, nhạc trầm. */
   get boss(): Foe | null { return this.demon ?? this.all.find(m => m.boss && m.angry && !m.dead) ?? null; }
 }

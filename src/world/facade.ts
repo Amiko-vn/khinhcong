@@ -36,7 +36,9 @@ float cutaway(vec3 v, float c){
 }
 float veil(vec3 v){
   if (uVeil < 0.01) return 1.0; float k = clamp(v.z / max(uHeroV.z, 0.1), 0.0, 1.0), d = length(v.xy - uHeroV.xy * k) / mix(0.6, 1.5, k);
-  return mix(1.0, (v.z > uHeroV.z - 0.5 ? 1.0 : smoothstep(0.8, 1.35, d)) * smoothstep(0.5, 2.2, v.z), uVeil);
+  float o = mix(1.0, (v.z > uHeroV.z - 0.5 ? 1.0 : smoothstep(0.8, 1.35, d)) * smoothstep(0.5, 2.2, v.z), uVeil);
+  // máy quay ở cao hơn bàn chân thì nền dưới chân không che được ai, khoét ra chỉ lộ bãi cỏ bên dưới
+  return cameraPosition.y > uPress.y + 0.05 ? max(o, smoothstep(uPress.y + 0.25, uPress.y + 0.05, (cameraPosition - v * mat3(viewMatrix)).y)) : o;
 }
 float thick(vec3 v){ return cutaway(v, veil(v)); }
 float solid(float c){ return c >= 0.999 ? 1.0 : clamp(c * 1.12 - 0.06 + (ign(gl_FragCoord.xy) - 0.5) * 0.24, 0.0, 1.0); }

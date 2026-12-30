@@ -152,10 +152,10 @@ export class World {
   /** Từ `o` nhìn về hướng `d` thấy gì chắn: 0 là thoáng, 1 đất đá, 2 nhà cửa. Chỉ kể mặt ngoảnh về phía người nhìn: đứng trong lòng tường hay lòng núi nhìn ra thì mặt trong không vẽ, coi như thoáng. */
   facing(o: THREE.Vector3, d: THREE.Vector3, far: number) { this.ray.origin.copy(o); this.ray.direction.copy(d); const b = this.body(o), h = this.shot(b, THREE.FrontSide, far); return !h || h.distance > far ? 0 : h.face!.a < b.built ? 1 : 2; }
 
-  /** Nền đất hiện ra ở nửa dưới khung hình của `cam` gần máy nhất là bao xa, tính theo hướng nhìn. Vách dựng đứng, mép đá nhìn nghiêng cạnh thì không kể. */
+  /** Nền đất hiện ra ở nửa dưới khung hình của `cam` gần máy nhất là bao xa, tính theo hướng nhìn. Vách dựng đứng, mép đá nhìn nghiêng cạnh thì không kể; sân phẳng thì nhìn xiên mấy cũng kể, không thì lộ bãi cỏ dưới nền gạch. */
   lawn(cam: THREE.PerspectiveCamera, far: number) {
     let z = far; const h = Math.tan((cam.fov * Math.PI) / 360), o = this.ray.origin.copy(cam.position), d = this.ray.direction; for (const v of [-1, -0.55]) for (const u of [-1, -0.5, 0, 0.5, 1]) {
-      d.set(u * h * cam.aspect, v * h, -1); const l = d.length(); d.divideScalar(l).applyQuaternion(cam.quaternion); this.ray.origin.copy(o); const q = this.shot(this.body(cam.position), THREE.FrontSide, far * l); if (q && q.face!.normal.y > 0.4 && -q.face!.normal.dot(d) > 0.22) z = Math.min(z, q.distance / l);
+      d.set(u * h * cam.aspect, v * h, -1); const l = d.length(); d.divideScalar(l).applyQuaternion(cam.quaternion); this.ray.origin.copy(o); const q = this.shot(this.body(cam.position), THREE.FrontSide, far * l); if (q && q.face!.normal.y > 0.4 && -q.face!.normal.dot(d) > (q.face!.normal.y > 0.97 ? 0.02 : 0.22)) z = Math.min(z, q.distance / l);
     }
     return z;
   }

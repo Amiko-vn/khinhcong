@@ -15,7 +15,7 @@ export const TUNE = {
   walk: 1.55, run: 7.4, sprint: 17, sprintRamp: 1.1,
   gravityUp: 21, gravityDown: 26, gravityHold: 15,
   jump: 11.5, airJump: [13.5, 15.5, 18], airPush: 4.5,
-  dashSpeed: 44, dashTime: 0.36, dashExit: 29,
+  dashSpeed: 44, dashTime: 0.36, dashExit: 29, /** Lướt né dưới đất: nhanh lúc đầu, lúc cuối (m/s), và mấy giây. */ dodge: [27, 8, 0.32],
   leapUp: 31, leapForward: 33,
   glideSink: 0.085, glideMin: 9, glideTurn: 2.3, glideThrust: 2.9, glideDrag: 0.0042,
   wallSpeed: 11.5, diveAccel: 46, diveMax: 62,
@@ -23,7 +23,7 @@ export const TUNE = {
   sword: { cruise: 24, fast: 42, back: 6, climb: 13, turn: 2.7, top: 2400 },
   /** Ngự không (Nguyên Anh): bay thong thả, bay nhanh (Shift), lên xuống bằng phím, cú vọt lúc nhấn Shift và tốc độ còn lại sau cú vọt, tầm cao nhất, khí hồi mỗi giây. */
   fly: { cruise: 21, fast: 50, climb: 14, zip: [66, 46], top: 2400, regen: 12 },
-  qi: { airJump: 7, dash: 14, leap: 30, glide: 2.6, wall: 13, water: 11, regen: 42, updraft: 45, /** Ngự kiếm mỗi giây: đứng lơ lửng, bay, bay nhanh. */ sword: [0.7, 2.5, 5.5] },
+  qi: { airJump: 7, dash: 14, dodge: 9, leap: 30, glide: 2.6, wall: 13, water: 11, regen: 42, updraft: 45, /** Ngự kiếm mỗi giây: đứng lơ lửng, bay, bay nhanh. */ sword: [0.7, 2.5, 5.5] },
 };
 /** Hệ số người chơi tự chỉnh (phím T). 1 là mặc định. */
 export const FEEL = { jump: 1, float: 1, glide: 1, turn: 1, dash: 1, leap: 1, qi: 1, blur: 1, sens: 1, stick: 1 };
@@ -43,7 +43,7 @@ export class Player {
   pos = new V(); vel = new V();
   yaw = 0; mode: Mode = 'air'; grounded = false; onWater = false;
   qi = 100; jumps = 0; speed = 0; sprint = 0;
-  dash = 0; dashDir = new V(); boost = 0;
+  dash = 0; dashDir = new V(); boost = 0; private dashLen = 0.36; /** Chỗ đứng lúc bắt đầu lướt. */ dashFrom = new V(); /** Chỗ kẻ địch đang giao chiến; có thì Shift dưới đất là một bước lướt né. */ duel: THREE.Vector3 | null = null;
   /** Góc còn phải quay tới hướng muốn đi: đầu và vai dùng để quay trước thân. */
   steer = 0; yawRate = 0; /** Đang bẻ lái lúc lượn: tốc độ quay mà người chơi muốn (radian/giây, dương là sang trái); người nghiêng theo ý định này trước khi đường bay kịp cong. */ helm = 0; /** Phím tới (1), lui (-1) đang giữ. */ urge = 0; /** Người chơi đang giữ phím di chuyển. */ going = false; glidePitch = 0; wallN = new V(); wallSide = 0; /** Hướng đang muốn chạy trên vách. */ wallDir = new V(0, 1, 0);
   landT = 0; airT = 0; inUpdraft = false; safe = new V(); safeYaw = 0;
@@ -116,11 +116,13 @@ export class Player {
     if (this.dash > 0) {
       this.dash -= dt;
       // bung hết lực nửa đầu, nửa sau thả dần để nối mượt sang bay thường
-      const s = sstep(0.4, 1, 1 - Math.max(0, this.dash) / (T.dashTime * this.gift.dash));
+      const s = sstep(0.4, 1, 1 - Math.max(0, this.dash) / this.dashLen);
       this.vel.copy(this.dashDir).multiplyScalar(mix(this.zip[0], this.zip[1], s) * FEEL.dash);
       if (this.dash <= 0 && !this.aloft) this.vel.y = this.dashDir.y > 0 ? Math.max(this.vel.y, 3) : this.vel.y * 0.8;
       if (dashKey) this.dashBuf = 0.2;
       if (space && this.jumps < 3 && !this.aloft) { this.dash = 0; this.airJump(wish, moving); }
+    } else if (this.mode === 'ground' && this.duel && dashKey && !this.onWater && this.spend(T.qi.dodge)) { // lướt né: theo hướng đang bấm, không bấm thì bật lùi khỏi kẻ địch
+      const d = moving ? wish.clone() : this.pos.clone().sub(this.duel).setY(0); if (d.lengthSq() < 1e-4) d.copy(fwd).negate(); d.setY(0).normalize(); const ahead = this.world.raycast(this.pos.clone().addScaledVector(d, 2.6).setY(this.pos.y + 2.4), new V(0, -1, 0), 6); this.leave(); this.dashDir.set(d.x, 0.05 + (ahead ? clamp((ahead.point.y - this.pos.y) / 2.6, -0.5, 0.7) : 0), d.z).normalize(); /* men theo dốc */ this.dash = this.dashLen = T.dodge[2]; this.zip = [T.dodge[0], T.dodge[1]]; this.vel.copy(this.dashDir).multiplyScalar(this.zip[0] * FEEL.dash); this.yaw = Math.atan2(d.x, d.z); this.palm = 0; this.dashFrom.copy(this.pos); this.emit('dash');
     } else if (this.mode === 'ground') this.ground(dt, wish, moving, space, shift);
     else if (this.mode === 'wall') this.wall(dt, wish, moving, space, ax.r, right);
     else if (this.mode === 'sword') this.sword(dt, ax, camYaw, camPitch, +hold - +input.held('KeyC'), shift);
@@ -131,8 +133,8 @@ export class Player {
         const p = clamp(camPitch + 0.18, -0.9, 0.75);
         const d = moving && ax.f < 0.3 ? wish.clone() : new V(fwd.x, 0, fwd.z).addScaledVector(right, ax.r * 0.5).normalize();
         this.dashDir.set(d.x * Math.cos(p), Math.sin(p), d.z * Math.cos(p));
-        this.dashBuf = 0; this.dash = T.dashTime * this.gift.dash; this.zip = [T.dashSpeed * this.gift.blink, T.dashExit]; this.vel.copy(this.dashDir).multiplyScalar(this.zip[0] * FEEL.dash); this.boost = 1; this.yaw = Math.atan2(d.x, d.z); this.mode = 'air';
-        this.emit('dash');
+        this.dashBuf = 0; this.dash = this.dashLen = T.dashTime * this.gift.dash; this.zip = [T.dashSpeed * this.gift.blink, T.dashExit]; this.vel.copy(this.dashDir).multiplyScalar(this.zip[0] * FEEL.dash); this.boost = 1; this.yaw = Math.atan2(d.x, d.z); this.mode = 'air';
+        this.dashFrom.copy(this.pos); this.emit('dash');
       } else if (space) {
         const tree = this.world.treeTopNear(this.pos);
         if (this.coyote > 0) this.jump(wish, moving);
@@ -364,7 +366,7 @@ export class Player {
     const go = new V().addScaledVector(fwd, ax.f).addScaledVector(right, ax.r * (1 - 0.8 * this.wing)), m = Math.min(1, go.length()); if (m > 0) go.normalize(); const climb = up * (m > 0 ? on / Math.max(on, Math.abs(ax.f) + Math.abs(ax.r)) : 0); go.multiplyScalar(Math.cos(climb)).setY(Math.sin(climb));
     if (zip && this.qi >= T.qi.dash * this.thrift && this.spend(T.qi.dash)) {
       this.dashDir.copy(m > 0 ? go : lift ? new V(0, lift, 0) : new V(fwd.x * Math.cos(up), Math.sin(up), fwd.z * Math.cos(up))); if (lift && m > 0) this.dashDir.setY(this.dashDir.y + lift * 0.5).normalize();
-      this.dashBuf = 0; this.dash = T.dashTime * this.gift.dash * 0.8; this.zip = [S.zip[0] * this.gift.blink * (this.gift.blink > 1 ? 0.8 : 1), S.zip[1] * this.gift.soar]; this.vel.copy(this.dashDir).multiplyScalar(this.zip[0] * FEEL.dash); this.boost = 1; this.mode = 'air'; if (Math.hypot(this.dashDir.x, this.dashDir.z) > 0.2) this.yaw = Math.atan2(this.dashDir.x, this.dashDir.z); this.emit('dash'); return;
+      this.dashBuf = 0; this.dash = T.dashTime * this.gift.dash * 0.8; this.dashLen = T.dashTime * this.gift.dash; this.zip = [S.zip[0] * this.gift.blink * (this.gift.blink > 1 ? 0.8 : 1), S.zip[1] * this.gift.soar]; this.vel.copy(this.dashDir).multiplyScalar(this.zip[0] * FEEL.dash); this.boost = 1; this.mode = 'air'; if (Math.hypot(this.dashDir.x, this.dashDir.z) > 0.2) this.yaw = Math.atan2(this.dashDir.x, this.dashDir.z); this.dashFrom.copy(this.pos); this.emit('dash'); return;
     }
     const want = go.clone().multiplyScalar((fast ? S.fast * this.gift.soar : S.cruise * Math.min(1.35, this.gift.soar)) * m * FEEL.glide); want.y += lift * S.climb * (fast ? 1.9 : 1);
     const h = this.world.raycast(this.a.copy(this.pos).setY(this.pos.y + 0.6), this.b.set(0, -1, 0), 5.6), floor = h ? h.distance - 0.6 : 9, room = Math.min(floor, this.pos.y), rest = m === 0 && lift === 0 && floor < 1.9;
