@@ -21,7 +21,7 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 | Chuột trái / J | liên hoàn ba chưởng: Thôi Vân, Phất Liễu, Song Hạc (dùng được khi lượn, khi đang nhảy) |
 | Q | Hồi Phong Chưởng: xoay người, khí quét quanh |
 | E | Phá Vân Chưởng: tụ khí rồi đẩy một chưởng lớn bay xa |
-| 1 · 2 · 3 | pháp thuật: Vạn Kiếm Quyết (Luyện Khí), Cửu Thiên Lôi Quyết (Trúc Cơ), Kình Thiên Chưởng (Kim Đan) |
+| 1 · 2 · 3 · 4 · 5 | pháp thuật, mỗi cảnh giới mở thêm một: Vạn Kiếm Quyết, Cửu Thiên Lôi Quyết, Kình Thiên Chưởng, Thần Long Hàng Thế, Pháp Tướng Thiên Địa |
 | V | khoá mắt vào yêu thú, bấm lần nữa để bỏ |
 | Chạy vào vách | chạy tường; gặp mái hiên thì tự lộn lên nóc |
 | T | bảng chỉnh cảm giác bay (nhớ cho lần sau) |
@@ -61,7 +61,10 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Luyện Khí có chín tầng, đủ 100 tu vi là viên mãn. Lúc ấy lên sân tháp chuông trên đỉnh núi, tĩnh toạ để dẫn thiên kiếp.
 - Độ kiếp: chín đạo thiên lôi. Cột sáng bám theo người, chuyển đỏ là đã chốt chỗ đánh: lướt hoặc đổi hướng để thoát. Né được thì hồi khí, trúng ba lần thì thất bại nhưng không mất tu vi. Qua được là Trúc Cơ: bay lâu hơn, lướt xa hơn, đạp nước rất lâu.
 - Trúc Cơ đủ 300 tu vi thì độ tử lôi kiếp, mười hai đạo đánh thành hàng, thành vòng. Đạo cuối rất to: lướt ra thật xa, hoặc tung Phá Vân Chưởng (E) lúc cột sắp đỏ để đánh tan nó. Qua được là Kim Đan: đại khinh công cao gần gấp rưỡi, chưởng ánh vàng to và xa gần gấp đôi, đang bay mà đẩy Phá Vân Chưởng xuống dưới thì tự hất mình lên.
-- Kim Đan đủ 800 tu vi thì độ cửu cửu thiên kiếp, mười lăm đạo sét vàng: có cột đuổi nối nhau, có hình chữ thập, ba lượt cuối là lôi long. Thấy vệt đỏ thì lướt sang bên, hoặc đón đầu rồng mà tung Phá Vân Chưởng (E) để đánh tan luôn cả các lượt còn lại. Qua được là Nguyên Anh: kim đan vỡ, nguyên anh ra đời, từ đó ngự không (bay hẳn, không rơi, không hao khí), ngự kiếm nhanh nhất.
+- Kim Đan đủ 800 tu vi thì độ cửu cửu thiên kiếp, mười lăm đạo sét vàng: có cột đuổi nối nhau, có hình chữ thập, ba lượt cuối là lôi long. Thấy vệt đỏ thì lướt sang bên, hoặc đón đầu rồng mà tung Phá Vân Chưởng (E) để đánh tan luôn cả các lượt còn lại. Qua được là Nguyên Anh: kim đan vỡ, nguyên anh ra đời, từ đó ngự không (bay hẳn, không rơi, không hao khí), ngự kiếm rất nhanh.
+- Nguyên Anh đủ 2000 tu vi thì độ hóa thần đại kiếp, mười tám đạo huyết lôi. Hai lần Thiên Nhãn mở ra giữa mây, tia nhìn đỏ đuổi theo chừng năm giây: vòng gấp hoặc lướt ngang thì nó trượt qua, đứng yên hay bay thẳng thì trúng. Qua được là Hóa Thần: pháp tướng hiện ra giữa trời, một bước lướt xa gần bốn mươi mét.
+- Mỗi cảnh giới một diện mạo: áo trắng xanh của Luyện Khí, trắng ngọc của Trúc Cơ, đỏ kim tuyến của Kim Đan, tím và áo choàng của Nguyên Anh, đen vàng tóc bạc với áo choàng, dải lụa của Hóa Thần. Lên bậc thì khí đổi màu, chưởng tung ra nhiều dấu tay hơn, sen nở dưới chân (từ Kim Đan), pháp luân hiện sau đầu, lướt để lại bóng ảnh.
+- Năm pháp thuật, mỗi lần lên cảnh giới mở thêm một: Vạn Kiếm Quyết, Cửu Thiên Lôi Quyết, Kình Thiên Chưởng, Thần Long Hàng Thế (rồng vàng quấn quanh người rồi lao đi cắn xé), Pháp Tướng Thiên Địa (hoá thân khổng lồ nghìn tay ấn xuống). Cảnh giới càng cao thì kiếm và sét càng nhiều.
 - Bốn nữ đạo hữu sống trên quần đảo, tới gần rồi nhấn G để trò chuyện (chấm hồng trên bản đồ):
   - Vân Hạc ở sân chùa: chỉ linh mạch, truyền một ít tu vi
   - Thanh Nhược ở Linh Dược Cốc: chữa thương, cho hạt giống
@@ -75,12 +78,13 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 
 - Cảnh giới, tu vi cần, mỗi cảnh giới cho thêm gì: `REALMS` trong `src/play/realm.ts`
 - Linh mạch (chỗ đặt, dày mỏng, cảnh giới nào hút được, thời gian đầy lại): `VEINS`, `VEIN` trong `src/world/veins.ts`
-- Độ kiếp: từng đạo sét đánh kiểu gì, báo trước bao lâu ở `TRIALS`; bán kính, số lần chịu được ở `TRIAL`, đều trong `src/play/storm.ts`. Lúc phát triển gõ `trial('dodge', 0.25)` ở console để máy độ kiếp thử, thêm `, 99, 1` là kiếp lên Kim Đan, `, 99, 2` là lên Nguyên Anh. Lôi long (to nhỏ, tốc độ lao, chốt đường trước bao lâu): `LOONG` trong `src/play/loong.ts`
+- Độ kiếp: từng đạo sét đánh kiểu gì, báo trước bao lâu ở `TRIALS`; bán kính, số lần chịu được ở `TRIAL`, đều trong `src/play/storm.ts`. Lúc phát triển gõ `trial('dodge', 0.25)` ở console để máy độ kiếp thử, thêm `, 99, 1` là kiếp lên Kim Đan, `, 99, 2` là lên Nguyên Anh. `, 99, 3` là lên Hóa Thần. Thiên Nhãn (tia nhanh chậm, đuổi bao lâu): `EYE` trong `src/play/eye.ts`. Lôi long (to nhỏ, tốc độ lao, chốt đường trước bao lâu): `LOONG` trong `src/play/loong.ts`
 - Nguyên anh (cỡ, đầu to gấp mấy, hiện bao lâu): `INFANT` trong `src/play/infant.ts`; hình của nó chụp từ chính nhân vật lúc nạp game
 - Ngự không: tốc độ `TUNE.fly`, cách bay ở `soar()` trong `src/player/controller.ts`; dáng `aloft`, `waft`, `comet` trong `src/player/pose.ts`; cảnh giới nào bay được: `fly` trong `REALMS`
-- Viên kim đan lúc kết đan và lúc tĩnh toạ: `src/play/core.ts`; màu vàng của chưởng: `uGold` trong `src/core/qi.ts`
+- Viên kim đan lúc kết đan và lúc tĩnh toạ: `src/play/core.ts`; dấu bàn tay bay theo chưởng: `prints()` trong `src/core/qi.ts`
+- Trang phục, màu khí, số dấu tay từng cảnh giới: `RANKS` trong `src/player/regalia.ts`, ảnh thêu `public/hero/ao-*.jpg`, `choang-*.jpg`, `gam.jpg`; áo choàng và dải lụa: `src/player/cloak.ts`; pháp luân, đốm khí, sen dưới chân: `AURA` trong `src/play/aura.ts`
 - Yêu thú: ổ ở đâu, cho bao nhiêu tu vi, bao lâu có con khác ở `LAIRS`, mạnh lên theo cảnh giới ở `GROW`, sát thương từng chiêu ở `BITE`, tầm tự ngắm ở `LOCK`, đều trong `src/beast/beasts.ts`; máu, tốc độ, sát thương từng loài: `DIEU` (`src/beast/dieu.ts`), `GIAO` (`src/beast/giao.ts`). Khí huyết người chơi: `src/play/vital.ts`
-- Ba pháp thuật: số kiếm, số tia sét, cỡ lôi trận, bàn tay rơi nhanh chậm ở `ARTS` trong `src/play/arts.ts`; khí tốn, hồi chiêu ở `PALMS` trong `src/player/palm.ts`. Hiệu ứng trúng đòn, trận đồ, tia sét, cánh hoa: `src/core/burst.ts`. Khựng hình lúc trúng, chậm lại lúc kết liễu: `struck()` trong `src/main.ts`
+- Năm pháp thuật: số kiếm, số tia sét, cỡ lôi trận, bàn tay rơi nhanh chậm ở `ARTS` trong `src/play/arts.ts`; khí tốn, hồi chiêu ở `PALMS` trong `src/player/palm.ts`; rồng vàng: `WYRM` trong `src/play/wyrm.ts`; pháp tướng: `TITAN` trong `src/player/echo.ts`. Hiệu ứng trúng đòn, trận đồ, tia sét, cánh hoa: `src/core/burst.ts`. Khựng hình lúc trúng, chậm lại lúc kết liễu: `struck()` trong `src/main.ts`
 - Hình yêu thú trong `public/beast/`: thân giao dựng bằng code (`src/beast/dragon.ts`), đầu và chân là khối 3D; cánh điêu gập, đập ở `src/beast/eagle.ts`
 - Cho máy đánh thử: `duel(ổ, cảnh giới, { skill, arts })` trong console trả về mất mấy giây, trúng mấy đòn
 - Đạo hữu: tên, chỗ đứng, lời thoại ở `PEOPLE` trong `src/folk/people.ts`; bao lâu tặng quà một lần, lại gần bao xa mới tải ở `FOLK` trong `src/folk/folk.ts`; quà là gì ở `gift()` trong `src/main.ts`; thở, ngoái nhìn, chớp mắt, tà áo lay ở `src/folk/figure.ts`; khối và ảnh trong `public/daohuu/`

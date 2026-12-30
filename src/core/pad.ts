@@ -3,6 +3,8 @@ export const PAD: Record<number, string> = {
   0: 'Space', 1: 'KeyQ', 2: 'KeyJ', 3: 'KeyE', 4: 'KeyC', 5: 'KeyF', 6: 'PadGlide', 7: 'ShiftLeft', 8: 'PadBack', 9: 'PadStart',
   10: 'KeyB', 11: 'KeyV', 12: 'Digit1', 13: 'KeyG', 14: 'Digit2', 15: 'Digit3',
 };
+/** Đang giữ nút lượn thì chữ thập đổi sang hai pháp thuật cao nhất. */
+const SHIFT: Record<string, string> = { Digit2: 'Digit4', Digit3: 'Digit5' };
 /** Tên nút in trên từng loại tay cầm, cùng thứ tự với `PAD`. */
 const REST = ['L3', 'R3', '↑', '↓', '←', '→'], NAMES = {
   xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', ...REST],
@@ -22,7 +24,7 @@ export class Pad {
   odd = ''; usedAt = -1e9;
   private id = -1; private kind: keyof typeof NAMES = 'xbox'; private nav = '';
 
-  label(code: string) { const i = Object.keys(PAD).find(k => PAD[+k] === code); return i ? NAMES[this.kind][+i] : code; }
+  label(code: string): string { const base = Object.keys(SHIFT).find(k => SHIFT[k] === code); if (base) return `${this.label('PadGlide')}+${this.label(base)}`; const i = Object.keys(PAD).find(k => PAD[+k] === code); return i ? NAMES[this.kind][+i] : code; }
   /** Trả về các nút vừa nhấn; `lost`: tay cầm đang dùng bị rút hay hết pin. */
   poll(now: number) {
     let all: (Gamepad | null)[] = []; try { all = navigator.getGamepads?.() ?? []; } catch { /* trang nhúng bị chặn quyền */ }
@@ -37,7 +39,7 @@ export class Pad {
     this.left = stick(g.axes[0], g.axes[1]); this.right = stick(g.axes[2], g.axes[3]);
     for (const i in PAD) {
       const c = PAD[i], b = g.buttons[i], was = this.down.has(c), is = !!b && Math.max(b.value, +b.pressed * 0.3) > (was ? 0.2 : 0.35) /* cò bóp dần: nhấn và nhả ở hai mức khác nhau cho khỏi chập chờn */;
-      if (is && !was) { this.down.add(c); fresh.push(c); } else if (!is && was) this.down.delete(c);
+      if (is && !was) { this.down.add(c); fresh.push(this.down.has('PadGlide') ? SHIFT[c] ?? c : c); } else if (!is && was) this.down.delete(c);
     }
     const nav = this.left.y < -0.6 ? 'NavUp' : this.left.y > 0.6 ? 'NavDown' : Math.abs(this.left.y) < 0.35 ? '' : this.nav; if (nav && nav !== this.nav) fresh.push(nav); this.nav = nav;
     return { fresh, lost: false };

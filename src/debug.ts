@@ -39,14 +39,14 @@ export function installDebug(game: any) {
   };
   /** Cho máy đánh thử ổ số `i` ở cảnh giới `realm`, chỉ bằng phím như người chơi. `late`: mấy giây sau khi yêu thú ra đòn mới né; `arts`: có dùng pháp thuật không; `skill`: khả năng né mỗi đòn, 0 tới 1. */
   w.duel = (i: number, realm: number, { late = 0.25, arts = true, skill = 0.75, max = 180 } = {}) => {
-    const B = game.beasts, P = game.player, S = game.save, out = { win: false, down: 0, hurt: 0, t: 0, near: 0, used: {} as Record<string, number> }; S.realm = realm; S.power = 0; game.path.add(1); game.vital.full(); P.cool = [0, 0, 0]; B.calm(); if (B.foes[i]) B.group.remove(B.foes[i].group); const f = B.spawn(i), h = f.lair.at; let wasT = false, dodge = false, side = 1, hp = game.vital.hp, d0 = 0;
+    const B = game.beasts, P = game.player, S = game.save, out = { win: false, down: 0, hurt: 0, t: 0, near: 0, used: {} as Record<string, number> }; S.realm = realm; S.power = 0; game.path.add(1); game.vital.full(); P.cool.fill(0); B.calm(); if (B.foes[i]) B.group.remove(B.foes[i].group); const f = B.spawn(i), h = f.lair.at; let wasT = false, dodge = false, side = 1, hp = game.vital.hp, d0 = 0;
     w.put(h[0] + 3, h[1] + 2, h[2] + 3, 0, 0); let act = 0; w.tap('KeyV');
     for (let n = 0; n < max * 60; n++) {
       const t = n / 60, danger = f.danger && !f.dead; if (danger && !wasT) { dodge = Math.random() < skill; d0 = t; } wasT = danger; if (!B.lock && n % 30 === 0 && !f.dead) w.tap('KeyV'); const d = f.heart.sub(P.pos), l = d.length();
       const strike = f.state === 'bo' || f.state === 'huc' || (f.state === 'quan' && f.t > 2.2); if (n % 90 === 0) side *= -1; w.keys(side > 0 ? 'KeyD' : 'KeyA', ...(l > 16 && f.state !== 'quan' ? ['KeyW'] : []));
       if (strike && dodge && l < (f.state === 'quan' ? 99 : 14) && t - d0 > late) { w.tap('ShiftLeft'); dodge = false; } if (P.pos.y < h[1] - 6 && n % 40 === 0) w.tap('Space');
       if (f.dead) { out.win = true; out.t = t; break; }
-      if (l < 30 && (act -= 1 / 60) <= 0 && !P.palm) { const k = arts && realm > 1 && !P.cool[2] && P.qi > 45 ? 'Digit3' : arts && realm > 0 && !P.cool[1] && P.qi > 40 ? 'Digit2' : arts && !P.cool[0] && P.qi > 34 ? 'Digit1' : f.state === 'gam' && P.qi > 40 ? 'KeyE' : 'Mouse0'; w.tap(k); act = k === 'Mouse0' ? 0.12 : 0.4; out.used[k] = (out.used[k] ?? 0) + 1; }
+      if (l < 30 && (act -= 1 / 60) <= 0 && !P.palm) { const k = arts && realm > 3 && !P.cool[4] && P.qi > 62 ? 'Digit5' : arts && realm > 2 && !P.cool[3] && P.qi > 48 ? 'Digit4' : arts && realm > 1 && !P.cool[2] && P.qi > 45 ? 'Digit3' : arts && realm > 0 && !P.cool[1] && P.qi > 40 ? 'Digit2' : arts && !P.cool[0] && P.qi > 34 ? 'Digit1' : f.state === 'gam' && P.qi > 40 ? 'KeyE' : 'Mouse0'; w.tap(k); act = k === 'Mouse0' ? 0.12 : 0.4; out.used[k] = (out.used[k] ?? 0) + 1; }
       game.step(1 / 60); const v = game.vital.hp; if (v < hp - 1) { out.hurt += hp - v; out.near++; } if (v > hp + 30 && hp < 40 && n > 60) { out.down++; w.put(h[0] + 3, h[1] + 2, h[2] + 3, 0, 0); } hp = v; out.t = t;
     }
     w.keys(); w.run(4); return { ...out, hurt: Math.round(out.hurt), t: +out.t.toFixed(1), power: S.power, left: Math.round(f.hp) };

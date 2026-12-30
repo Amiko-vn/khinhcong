@@ -12,6 +12,9 @@ import { LUNGE, lungeAt, PalmPose } from './palm';
 import { KEYS, WAIST, WIND, posture, type Mood, type Pose } from './pose';
 import { Gown, type Cap, type Rig } from './gown';
 import { makeMane } from './mane';
+import { LIFT } from './hair';
+import { Wardrobe } from './regalia';
+import { Cloak, Sash } from './cloak';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), E1 = new THREE.Euler(), A1 = new V(), A2 = new V();
 const v = (x: number, y: number, z: number) => new V(x, y, z), lim = (x: number, a: number) => clamp(x, -a, a);
@@ -53,8 +56,8 @@ export class Character {
   stand = new V();
   /** Mọi thứ thuộc nhân vật, gom một nhóm để dựng bóng riêng. */
   group = new THREE.Group(); private shadow = new HeroShadow(this.group);
-  private air = new V(); private lids: { value: number }; private blink = 2; private jumpPose = true;
-  private mane: Mane; private gown: Gown; private limbs: Limbs;
+  private air = new V(); private skins: THREE.SkinnedMesh[]; private lids: { value: number }; private blink = 2; private jumpPose = true;
+  private mane: Mane; private gown: Gown; private limbs: Limbs; /** Trang phục theo cảnh giới. */ robe: Wardrobe; private cloak: Cloak; private sash: Sash;
   /** Khối va chạm của cơ thể; mỗi mảnh vải chỉ xét những khối nó chạm tới. */
   private bodies: { cap: Cap; a: THREE.Object3D; pa: THREE.Vector3; b: THREE.Object3D; pb: THREE.Vector3; a0: THREE.Vector3; b0: THREE.Vector3; a1: THREE.Vector3; b1: THREE.Vector3 }[] = [];
 
@@ -81,20 +84,21 @@ export class Character {
       arms.push(cap(a, v(0, -0.05, 0), 0.062, v(0, -0.25, 0), 0.078), cap(e, v(0, 0, 0), 0.074, v(0, -0.23, 0), 0.050), cap(h, v(0, 0.02, 0), 0.046, v(-s * 0.012, -0.12, 0.004), 0.040));
     }
     const { hips, spine, head, aL, eL, handL, aR, eR, handR, tL, kL, fL, tR, kR, fR } = this;
-    const { meshes, shut } = dress(body, { hips, spine, head, aL, eL, handL, aR, eR, handR, tL, kL, fL, tR, kR, fR }); this.lids = shut; for (const m of meshes) this.root.add(m); arch(meshes, spine, this.chest); this.limbs = new Limbs(meshes, this.chest, [[aL, eL, handL], [aR, eR, handR]]);
+    const { meshes, shut } = dress(body, { hips, spine, head, aL, eL, handL, aR, eR, handR, tL, kL, fL, tR, kR, fR }); this.lids = shut; this.skins = meshes; for (const m of meshes) this.root.add(m); arch(meshes, spine, this.chest); this.limbs = new Limbs(meshes, this.chest, [[aL, eL, handL], [aR, eR, handR]]);
 
     const rig: Rig = { hips, spine, head, legs: [[tL, kL, fL], [tR, kR, fR]], trunk, skull, arms };
     this.gown = new Gown(rig, L); this.group.add(this.gown.group);
     this.mane = makeMane({ ...rig, spine: this.chest }, L, meshes.find(m => m.name === 'Face')?.geometry); this.group.add(this.mane.mesh);
+    this.robe = new Wardrobe([L.hair, L.hairLong, L.fuzz, L.comb].map(m => ({ m, base: m.color.clone() }))); this.cloak = new Cloak({ chest: this.chest, hips, legs: rig.legs, arms, gown: this.gown }); this.sash = new Sash(this.chest); this.group.add(this.cloak.mesh, this.sash.mesh);
 
     for (const k of KEYS) this.cur[k] = this.curV[k] = this.goal[k] = 0;
   }
 
   /** Vào thẳng tư thế đúng và thả lại vải, dùng khi dịch chuyển tức thời. */
-  snap() { this.jumpPose = true; this.wallK = this.mood.brake = 0; for (const q of [...this.lag, this.dip]) q.reset(); for (const q of [this.flip, this.spin, this.roll]) q.left = 0; this.foot.reset(); for (const w of [...this.wide, ...this.wideV, ...this.fold, ...this.foldV, ...this.tuck, ...this.tuckV, ...this.skirt, ...this.skirtV, ...this.reach.flat()]) w.set(0, 0, 0); this.gown.reset(); this.mane.reset(); }
+  snap() { this.jumpPose = true; this.wallK = this.mood.brake = 0; for (const q of [...this.lag, this.dip]) q.reset(); for (const q of [this.flip, this.spin, this.roll]) q.left = 0; this.foot.reset(); for (const w of [...this.wide, ...this.wideV, ...this.fold, ...this.foldV, ...this.tuck, ...this.tuckV, ...this.skirt, ...this.skirtV, ...this.reach.flat()]) w.set(0, 0, 0); this.gown.reset(); this.mane.reset(); this.cloak.reset(); this.sash.reset(); }
 
   /** Dựng bóng riêng trước khi vẽ cảnh. */
-  prepare(r: THREE.WebGLRenderer, view: THREE.Camera) { this.shadow.render(r, new V().copy(this.root.position).setY(this.root.position.y + 0.9), view); }
+  prepare(r: THREE.WebGLRenderer, view: THREE.Camera) { { const b = A1.set(0, 0, -1).transformDirection(this.chest.matrixWorld), e = A2.copy(view.position).sub(this.root.position).normalize(); LIFT.value = this.cloak.mesh.visible ? 0.055 * sstep(-0.1, 0.35, b.dot(e)) : 0; } this.shadow.render(r, new V().copy(this.root.position).setY(this.root.position.y + 0.9), view); }
 
   onEvent(e: string) {
     const g = this.mood, h = Math.hypot(this.vel0.x, this.vel0.z), T = Math.PI * 2;
@@ -108,6 +112,10 @@ export class Character {
     if (e === 'drown') this.snap();
   }
 
+  /** Các lưới tạo nên hình người, cho pháp tướng và bóng ảnh vẽ lại. */
+  get likeness() { return { skins: this.skins, cloth: [...this.gown.group.children, this.cloak.mesh, this.sash.mesh] as THREE.Mesh[], mane: this.mane }; }
+  /** Khớp đầu và khớp ngực: chỗ gắn hào quang. */
+  get skull() { return this.head; } get torso() { return this.chest; }
   /** Bên tay đang dẫn: 1 phải, -1 trái, ở giữa khi đang đổi. */
   get side() { return this.mood.side; }
   /** Chỗ hai bàn chân đứng và hướng của cả người: phi kiếm nằm đúng ở đây. */
@@ -311,6 +319,7 @@ export class Character {
     }
     if (land) this.patch.follow(p.world, p.pos, p.groundN); const solid = land && !p.onWater, floor = land ? (solid ? this.patch.at(0, 0) : 0) + 0.02 : -9, N = dt > 0.012 ? 2 : 1;
     this.gown.update(dt, p.pos, A1.copy(vel).setY(vel.y + this.dip.v), this.air, floor, this.time, land && !p.palm && Math.hypot(p.vel.x, p.vel.z) < 0.9, solid ? this.patch : undefined);
+    this.robe.update(dt); this.cloak.show(this.robe.has('cape'), this.robe.cut('cape')); this.sash.show(this.robe.has('sash'), this.robe.cut('sash')); this.cloak.update(dt, p.pos, this.air, floor, land && !p.palm && Math.hypot(p.vel.x, p.vel.z) < 0.9); this.sash.update(dt, p.pos, this.air, floor);
     // khối cơ thể trượt dần từ vị trí khung trước tới khung này, để tay và vai vung nhanh không nhảy cóc qua mặt tóc
     for (let i = 1; i <= N; i++) { for (const b of this.bodies) { b.cap.a.lerpVectors(b.a0, b.a1, i / N); b.cap.b.lerpVectors(b.b0, b.b1, i / N); } this.mane.step(dt / N, p.pos, this.air, floor, 1 / (N + 1 - i)); }
     this.mane.sync(p.pos);

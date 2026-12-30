@@ -70,6 +70,7 @@ h1 { font: 700 clamp(64px, 10vw, 112px)/1.45 var(--title); text-wrap: balance; }
 .bar { height: 2px; margin: 18px 0 26px; background: rgb(255 255 255 / .16); } .bar i { display: block; height: 100%; width: 0; background: var(--jade); transition: width .25s; } .bar.done { opacity: 0; }
 dl { display: grid; gap: 9px; font-size: 13.5px; line-height: 1.5; } dl div { display: grid; grid-template-columns: 122px 1fr; } dt { font-weight: 600; } dd { opacity: .86; }
 .pad-note { margin-top: 14px; font-size: 13.5px; line-height: 1.5; opacity: .86; }
+@media (max-width: 1240px) { .arts { bottom: 92px; right: 18px; gap: 8px; } }
 @media (max-width: 720px) { .arts { bottom: 96px; right: 14px; } .keys { display: none; } dl div { grid-template-columns: 104px 1fr; } }
 /* đạo hữu: tên trên đầu, khung lời thoại */
 .who { position: absolute; left: 0; top: 0; text-align: center; will-change: transform; line-height: 1.3; } .who b { display: block; font: 700 23px/1.25 var(--title); } .who span { font-size: 11.5px; opacity: .85; }

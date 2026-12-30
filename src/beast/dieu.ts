@@ -54,7 +54,7 @@ export class Dieu extends Foe {
   }
   protected flinch(kind: PalmKind, dir: THREE.Vector3) {
     this.e.glow.uHit.value = 1; const big = kind === 3 || kind === 5 || kind > 6, open = this.state === 'ngam' || this.state === 'phun'; // đang lấy đà mà trúng chưởng thì hỏng đòn
-    if (big || open) { this.vel.copy(dir).multiplyScalar(kind === 5 ? 20 : kind > 6 ? 6 : 11).add(new V(0, 3, 0)); this.go('choang', kind === 5 || kind === 8 ? 1.7 : 1.1); } else if (this.state !== 'bo') this.vel.addScaledVector(dir, 6);
+    if (big || open) { this.vel.copy(dir).multiplyScalar(kind === 5 ? 20 : kind > 6 ? 6 : 11).add(new V(0, 3, 0)); this.go('choang', kind === 5 || kind === 8 || kind === 10 ? 1.7 : 1.1); } else if (this.state !== 'bo') this.vel.addScaledVector(dir, 6);
   }
   protected fall() { this.e.glow.uHit.value = 1.4; this.spin = (Math.random() < 0.5 ? 1 : -1) * 6; this.vel.multiplyScalar(0.4).add(new V(0, 4, 0)); this.a.sound.screech(1); }
   show(dt: number, near: boolean) { this.e.group.visible = near; if (near) this.e.pose(dt, this.pos, this.dir, this.turn); }
