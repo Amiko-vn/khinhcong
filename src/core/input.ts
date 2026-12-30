@@ -51,7 +51,7 @@ export class Input {
       this.moved += Math.abs(e.movementX) + Math.abs(e.movementY); this.mx += e.movementX; this.my += e.movementY;
     });
     addEventListener('wheel', e => { if (this.active) this.wheel += Math.sign(e.deltaY); }, { passive: true });
-    document.addEventListener('pointerlockchange', () => { if (!this.locked && this.active && !this.free) this.onLockLost(); });
+    document.addEventListener('pointerlockchange', () => { if (this.locked) { if (this.free) this.release(); return; } if (this.asked) { this.asked = false; return; } if (this.active && !this.free) this.onLockLost(); });
   }
   private desk() { if (this.pad.on) { this.pad.on = false; this.onDevice(); } }
   /** Đọc tay cầm; gọi một lần đầu mỗi khung hình, cả lúc đang ở bảng mở đầu. */
@@ -61,6 +61,9 @@ export class Input {
     if (this.pad.odd) { this.onPadOdd(this.pad.odd); this.pad.odd = ''; }
     if (lost) this.onPadLost(); else for (const c of fresh) if (play) this.pressed.add(c); else this.onMenu(c);
   }
+  /** Tự thả chuột để bấm vào bảng. Tin báo của trình duyệt tới muộn một nhịp, nên phải nhớ là do mình thả, kẻo tưởng người chơi bỏ đi mà tạm dừng. */
+  release() { if (this.locked) { this.asked = true; document.exitPointerLock(); } }
+  private asked = false;
   get locked() { return document.pointerLockElement === this.el; }
   lock() { try { (this.el.requestPointerLock() as any)?.catch?.(() => {}); } catch { /* không hỗ trợ: dùng kéo chuột */ } }
   hit(code: string) { return this.pressed.has(code); }

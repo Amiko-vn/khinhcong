@@ -93,7 +93,7 @@ function teach() { storm.stop(); arts.clear(); beasts.calm(); vital.full(); less
 function play() { playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; dress(); canvas.focus(); if (!input.pad.on) input.lock(); sound.start(); }
 function tune(on: boolean) {
   input.free = on; tuning.show(on); $('keys').hidden = on || lesson.on;
-  if (on) { if (input.locked) document.exitPointerLock(); } else if (playing) input.lock();
+  if (on) { input.release(); } else if (playing) input.lock();
 }
 function pause() { if (!playing) return; playing = input.active = false; if (atlas.open) chart(false); input.endFrame(); $('menu').hidden = false; $('hud').hidden = true; sound.suspend(); tune(false); menu(); keep(); if (input.locked) document.exitPointerLock(); }
 input.onLockLost = input.onPadLost = pause;
@@ -189,7 +189,7 @@ function roam(dt: number) {
   if (player.mode === 'sword' && player.qi < 18 && player.gift.sword[0] && windT < 0) { windT = 8; toast('Khí sắp cạn, tìm chỗ đáp kiếm', 2.2); }
 }
 /** Bản đồ lớn: đang mở thì cảnh đứng yên và chuột được thả ra để bấm chọn; nhấn R để về chùa. */
-function chart(on: boolean) { atlas.show(on, player, land, save.realm, path.ripe ? ALTAR : null); input.free = on || tuning.open; if (on) { $('toast').classList.remove('on'); if (input.locked) document.exitPointerLock(); } else if (playing && !tuning.open && !input.pad.on) input.lock(); }
+function chart(on: boolean) { atlas.show(on, player, land, save.realm, path.ripe ? ALTAR : null); input.free = on || tuning.open; if (on) { $('toast').classList.remove('on'); input.release(); } else if (playing && !tuning.open && !input.pad.on) input.lock(); }
 /** Tiên thảo: G để hái, gieo, thu hoạch; ở luống trống thì phím số hay chữ thập trái phải để đổi hạt. Gọi trước bước vật lý, phím đã dùng ở đây thì không thành tĩnh toạ nữa. */
 function garden(dt: number) {
   herbs.update(dt, player.pos, !lesson.on && !storm.on && player.mode === 'ground' && !player.onWater && !player.sitting); const s = herbs.spot, sow = !!s && s.kind < 0;
