@@ -22,7 +22,7 @@ class Flux {
           if (uKind < 0.5) body = smoothstep(0.25 + y * 0.55, 0.75 + y * 0.35, a + (1.0 - y) * 0.35) * smoothstep(1.0, 0.55, y);
           else if (uKind < 1.5) body = smoothstep(y * 0.9, y * 0.9 + 0.35, a) * (1.0 - y) * 1.2;
           else body = 0.45 + 0.8 * a;
-          float near = smoothstep(0.6, 2.4, vD), k = body * uA * near * (uKind < 0.5 ? mix(0.20, 1.0, smoothstep(5.0, 18.0, vD)) : uKind > 1.5 ? mix(0.20, 1.0, smoothstep(3.5, 13.0, vD)) : 1.0); // cột nổ ngay trước ống kính thì dịu lại, khỏi trắng xoá màn hình
+          float near = smoothstep(0.6, 2.4, vD), k = body * uA * near * (uKind < 0.5 ? mix(0.20, 1.0, smoothstep(5.0, 18.0, vD)) : uKind > 1.5 ? mix(0.20, 1.0, smoothstep(3.5, 13.0, vD)) : mix(0.10, 1.0, smoothstep(3.0, 11.0, vD))); // cột nổ, sóng quét ngay trước ống kính thì dịu lại, khỏi trắng xoá màn hình
           vec3 c = uC * (0.55 + 1.3 * a) + (uC * 0.35 + 0.65) * pow(max(0.0, body * a), 2.0) * (uKind > 1.5 ? 0.75 : 0.9); k *= uKind > 0.5 && uKind < 1.5 ? 1.0 : edge; gl_FragColor = vec4(c * k, k * 0.45); }` })); this.m.visible = this.m.frustumCulled = false; this.m.renderOrder = 7;
   }
   show(kind: number, c: Hue, a: number) { this.u.uKind.value = kind; const g = Math.min(1, 0.8 / (c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722)); this.u.uC.value.setRGB(c[0] * g, c[1] * g, c[2] * g); this.u.uA.value = a; this.m.visible = a > 0.004; }
