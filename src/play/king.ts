@@ -17,7 +17,7 @@ export const KINGS: (Lord | null)[] = [null, null,
   { len: 12.5, script: 1, glow: [2.0, 1.02, 0.26], fx: [1.9, 1.1, 0.36], spikes: 9, guard: 0, bolts: 0 },
   { len: 15.5, script: 0, glow: [1.15, 0.62, 2.3], fx: [1.05, 0.72, 2.1], spikes: 13, guard: 4, bolts: 7 },
   { len: 19.5, script: 0.35, glow: [0.45, 1.05, 2.4], fx: [1.95, 1.15, 0.40], spikes: 18, guard: 8, bolts: 5 },
-  { art: 4, len: 23.5, script: 0, glow: [1.25, 0.60, 2.5], fx: [1.30, 0.85, 2.3], spikes: 24, guard: 12, bolts: 11 },
+  { len: 21, script: 0, glow: [1.25, 0.60, 2.5], fx: [1.30, 0.85, 2.3], spikes: 24, guard: 12, bolts: 11 },
 ];
 /** Nhịp của cú giáng, giây tính từ lúc phát chiêu: `rise` kiếm trồi ra khỏi cổng trời, `hang` lơ lửng lấy đà, `fall` bổ xuống, `stay` cắm tại chỗ, `fade` tan. `tilt`: nghiêng ra xa người chơi bao nhiêu, để thấy trọn thân kiếm. */
 export const REIGN = { wait: 0.10, rise: 0.66, hang: 0.20, fall: 0.15, stay: 1.25, fade: 0.95, tilt: 0.44 };

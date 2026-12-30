@@ -80,7 +80,7 @@ export class Wild {
   }
   private stand(p: PropName, a: { g: THREE.BufferGeometry; m: THREE.Texture; n: THREE.Texture }, l: PropSpot[], T: Theme) {
     const tint = { huyet: [0.80, 0.66, 0.64], minh: [0.72, 0.82, 0.74], bang: [1, 1, 1], chien: [1.05, 0.95, 0.80], thien: [1, 1, 1] }[T], mat = outdoors(new THREE.MeshStandardMaterial({ map: a.m, normalMap: a.n, roughness: PROP[p].rough, color: new THREE.Color(...(p === 'khocthu' || p === 'quymon' || p === 'matuong_da' ? tint : [1, 1, 1]) as [number, number, number]) })); if (p === 'bangtinh') { mat.emissive = new THREE.Color(0.05, 0.13, 0.22); mat.emissiveMap = a.m; }
-    const fill = ({ huyet: [0.42, 0.17, 0.12], minh: [0.10, 0.26, 0.20] } as Partial<Record<Theme, [number, number, number]>>)[T]; if (fill) { mat.emissive = new THREE.Color(...fill); mat.emissiveMap = a.m; }
+    const fill = ({ huyet: [0.60, 0.25, 0.18], minh: [0.10, 0.26, 0.20] } as Partial<Record<Theme, [number, number, number]>>)[T]; if (fill) { mat.emissive = new THREE.Color(...fill); mat.emissiveMap = a.m; }
     const cells = new Map<string, PropSpot[]>(); for (const q of l) { const k = `${Math.floor(q.x / 230)},${Math.floor(q.z / 230)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(q); }
     const lay_ = (g: THREE.BufferGeometry, mt: THREE.Material, c: PropSpot[], sh: boolean) => { const m = new THREE.InstancedMesh(g, mt, c.length), M = new THREE.Matrix4(); c.forEach((q, i) => m.setMatrixAt(i, M.compose(new V(q.x, q.y, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q.tilt ?? 0, q.yaw, (q.tilt ?? 0) * 0.6, 'YXZ')), new V(q.s, q.s, q.s)))); m.castShadow = m.receiveShadow = sh; m.computeBoundingSphere(); return m; };
     const all = [...cells.values()].map(c => lay_(a.g, mat, c, true));
