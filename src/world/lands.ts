@@ -7,8 +7,6 @@ export const LANDS = {
   thuoc: { name: 'Linh Dược Cốc', x: -640, z: 480, R: 185, cell: 1.8 },
   kiem: { name: 'Vạn Kiếm Phong', x: -640, z: -560, R: 195, cell: 1.5 },
 } satisfies Record<string, Land>;
-/** Ra xa hơn mức này là tới kết giới: gió đẩy ngược vào trong. */
-export const EDGE = 1060;
 
 /** Trảng trống trong Vạn Thú Lâm, chỗ cho yêu thú ở và đánh nhau: toạ độ so với tâm rừng, bán kính. Trảng đầu là trảng lớn nhất. */
 export const GLADES = [[-20, -30, 36], [-118, 58, 24], [22, 112, 26], [112, -12, 28], [-92, -112, 24], [66, -128, 23]].map(([x, z, r]) => ({ x: LANDS.thu.x + x, z: LANDS.thu.z + z, r }));

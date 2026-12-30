@@ -11,7 +11,7 @@ import { NOISE } from '../core/qihand';
 import { uTime } from '../core/shading';
 import { clamp, damp, mix, sstep } from '../core/noise';
 
-const V = THREE.Vector3, UP = new V(0, 1, 0), MAX = 190;
+const V = THREE.Vector3, UP = new V(0, 1, 0), MAX = 240;
 /** Vạn Kiếm Quyết, mỗi cảnh giới một thế trận.
  * `real`: số kiếm gây sát thương, `ghost`: kiếm ảnh chỉ để nhìn; `form`: thế trận lúc bắt quyết; `size`: kiếm to gấp mấy; `span`: cả đàn rời trận trong mấy giây; `speed`: bay nhanh cỡ nào; `spread`: kiếm ảnh rơi quanh mục tiêu rộng bao nhiêu mét; `solid`: 0 là kiếm khí trong, 1 là thép thật; `steel`, `gold`: màu thép và màu chuôi; `edge`: màu mép lưỡi. Thần kiếm giáng xuống sau cùng ở `KINGS` (`king.ts`). */
 interface Array_ { real: number; ghost: number; form: 'quat' | 'luan' | 'thien' | 'long' | 'mon'; size: number; span: number; speed: number; spread: number; solid: number; steel: number; gold: number; edge: Hue | null }
@@ -21,6 +21,7 @@ export const ARRAYS: Array_[] = [
   { real: 20, ghost: 44, form: 'thien', size: 1.35, span: 0.80, speed: 54, spread: 4.2, solid: 1, steel: 0xe8c987, gold: 0xe0a63c, edge: null }, // Kim Đan: thiên la kiếm trận, kiếm mưa từ trên cao
   { real: 28, ghost: 82, form: 'long', size: 1.35, span: 1.00, speed: 56, spread: 5.0, solid: 1, steel: 0x9a8ad8, gold: 0xe6c98c, edge: null }, // Nguyên Anh: hai dòng kiếm quấn quanh người như song long, điện chạy giữa các thanh
   { real: 40, ghost: 140, form: 'mon', size: 1.7, span: 1.25, speed: 72, spread: 7.5, solid: 1, steel: 0x6f92e0, gold: 0xf0b850, edge: [0.55, 1.0, 2.1] }, // Hóa Thần: vạn kiếm quy tông, kiếm từ những cổng sáng trên trời chui ra
+  { real: 56, ghost: 180, form: 'mon', size: 1.85, span: 1.30, speed: 80, spread: 9.0, solid: 1, steel: 0xb9b4ee, gold: 0xe6e9ff, edge: [1.25, 0.60, 2.5] }, // Luyện Hư: vạn kiếm phá hư, kiếm bạc viền tím xé không gian mà ra
 ];
 
 interface One { on: boolean; free: boolean; t: number; wait: number; /** Sát thương tính theo số này; kiếm ảnh thì bằng 0. */ id: number; k: number; r: number; r2: number; p: THREE.Vector3; v: THREE.Vector3; d: THREE.Vector3; mid: THREE.Vector3; end: THREE.Vector3; /** Cổng sáng nó chui ra. */ gate: THREE.Vector3; off: THREE.Vector3; to: THREE.Vector3; fix: boolean; plant: boolean; stuck: number; a: number; s: number; spin: number }
@@ -117,7 +118,7 @@ export class Swarm {
     return kick;
   }
   /** Nạp sẵn thần kiếm của cảnh giới này và đẩy lên card. */
-  async forge(rank: number, gl?: THREE.WebGLRenderer) { const i = Math.min(rank, KINGS.length - 1); if (!KINGS[i]) return; const r = await relic(i); if (gl) for (const t of [r.map, r.nor, r.mask]) gl.initTexture(t); }
+  async forge(rank: number, gl?: THREE.WebGLRenderer) { const i = Math.min(rank, KINGS.length - 1); const q = KINGS[i]; if (!q) return; const r = await relic(q.art ?? i); if (gl) for (const t of [r.map, r.nor, r.mask]) gl.initTexture(t); }
   update(dt: number, cam: THREE.Vector3) {
     this.forge(this.player.gift.rank).catch(() => {});
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), S = new V(), Z = new V(0, 0, 1), aA = this.blades.geometry.getAttribute('aA') as THREE.InstancedBufferAttribute, G = this.tails.geometry as THREE.InstancedBufferGeometry, aP = G.getAttribute('aP') as THREE.InstancedBufferAttribute, aM = G.getAttribute('aM') as THREE.InstancedBufferAttribute, aQ = G.getAttribute('aQ') as THREE.InstancedBufferAttribute, gA = this.gates.geometry.getAttribute('aA') as THREE.InstancedBufferAttribute; let n = 0, g = 0; void cam; for (const k of this.kings) k.update(dt);

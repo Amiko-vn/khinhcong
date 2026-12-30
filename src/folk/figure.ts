@@ -88,7 +88,7 @@ export class Figure {
     const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); d.onBeforeCompile = (s: any) => { Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('void main() {', `${HEAD}\nvoid main() {`); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 livePos = position, liveN = vec3(0.0, 1.0, 0.0); vRest = position; live(livePos, liveN); vec3 transformed = livePos;'); }; d.customProgramCacheKey = () => 'dao-huu-bong'; return d;
   }
   /** Mảnh tí hon đổ bóng cùng kiểu với người, chỉ để dịch sẵn chương trình vẽ bóng lúc nạp game. */
-  chip() { const g = new THREE.PlaneGeometry(0.001, 0.001), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); m.customDepthMaterial = this.dark(); m.castShadow = true; m.visible = false; return m; }
+  chip() { const g = new THREE.PlaneGeometry(0.001, 0.001), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: new THREE.DataTexture(new Uint8Array(4), 1, 1) /* người thật có ảnh; có hay không là hai chương trình khác nhau */ })); m.customDepthMaterial = this.dark(); m.castShadow = true; m.visible = false; return m; }
   async build() {
     const [than, dau] = await Promise.all([art(this.b.file), art(`${this.b.file}-dau`)]), bend = (s: any) => {
       Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('void main() {', `${HEAD}\nvoid main() {`);

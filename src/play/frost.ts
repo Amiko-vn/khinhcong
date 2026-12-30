@@ -12,7 +12,7 @@ import { picture, relief } from './relic';
 const V = THREE.Vector3, UP = new V(0, 1, 0);
 export const ICE: Hue = [0.75, 1.55, 2.25];
 /** Băng Phách Liên Hoa. `size`: đoá sen cao bao nhiêu mét theo cảnh giới; `shut`: búp sen khép lại nhốt yêu thú mấy giây rồi mới nở bung; `spikes`: mấy cụm trụ băng trồi quanh gốc, `late` cụm to đâm lên lúc hoa nở bung. */
-export const FROST = { size: [5.5, 6.5, 7.5, 8.8, 10.5], shut: 1.25, grow: 0.34, spikes: 22, late: 9, shards: 110 }; const RINGS = 5, SEG = 22;
+export const FROST = { size: [5.5, 6.5, 7.5, 8.8, 10.5, 12.5], shut: 1.25, grow: 0.34, spikes: 22, late: 9, shards: 110 }; const RINGS = 5, SEG = 22;
 
 /** Đoá sen băng trồi lên quanh yêu thú, khép cánh đóng băng nó, rồi nở bung giữa rừng trụ băng, vỡ thành muôn mảnh. */
 export class Frost {
@@ -71,7 +71,7 @@ export class Frost {
   async load() { const [r, a, n, k] = await Promise.all([relief('thuat/bt'), picture('thuat/bc.jpg'), picture('thuat/bc-n.jpg', true), picture('thuat/bn.jpg')]), u = this.u; u.uPic.value = a; u.uNor.value = n; u.uRime.value = k; u.uPic2.value = r.map; u.uNor2.value = r.nor; const g = r.geo.clone().rotateX(Math.PI / 2); g.computeVertexNormals(); this.spikes.geometry = g; return [a, n, k, r.map, r.nor]; }
   get busy() { return this.t >= 0 && this.t < FROST.grow + FROST.shut; }
   /** `low`: gốc sen nằm trên mặt đất; không thì hoa nở giữa trời. */
-  bloom(at: THREE.Vector3, rank: number, low: boolean, floor: (p: THREE.Vector3) => number) { this.at.copy(at); this.s = FROST.size[clamp(rank, 0, 4)]; this.low = low; this.t = 0; this.sound.shimmer(true); const f = at.clone().setY(at.y + 0.15); this.fx.burst.rune(f, UP, this.s * 0.95, ICE, FROST.grow + FROST.shut + 0.5, 0.5); this.fx.puff(f, 40, { v: this.s, up: 3, size: 1.5, a: 0.28, life: 1.6, c: [0.85, 1.02, 1.15] }); this.fx.ring(f, this.s * 1.2, undefined, ICE); this.floor = floor; } private floor: ((p: THREE.Vector3) => number) | null = null;
+  bloom(at: THREE.Vector3, rank: number, low: boolean, floor: (p: THREE.Vector3) => number) { this.at.copy(at); this.s = FROST.size[clamp(rank, 0, 5)]; this.low = low; this.t = 0; this.sound.shimmer(true); const f = at.clone().setY(at.y + 0.15); this.fx.burst.rune(f, UP, this.s * 0.95, ICE, FROST.grow + FROST.shut + 0.5, 0.5); this.fx.puff(f, 40, { v: this.s, up: 3, size: 1.5, a: 0.28, life: 1.6, c: [0.85, 1.02, 1.15] }); this.fx.ring(f, this.s * 1.2, undefined, ICE); this.floor = floor; } private floor: ((p: THREE.Vector3) => number) | null = null;
   clear() { this.t = -1; this.group.visible = false; }
   /** `held`: giữ yêu thú ở giữa búp sen; trả về tên việc vừa xảy ra. */
   step(dt: number, root: THREE.Vector3 | null): '' | 'grip' | 'burst' {

@@ -2,15 +2,20 @@ import * as THREE from 'three';
 import { uTime } from '../core/shading';
 import type { World } from './world';
 import { haloTex } from './orbs';
+import { lay, REGION, YARDS, HEAVEN, type Theme } from './wild/regions';
 import { DAIS, FLOATS, GLADES, gladeY, landHeight, LODGE } from './lands';
 
 /** Linh mạch: tên, chỗ đặt, tổng tu vi hút được khi đầy, và cảnh giới thấp nhất hút được (không ghi thì ai cũng hút được). Chỗ càng khó tới càng dày. Bốn chỗ cuối là linh nhãn, ánh tím, từ Trúc Cơ mới hút nổi.
  *  Thêm chỗ mới thì viết vào cuối, vì phần đã hút được lưu theo thứ tự. */
-export const VEINS: [string, number, number, number, number, number?][] = [
+type Spot = [string, number, number, number, number, number?, Theme?];
+/** Linh mạch thiên cấp ở miền xa, cạnh chỗ trùm trấn giữ. `t`, `s`: ra trước, sang bên so với sân thứ `yard`. */
+const deep = (name: string, id: Exclude<Theme, 'thien'>, yard: number, t: number, s: number, cap: number): Spot => { const y = YARDS[id][yard], q = lay(id, y.t + t, y.s + s), r = REGION[id]; return [name, r.x + q.x, y.h, r.z + q.z, cap, 3, id]; }, /* trên sân tròn trước cửa tháp của đảo treo thứ `i` */ sky = (name: string, i: number, cap: number): Spot => { const f = HEAVEN[i], k = 1 - 12.4 / Math.hypot(f.x, f.z); return [name, REGION.thien.x + f.x * k, f.top + 0.4, REGION.thien.z + f.z * k, cap, 3, 'thien']; };
+export const VEINS: Spot[] = [
   ['Sân chùa', 0, 42.2, 104.5, 10], ['Mặt hồ chân thác', -165, 27.4, 68, 12], ['Đỉnh thác', -151.5, 75, 2, 14], ['Chân tượng đá', 193, 38.8, 81, 12], ['Vườn bảo tháp', -33.5, 47, 313, 14],
   ['Vòm đá phía đông', 405, 96.5, 11.5, 18], ['Thuỷ đình phía tây', -338.5, 64, 91.5, 18], ['Đỉnh núi phía đông', 81, 148.6, -154.5, 18], ['Đảo tây bắc', -354.5, 92.5, -173, 20], ['Đảo đông nam', 315, 59.7, 369, 20],
   ['Linh nhãn trụ đá tây', -409, 103.7, 20, 40, 1], ['Linh nhãn trụ đá nam', 228, 102.6, 236, 40, 1], ['Linh nhãn cột đá giữa biển', 130, 69.9, 332, 40, 1], ['Linh nhãn đảo tây nam', -246, 40.9, 335, 40, 1],
   ['Linh Dược Cốc', LODGE.x - 24, landHeight(LODGE.x - 24, LODGE.z + 26), LODGE.z + 26, 26], ['Vạn Thú Lâm', GLADES[0].x + 15, gladeY(0), GLADES[0].z + 12, 30], ['Tiên cung trên mây', FLOATS[0].x, FLOATS[0].top + 0.2, FLOATS[0].z + 18, 34], ['Kiếm đài', DAIS.x + 11, DAIS.h + 0.8, DAIS.z, 60, 1], ['Đình đón gió', FLOATS[6].x, FLOATS[6].top, FLOATS[6].z, 60, 1],
+  deep('Địa tâm hoả mạch', 'huyet', 0, 34, 30, 260), deep('Cửu U âm mạch', 'minh', 0, 8, -30, 260), deep('Vạn niên băng mạch', 'bang', 1, 10, 48, 320), deep('Sát khí chiến mạch', 'chien', 0, 22, -52, 340), sky('Cửu Thiên thần mạch', 1, 420), sky('Tinh hà linh nhãn', 5, 520),
 ];
 /** Bán kính vòng linh khí, số giây để linh mạch cạn đầy lại. Hút nhanh hay chậm là theo cảnh giới: `REALMS` trong `src/play/realm.ts`. */
 export const VEIN = { r: 4.2, refill: 420 };
@@ -22,22 +27,22 @@ const WORLD = 'vec4 w = modelMatrix * vec4(position, 1.0); vD = distance(w.xyz, 
 export class Veins {
   group = new THREE.Group(); left: number[] = VEINS.map(() => 1);
   /** Điểm ngồi của từng linh mạch, sát mặt đất thật. */
-  at: THREE.Vector3[] = []; private items: { u: { uK: { value: number }; uOn: { value: number } }; g: THREE.Group }[] = [];
+  at: THREE.Vector3[] = []; /** Linh mạch ở miền xa chỉ trải xuống đất khi miền ấy đã dựng xong. */ private far: { i: number; id: string; lay(): void; done: boolean }[] = []; private items: { u: { uK: { value: number }; uOn: { value: number } }; g: THREE.Group }[] = [];
 
   /** Quầng sáng quanh người đang tĩnh toạ. */
   private aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: 0xffe2a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); private lit = 0;
 
-  constructor(world: World) {
+  constructor(private world: World) {
     this.aura.scale.setScalar(4.6); this.aura.renderOrder = 4; this.group.add(this.aura);
     const ray = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
-    VEINS.forEach(([, x, y, z, , min = 0], i) => {
+    VEINS.forEach(([, x, y, z, , min = 0, land], i) => {
       const u = { uTime, uK: { value: 1 }, uOn: { value: 0 }, uId: { value: i * 1.7 }, uEye: { value: min ? 1 : 0 } }, g = new THREE.Group(), R = 11, S = 40, P: number[] = [], Q: number[] = [], I: number[] = [];
-      const floor = (a: number, b: number) => { const h = world.raycast(ray.set(a, y + 3, b), down, 6); return h ? Math.max(h.point.y, y - 1.6) : y; };
+      const floor = (a: number, b: number) => { if (land) { const h = world.raycast(ray.set(a, y + 9, b), down, 24); return h ? h.point.y : y; } const h = world.raycast(ray.set(a, y + 3, b), down, 6); return h ? Math.max(h.point.y, y - 1.6) : y; };
       const mid = i === 1 ? y : floor(x, z); this.at.push(new THREE.Vector3(x, mid, z)); g.position.set(x, mid, z);
       // tấm vòng trận trải theo mặt đất
       for (let a = 0; a <= R; a++) for (let b = 0; b <= S; b++) { const r = (a / R) * VEIN.r, t = (b / S) * Math.PI * 2, px = Math.cos(t) * r, pz = Math.sin(t) * r; P.push(px, (i === 1 ? y : floor(x + px, z + pz)) - mid + 0.05, pz); Q.push(px / VEIN.r, pz / VEIN.r); }
       for (let a = 0; a < R; a++) for (let b = 0; b < S; b++) { const o = a * (S + 1) + b; I.push(o, o + 1, o + S + 1, o + 1, o + S + 2, o + S + 1); }
-      const disc = new THREE.BufferGeometry(); disc.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); disc.setAttribute('uv', new THREE.Float32BufferAttribute(Q, 2)); disc.setIndex(I);
+      const disc = new THREE.BufferGeometry(); disc.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (land) this.far.push({ i, id: land, done: false, lay: () => { const m = floor(x, z), q = disc.getAttribute('position') as THREE.BufferAttribute; this.at[i].y = g.position.y = m; for (let k = 0; k < q.count; k++) q.setY(k, ((d: number) => (Math.abs(d) > 0.9 ? 0 : d) /* chân đèn, bậc cao: đừng leo lên */)(floor(x + q.getX(k), z + q.getZ(k)) - m) + 0.05); q.needsUpdate = true; } }); disc.setAttribute('uv', new THREE.Float32BufferAttribute(Q, 2)); disc.setIndex(I);
       const m0 = new THREE.Mesh(disc, new THREE.ShaderMaterial({ ...add, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: u, vertexShader: `varying vec2 vU; varying float vD; void main(){ vU = uv; ${WORLD} }`, fragmentShader: `varying vec2 vU; varying float vD; uniform float uTime, uK, uOn, uId, uEye;
         float ln(float r, float a, float w){ float d = abs(r - a), f = fwidth(r) + 1e-4; return smoothstep(w + f, w, d); }
         void main(){
@@ -73,6 +78,7 @@ export class Veins {
   /** Hút linh khí ở linh mạch `i`, mỗi giây `pull`; trả về tu vi nhận được. */
   drain(i: number, dt: number, pull: number) { const cap = VEINS[i][4], q = Math.min(this.left[i] * cap, pull * dt); this.left[i] = Math.max(0, this.left[i] - q / cap); return q; }
   update(dt: number, on: number, cam: THREE.Vector3, hero: THREE.Vector3) {
+    for (const f of this.far) { const up = this.world.bodies.some(b => b.id === f.id); if (up && !f.done) f.lay(); f.done = up; this.items[f.i].g.visible = up; }
     this.lit += ((on >= 0 ? 1 : 0) - this.lit) * Math.min(1, dt * 1.5); this.aura.position.copy(hero).add(new THREE.Vector3().subVectors(hero, cam).setY(0).normalize().multiplyScalar(0.7)); this.aura.position.y += 1; // nằm sau lưng người, viền sáng quanh vai
     this.aura.material.opacity = this.lit * (0.24 + 0.05 * Math.sin(uTime.value * 1.1)); this.aura.visible = this.lit > 0.01;
     this.items.forEach(({ u, g }, i) => {
