@@ -10,8 +10,8 @@ export interface Rank {
   /** Màu khí: chưởng, vệt gió, hào quang. `tint`: khí nhuốm màu ấy tới đâu; `hands`: mỗi thế chưởng (1 tới 5) kèm mấy dấu bàn tay lớn. */ qi: Hue; tint: number; hands: [number, number, number, number, number];
 }
 export const RANKS: Rank[] = [
-  { main: 0xffffff, mid: 0x3f86c8, dark: 0x16264f, trim: 0xe8eef2, gem: 0x4fd0a8, metal: 0, brocade: 0, shine: 0, eye: 0, mark: 0, qi: [0.80, 1.05, 1.15], tint: 0, hands: [0, 0, 0, 0, 1] },
-  { main: 0xe2f1ea, mid: 0x2f9a86, dark: 0x0c4343, trim: 0xe6eef0, gem: 0x37e0b0, metal: 0.9, brocade: 0.35, shine: 0, gown: true, eye: 0, mark: 0, qi: [0.42, 1.55, 1.12], tint: 0.85, hands: [0, 0, 1, 0, 2] },
+  { main: 0xffffff, mid: 0x3f86c8, dark: 0x16264f, trim: 0xe8eef2, gem: 0x4fd0a8, metal: 0, brocade: 0, shine: 0, eye: 0, mark: 0, qi: [0.80, 1.05, 1.15], tint: 0, hands: [1, 1, 1, 0, 1] },
+  { main: 0xe2f1ea, mid: 0x2f9a86, dark: 0x0c4343, trim: 0xe6eef0, gem: 0x37e0b0, metal: 0.9, brocade: 0.35, shine: 0, gown: true, eye: 0, mark: 0, qi: [0.42, 1.55, 1.12], tint: 0.85, hands: [1, 1, 1, 4, 2] },
   { main: 0xb8232c, mid: 0x7d101d, dark: 0x2b0710, trim: 0xffc558, gem: 0xff5a4a, metal: 1, brocade: 0.55, shine: 0.10, gown: true, eye: 0.35, mark: 0.8, qi: [1.95, 1.22, 0.42], tint: 1, hands: [1, 1, 2, 6, 3] },
   { main: 0xc9b6ec, mid: 0x5a35ad, dark: 0x1a0f3d, trim: 0xf6dc9c, gem: 0xb48cff, metal: 1, brocade: 0.6, shine: 0.20, gown: true, cape: true, sash: true, eye: 0.7, mark: 0.9, qi: [1.25, 0.72, 2.15], tint: 1, hands: [1, 1, 3, 8, 5] },
   { main: 0x1a1826, mid: 0x1d2360, dark: 0x07070d, trim: 0xffc85c, gem: 0x6fc4ff, metal: 1, brocade: 0.75, shine: 1, gown: true, cape: true, sash: true, hair: 0xaeb4c4, eye: 1, mark: 1, qi: [1.95, 0.98, 0.26], tint: 1, hands: [3, 3, 4, 10, 9] },

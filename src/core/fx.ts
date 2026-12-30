@@ -6,6 +6,7 @@ import { CLEAR_GLSL, U } from '../world/plant';
 import { FEEL, type Player } from '../player/controller';
 import type { Character } from '../player/character';
 import { clamp, damp, mix } from './noise';
+import { NOISE } from './qihand';
 import { Burst, type Hue } from './burst';
 import { rankOf } from '../player/regalia';
 import { Spray } from './spray';
@@ -99,6 +100,11 @@ class Trail {
   }
 }
 
+/** Sóng khí lan ra: mép trước gọn và sáng, phía sau là những sợi gió kéo dài vào trong, chỗ dày chỗ mỏng. */
+const RING = `varying vec2 vU; uniform vec3 uC; uniform float uK, uA, uS; ${NOISE}
+  void main(){ float r = length(vU); if (r > 1.0) discard; vec2 c = vU / max(r, 1e-3); float w = nn(vec3(c * 1.6 + uS, uK * 1.5)), e = 0.93 - 0.10 * w, lip = exp(-pow((r - e) * mix(26.0, 60.0, uK), 2.0)), tail = smoothstep(e - 0.42, e, r) * step(r, e), s = pow(1.0 - abs(nn(vec3(c * 9.0 + uS, r * 1.8 - uK * 2.0)) * 2.0 - 1.0), 5.0);
+    float a = (lip * (0.35 + 0.65 * w) + tail * tail * (s * 0.55 + 0.05)) * uA; if (a < 0.003) discard; gl_FragColor = vec4(mix(uC * 0.8, vec3(1.3), lip * w * 0.25) * a * 0.62, a * 0.24); }`;
+
 export class Effects {
   private pos: Float32Array; private vel: Float32Array; private life: Float32Array; private max: Float32Array; private dat: Float32Array; private col: Float32Array; private grav: Float32Array;
   private head = 0; private N = 1100; private pts: THREE.Points; private trails: Trail[] = []; private rings: { m: THREE.Mesh; t: number; s: number }[] = [];
@@ -125,8 +131,8 @@ export class Effects {
     this.pts.frustumCulled = false; this.pts.renderOrder = 6; scene.add(this.pts);
     const tm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTint: this.tint, uHue: this.hue }, vertexShader: 'attribute float aA; varying float vA; void main(){ vA = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float vA; uniform float uTint; uniform vec3 uHue; void main(){ gl_FragColor = vec4(mix(vec3(0.88, 0.97, 1.05), uHue * 0.85, uTint), vA); }' });
     for (const w of [0.020, 0.020]) { const t = new Trail(26, w, tm); this.trails.push(t); scene.add(t.mesh); }
-    for (let i = 0; i < 14; i++) {
-      const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    const rq = new THREE.PlaneGeometry(2, 2); for (let i = 0; i < 14; i++) {
+      const m = new THREE.Mesh(rq, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uC: { value: new THREE.Color() }, uK: { value: 0 }, uA: { value: 0 }, uS: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: RING }));
       m.visible = false; m.renderOrder = 6; scene.add(m); this.rings.push({ m, t: 1, s: 3 });
     }
     const sg = new THREE.BufferGeometry(), n = 90; sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
@@ -150,7 +156,7 @@ export class Effects {
     const i = this.head = (this.head + 1) % this.N; this.pos.set([p.x, p.y, p.z], i * 3); this.vel.set([v.x, v.y, v.z], i * 3); this.life[i] = 1; this.max[i] = life; this.dat[i * 2] = size; this.dat[i * 2 + 1] = 0; this.grav[i] = c ? 1e-4 : 0; this.col.set(c ?? [1.0, 1.25, 1.35], i * 3); (this.pts.userData.a ??= new Float32Array(this.N))[i] = 0.8;
   }
   ring(p: THREE.Vector3, size: number, normal?: THREE.Vector3, gold: boolean | Hue = false) {
-    const r = this.rings.find(q => q.t >= 1) ?? this.rings[0]; r.t = 0; r.s = size; r.m.visible = true; (r.m.material as THREE.MeshBasicMaterial).color.setRGB(...(Array.isArray(gold) ? gold : gold ? [1.9, 1.25, 0.45] : [0.79, 0.92, 1]) as [number, number, number]); r.m.position.copy(p); r.m.lookAt(p.clone().add(normal ?? new V(0, 1, 0)));
+    const r = this.rings.find(q => q.t >= 1) ?? this.rings[0]; r.t = 0; r.s = size; r.m.visible = true; { const u = (r.m.material as THREE.ShaderMaterial).uniforms; u.uS.value = Math.random() * 60; u.uC.value.setRGB(...(Array.isArray(gold) ? gold : gold ? [1.9, 1.25, 0.45] : [0.79, 0.92, 1]) as [number, number, number]); } r.m.position.copy(p); r.m.lookAt(p.clone().add(normal ?? new V(0, 1, 0)));
   }
 
   onEvent(e: string, p: Player) {
@@ -186,7 +192,7 @@ export class Effects {
     // ngự không: mây nhẹ tụ dưới chân lúc lơ lửng, đốm vàng rơi lại phía sau lúc bay nhanh
     if (p.mode === 'fly' && (this.mist -= dt) < 0) { this.mist = 0.07; const s = clamp(p.speed / 24, 0, 1), a = Math.random() * 6.28; if (s < 0.9) this.puff(p.pos.clone().add(q.set(Math.cos(a) * 0.45, -0.12, Math.sin(a) * 0.45)), 1, { v: 0.35, up: 0.1, size: 0.55, a: 0.20 * (1 - s), c: [0.95, 0.98, 1.02], life: 1.3, dir: p.vel.clone().multiplyScalar(0.55) }); if (s > 0.5) this.mote(p.pos.clone().add(q.set(Math.cos(a) * 0.5, 0.7 + Math.sin(a) * 0.5, 0)), p.vel.clone().multiplyScalar(0.25).add(q.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)), 0.07, 0.8, rankOf(p.gift.rank).qi); }
     this.trails[0].update(dt, ch.handL.getWorldPosition(q), this.alpha, cam.position); this.trails[1].update(dt, ch.handR.getWorldPosition(q), this.alpha, cam.position);
-    for (const r of this.rings) if (r.t < 1) { r.t += dt / 0.5; const k = 1 - (1 - Math.min(1, r.t)) ** 3; r.m.scale.setScalar(0.3 + r.s * k); (r.m.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.42 * clamp((cam.position.distanceTo(r.m.position) - 1.5) / 4, 0, 1); if (r.t >= 1) r.m.visible = false; }
+    for (const r of this.rings) if (r.t < 1) { r.t += dt / 0.5; const k = 1 - (1 - Math.min(1, r.t)) ** 3; r.m.scale.setScalar(0.3 + r.s * k); const u = (r.m.material as THREE.ShaderMaterial).uniforms; u.uK.value = Math.min(1, r.t); u.uA.value = (1 - r.t) * clamp((cam.position.distanceTo(r.m.position) - 1.5) / 4, 0, 1); if (r.t >= 1) r.m.visible = false; }
     const a = this.streak.geometry.getAttribute('position') as THREE.BufferAttribute, len = p.vel.clone().multiplyScalar(0.035), W = [36, 24, 36], c = cam.position.toArray();
     this.sp.forEach((s, i) => { const o = s.toArray(), r = o.map((x, k) => c[k] - W[k] / 2 + ((((x - c[k] + W[k] / 2) % W[k]) + W[k]) % W[k])); a.setXYZ(i * 2, r[0], r[1], r[2]); a.setXYZ(i * 2 + 1, r[0] + len.x, r[1] + len.y, r[2] + len.z); });
     a.needsUpdate = true; (this.streak.material as THREE.LineBasicMaterial).opacity = clamp((p.speed - 20) / 26, 0, 1) * 0.26;
