@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { DragonArt } from './dragon';
+import type { DragonArt, SerpentArt } from './dragon';
 import type { EagleArt } from './eagle';
 import type { FaceSpec } from './face';
 import { HEADS } from './faces';
@@ -31,11 +31,15 @@ function ember<T extends THREE.MeshStandardMaterial>(m: T) {
 }
 /** Mắt Xích Vũ Điêu: vàng rực, con ngươi tròn, mí sụp xếch của loài săn mồi. Đo bằng `~/.cache/khingcong-honthu/khoi/domat.py`. */
 const DIEU_FACE: FaceSpec = { eyes: [{ at: [0.0872, 0.1362, 0.299], out: [0.80, 0.02, 0.60], w: 0.0235, h: 0.0175, tilt: 0.30 }], nose: [0, 0.08, 0.40], iris: [1.0, 0.55, 0.05], core: [1.0, 0.88, 0.35], lid: [0.30, 0.10, 0.05], glow: [1.0, 0.42, 0.06], pupil: 0, fill: 0.95, lit: [0.30, 2.4], fierce: 1, neck: { at: [0, 0.10, 0.19], from: 0.12, to: 0.27, wide: 0.115, reach: [0.95, 0.5] } };
-export interface Art { giao: DragonArt; dieu: EagleArt; ho: QuadArt; ly: QuadArt }
+export interface Art { giao: DragonArt; dieu: EagleArt; ho: QuadArt; ly: QuadArt; lang: QuadArt; hung: QuadArt; nguu: QuadArt; xa: SerpentArt }
 const M = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
 /** Hình của từng loài, tải riêng: tới gần ổ của loài nào thì mới tải loài ấy (`Beasts.step`). */
 export const LOAD: { [K in keyof Art]: () => Promise<Art[K]> } = {
-  ho: () => loadQuad('ho'), ly: () => loadQuad('ly'),
+  ho: () => loadQuad('ho'), ly: () => loadQuad('ly'), lang: () => loadQuad('lang'), hung: () => loadQuad('hung'), nguu: () => loadQuad('nguu'),
+  xa: async () => {
+    const [head, hc, hn, sc, sn] = await Promise.all([shape('xa-dau.bin', true), image('xa-dau.avif', true), image('xa-dau-n.avif', false), image('xa-da.avif', true, true), image('xa-da-n.avif', false, true)]);
+    return { head, headMat: M({ map: hc, normalMap: hn, roughness: 0.40, metalness: 0.06, side: THREE.DoubleSide }), skin: M({ map: sc, normalMap: sn, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.32, metalness: 0.08 }) };
+  },
   giao: async () => {
     const [head, hc, hn, leg, lc, ln, sc, sn, hair] = await Promise.all([shape('rong-dau.bin', true), image('rong-dau.avif', true), image('rong-dau-n.avif', false), shape('rong-chan.bin'), image('rong-chan.avif', true), image('rong-chan-n.avif', false), image('rong-da.avif', true, true), image('rong-da-n.avif', false, true), image('rong-bom.webp', true)]);
     return { head, leg, headMat: M({ map: hc, normalMap: hn, roughness: 0.48, metalness: 0.05, side: THREE.DoubleSide }), legMat: M({ map: lc, normalMap: ln, roughness: 0.42, metalness: 0.05, side: THREE.DoubleSide }), skin: M({ map: sc, normalMap: sn, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.34, metalness: 0.08 }), hair: M({ map: hair, color: 0x7d9a90, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.6 }) };
