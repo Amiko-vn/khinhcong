@@ -44,6 +44,14 @@ export const HEADS: Record<string, { spec: FaceSpec; light: number; shine?: stri
       jaw: { at: [0.7328, 0.351], shut: -0.50, wide: 0.05, rest: 0.05 }, ears: { at: [[0.0825, 0.8835, 0.3511], [-0.0825, 0.8835, 0.3511]], back: 0.75 }, soft: 0.012, fierce: 0.85,
     },
   },
+  thaothiet: { // mặt nạ đồng xanh, miệng lúc nào cũng há: nó chưa từng thấy no
+    light: 1.25, fur: { k: 0.55, mask: 'smoothstep(1.06, 1.30, c.b / max(c.g, 0.02))' }, mouth: [0, 0.6347, 0.4113], shine: 'vec3(0.10, 1.0, 1.15) * smoothstep(0.30, 0.55, c.g - c.r) * (0.5 + 0.3 * sin(uTime * 2.6))',
+    spec: {
+      eyes: [{ at: [0.0676, 0.7997, 0.4243], out: [0.42, -0.004, 0.901], w: 0.0245, h: 0.0168, tilt: 0.20 }, { at: [-0.0676, 0.7997, 0.4243], out: [-0.42, -0.004, 0.901], w: 0.0245, h: 0.0168, tilt: 0.20 }], nose: [0, 0.7263, 0.541],
+      iris: [0.01, 0.42, 0.46], core: [0.35, 1.15, 1.10], lid: [0.10, 0.24, 0.23], glow: [0.10, 1.5, 1.6], pupil: -1, fill: 1.0, lit: [0.8, 1.8],
+      jaw: { at: [0.6646, 0.3262], shut: -0.52, wide: 0.10, rest: 0.42 }, ears: { at: [[0.1209, 0.8139, 0.3227], [-0.1209, 0.8139, 0.3227]], back: 0.5 }, soft: 0.012, fierce: 1.0,
+    },
+  },
   loan: { // khối đầu nặn bằng `~/.cache/khingcong-loan/khoi/dau.py`: đầu hạc, mắt phượng
     light: 1, mouth: [0, 0.2785, 0.500],
     spec: {
