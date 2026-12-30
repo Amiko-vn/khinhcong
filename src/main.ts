@@ -94,6 +94,7 @@ function restart() { beasts.calm(); ascent.clear(); arts.clear(); if (storm.on) 
 function keep() { save.orbs = [...orbs.got]; save.veins = [...veins.left]; save.at = Date.now(); store(); }
 const AGAIN = 'Tu luyện lại từ đầu';
 const setup = new Setup({ sound, tuning, state: () => ({ title: path.title, power: path.ripe ? 'Viên mãn' : `Tu vi ${Math.floor(save.power)}/${path.realm.need}`, part: path.part }), use: gain => { // tu vi chỉ đầy tới mức viên mãn của cảnh giới đang có, phần thừa bỏ đi như mọi nguồn tu vi khác
+  gain = Math.max(gain, save.realm > 5 ? path.realm.need / 4 : 0); // từ Hợp Thể mỗi cảnh giới cần hàng vạn tu vi: mỗi lần nhập mã được một phần tư
   if (path.full) return [false, path.ripe ? `${path.realm.name} đã viên mãn. Lên đài độ kiếp trên đỉnh núi để đột phá, rồi hãy nhập tiếp` : 'Đã tới cảnh giới cao nhất của bản này'];
   const was = save.power; path.add(gain); keep(); const n = `Tu vi thêm ${Math.round(save.power - was)}`; return [true, path.ripe ? `${n}, ${path.realm.name} viên mãn. Lên đài độ kiếp trên đỉnh núi để đột phá` : n];
 } });
