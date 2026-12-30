@@ -47,7 +47,10 @@ export class Atlas {
     const to = (e: HTMLElement, x: number, z: number) => { if (!wide) { e.style.left = at(x); e.style.top = at(z); return; } e.style.left = `${50 + (wrap(x - this.c.x) / FAR) * 50}%`; e.style.top = `${50 + (wrap(z - this.c.z) / FAR) * 50}%`; };
     to(m, p.pos.x, p.pos.z); a.hidden = !this.altar; if (this.altar) to(a, this.altar.x, this.altar.z); for (const l of this.lands) to(l.e, l.x, l.z);
     const l = this.marks(); for (const e of this.folk) e.classList.toggle('goal', l.some(q => q.goal && q.name === e.textContent)); for (const e of this.live) e.remove();
-    this.live = l.filter(q => (wide ? q.goal : !this.folk.some(e => e.textContent === q.name))).map(q => { const e = document.createElement('span'); e.className = q.goal ? 'sect goal' : 'sect'; e.textContent = q.name; to(e, q.x, q.z); e.style.margin = '15px 0 0 0'; $('map-pins').append(e); return e; });
+    this.live = l.filter(q => (wide ? q.goal : !this.folk.some(e => e.textContent === q.name))).map(q => { const e = document.createElement('span'); e.className = q.goal ? 'sect goal' : 'sect'; e.textContent = q.name; to(e, q.x, q.z); $('map-pins').append(e); return e; });
+    // đội đang bay ngang tên người khác thì nhãn dạt lên hay xuống một dòng cho cả hai đều đọc được
+    const box = (e: Element) => e.getBoundingClientRect(), all = [...$('map-pins').children].filter(e => e.textContent && !this.live.includes(e as HTMLElement)).map(box), free = (e: HTMLElement, y: number) => { e.style.margin = `${y}px 0 0 0`; const b = box(e); return !all.some(o => o.left < b.right + 4 && b.left < o.right + 4 && o.top < b.bottom - 4 && b.top < o.bottom - 4); };
+    for (const e of this.live) { if (![15, -17, 47, -49].some(y => free(e, y))) free(e, 15); all.push(box(e)); }
   }
   flip() { this.view(this.last = !this.wide); }
   private full = false; private seen = 0;

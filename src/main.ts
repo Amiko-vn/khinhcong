@@ -135,7 +135,7 @@ function chat() {
   const f = lesson.on || storm.on || beasts.focus ? null : folk.label(cam.position), o = f ? { at: f.at, up: f.p.build.neck + 0.52, name: f.p.name, role: f.p.role } : lesson.on || storm.on || beasts.focus ? null : sect.label(cam.position), w = $('who'); let on = !!o;
   if (o) { proj.copy(o.at).setY(o.at.y + o.up).project(cam); on = proj.z < 1 && Math.abs(proj.x) < 1 && Math.abs(proj.y) < 1; if (on) { w.style.transform = `translate(${((proj.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-proj.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`; w.firstElementChild!.textContent = o.name; w.lastElementChild!.textContent = o.role; } } w.hidden = !on;
   const u = lesson.on || storm.on || t || q ? null : sect.murmur, e = $('murmur'); e.hidden = !u; if (u) { e.firstElementChild!.textContent = u.name; e.lastElementChild!.textContent = u.text; }
-  const n = lesson.on ? '' : sect.note; $('duty').hidden = !n; $('duty').textContent = n; point('errand', lesson.on || storm.on || player.sitting ? null : (goal = sect.goal(i => ({ p: folk.all[i].at, name: folk.all[i].p.name })))?.p ?? null, goal?.name ?? '');
+  const n = lesson.on ? '' : sect.note; $('duty').hidden = !n; $('duty').textContent = n; point('errand', lesson.on || storm.on || player.sitting ? null : (goal = sect.goal(i => ({ p: folk.all[i].at, name: folk.all[i].p.name })))?.p ?? null, goal?.name ?? '', (r => (r ? far(reachOf(r, player.pos)) : ''))(REGIONS.find(r => r.name === goal?.name)));
   const m = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`, b = [vital.edge > 0 ? `Kiếm ý ${m(vital.edge)}` : '', calm > 0 ? `Thanh Tâm ${m(calm)}` : ''].filter(Boolean).join(' · '); $('boon').hidden = !b; $('boon').textContent = b;
 }
 /** Quà của từng đạo hữu, trao ở cuối cuộc trò chuyện. */
@@ -185,6 +185,7 @@ function point(id: string, p: THREE.Vector3 | null, name: string, dist = '') {
   const X = (x * 0.5 + 0.5) * innerWidth, Y0 = (-y * 0.5 + 0.5) * innerHeight - 30; let Y = Y0;
   // né bảng phím ở góc trái, dãy chiêu ở góc phải, thân người, rồi tới các mốc đã đặt trước; dời êm chứ không nhảy
   if (X < 400 && !$('keys').hidden && !$('keys').classList.contains('off')) Y = Math.min(Y, innerHeight - 440); if (X > innerWidth - 520) Y = Math.min(Y, innerHeight - 226);
+  { const c = Math.abs(X - innerWidth / 2), lid = !$('murmur').hidden && c < 390 ? 264 : !$('near').hidden && c < 250 ? 206 : 0; if (lid && Y > innerHeight - lid && Y - 40 < innerHeight - 170) Y = innerHeight - lid; } // lời mời bấm phím, lời môn sinh ở giữa phía dưới
   if ((id === 'way' || id === 'errand') && Math.abs(X - body.x) < Math.max(80, (body.low - body.top) * 0.45) && Y > body.top - 16 && Y - 40 < body.low) Y = Math.max(60, body.top - 16);
   for (const [k, [a, b]] of spots) if (k !== id && k < id && Math.abs(a - X) < 130 && Math.abs(b - Y) < 42) Y = b < 110 ? b + 42 : b - 42;
   const s0 = shift.get(id), s = s0 === undefined ? Y - Y0 : s0 + (Y - Y0 - s0) * Math.min(1, hudT * 9); shift.set(id, s); Y = Y0 + s; spots.set(id, [X, Y]);
