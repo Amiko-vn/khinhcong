@@ -52,6 +52,22 @@ export const HEADS: Record<string, { spec: FaceSpec; light: number; shine?: stri
       jaw: { at: [0.6646, 0.3262], shut: -0.52, wide: 0.10, rest: 0.42 }, ears: { at: [[0.1209, 0.8139, 0.3227], [-0.1209, 0.8139, 0.3227]], back: 0.5 }, soft: 0.012, fierce: 1.0,
     },
   },
+  cungky: { // đầu sư tử quỷ sừng xoắn, mắt lục cháy, vệt lục trên trán và má
+    light: 1.8, fur: { k: 0.5, mask: 'smoothstep(0.34, 0.20, c.r) * smoothstep(0.30, 0.16, c.g)' }, mouth: [0, 0.5478, 0.3721], shine: 'vec3(0.14, 1.25, 0.50) * smoothstep(0.10, 0.40, c.g - max(c.r, c.b) * 0.92) * (0.62 + 0.38 * sin(uTime * 2.4 + vAt.z * 7.0))',
+    spec: {
+      eyes: [{ at: [0.0673, 0.68, 0.41], out: [0.7, 0.014, 0.712], w: 0.0215, h: 0.0110, tilt: 0.16 }, { at: [-0.0673, 0.68, 0.41], out: [-0.7, 0.014, 0.712], w: 0.0215, h: 0.0110, tilt: 0.16 }], nose: [0, 0.6431, 0.5219],
+      iris: [0.02, 0.62, 0.20], core: [0.55, 1.5, 0.50], lid: [0.03, 0.035, 0.035], glow: [0.18, 2.1, 0.80], pupil: 1, fill: 1.0, lit: [0.9, 2.0],
+      jaw: { at: [0.5929, 0.2858], shut: -0.50, wide: 0.10, rest: 0.34 }, ears: { at: [[0.136, 0.7155, 0.2851], [-0.136, 0.7155, 0.2851]], back: 0.6 }, soft: 0.014, fierce: 1.0,
+    },
+  },
+  daongot: { // đầu hổ bờm sư tử, hai ngà cong ngược lên trời
+    light: 1.15, fur: { k: 0.55, mask: 'smoothstep(0.10, 0.22, c.r - c.b)' }, mouth: [0, 0.5167, 0.4282],
+    spec: {
+      eyes: [{ at: [0.0647, 0.68, 0.40], out: [0.45, -0.015, 0.89], w: 0.0205, h: 0.0098, tilt: 0.22 }, { at: [-0.0647, 0.68, 0.40], out: [-0.45, -0.015, 0.89], w: 0.0205, h: 0.0098, tilt: 0.22 }], nose: [0, 0.6171, 0.5204],
+      iris: [0.95, 0.34, 0.02], core: [1.5, 0.80, 0.12], lid: [0.06, 0.04, 0.03], glow: [2.3, 0.90, 0.14], pupil: 1, fill: 1.0, lit: [0.6, 1.9],
+      jaw: { at: [0.5483, 0.324], shut: -0.44, wide: 0.12, rest: 0.26 }, ears: { at: [[0.132, 0.7141, 0.3125], [-0.132, 0.7141, 0.3125]], back: 0.6 }, soft: 0.014, fierce: 1.0,
+    },
+  },
   hondon: { // đầu mãnh thú sừng gai giữa bờm khói, mắt vàng cháy, miệng gầm không bao giờ khép hẳn
     light: 2.0, fur: { k: 0.5, mask: 'smoothstep(0.42, 0.24, c.r)' }, mouth: [0, 0.6254, 0.3917], shine: 'vec3(1.05, 0.12, 1.5) * smoothstep(0.05, 0.16, c.r - c.g) * smoothstep(0.02, 0.10, c.b - c.g) * (0.8 + 0.5 * sin(uTime * 2.1 + vAt.y * 9.0))',
     spec: {
