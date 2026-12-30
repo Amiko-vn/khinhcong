@@ -9,9 +9,9 @@ import { outdoors } from '../world/plant';
 import { swordParts } from '../world/sword';
 import { outsider, save } from '../play/save';
 import { LANDS, NEST, slot } from '../world/lands';
-import { clamp, damp, sstep } from '../core/noise';
-import { Course, Flyer, Skein, WEDGE, wrap, type Mate } from './flight';
-import { BELL, CIRCUIT, HALL, OATH, PATROL, SPOT, YARD, inside } from './home';
+import { clamp, damp } from '../core/noise';
+import { Course, Flyer, Skein, wrap, type Mate } from './flight';
+import { CIRCUIT, HALL, OATH, PATROL, SPOT, YARD, inside } from './home';
 import { bye, talk } from '../life/acts';
 import { pick, some, type Being } from '../life/being';
 import type { Life } from '../life/life';
@@ -27,7 +27,7 @@ import { PEOPLE } from '../folk/people';
 import { RIVALS } from '../life/rivals';
 import { CATCH, DUTIES, FOUND, GOSSIP, HEART, INNER, JOIN, LETTERS, LINES, MEMBERS, NAMES, OMEN, PASSED, RANKS, RETURN, SECT, STANCES, type Duty, type Gossip, type Know, type Member, type Who } from './lore';
 
-const V = THREE.Vector3, A = new V(), B = new V(), C = new V(), UP = new V(0, 1, 0);
+const V = THREE.Vector3, A = new V(), B = new V(), C = new V();
 type Step = string | { q: string; a: string[]; pick: (i: number) => string; /** Câu này do Vấn Tâm Thạch hỏi. */ heart?: boolean };
 /** Người có tên có mặt: đứng một chỗ, hay lượn quanh chỗ ấy. */
 interface Soul { r: Rider; name: string; role: string; id?: Who }
@@ -256,4 +256,3 @@ export class Sect {
   reset() { save.sect = outsider(); this.talk = null; this.leading = false; this.feast = 0; this.began = false; this.quit(); }
 }
 const LANDS_KIEM = new V(LANDS.kiem.x, 60, LANDS.kiem.z);
-void UP; void WEDGE; void BELL; void sstep;
