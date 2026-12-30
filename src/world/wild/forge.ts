@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { MeshBVH, type SerializedBVH } from 'three-mesh-bvh';
 import { SUN_DIR } from '../../core/shading';
 import { clamp, rng } from '../../core/noise';
-import { unwrap } from '../../core/unpack';
+import { read, unwrap } from '../../core/unpack';
 import { Builder } from '../builder';
 import { floatTop } from '../lands';
 import { floating, rockGeo } from '../terrain';
@@ -54,7 +54,7 @@ function solid(land: Geo[], rocks: THREE.BufferGeometry[], built: THREE.BufferGe
 }
 /** Khối va chạm đơn giản của vật lớn, đọc từ tệp `-va.bin` cạnh khối nhìn thấy; đơn vị theo cỡ 1. */
 const hulls = new Map<PropName, Promise<THREE.BufferGeometry | null>>();
-const hull = (base: string, p: PropName) => hulls.get(p) ?? hulls.set(p, (async () => { try { const r = await fetch(`${base}${p}-va.bin`); if (!r.ok) return null; const b = await unwrap(await r.arrayBuffer()), [n, m] = new Uint32Array(b, 0, 2), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b, 8, n * 3), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(b, 8 + n * 12, m), 1)); return g; } catch { return null; } })()).get(p)!;
+const hull = (base: string, p: PropName) => hulls.get(p) ?? hulls.set(p, (async () => { try { const b = await unwrap(await read(`${base}${p}-va.bin`, 'arrayBuffer')), [n, m] = new Uint32Array(b, 0, 2), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b, 8, n * 3), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(b, 8 + n * 12, m), 1)); return g; } catch { return null; } })()).get(p)!;
 export const propMatrix = (s: PropSpot, m = new THREE.Matrix4()) => m.compose(new V(s.x, s.y, s.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(s.tilt ?? 0, s.yaw, (s.tilt ?? 0) * 0.6, 'YXZ')), new V(s.s, s.s, s.s));
 
 const chartOf = (half: number, n: number, f: (x: number, z: number) => number) => { const h = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = f(((i + 0.5) / n * 2 - 1) * half, ((j + 0.5) / n * 2 - 1) * half); return { n, half, h }; };

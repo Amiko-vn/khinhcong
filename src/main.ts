@@ -15,6 +15,7 @@ import { Player } from './player/controller';
 import { Character } from './player/character';
 import { loadBody, type Body } from './player/body';
 import { begin, later, settled } from './core/files';
+import { LOST } from './core/unpack';
 import { stage } from './core/larder';
 import { twin } from './player/puppet';
 import { Follow } from './player/camera';
@@ -410,4 +411,4 @@ async function boot() {
   beasts.start(renderer, cam, world.scene, post.rt); spirits.start(renderer, cam, world.scene, post.rt); folk.start(renderer, cam, world.scene, post.rt); sect.start(renderer, cam, world.scene, post.rt); world.wild.start(renderer, cam, post.rt); horde.start(renderer, cam, post.rt);
   if (import.meta.env.DEV) { const kit = { spirits, titan, ghosts, aura, folk, sect, infant, beasts, horde, vital, arts, herbs, blade, chart, core, lesson, veins, path, storm, place, save, world, player, hero, follow, input, orbs, renderer, cam, step, post, fx, THREE, draw: () => draw(0.016), loop: (on: boolean) => renderer.setAnimationLoop(on ? frame : null), pace }; (await import('./debug')).installDebug(kit); }
 }
-boot().catch(e => { console.error(e); $('go').textContent = 'Trình duyệt không dựng được cảnh 3D (cần WebGL 2)'; });
+boot().catch(e => { console.error(e); const b = $<HTMLButtonElement>('go'); if (!String(e).includes(LOST)) { b.textContent = 'Trình duyệt không dựng được cảnh 3D (cần WebGL 2)'; return; } b.textContent = 'Mạng chập chờn, nhấn để tải lại'; b.disabled = false; b.onclick = () => location.reload(); });
