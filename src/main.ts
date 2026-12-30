@@ -185,11 +185,13 @@ function fight(dt: number) {
   document.querySelectorAll<HTMLElement>('#arts .art').forEach((e, i) => { const has = i < player.gift.arts, c = player.cool[i] / PALMS[SPELLS[i]].cool!; e.classList.toggle('sealed', !has); e.classList.toggle('dry', has && c === 0 && player.qi < PALMS[SPELLS[i]].qi); e.style.setProperty('--c', `${(c * 360).toFixed(0)}deg`); });
   document.querySelectorAll<HTMLElement>('#rites .art').forEach((e, i) => { const { k, rank } = RITES[i], has = player.gift.rank >= rank, on = k === 12 ? arts.rites.dharma.left : 0, c = on ? 1 - on / DHARMA.stay[player.gift.rank] : player.wane[i] / PALMS[k].cool!; e.classList.toggle('sealed', !has); e.hidden = rank > 5 && player.gift.rank < rank - 1; /* bốn chiêu cao nhất chỉ hiện khi sắp tới bậc của nó */ e.classList.toggle('dry', has && c === 0 && player.qi < PALMS[k].qi); e.classList.toggle('live', on > 0); e.style.setProperty('--c', `${(c * 360).toFixed(0)}deg`); if (k === 12) { const s = on > 0 ? `${Math.ceil(on)}` : ''; if (e.dataset.left !== s) e.dataset.left = s; } });
 }
+/** Đang đứng trên linh mạch còn hút được hay đài độ kiếp thì phím G là tĩnh toạ, linh thú đi cùng có đứng sát bên cũng không giành mất. */
+const seat = () => spirits.near === spirits.pet && (path.ripe ? atAltar(player.pos) : here >= 0 && !path.full && veins.left[here] > 0.04 && veins.open(here, save.realm));
 /** Dòng nhắc phía trên thanh khí; bắt đầu bằng "G " thì hiện kèm phím. */
 function hint() {
   const altar = path.ripe && atAltar(player.pos);
   const chat = player.sitting || beasts.focus ? '' : folk.say() || sect.say(); if (chat) return chat;
-  const herb = player.sitting || beasts.focus || player.mode !== 'ground' ? '' : herbs.say(); if (herb) return herb; const kin = player.sitting || beasts.focus ? '' : spirits.say(); if (kin) return kin;
+  const herb = player.sitting || beasts.focus || player.mode !== 'ground' ? '' : herbs.say(); if (herb) return herb; const kin = player.sitting || beasts.focus || seat() ? '' : spirits.say(); if (kin) return kin;
   if (!player.sitting) return beasts.focus || player.mode !== 'ground' || player.onWater || player.speed > 9 ? '' : altar ? 'G Tĩnh toạ để dẫn thiên kiếp' : here >= 0 && !path.full && veins.left[here] > 0.04 ? (veins.open(here, save.realm) ? 'G Tĩnh toạ hút linh khí' : `Linh khí ở đây quá đặc, ${REALMS[VEINS[here][5] ?? 0].name} mới hút nổi`) : '';
   if (altar) return 'Đang dẫn thiên kiếp…'; if (path.ripe) return 'Tu vi viên mãn, lên đài độ kiếp trên đỉnh núi'; if (path.full) return 'Đã tới cảnh giới cao nhất của bản này';
   if (here < 0) return 'Chỗ này không có linh khí'; if (!veins.open(here, save.realm)) return `Linh khí ở đây quá đặc, ${REALMS[VEINS[here][5] ?? 0].name} mới hút nổi`; return veins.left[here] > 0.01 ? `Linh khí còn ${Math.ceil(veins.left[here] * 100)}%` : 'Linh mạch đã cạn, vài phút nữa sẽ đầy lại';
@@ -286,7 +288,7 @@ function step(dt: number) {
     if (input.hit('KeyZ')) toast(player.walk ? 'Chạy' : 'Đi bộ', 1.2);
     if (!lesson.on && input.hit('KeyV')) { const was = beasts.lock, n = beasts.toggle(follow.forward); if (was) freeT = 8; if (!was) toast(n ? `Khoá ${n}` : 'Không có yêu thú ở gần', 1.1); }
     if (input.hit('KeyM')) toast(sound.toggle() ? 'Tắt tiếng' : 'Bật tiếng', 1.2);
-    meet(); garden(dt); if (!lesson.on && !storm.on) { if (spirits.near && !player.sitting && !beasts.focus && !herbs.ready && !herbs.spot && input.take('KeyG')) spirits.press(); if (input.hit('KeyN')) spirits.cycle(); }
+    meet(); garden(dt); if (!lesson.on && !storm.on) { if (spirits.near && !seat() && !player.sitting && !beasts.focus && !herbs.ready && !herbs.spot && input.take('KeyG')) spirits.press(); if (input.hit('KeyN')) spirits.cycle(); }
     // chia nhỏ bước vật lý khi khung hình chậm; phím vừa nhấn chỉ tính ở bước đầu
     const n = Math.ceil(dt / 0.0175);
     if (player.flock) follow.yaw += player.flock.turn * dt; // bay trong hàng: máy quay rẽ cùng cả đội
