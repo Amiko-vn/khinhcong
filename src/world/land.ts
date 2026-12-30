@@ -6,7 +6,7 @@ import type { Art } from './art';
 
 /** Lớp ảnh trong `land.jpg`. */
 const LAYER = '\n#define GRASS 0.0\n#define FOREST 1.0\n#define DIRT 2.0\n#define CLIFF 3.0\n#define MOSS 4.0\n';
-const COMMON = /* glsl */ `
+export const COMMON = /* glsl */ `
 uniform highp sampler2DArray uLand, uLandN; uniform sampler2D uNoise; varying vec3 vWP; varying vec3 vWN; ${LAYER}
 struct Tx { vec3 c; float h; vec2 n; float ao; };
 /** Đọc ảnh lặp mà không lộ ô: trộn hai lần đọc lệch nhau theo nhiễu. */
@@ -92,6 +92,7 @@ export function landMaterial(art: Art, mode: 'terrain' | 'rock' | 'far' | 'inner
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = lRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(lN, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= lAO * lSky; reflectedLight.indirectSpecular *= lAO; reflectedLight.directDiffuse *= ' + (I ? '0.0; reflectedLight.directSpecular *= 0.0;' : 'mix(1.0, lAO, 0.35);'));
+    if (F) s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb = applyAir(gl_FragColor.rgb, vFogRay * 0.46, cameraPosition.y);\n#endif'); // vòng núi xa đã đẩy ra gấp hơn hai lần: tính sương như khi còn ở gần
     farLit(s);
   };
   m.customProgramCacheKey = () => 'dat-' + mode; return m;

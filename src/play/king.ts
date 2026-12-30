@@ -12,11 +12,12 @@ import { relicNow } from './relic';
 const V = THREE.Vector3, UP = new V(0, 1, 0), MAX = 40, ROCK = 44, RINGS = 7, SEG = 24;
 /** Thần kiếm giáng thế, đòn kết của Vạn Kiếm Quyết, mỗi mục theo cảnh giới (từ Luyện Khí; `null` là chưa gọi được).
  * `len`: kiếm dài bao nhiêu mét; `script`: linh văn khắc giữa lưỡi rõ cỡ nào; `glow`: màu linh văn và kiếm khí; `fx`: màu cổng trời, sóng chấn động; `spikes`: mấy mũi kiếm khí trồi lên quanh chỗ cắm; `guard`: mấy thanh kiếm ảnh hộ vệ giáng theo; `bolts`: mấy tia sét toé ra. */
-interface Lord { len: number; script: number; glow: Hue; fx: Hue; spikes: number; guard: number; bolts: number }
+interface Lord { /** Dùng tranh kiếm của bậc nào; bỏ trống là bậc của chính nó. */ art?: number; len: number; script: number; glow: Hue; fx: Hue; spikes: number; guard: number; bolts: number }
 export const KINGS: (Lord | null)[] = [null, null,
   { len: 12.5, script: 1, glow: [2.0, 1.02, 0.26], fx: [1.9, 1.1, 0.36], spikes: 9, guard: 0, bolts: 0 },
   { len: 15.5, script: 0, glow: [1.15, 0.62, 2.3], fx: [1.05, 0.72, 2.1], spikes: 13, guard: 4, bolts: 7 },
   { len: 19.5, script: 0.35, glow: [0.45, 1.05, 2.4], fx: [1.95, 1.15, 0.40], spikes: 18, guard: 8, bolts: 5 },
+  { len: 21, script: 0, glow: [1.25, 0.60, 2.5], fx: [1.30, 0.85, 2.3], spikes: 24, guard: 12, bolts: 11 },
 ];
 /** Nhịp của cú giáng, giây tính từ lúc phát chiêu: `rise` kiếm trồi ra khỏi cổng trời, `hang` lơ lửng lấy đà, `fall` bổ xuống, `stay` cắm tại chỗ, `fade` tan. `tilt`: nghiêng ra xa người chơi bao nhiêu, để thấy trọn thân kiếm. */
 export const REIGN = { wait: 0.10, rise: 0.66, hang: 0.20, fall: 0.15, stay: 1.25, fade: 0.95, tilt: 0.44 };
@@ -90,7 +91,7 @@ float i = K.r, l = dot(texture2D(uMap, ku).rgb, vec3(0.3, 0.55, 0.15)), rim = sm
     for (const [a, b] of [[this.u.uGlow, q.glow], [this.gu.uC, q.fx], [this.gu.uG, q.glow], [this.lu.uC, q.fx], [this.lu.uG, q.glow], [this.cu.uC, q.fx], [this.du.uC, q.fx]] as const) a.value.set(...b); this.u.uScript.value = q.script; this.sound.thunder(0.35, 0.1);
   }
   release() {
-    if (this.open < 0 || this.shut) return; const r = relicNow(this.tier); if (!r) { this.stop(); return; } this.t = 0; this.sound.shimmer(true);
+    if (this.open < 0 || this.shut) return; const r = relicNow(this.lord.art ?? this.tier); if (!r) { this.stop(); return; } this.t = 0; this.sound.shimmer(true);
     if (this.sword) this.group.remove(this.sword); const o = this.sword = new THREE.Mesh(r.geo, this.blade); this.u.uMap.value = r.map; this.u.uNor.value = r.nor; this.u.uMask.value = r.mask; this.wide = r.wide; o.castShadow = true; o.frustumCulled = false; o.visible = false; this.group.add(o);
   }
   /** Bị ngắt giữa lúc bắt quyết: cổng trời khép lại. */ stop() { if (this.open >= 0 && this.t < 0) this.shut = Math.max(this.shut, 0.001); }

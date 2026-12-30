@@ -99,7 +99,7 @@ export function buildVegetation(g: Ground, covered: (x: number, z: number, r: nu
 
   // quanh tượng: bỏ cây sau khi đã gieo xong, nên cả rừng còn lại không đổi chỗ
   const free = <T extends { x: number; z: number }>(a: T[], r: (q: T) => number) => a.filter(q => !clearing(q.x, q.z, r(q)));
-  const forest = new Forest(kinds.map(k => k.geo), free(spots, q => DEF[kinds[q.kind].sp].top > 0 ? 2.4 * q.s : 1.0)); group.add(forest.group);
+  const forest = new Forest(kinds.map(k => k.geo), free(spots, q => DEF[kinds[q.kind].sp].top > 0 ? 2.4 * q.s : 1.0), k => (kinds[k].sp === 'pine' || kinds[k].sp === 'wild' ? 420 : 0)); group.add(forest.group);
 
   // 4. mật độ cỏ
   const M = g.mask;
@@ -128,7 +128,7 @@ export function buildVegetation(g: Ground, covered: (x: number, z: number, r: nu
   // sen ở hồ Linh Dược Cốc, dồn về bờ tây
   { const r = rng(616); for (let i = 0; i < 90; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 20, x = POND.x + Math.cos(a) * d, z = POND.z + Math.sin(a) * d; if (noise2(x * 0.12, z * 0.12) < 0.06 || g.height(x, z) > POND.y - 0.15) continue; const v = 0.88 + r() * 0.2, up = r() < 0.7; list.push({ x, y: POND.y, z, s: up ? 1.0 + r() * 0.5 : 0.6 + r() * 0.25, yaw: r() * 6.283, cell: up ? 'lotusup' : 'lotus', tint: [v, v, v], sink: up ? 0.25 : 0.12 }); } }
   const wild = free(list, () => 0.4), flowers = new Flowers(wild); g.upload(); const grass = new Grass(g); group.add(grass.group, flowers.mesh);
-  return { group, tops: free(tops, () => 2.4), forest, grass, flowers, count: n, blooms: wild.filter(c => c.cell !== 'fern' && c.cell !== 'grass' && c.cell !== 'reed') };
+  return { group, first, tops: free(tops, () => 2.4), forest, grass, flowers, count: n, blooms: wild.filter(c => c.cell !== 'fern' && c.cell !== 'grass' && c.cell !== 'reed') };
 }
 
 type Put = (sp: Species, x: number, z: number, o?: { size?: number; free?: boolean; steep?: number; clear?: number }) => boolean;

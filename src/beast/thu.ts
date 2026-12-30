@@ -45,7 +45,7 @@ abstract class Thu extends Foe {
   /** Gục xuống rồi tan thành linh khí. */
   protected die(dt: number) { const g = this.q.glow; this.quiet(); this.q.act.lie = 1; this.q.look = null; this.vel.multiplyScalar(1 - damp(5, dt)); this.run(new V(), 6, dt); this.fly = 0; g.uDie.value = clamp((this.t - 0.6) / 1.5, 0, 1); if (g.uDie.value > 0 && Math.random() < dt * 70) { const s = this.breed.size; this.a.fx.mote(this.pos.clone().add(new V(rnd(-0.6, 0.6) * s, rnd(0, 0.8) * s, rnd(-0.6, 0.6) * s)), new V(rnd(-0.5, 0.5), rnd(1.5, 4), rnd(-0.5, 0.5)), 0.2, 1.1, this.hue); } if (this.t > 2.2) this.gone = true; }
   private firm = 0; /** Có ngã choáng vì đòn này không: vừa choáng dậy thì trụ vững vài giây, chỉ tuyệt chiêu mới quật ngã được. */
-  protected daze(kind: PalmKind) { const top = kind === 5 || kind === 8 || kind === 10; if (this.state === 'choang' || (this.firm > 0 && !top)) return false; this.firm = 5; return true; }
+  protected daze(kind: PalmKind) { const top = kind === 5 || kind === 8 || kind === 10 || kind === 11; if (this.state === 'choang' || (this.firm > 0 && !top)) return false; this.firm = 5; return true; }
   protected settle(dt: number, rage: number) { this.firm -= dt; const g = this.q.glow; g.uRage.value += (rage - g.uRage.value) * damp(10, dt); g.uHit.value *= 1 - damp(9, dt); }
   calm() { if (this.dead) return; this.angry = this.danger = false; this.hp = this.max; this.quiet(); this.go('tuan', 1); }
 }

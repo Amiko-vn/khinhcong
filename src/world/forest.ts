@@ -9,30 +9,38 @@ export const REACH = { near: 34, mid: 118, cast: 78 };
 const FR = 6, PX = 128; // 6 × 6 hướng chụp, mỗi ảnh 128 điểm
 
 export interface Spot { kind: number; x: number; y: number; z: number; s: number; yaw: number; tilt: number; tint: THREE.Color; /** Hướng ngửa của mặt đất dưới gốc; dây leo treo trên tường thì không có. */ up?: THREE.Vector3 }
-interface Tree { m: Float32Array; up?: THREE.Vector3; c: THREE.Vector3; r: number; t: [number, number, number]; cs: number; sn: number }
-interface Kind { geo: TreeGeo; list: Tree[]; lod: THREE.InstancedMesh[]; cast: THREE.InstancedMesh; n: [number, number, number]; cy: number; R: number }
+interface Tree { tag?: string; m: Float32Array; up?: THREE.Vector3; c: THREE.Vector3; r: number; t: [number, number, number]; cs: number; sn: number }
+interface Kind { geo: TreeGeo; list: Tree[]; room: number; lod: THREE.InstancedMesh[]; cast: THREE.InstancedMesh; n: [number, number, number]; cy: number; R: number }
 
+/** Cây còn chỗ để trồng thêm lúc đang chơi, cho mỗi loài. */
+export type Spare = (kind: number) => number;
 export class Forest {
   group = new THREE.Group(); kinds: Kind[] = [];
   private far!: THREE.Mesh; private fp!: Float32Array; private fq!: Float32Array; private ft!: Float32Array; private last = new V(1e9, 0, 0);
   private frustum = new THREE.Frustum(); private pv = new THREE.Matrix4(); private ball = new THREE.Sphere();
   private col = new THREE.WebGLArrayRenderTarget(1, 1, 1); private nor = new THREE.WebGLArrayRenderTarget(1, 1, 1);
 
-  constructor(geos: TreeGeo[], spots: Spot[]) {
-    const mat = treeMaterial(), dep = treeDepth(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), M = new THREE.Matrix4();
+  constructor(geos: TreeGeo[], spots: Spot[], private spare: Spare = () => 0) {
+    const mat = treeMaterial(), dep = treeDepth();
     this.kinds = geos.map((geo, k) => {
-      const mine = spots.filter(s => s.kind === k), n = Math.max(1, mine.length), bs = geo.near.boundingSphere!;
+      const mine = spots.filter(s => s.kind === k), n = Math.max(1, mine.length + spare(k)), bs = geo.near.boundingSphere!;
       const mk = (g: THREE.BufferGeometry, shadow: boolean) => {
         const own = g.clone(), f = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); f.setUsage(THREE.DynamicDrawUsage); own.setAttribute('aI', f);
         const o = new THREE.InstancedMesh(own, mat, n); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.count = 0; o.frustumCulled = false; o.customDepthMaterial = dep; o.castShadow = shadow; o.receiveShadow = true; if (shadow) o.layers.set(1); this.group.add(o); return o;
       };
-      const list = mine.map(s => {
-        e.set(Math.cos(s.yaw * 7) * s.tilt, s.yaw, Math.sin(s.yaw * 5) * s.tilt); M.compose(new V(s.x, s.y, s.z), q.setFromEuler(e), new V(s.s, s.s, s.s));
-        return { m: new Float32Array(M.elements), up: s.up, c: bs.center.clone().applyMatrix4(M), r: bs.radius * s.s, t: [s.tint.r, s.tint.g, s.tint.b] as [number, number, number], cs: Math.cos(s.yaw), sn: Math.sin(s.yaw) };
-      });
-      return { geo, list, lod: [mk(geo.near, false), mk(geo.mid, false)], cast: mk(geo.mid, true), n: [0, 0, 0] as [number, number, number], cy: bs.center.y, R: bs.radius };
+      const list = mine.map(s => this.tree(s, bs));
+      return { geo, list, room: n, lod: [mk(geo.near, false), mk(geo.mid, false)], cast: mk(geo.mid, true), n: [0, 0, 0] as [number, number, number], cy: bs.center.y, R: bs.radius };
     });
   }
+
+  private tree(s: Spot, bs: THREE.Sphere): Tree {
+    const e = new THREE.Euler(Math.cos(s.yaw * 7) * s.tilt, s.yaw, Math.sin(s.yaw * 5) * s.tilt, 'YXZ'), M = new THREE.Matrix4().compose(new V(s.x, s.y, s.z), new THREE.Quaternion().setFromEuler(e), new V(s.s, s.s, s.s));
+    return { m: new Float32Array(M.elements), up: s.up, c: bs.center.clone().applyMatrix4(M), r: bs.radius * s.s, t: [s.tint.r, s.tint.g, s.tint.b], cs: Math.cos(s.yaw), sn: Math.sin(s.yaw) };
+  }
+  /** Trồng thêm một nhóm cây tên `tag` (rừng ở miền xa, đảo nhỏ); hết chỗ thì thôi. `clear`: nhổ cả nhóm; `shift`: dời cả nhóm. */
+  plant(tag: string, spots: Spot[]) { for (const s of spots) { const k = this.kinds[s.kind]; if (k.list.length < k.room) { const t = this.tree(s, k.geo.near.boundingSphere!); t.tag = tag; k.list.push(t); } } this.last.set(1e9, 0, 0); }
+  clear(tag: string) { for (const k of this.kinds) k.list = k.list.filter(t => t.tag !== tag); this.last.set(1e9, 0, 0); }
+  shift(tag: string, x: number, z: number) { for (const k of this.kinds) for (const t of k.list) if (t.tag === tag) { t.m[12] += x; t.m[14] += z; t.c.x += x; t.c.z += z; } this.last.set(1e9, 0, 0); }
 
   /** Chụp từng loài từ 36 hướng vào một xấp ảnh, dùng cho cây ở xa. */
   bake(r: THREE.WebGLRenderer) {
@@ -70,7 +78,7 @@ export class Forest {
     });
     r.setRenderTarget(old); r.setClearColor(oc, oa); r.autoClear = au; r.shadowMap.enabled = sh; big.dispose(); mats.forEach(m => m.dispose());
 
-    const N = this.kinds.reduce((s, k) => s + k.list.length, 0), g = new THREE.InstancedBufferGeometry(); this.fp = new Float32Array(N * 4); this.fq = new Float32Array(N * 4); this.ft = new Float32Array(N * 3);
+    const N = this.kinds.reduce((s, k) => s + k.room, 0), g = new THREE.InstancedBufferGeometry(); this.fp = new Float32Array(N * 4); this.fq = new Float32Array(N * 4); this.ft = new Float32Array(N * 3);
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     for (const [n, a, w] of [['aP', this.fp, 4], ['aQ', this.fq, 4], ['aT', this.ft, 3]] as const) { const b = new THREE.InstancedBufferAttribute(a, w); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, b); } g.instanceCount = 0;
     this.far = new THREE.Mesh(g, this.farMaterial()); this.far.frustumCulled = false; this.far.receiveShadow = true; this.group.add(this.far);

@@ -1,0 +1,34 @@
+import * as THREE from 'three';
+import { uTime } from '../../core/shading';
+import { mix } from '../../core/noise';
+import type { Theme } from './regions';
+
+/** Không khí từng miền: `tone` nhân vào màu cả khung hình, `wash` kéo màu về đơn sắc bao nhiêu, `sun` nắng còn mấy phần; hạt bay: số phần đang hiện, cỡ, màu, vận tốc trôi, độ lượn, độ sáng. */
+interface Air { tone: [number, number, number]; wash: number; sun: number; motes: number; size: number; hue: [number, number, number]; drift: [number, number, number]; sway: number; glow: number }
+export const AIR: Record<Theme, Air> = {
+  huyet: { tone: [1.42, 0.83, 0.73], wash: 0.26, sun: 0.72, motes: 0.75, size: 0.045, hue: [3.4, 0.85, 0.16], drift: [0.7, 1.9, 0.3], sway: 0.9, glow: 1 },
+  minh: { tone: [0.74, 0.94, 0.86], wash: 0.50, sun: 0.66, motes: 0.32, size: 0.085, hue: [0.35, 1.9, 1.25], drift: [0.15, 0.22, 0.1], sway: 1.8, glow: 1 },
+  bang: { tone: [0.88, 0.97, 1.12], wash: 0.16, sun: 0.86, motes: 1, size: 0.042, hue: [0.92, 0.97, 1.05], drift: [2.6, -2.1, 1.4], sway: 0.8, glow: 0 },
+  chien: { tone: [1.10, 0.95, 0.74], wash: 0.20, sun: 1, motes: 0.9, size: 0.03, hue: [0.95, 0.74, 0.46], drift: [7.5, 0.1, 2.4], sway: 0.5, glow: 0 },
+  thien: { tone: [1.05, 1.02, 0.97], wash: 0, sun: 1.06, motes: 0.4, size: 0.05, hue: [2.2, 1.7, 0.75], drift: [0.35, 0.25, 0.2], sway: 1.2, glow: 1 },
+};
+const N = 1100, BOX = 46;
+/** Hạt bay quanh máy: tàn lửa, ma trơi, tuyết, cát. Vị trí quấn vòng trong một khối hộp đi theo máy nên bao nhiêu hạt cũng đủ. */
+export class Motes {
+  readonly mesh: THREE.Points; private u = { uTime, uAt: { value: new THREE.Vector3() }, uHue: { value: new THREE.Vector3() }, uOff: { value: new THREE.Vector3() }, uSize: { value: 0.05 }, uSway: { value: 1 }, uGlow: { value: 0 }, uShow: { value: 0 }, uH: { value: 1080 } };
+  /** Sắc khung hình đang dùng: rgb và mức đơn sắc; `sun`: nắng còn mấy phần. */ readonly tone = new THREE.Vector4(1, 1, 1, 0); sun = 1; private now: Theme | null = null; private show = 0;
+  constructor() {
+    const g = new THREE.BufferGeometry(), p = new Float32Array(N * 3), s = new Float32Array(N); for (let i = 0; i < N; i++) { for (let k = 0; k < 3; k++) p[i * 3 + k] = Math.random() * BOX; s[i] = Math.random(); } g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aS', new THREE.BufferAttribute(s, 1));
+    this.mesh = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: `attribute float aS; uniform vec3 uAt, uOff; uniform float uTime, uSize, uSway, uShow, uH; varying float vA; void main(){ float t = uTime, a = aS * 6.283; vec3 q = position + uOff * (0.7 + 0.6 * aS) + vec3(sin(t * (0.5 + aS) + a), sin(t * 0.7 + a * 3.0) * 0.6, cos(t * (0.4 + aS * 0.8) + a * 2.0)) * uSway;
+        q = mod(q - uAt, ${BOX}.0) - ${BOX / 2}.0; vec4 v = viewMatrix * vec4(q + uAt, 1.0); float d = length(q), px = projectionMatrix[1][1] * uH * 0.5 * uSize * (0.5 + aS) / max(-v.z, 0.1); vA = step(aS, uShow) * smoothstep(${BOX / 2}.0, 15.0, d) * smoothstep(0.6, 2.0, d) * min(1.0, px * 0.7); gl_PointSize = clamp(px * 2.0, 1.5, 26.0); gl_Position = projectionMatrix * v; }`,
+      fragmentShader: `uniform vec3 uHue; uniform float uGlow, uTime; varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0, k = smoothstep(1.0, 0.15, r) * vA; if (k < 0.004) discard; gl_FragColor = vec4(uHue * k, k * (1.0 - uGlow)); }` }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.mesh.visible = false;
+  }
+  /** `h`: chiều cao khung vẽ. Đổi miền thì hạt cũ tan hết rồi hạt mới mới hiện, còn sắc trời chuyển dần. */
+  update(dt: number, want: Theme | null, cam: THREE.Vector3, h: number) {
+    const a = want ? AIR[want] : null, k = 1 - Math.exp(-dt * 0.9), T = this.tone; T.set(mix(T.x, a?.tone[0] ?? 1, k), mix(T.y, a?.tone[1] ?? 1, k), mix(T.z, a?.tone[2] ?? 1, k), mix(T.w, a?.wash ?? 0, k)); this.sun = mix(this.sun, a?.sun ?? 1, k);
+    if (this.now !== want && (this.show -= dt * 0.8) <= 0) { this.show = 0; this.now = want; if (a) { this.u.uHue.value.fromArray(a.hue); this.u.uSize.value = a.size; this.u.uSway.value = a.sway; this.u.uGlow.value = a.glow; } } const c = this.now && this.now === want ? AIR[this.now] : null; if (c) this.show = Math.min(c.motes, this.show + dt * 0.5);
+    this.mesh.visible = this.show > 0; if (!this.mesh.visible) return; const d = AIR[this.now ?? 'bang'].drift; this.u.uOff.value.add(new THREE.Vector3(d[0] * dt, d[1] * dt, d[2] * dt)); this.u.uShow.value = this.show; this.u.uAt.value.copy(cam); this.u.uH.value = h;
+  }
+}
