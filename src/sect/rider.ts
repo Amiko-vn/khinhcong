@@ -5,6 +5,7 @@ import { haloTex } from '../world/orbs';
 import { swordParts } from '../world/sword';
 import { flesh, image } from '../folk/figure';
 import { warm } from '../core/warm';
+import { bytes } from '../core/files';
 import { clamp, damp, sstep } from '../core/noise';
 import type { Flyer } from './flight';
 
@@ -40,7 +41,7 @@ void ride(inout vec3 p, inout vec3 n){
 `;
 /** Khối của một kiểu người: các mức chi tiết nằm nối nhau trong một tệp, mức đầu mịn nhất. */
 export async function blocks(f: string) {
-  const r = await fetch(`${import.meta.env.BASE_URL}${f}`); if (!r.ok) throw new Error(`${f}: ${r.status}`); const b = await r.arrayBuffer(), out: THREE.BufferGeometry[] = []; let o = 0;
+  const b = await bytes(f), out: THREE.BufferGeometry[] = []; let o = 0;
   while (o < b.byteLength) {
     const [n, m] = new Uint32Array(b, o, 2), box = new Float32Array(b, o + 8, 6); o += 32; const P = new Uint16Array(b, o, n * 4); o += n * 8; const N = new Int8Array(b, o, n * 4); o += n * 4; const uv = new Uint16Array(b, o, n * 2); o += n * 4; const I = new Uint16Array(b, o, m); o += (m * 2 + 3) & ~3;
     const p = new Float32Array(n * 3), x = new Float32Array(n * 2); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) p[i * 3 + k] = box[k] + (P[i * 4 + k] / 65535) * box[k + 3]; x[i * 2] = P[i * 4 + 3] / 65535; x[i * 2 + 1] = N[i * 4 + 3] / 127; }
@@ -71,7 +72,7 @@ export class Troop {
   async fetch(i: number) {
     const k = this.kinds[i]; if (k.asked || !this.kit) return; const [r, cam, scene, rt] = this.kit; k.asked = this.busy = true;
     try {
-      const [geo, map, nor] = await Promise.all([blocks(`monphai/${k.s.file}.bin`), image(`monphai/${k.s.file}.jpg`), image(`monphai/${k.s.file}-n.jpg`)]), [m, d] = this.dress(k.s, map, nor), tmp = new THREE.Group();
+      const [geo, map, nor] = await Promise.all([blocks(`monphai/${k.s.file}.bin`), image(`monphai/${k.s.file}.avif`), image(`monphai/${k.s.file}-n.avif`)]), [m, d] = this.dress(k.s, map, nor), tmp = new THREE.Group();
       k.lod = geo.map((g, j) => { const o = new THREE.InstancedMesh(g, m, MAX); for (const n of ['iMove', 'iPose', 'iSelf']) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('iHead', new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2).setUsage(THREE.DynamicDrawUsage)); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.castShadow = j < 2; o.receiveShadow = j < 2; o.customDepthMaterial = d; o.count = 1; o.setMatrixAt(0, M.makeTranslation(0, -900, 0)); tmp.add(o); return o; });
       for (const t of [map, nor]) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(t); } /* đẩy ảnh lên card trước rồi mới vẽ nháp, kẻo dồn cả vào một khung hình */ await warm(r, tmp, cam, scene, rt); for (const o of k.lod) { o.count = 0; k.group.add(o); await new Promise(f => requestAnimationFrame(f)); } k.ready = true;
     } catch (e) { console.warn(`Không tải được hình môn sinh ${k.s.file}`, e); } this.busy = false;

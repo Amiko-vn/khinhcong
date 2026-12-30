@@ -62,7 +62,7 @@ export class Wild {
   private soil() {
     return this.tex ??= dig(this.base).then(({ land, landN, layers }) => { const set = (l: Level[]) => { const t = new THREE.CompressedArrayTexture(l as never, l[0].width, l[0].height, layers, THREE.RGBAFormat as never, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = false; t.anisotropy = 8; t.needsUpdate = true; return t; }; return { land: set(land), landN: set(landN) }; });
   }
-  private prop(p: PropName) { return this.props.get(p) ?? this.props.set(p, (async () => { try { const [g, m, n] = await Promise.all([shape(`mien/${p}.bin`), image(`mien/${p}.jpg`), image(`mien/${p}-n.jpg`)]); return { g, m, n }; } catch { return null; } })()).get(p)!; }
+  private prop(p: PropName) { return this.props.get(p) ?? this.props.set(p, (async () => { try { const [g, m, n] = await Promise.all([shape(`mien/${p}.bin`), image(`mien/${p}.avif`), image(`mien/${p}-n.avif`)]); return { g, m, n }; } catch { return null; } })()).get(p)!; }
 
   /** Hàng từ luồng nền về: chia thành từng việc nhỏ, mỗi khung hình làm một việc. */
   private take(b: Built) {

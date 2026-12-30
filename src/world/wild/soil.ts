@@ -1,3 +1,5 @@
+import { plates } from '../../core/unpack';
+
 /** Ảnh đất của các miền ngoài khơi: giải nén, trộn và thu nhỏ dần ở một luồng riêng rồi mới gửi về. Để trình duyệt tự làm ngay trong game thì khung hình đứng 60 đến 70 mili giây, vài giây sau khi vào chơi. */
 export interface Level { data: Uint8Array; width: number; height: number }
 export interface Soil { land: Level[]; landN: Level[]; layers: number }
@@ -20,9 +22,8 @@ function shrink(data: Uint8Array, size: number, layers: number, colour: boolean)
   return out;
 }
 export async function soil(base: string): Promise<Soil> {
-  const px = async (f: string) => { const r = await fetch(base + f); if (!r.ok) throw new Error(`thiếu ảnh ${f}`); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(b, 0, 0); b.close(); return x.getImageData(0, 0, c.width, c.height); };
-  const [c, h, n] = await Promise.all([px('dat.jpg'), px('dat-h.jpg'), px('dat-n.jpg')]); for (let i = 0; i < c.data.length; i += 4) c.data[i + 3] = h.data[i]; // độ cao nằm ở kênh alpha của màu
-  const layers = c.height / c.width, bytes = (p: ImageData) => new Uint8Array(p.data.buffer); return { land: shrink(bytes(c), c.width, layers, true), landN: shrink(bytes(n), n.width, layers, false), layers };
+  const u = (f: string) => `${base}${f}.avif`, [c, n] = await plates([{ url: u('dat'), rgb: 0 }, { url: u('dat-h'), to: [[0, 3]] }, { url: u('dat-n'), to: [[1, 0], [1, 1]] }, { url: u('dat-b'), to: [[1, 2]] }]); // độ cao nằm ở kênh alpha của màu
+  const layers = c.height / c.width; return { land: shrink(c.data, c.width, layers, true), landN: shrink(n.data, n.width, layers, false), layers };
 }
 /** Nhờ một luồng riêng làm, xong thì luồng ấy nghỉ hẳn; trình duyệt không cho mở luồng thì làm tại chỗ. */
 export const dig = (base: string) => new Promise<Soil>((ok, no) => {

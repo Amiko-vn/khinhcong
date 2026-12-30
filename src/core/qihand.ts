@@ -4,7 +4,7 @@ import { image, shape } from '../beast/art';
 /** Bàn tay bằng khí: khối và vân da lấy từ tay người thật (`public/kiem/tayg.*`, bản nhẹ của bàn tay Kình Thiên Chưởng), nhuốm màu khí của cảnh giới. Đứng: ngón lên +y, lòng bàn tay quay về -x, dài 1. */
 export interface HandArt { geo: THREE.BufferGeometry; map: THREE.Texture; nor: THREE.Texture; print: THREE.Texture }
 let wait: Promise<HandArt> | null = null;
-export const loadHand = () => wait ??= Promise.all([shape('kiem/tayg.bin'), image('kiem/tayg.jpg', false), image('kiem/tayg-n.jpg', false), image('kiem/dauchuong.jpg', false)]).then(([geo, map, nor, print]) => ({ geo, map, nor, print }));
+export const loadHand = () => wait ??= Promise.all([shape('kiem/tayg.bin'), image('kiem/tayg.avif', false), image('kiem/tayg-n.avif', false), image('kiem/dauchuong.avif', false)]).then(([geo, map, nor, print]) => ({ geo, map, nor, print }));
 
 export const NOISE = /* glsl */ `float hh(vec3 p){ return fract(sin(dot(p, vec3(41.3, 289.1, 73.7))) * 43758.5453); }
   float nn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(hh(i), hh(i + vec3(1,0,0)), f.x), mix(hh(i + vec3(0,1,0)), hh(i + vec3(1,1,0)), f.x), f.y), mix(mix(hh(i + vec3(0,0,1)), hh(i + vec3(1,0,1)), f.x), mix(hh(i + vec3(0,1,1)), hh(i + vec3(1,1,1)), f.x), f.y), f.z); }`;

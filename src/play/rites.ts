@@ -6,7 +6,8 @@ import type { Sound } from '../core/audio';
 import type { Beasts } from '../beast/beasts';
 import type { Foe } from '../beast/foe';
 import type { Storm } from './storm';
-import { kindOf, type PalmKind } from '../player/palm';
+import { kindOf, RITES, type PalmKind } from '../player/palm';
+import { send } from '../core/files';
 import { FIRE, GOLD } from '../core/burst';
 import { Dharma } from './dharma';
 import { Frost, ICE } from './frost';
@@ -18,8 +19,11 @@ const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0);
 export class Rites {
   dharma: Dharma; private frost: Frost; private phoenix: Phoenix; private stars: Stars; private foe: Foe | null = null; private spot = new V(); private casting: PalmKind | 0 = 0; private id = -500000; private ahead = new V(0, 0, 1); private dark = 0; private grip: Foe | null = null; private kick = 0;
   constructor(private scene: THREE.Scene, private world: World, private player: Player, private fx: Effects, private sound: Sound, private storm: Storm, private beasts: Beasts) { this.dharma = new Dharma(world, fx, sound); this.frost = new Frost(fx, sound); this.stars = new Stars(fx, sound); this.phoenix = new Phoenix(fx, sound); scene.add(this.phoenix.group, this.dharma.group, this.dharma.pool, this.frost.group, this.stars.group); }
-  /** Nạp tranh cho các bí thuật và đẩy sẵn lên card, để lúc thi triển không khựng. */
-  async load(gl: THREE.WebGLRenderer) { for (const t of [...await this.phoenix.load(), ...await this.frost.load(), ...await this.stars.load()]) gl.initTexture(t); }
+  private got = new Set<PalmKind>();
+  /** Nạp tranh của những bí thuật dùng được ở cảnh giới `rank` và đẩy sẵn lên card, để lúc thi triển không khựng. */
+  async load(rank: number, gl: THREE.WebGLRenderer) {
+    for (const { k, rank: from } of RITES) { const a = k === 13 ? this.frost : k === 14 ? this.phoenix : k === 15 ? this.stars : null; if (!a || from > rank || this.got.has(k)) continue; this.got.add(k); try { await send(gl, await a.load()); } catch (e) { this.got.delete(k); console.warn('Không tải được tranh bí thuật', e); } }
+  }
   private floor = (p: THREE.Vector3) => { const h = this.world.raycast(new V(p.x, p.y + 1, p.z), DOWN, 45); return h ? Math.max(0.1, h.point.y) : p.y > 6 ? p.y - 6 : 0.1; };
   /** Chỗ mục tiêu đang ở; không có yêu thú thì là điểm đã ngắm. */
   private get goal() { return this.foe && !this.foe.gone ? this.foe.heart : this.spot; }

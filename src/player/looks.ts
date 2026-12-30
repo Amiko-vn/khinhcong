@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mix, noise2, rng } from '../core/noise';
 import { lit } from './herolight';
 import { regal } from './regalia';
+import { bumps, pending, photo } from '../core/files';
 
 /** Nâu đen tự nhiên, dùng chung cho mọi phần tóc. */
 const HAIR = new THREE.Color(0.0590, 0.0540, 0.0506);
@@ -34,12 +35,15 @@ function strands(lanes: boolean) {
 export interface Looks { gown: THREE.Material; tassel: THREE.Material; hair: THREE.MeshLambertMaterial; hairLong: THREE.MeshLambertMaterial; fuzz: THREE.MeshLambertMaterial; comb: THREE.MeshLambertMaterial }
 
 /** Ảnh cắt từ bản vẽ mẫu trong `tripo-ref/`, nằm ở `public/hero/`. */
-const loader = new THREE.TextureLoader();
-export function art(name: string) { const t = loader.load(`${import.meta.env.BASE_URL}hero/${name}`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; }
+const fill = (b: Promise<ImageBitmap>, color: boolean) => { const t = new THREE.Texture(); if (color) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 16; pending(b.then(q => { t.image = q; t.needsUpdate = true; })); return t; };
+/** `flip`: hàng dưới cùng của ảnh là v = 0. */
+export const art = (name: string, flip = true) => fill(photo(`hero/${name}`, flip), true);
+/** Ảnh vân nổi, không lật. */
+export const bump = (name: string) => fill(bumps(`hero/${name}`, false), false);
 
 export function makeLooks(): Looks {
   // bộ áo dưới đai: một tấm ảnh chung cho mọi mảnh; mặt trong và lớp lót tô màu trơn theo thuộc tính `tone` (rgb, độ phủ)
-  const gown = lit(new THREE.MeshPhysicalMaterial({ map: art('gown.jpg'), color: 0xffffff, roughness: 0.60, sheen: 0.45, sheenRoughness: 0.40, sheenColor: new THREE.Color(0.85, 0.88, 0.92) }), 'silk'), old = gown.onBeforeCompile;
+  const gown = lit(new THREE.MeshPhysicalMaterial({ map: art('gown.avif'), color: 0xffffff, roughness: 0.60, sheen: 0.45, sheenRoughness: 0.40, sheenColor: new THREE.Color(0.85, 0.88, 0.92) }), 'silk'), old = gown.onBeforeCompile;
   gown.onBeforeCompile = (q, r) => {
     old.call(gown, q, r); const N = THREE.ShaderChunk, near = (c: string) => c.replace('varying vec3 vNormal', 'centroid varying vec3 vNormal'); // `centroid`: mép vải mỏng hơn một điểm ảnh vẫn lấy đúng màu, không lấm tấm đen trắng
     q.vertexShader = q.vertexShader.replace('#include <normal_pars_vertex>', near(N.normal_pars_vertex)).replace('void main() {', 'attribute vec4 tone; centroid varying vec4 vTone; centroid varying vec2 vTile;\nvoid main() {\nvTone = tone; vTile = uv;');

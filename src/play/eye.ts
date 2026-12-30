@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { later } from '../core/files';
 import { uTime } from '../core/shading';
 import type { Player } from '../player/controller';
 import type { Effects } from '../core/fx';
@@ -14,7 +15,7 @@ export const EYE = { far: 230, high: 105, size: 290, open: 2, gaze: 5.2, start: 
 export class Eye {
   group = new THREE.Group(); state: 'off' | 'open' | 'gaze' | 'shut' = 'off'; t = 0; at = new V(); spot = new V(); private v = new V(); private lid: THREE.Mesh; private ray: THREE.Mesh; private u = { uTime, uOpen: { value: 0 }, uHeat: { value: 0 }, uLook: { value: new THREE.Vector2() }, uMap: { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) as THREE.Texture } }; private ru = { uTime, uA: { value: 0 }, uL: { value: 1 } }; private spark = 0;
   constructor(private player: Player, private fx: Effects, private sound: Sound) {
-    this.u.uMap.value.needsUpdate = true; bitmap('thiennhan.jpg').then(t => { this.u.uMap.value = t; }).catch(e => console.warn(e));
+    this.u.uMap.value.needsUpdate = true; later(() => bitmap('thiennhan.avif')).then(t => { this.u.uMap.value = t; }).catch(e => console.warn(e));
     this.lid = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: this.u, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `varying vec2 vU; uniform sampler2D uMap; uniform float uTime, uOpen, uHeat; uniform vec2 uLook; void main(){ vec2 p = vU * 2.0 - 1.0; if (uOpen < 0.003) discard; float o = max(uOpen, 0.02), y = p.y / mix(0.16, 1.0, o); if (abs(y) > 1.0) discard; vec2 q = vec2(p.x, y); float inner = smoothstep(0.52, 0.20, length(q * vec2(0.9, 1.25))); q -= uLook * 0.10 * inner; // lòng mắt liếc theo người, mi mắt đứng yên
         vec3 t = sRGBTransferEOTF(texture2D(uMap, q * 0.5 + 0.5)).rgb; float l = dot(t, vec3(0.4, 0.4, 0.2)), e = smoothstep(1.0, 0.74, abs(p.x)) * smoothstep(1.0, 0.72, abs(y)), core = smoothstep(0.34, 0.0, length(q * vec2(1.0, 0.72))); vec3 c = t * (1.5 + 1.1 * uHeat * core + 0.18 * sin(uTime * 7.0) * inner) + vec3(2.2, 0.36, 0.14) * core * uHeat * 0.5 * smoothstep(0.02, 0.2, l); gl_FragColor = vec4(c * e, min(1.0, l * 5.0 + 1.1 * smoothstep(0.45, 0.22, length(q * vec2(0.9, 1.25)))) * e) * smoothstep(0.0, 0.18, uOpen); }` }));

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { later } from '../core/files';
 import { uTime } from '../core/shading';
 import type { Player } from '../player/controller';
 import type { Character } from '../player/character';
@@ -17,7 +18,7 @@ export class Aura {
   group = new THREE.Group(); private halo: THREE.Mesh; private hu = { uA: { value: 0 }, uC: { value: new THREE.Color(1, 1, 1) } }; private k = 0; private lotus: { m: THREE.Mesh; u: { uA: { value: number }; uC: { value: THREE.Color }; uT: { value: number } }; t: number; life: number; s: number }[] = []; private next = 0; private side = 1; private debt = 0;
   constructor() {
     this.halo = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), wheelMat(this.hu, 1.15)); this.halo.renderOrder = 3; this.halo.visible = false; this.group.add(this.halo);
-    const map = { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) as THREE.Texture }; map.value.needsUpdate = true; bitmap('sen.jpg').then(t => { map.value = t; }).catch(e => console.warn(e)); const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const map = { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) as THREE.Texture }; map.value.needsUpdate = true; later(() => bitmap('sen.avif')).then(t => { map.value = t; }).catch(e => console.warn(e)); const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     for (let i = 0; i < N; i++) { const u = { uA: { value: 0 }, uC: { value: new THREE.Color() }, uT: { value: 0 } }; const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...u, uMap: map, uTime }, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, vertexShader: 'varying vec2 vU; varying float vD; void main(){ vU = uv * 2.0 - 1.0; vec4 v = modelViewMatrix * vec4(position, 1.0); vD = length(v.xyz); gl_Position = projectionMatrix * v; }',
       fragmentShader: 'varying vec2 vU; varying float vD; uniform sampler2D uMap; uniform float uA, uT; uniform vec3 uC; void main(){ float r = length(vU), o = smoothstep(0.0, 0.35, uT); if (r > 1.0) discard; vec3 t = sRGBTransferEOTF(texture2D(uMap, vU / mix(0.35, 1.0, o) * 0.5 + 0.5)).rgb * step(max(abs(vU.x), abs(vU.y)), mix(0.35, 1.0, o)); float l = dot(t, vec3(0.35, 0.5, 0.15)), ring = exp(-pow((r - mix(0.25, 0.98, sqrt(uT))) * 18.0, 2.0)) * (1.0 - uT); gl_FragColor = vec4((mix(uC * l, t, 0.12) * (0.40 - 0.31 * exp(-r * r * 4.5)) + uC * ring * 0.40 + uC * 0.02 * exp(-r * r * 6.0) * o) * uA * smoothstep(1.2, 5.0, vD), 1.0); }' })); m.visible = false; m.renderOrder = 5; this.group.add(m); this.lotus.push({ m, u, t: 1, life: 1, s: 1 }); }
   }

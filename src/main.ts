@@ -14,6 +14,8 @@ import { Input } from './core/input';
 import { Player } from './player/controller';
 import { Character } from './player/character';
 import { loadBody, type Body } from './player/body';
+import { begin, later, settled } from './core/files';
+import { stage } from './core/larder';
 import { twin } from './player/puppet';
 import { Follow } from './player/camera';
 import { Post, Effects } from './core/fx';
@@ -46,8 +48,7 @@ import { CLOUDS, REGION, REGIONS, wildAt, wildGround, wrap, mark } from './world
 import { Vital } from './play/vital';
 import { Arts } from './play/arts';
 import { DHARMA } from './play/dharma';
-import { loadBeasts } from './beast/art';
-import { Spirits, loadKin } from './beast/spirit';
+import { Spirits } from './beast/spirit';
 import { Beasts } from './beast/beasts';
 import { Folk } from './folk/folk';
 import { Sect } from './sect/sect';
@@ -304,7 +305,7 @@ function step(dt: number) {
   if (glory > 0) { glory -= dt; for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = 0.6 + Math.random() * 1.2; fx.mote(new THREE.Vector3(Math.cos(a) * r, Math.random() * 0.6, Math.sin(a) * r).add(player.pos), new THREE.Vector3(-Math.sin(a) * 3, 5 + Math.random() * 6, Math.cos(a) * 3), 0.16, 1.3, save.realm > 4 ? [1.1, 1.1, 2.1] : [1.7, 1.3, 0.6]); } }
   calm = Math.max(0, calm - (playing ? dt : 0)); folk.update(dt, cam.position, playing && !lesson.on && !storm.on); spirits.update(dt, cam.position, playing && !lesson.on && !storm.on, beasts.lock ?? beasts.focus); if (!lesson.on) sect.update(dt, cam.position, playing && !storm.on, VIEW.h);
   veins.update(dt, playing && sat > 1 && drinking() ? here : -1, cam.position, player.pos);
-  beasts.update(dt, cam.position); horde.update(dt, cam.position); hero.update(dt, player); horde.mirror(dt); blade.dress(save.realm, path.step); blade.update(dt, player, hero.base, cam.position, fx); arts.update(dt, cam.position, cam.getWorldDirection(AHEAD)); if (regal > 0 && (regal -= dt) <= 0) titan.fade(); if (nether?.busy) { if (regal < HOLE.suck + 0.4) nether.release(); const to = crownAt(new THREE.Vector3()), at = nether.at.lerp(to.clone().setY(to.y + HOLE.high), Math.min(1, dt * 9)).clone(); if (nether.step(dt, to) === 'boom') { fx.burst.flash(at, 60, VOID, 0.7); fx.burst.petals(at, 90, VOID, 40, 0.5); for (const r of [20, 38, 60]) fx.ring(at, r, undefined, VOID); follow.kick(1); sound.thunder(1, 0); titan.fade(); } nether.update(dt, cam.position, cam.getWorldDirection(AHEAD), at.y - 60); } titan.update(dt, player.pos, player.yaw); ghosts.update(dt, player.dash > 0 && player.gift.rank > 1, player.pos, rankOf(player.gift.rank).qi, 3 + player.gift.dash * 2); aura.update(dt, player, hero, cam.position, fx, glory > 0, playing && !lesson.on); core.update(dt, player.sitting && save.realm === 2, player.pos, player.yaw, player.vel, fx); hatch(dt);
+  beasts.urge = save.realm > 0 || path.ripe; beasts.update(dt, cam.position, cam.getWorldDirection(AHEAD)); horde.update(dt, cam.position); hero.update(dt, player); horde.mirror(dt); blade.dress(save.realm, path.step); blade.update(dt, player, hero.base, cam.position, fx); arts.update(dt, cam.position, cam.getWorldDirection(AHEAD)); if (regal > 0 && (regal -= dt) <= 0) titan.fade(); if (nether?.busy) { if (regal < HOLE.suck + 0.4) nether.release(); const to = crownAt(new THREE.Vector3()), at = nether.at.lerp(to.clone().setY(to.y + HOLE.high), Math.min(1, dt * 9)).clone(); if (nether.step(dt, to) === 'boom') { fx.burst.flash(at, 60, VOID, 0.7); fx.burst.petals(at, 90, VOID, 40, 0.5); for (const r of [20, 38, 60]) fx.ring(at, r, undefined, VOID); follow.kick(1); sound.thunder(1, 0); titan.fade(); } nether.update(dt, cam.position, cam.getWorldDirection(AHEAD), at.y - 60); } titan.update(dt, player.pos, player.yaw); ghosts.update(dt, player.dash > 0 && player.gift.rank > 1, player.pos, rankOf(player.gift.rank).qi, 3 + player.gift.dash * 2); aura.update(dt, player, hero, cam.position, fx, glory > 0, playing && !lesson.on); core.update(dt, player.sitting && save.realm === 2, player.pos, player.yaw, player.vel, fx); hatch(dt);
   // hiệu ứng chưởng sinh ra sau khi tay đã vào vị trí của khung hình này
   for (const e of hits) { art.onEvent(e, player, hero); follow.kick(({ hit1: 0.22, hit2: 0.22, hit3: 0.45, hit4: 0.4, hit5: 0.9, hit6: 0.3, hit7: 0.5, hit8: 0.4, hit9: 0.5, hit10: 0.6, hit11: 0.7, hit12: 0.5, hit13: 0.4, hit14: 0.5, hit15: 0.4 } as Record<string, number>)[e]); } hits.length = 0;
   if (playing || !ready) follow.update(dt, player, hero.side);
@@ -327,7 +328,7 @@ function frame(now: number) {
 
 async function boot() {
   resize(); $('all').textContent = String(ORB_SITES.length); $('guard').append(...Array.from({ length: TRIAL.guard }, () => document.createElement('i')));
-  let shade: Body; const body = loadBody(), wild = loadBeasts(), kin = loadKin(); body.catch(() => {}); wild.catch(() => {}); kin.catch(() => {}); // tải song song với lúc dựng cảnh
+  let shade: Body; const body = loadBody(); body.catch(() => {}); // tải song song với lúc dựng cảnh; thú và linh thú thì vào chơi rồi mới tải dần
   const show = (p: number, l = '') => { $('bar').style.width = `${p * 100}%`; if (l) $('go').textContent = `${l}…`; return new Promise(r => setTimeout(r, 16)); };
   await world.build((p, l) => { show(p * 0.45, l); });
   let nth = 0; await world.bakeEnvironment(renderer, () => show(0.40 + 0.015 * ++nth)); world.scene.add(orbs.group);
@@ -336,7 +337,7 @@ async function boot() {
   $('bag').append(...herbs.icons().map((c, i) => { const d = document.createElement('div'), k = document.createElement('kbd'), n = document.createElement('b'); k.className = 'for-keys'; k.textContent = String(i + 1); d.title = HERBS[i].name; d.append(c, k, n); return d; })); veins.restore(save.veins, save.at || Date.now()); path = new Path(player);
   vital = new Vital(player); storm = new Storm(world, player, fx, sound, judged, () => { dim = 0.35; follow.kick(1); }, s => toast(s, 5));
   lesson = new Lesson(player, sound, input.pad, skipped => { dress(); toast(`${skipped ? '' : 'Thành thạo rồi. '}Theo dấu vàng tới linh mạch, nhấn [G] để tĩnh toạ`, 6); });
-  beasts = new Beasts(world, await wild, player, fx, sound, vital, {
+  beasts = new Beasts(world, player, fx, sound, vital, {
     hurt: down => { wound = 1; follow.kick(0.9); if (down) fell = true; }, struck,
     dodged: () => { player.qi = Math.min(100, player.qi + 6); },
     feast: (gain, name) => { const up = path.add(gain); sect.count('yeu'); keep(); sound.ascend(false); fx.burst.flash(player.pos.clone().setY(player.pos.y + 1), 5, [2, 1.25, 0.42], 0.4); fx.ring(player.pos.clone().setY(player.pos.y + 0.3), 4, undefined, true); toast(path.full && !up ? `Hạ ${name}` : path.ripe ? 'Luyện hoá yêu đan, tu vi viên mãn' : up ? `Luyện hoá yêu đan, ${path.title}` : `Luyện hoá yêu đan, tu vi thêm ${gain}`, 3); },
@@ -349,8 +350,8 @@ async function boot() {
       if (kind === 'do') { follow.kick(0.25); return; } const e = $('feat'); e.textContent = kind === 'pha' ? 'Phá chiêu!' : kind === 'ne' ? 'Né sát na!' : 'Vỡ thế!'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); slow = Math.max(slow, kind === 'ne' ? 0.55 : boss ? 0.6 : 0.42); follow.kick(kind === 'vo' ? 0.9 : 0.55); player.qi = Math.min(100, player.qi + (kind === 'ne' ? 8 : 6)); if (kind === 'vo') post.gold = Math.max(post.gold, 0.25);
     },
   }); world.scene.add(horde.group);
-  world.scene.add(beasts.group); art.touch = (id, p, r, k, d) => beasts.touch(id, p, r, k, d); titan = new Titan(hero); ghosts = new Ghosts(hero); world.scene.add(titan.group, ghosts.group, aura.group); arts = new Arts(world.scene, world, player, fx, sound, storm, beasts, titan); storm.demon = { call: () => horde.haunt(hero), get on() { return !!horde.demon; }, stop: () => horde.banish() }; storm.summon((await wild).giao); arts.summon((await wild).giao);
-  spirits = new Spirits(world, player, fx, sound, await kin, { toast, heal: k => vital.heal(k), touch: (id, p, r, k, d) => beasts.touch(id, p, r, k, d) }); world.scene.add(spirits.group);
+  world.scene.add(beasts.group); art.touch = (id, p, r, k, d) => beasts.touch(id, p, r, k, d); titan = new Titan(hero); ghosts = new Ghosts(hero); world.scene.add(titan.group, ghosts.group, aura.group); arts = new Arts(world.scene, world, player, fx, sound, storm, beasts, titan); storm.demon = { call: () => horde.haunt(hero), get on() { return !!horde.demon; }, stop: () => horde.banish() }; beasts.loong = a => [storm.summon(a), arts.summon(a)];
+  spirits = new Spirits(world, player, fx, sound, { toast, heal: k => vital.heal(k), touch: (id, p, r, k, d) => beasts.touch(id, p, r, k, d) }); world.scene.add(spirits.group);
   folk = new Folk(world, player, sound, gift); world.scene.add(folk.group);
   sect = new Sect(world, player, sound, fx, beasts, {
     toast, keep, kick: k => follow.kick(k), near: () => { let b: THREE.Vector3 | null = null, d = 1e9; for (const f of beasts.foes) if (f && !f.dead) { const q = f.pos.distanceTo(player.pos); if (q < d) { d = q; b = f.pos; } } return b; },
@@ -358,7 +359,7 @@ async function boot() {
   }); world.scene.add(sect.group); atlas.marks = () => sect.marks(goal);
   setWheel(save.realm); await hero.robe.wear(save.realm); await hero.robe.ready(save.realm, renderer).catch(() => {});
   orbs.restore(save.orbs); finished = orbs.got.size === ORB_SITES.length;
-  resize(); restart(); await Promise.all([arts.hand.ready, blade.ready(save.realm, path.step), arts.swarm.forge(save.realm, renderer).catch(() => {}), arts.rites.load(renderer).catch(e => console.warn('Không tải được tranh bí thuật', e))]); await pace.measure();
+  resize(); restart(); await Promise.all([blade.ready(save.realm, path.step), settled()]); await pace.measure();
   for (let i = 0; i < 90; i++) { player.update(1 / 60, input, follow.yaw, follow.pitch); hero.update(1 / 60, player); } player.events.length = 0;
   player.sitting = true; for (let i = 0; i < 110; i++) hero.update(1 / 60, player); infant.bake(hero); player.sitting = false; for (let i = 0; i < 70; i++) hero.update(1 / 60, player); arts.rites.dharma.embody(shade, hero); // ngồi xuống một lúc để lấy hình nguyên anh
   // vẽ thử một khung có đủ mọi thứ, kể cả vật đang ẩn, ở xa hay khuất sau lưng, để dịch sẵn chương trình vẽ, lúc chơi khỏi khựng
@@ -386,7 +387,8 @@ async function boot() {
   addEventListener('keydown', e => { if (e.code !== 'Escape') return; if (playing) { if (atlas.open) chart(false); else pause(); } else if (setup.open) menu(); });
   for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => { if (playing) sound.start(); }); // vào game bằng tay cầm thì có trình duyệt còn khoá tiếng tới khi chạm phím hay chuột
   renderer.setAnimationLoop(frame);
-  folk.start(renderer, cam, world.scene, post.rt); sect.start(renderer, cam, world.scene, post.rt); world.wild.start(renderer, cam, post.rt); horde.start(renderer, cam, post.rt); setTimeout(() => hero.robe.ready(save.realm + 1, renderer).catch(() => {}), 12000);
+  stage.kit = { r: renderer, cam, scene: world.scene, rt: post.rt }; void later(async () => { await arts.equip(save.realm, renderer); await arts.equip(save.realm + 1, renderer); await hero.robe.ready(save.realm + 1, renderer).catch(() => {}); }); setTimeout(begin, 1200);
+  beasts.start(renderer, cam, world.scene, post.rt); spirits.start(renderer, cam, world.scene, post.rt); folk.start(renderer, cam, world.scene, post.rt); sect.start(renderer, cam, world.scene, post.rt); world.wild.start(renderer, cam, post.rt); horde.start(renderer, cam, post.rt);
   if (import.meta.env.DEV) { const kit = { spirits, titan, ghosts, aura, folk, sect, infant, beasts, horde, vital, arts, herbs, blade, chart, core, lesson, veins, path, storm, place, save, world, player, hero, follow, input, orbs, renderer, cam, step, post, fx, THREE, draw: () => draw(0.016), loop: (on: boolean) => renderer.setAnimationLoop(on ? frame : null), pace }; (await import('./debug')).installDebug(kit); }
 }
 boot().catch(e => { console.error(e); $('go').textContent = 'Trình duyệt không dựng được cảnh 3D (cần WebGL 2)'; });
