@@ -48,8 +48,11 @@ export const later = <T>(f: () => Promise<T>) => new Promise<T>((ok, no) => { li
 /** Nút vào chơi đã sáng: từ giờ làm các việc chưa gấp. */
 export const begin = () => { open = true; void drain(); };
 
-/** Chờ khung hình kế tiếp; tab đang ẩn thì chờ một lúc rồi thôi. */
-export const frame = () => new Promise<void>(f => { const t = setTimeout(f, 60); requestAnimationFrame(() => { clearTimeout(t); f(); }); });
+const pipe = new MessageChannel(), queue: (() => void)[] = []; pipe.port1.onmessage = () => queue.shift()?.();
+/** Chờ khung hình kế tiếp. Trang mở sẵn ở thẻ khuất thì trình duyệt không gọi khung nào, hẹn giờ cũng ghìm còn mỗi giây một lần: lúc ấy nhường máy một nhịp bằng tin nhắn rồi làm tiếp, để chuyển sang là vào chơi được ngay. */
+export const frame = () => new Promise<void>(f => { if (document.hidden) { queue.push(f); pipe.port2.postMessage(0); return; } const t = setTimeout(f, 60); requestAnimationFrame(() => { clearTimeout(t); f(); }); });
+/** Nghỉ một nhịp cho thanh chờ kịp vẽ lại. */
+export const paint = () => (document.hidden ? frame() : new Promise<void>(f => setTimeout(f, 16)));
 let tail: Promise<void> = Promise.resolve(); const sent = new WeakSet<THREE.Texture>();
 /** Đưa từng ảnh lên card: cả game xếp chung một hàng, mỗi khung hình một tấm. */
 export function send(r: THREE.WebGLRenderer, list: Iterable<THREE.Texture | null | undefined>) { const mine = [...new Set(list)].filter((t): t is THREE.Texture => !!t && !sent.has(t)); return (tail = tail.then(async () => { for (const t of mine) { if (sent.has(t)) continue; sent.add(t); await frame(); r.initTexture(t); } }).catch(e => console.warn(e))); }
