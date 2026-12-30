@@ -38,9 +38,10 @@ import { Infant } from './play/infant';
 import { FlySword } from './play/flysword';
 import { Herbs, HERBS, type Spot } from './play/herbs';
 import { Atlas } from './ui/map';
+import { far, reachOf, way } from './ui/way';
 import { region } from './world/lands';
 import { Horde } from './ma/horde';
-import { REGION, wildAt, wildGround, mark } from './world/wild/regions';
+import { CLOUDS, REGION, REGIONS, wildAt, wildGround, wrap, mark } from './world/wild/regions';
 import { Vital } from './play/vital';
 import { Arts } from './play/arts';
 import { DHARMA } from './play/dharma';
@@ -76,7 +77,7 @@ function resize() {
   cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); post?.resize(innerWidth, innerHeight, most); post?.scale(pace.pr / most);
 }
 /** Trong lời nhắc, [G] là phím G, [2] là phím số 2, hoặc nút tương ứng khi đang cầm tay cầm. */
-const keyed = (s: string) => s.replace(/\[(Space|Shift|[A-Z1-9])\]/g, (_, k) => (input.pad.on ? input.pad.label(k === 'Space' ? k : k === 'Shift' ? 'ShiftLeft' : `${k < 'A' ? 'Digit' : 'Key'}${k}`) : k));
+const keyed = (s: string) => s.replace(/\[(Space|Shift|Tab|[A-Z1-9])\]/g, (_, k) => (input.pad.on ? input.pad.label(k === 'Space' ? k : k === 'Shift' ? 'ShiftLeft' : k === 'Tab' ? 'PadBack' : `${k < 'A' ? 'Digit' : 'Key'}${k}`) : k));
 let toastT = 0;
 function toast(s: string, t = 2.4) { const e = $('toast'); e.textContent = keyed(s); e.classList.add('on'); toastT = t; }
 
@@ -93,9 +94,9 @@ function teach() { storm.stop(); arts.clear(); beasts.calm(); vital.full(); less
 function play() { playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; dress(); canvas.focus(); if (!input.pad.on) input.lock(); sound.start(); }
 function tune(on: boolean) {
   input.free = on; tuning.show(on); $('keys').hidden = on || lesson.on;
-  if (on) { if (input.locked) document.exitPointerLock(); } else if (playing) input.lock();
+  if (on) { input.release(); } else if (playing) input.lock();
 }
-function pause() { if (!playing) return; if (atlas.open) chart(false); playing = input.active = false; input.endFrame(); $('menu').hidden = false; $('hud').hidden = true; sound.suspend(); tune(false); menu(); keep(); if (input.locked) document.exitPointerLock(); }
+function pause() { if (!playing) return; playing = input.active = false; if (atlas.open) chart(false); input.endFrame(); $('menu').hidden = false; $('hud').hidden = true; sound.suspend(); tune(false); menu(); keep(); if (input.locked) document.exitPointerLock(); }
 input.onLockLost = input.onPadLost = pause;
 input.onDevice = () => { document.body.classList.toggle('pad', input.pad.on); document.querySelectorAll<HTMLElement>('[data-pad]').forEach(e => { e.textContent = input.pad.label(e.dataset.pad!); }); if (lesson?.on) lesson.label(); };
 input.onPadOdd = () => { $('pad-note').textContent = 'Trình duyệt chưa nhận đúng sơ đồ nút của tay cầm này. Thử Chrome hoặc Edge, hoặc chuyển tay cầm sang chế độ Xbox (XInput).'; };
@@ -106,8 +107,9 @@ input.onMenu = c => {
   if (by) all[clamp(i + by, 0, all.length - 1)]?.focus(); else if (c === 'Space') (all[i] ?? all[0])?.click(); else if (c === 'PadStart') $('go').click();
 };
 
-const proj = new THREE.Vector3();
+const proj = new THREE.Vector3(), WAY = new THREE.Vector3(), /** Các mốc đang đứng ở đâu trên màn hình, để mốc sau né mốc trước. */ spots = new Map<string, [number, number]>(), shift = new Map<string, number>(); let hudT = 0;
 function hud(dt: number) {
+  hudT = dt; proj.copy(player.pos).setY(player.pos.y + 2).project(cam); body.x = (proj.x * 0.5 + 0.5) * innerWidth; body.top = (-proj.y * 0.5 + 0.5) * innerHeight; proj.copy(player.pos).project(cam); body.low = (-proj.y * 0.5 + 0.5) * innerHeight;
   $('got').textContent = String(orbs.got.size);
   $('qi').style.strokeDasharray = `${player.qi.toFixed(1)} 200`;
   const q = document.querySelector('.qi')!; q.classList.toggle('low', player.qi < 25); q.classList.toggle('gust', player.inUpdraft);
@@ -118,6 +120,8 @@ function hud(dt: number) {
   // dấu vàng: linh mạch gần nhất còn linh khí, hoặc đài độ kiếp khi đã viên mãn; dấu xanh: Phong Linh ở quanh đây
   const busy = lesson.on || storm.on || player.sitting, v = busy || path.full ? null : veins.nearest(player.pos, save.realm), b = busy ? null : orbs.nearest(player.pos);
   point('guide', busy || (path.full && !path.ripe) ? null : path.ripe ? ALTAR : !v || v.i === here ? null : v.p, path.ripe ? 'Đài độ kiếp' : v ? VEINS[v.i][0] : ''); point('bell', b && b.d < 140 ? b.p : null, 'Phong Linh');
+  // dấu đỏ: miền ngoài khơi đang nhờ chỉ đường; đang đánh nhau thì cất đi cho đỡ rối
+  { const to = busy || beasts.lock || beasts.threat ? null : way.goal(player.pos), r = to && goal?.name === to.name ? null : to /* việc tông môn cũng đang chỉ tới đó thì một dấu là đủ */, d = r ? reachOf(r, player.pos) : 0; if (r) WAY.set(player.pos.x + wrap(r.x - player.pos.x), r.id === 'thien' ? CLOUDS + 60 : Math.max(70, player.pos.y * 0.5), player.pos.z + wrap(r.z - player.pos.z)); point('way', r && d > 0 ? WAY : null, r?.name ?? '', far(d)); }
   chat();
   const say = lesson.on || storm.on || folk.talk || sect.talk ? '' : hint(); $('near').hidden = !say; if (say) { const g = say[0] === 'G'; $('near-key').hidden = !g; $('near-key').textContent = keyed('[G]'); $('near-say').textContent = g ? say.slice(2) : say; }
   fight(dt); $('storm').hidden = !storm.on; if (storm.on) { $('bolts').textContent = `${storm.fired}/${storm.total}`; document.querySelectorAll('#guard i').forEach((e, i) => e.classList.toggle('lost', i >= TRIAL.guard - storm.hits)); }
@@ -170,22 +174,31 @@ function hint() {
   if (altar) return 'Đang dẫn thiên kiếp…'; if (path.ripe) return 'Tu vi viên mãn, lên đài độ kiếp trên đỉnh núi'; if (path.full) return 'Đã tới cảnh giới cao nhất của bản này';
   if (here < 0) return 'Chỗ này không có linh khí'; if (!veins.open(here, save.realm)) return `Linh khí ở đây quá đặc, ${REALMS[VEINS[here][5] ?? 0].name} mới hút nổi`; return veins.left[here] > 0.01 ? `Linh khí còn ${Math.ceil(veins.left[here] * 100)}%` : 'Linh mạch đã cạn, vài phút nữa sẽ đầy lại';
 }
+/** Người đang đứng ở khoảng nào trên màn hình, để các mốc không đè lên. */
+const body = { x: 0, top: 0, low: 0 };
 /** Dấu chỉ hướng trên màn hình; điểm ở ngoài khung hay sau lưng thì dấu nằm sát mép. */
-function point(id: string, p: THREE.Vector3 | null, name: string) {
-  const g = $(id); g.hidden = !p; if (!p) return;
-  proj.copy(p).setY(p.y + 1.5).project(cam); let { x, y } = proj; if (proj.z > 1) { x = -x; y = -Math.abs(y) - 1; }
+const away = (d: number) => (d < 1000 ? `${Math.round(d)} m` : far(d));
+function point(id: string, p: THREE.Vector3 | null, name: string, dist = '') {
+  const g = $(id); g.hidden = !p; if (!p) { spots.delete(id); shift.delete(id); return; }
+  proj.copy(p).setY(p.y + 1.5).sub(cam.position).clampLength(0, 600).add(cam.position).project(cam); /* đích xa quá tầm nhìn của camera thì kéo về gần, vẫn đúng hướng */ let { x, y } = proj; if (proj.z > 1) { x = -x; y = -Math.abs(y) - 1; }
   const m = Math.max(Math.abs(x) / 0.88, Math.abs(y) / 0.76, 1); x /= m; y /= m;
-  g.style.transform = `translate(${((x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-y * 0.5 + 0.5) * innerHeight - 30).toFixed(1)}px) translate(-50%, -100%)`;
-  g.lastElementChild!.textContent = `${name} ${Math.round(p.distanceTo(player.pos))} m`;
+  const X = (x * 0.5 + 0.5) * innerWidth, Y0 = (-y * 0.5 + 0.5) * innerHeight - 30; let Y = Y0;
+  // né bảng phím ở góc trái, dãy chiêu ở góc phải, thân người, rồi tới các mốc đã đặt trước; dời êm chứ không nhảy
+  if (X < 400 && !$('keys').hidden && !$('keys').classList.contains('off')) Y = Math.min(Y, innerHeight - 440); if (X > innerWidth - 520) Y = Math.min(Y, innerHeight - 226);
+  if ((id === 'way' || id === 'errand') && Math.abs(X - body.x) < Math.max(80, (body.low - body.top) * 0.45) && Y > body.top - 16 && Y - 40 < body.low) Y = Math.max(60, body.top - 16);
+  for (const [k, [a, b]] of spots) if (k !== id && k < id && Math.abs(a - X) < 130 && Math.abs(b - Y) < 42) Y = b < 110 ? b + 42 : b - 42;
+  const s0 = shift.get(id), s = s0 === undefined ? Y - Y0 : s0 + (Y - Y0 - s0) * Math.min(1, hudT * 9); shift.set(id, s); Y = Y0 + s; spots.set(id, [X, Y]);
+  g.style.transform = `translate(${X.toFixed(1)}px, ${Y.toFixed(1)}px) translate(-50%, -100%)`;
+  g.lastElementChild!.textContent = `${name} ${dist || away(p.distanceTo(player.pos))}`;
 }
 /** Tên vùng vừa bay tới thì hiện lên một lần, và lời nhắc khi sắp hết khí trên kiếm. */
 function roam(dt: number) {
-  const w = wildAt(player.pos.x, player.pos.y, player.pos.z), r = w?.name ?? region(player.pos.x, player.pos.y, player.pos.z); landT = r === land ? 0 : landT + dt; windT -= dt;
+  const w = wildAt(player.pos.x, player.pos.y, player.pos.z), r = w?.name ?? region(player.pos.x, player.pos.y, player.pos.z); landT = r === land ? 0 : landT + dt; windT -= dt; if (w && !lesson.on) way.reach(w.id);
   if (landT > 0.6) { const first = !land; land = r; landT = 0; if (r && !first && !lesson.on && !storm.on && toastT < 0) toast(w ? `${r}. ${w.say}` : r, w ? 4.5 : 2.8); }
   if (player.mode === 'sword' && player.qi < 18 && player.gift.sword[0] && windT < 0) { windT = 8; toast('Khí sắp cạn, tìm chỗ đáp kiếm', 2.2); }
 }
-/** Bản đồ lớn: đang mở thì cảnh đứng yên; nhấn R để về chùa. */
-function chart(on: boolean) { atlas.show(on, player, land, save.realm, path.ripe ? ALTAR : null); if (on) $('toast').classList.remove('on'); }
+/** Bản đồ lớn: đang mở thì cảnh đứng yên và chuột được thả ra để bấm chọn; nhấn R để về chùa. */
+function chart(on: boolean) { atlas.show(on, player, land, save.realm, path.ripe ? ALTAR : null); input.free = on || tuning.open; if (on) { $('toast').classList.remove('on'); input.release(); } else if (playing && !tuning.open && !input.pad.on) input.lock(); }
 /** Tiên thảo: G để hái, gieo, thu hoạch; ở luống trống thì phím số hay chữ thập trái phải để đổi hạt. Gọi trước bước vật lý, phím đã dùng ở đây thì không thành tĩnh toạ nữa. */
 function garden(dt: number) {
   herbs.update(dt, player.pos, !lesson.on && !storm.on && player.mode === 'ground' && !player.onWater && !player.sitting); const s = herbs.spot, sow = !!s && s.kind < 0;
@@ -239,7 +252,7 @@ function step(dt: number) {
   uTime.value += dt;
   if (playing && atlas.open) { // đang xem bản đồ: chỉ nghe phím đóng và phím về chùa
     if (input.hit('PadStart')) { pause(); return; } const home = input.hit('KeyR') || input.hit('KeyJ'); if (home) restart();
-    if (home || ['Tab', 'PadBack', 'KeyC', 'Escape'].some(k => input.hit(k))) chart(false); else if (input.hit('KeyQ') || input.hit('Space')) atlas.view(!atlas.wide); input.endFrame();
+    atlas.tick(); if (home || ['Tab', 'PadBack', 'KeyC', 'Escape'].some(k => input.hit(k))) chart(false); else if (input.hit('KeyQ') || input.hit('Space')) atlas.flip(); else if (input.pad.on) { const by = +input.hit('Digit3') - +input.hit('Digit2'); if (by) atlas.turn(by); } else REGIONS.forEach((r, i) => { if (input.hit(`Digit${i + 1}`)) atlas.choose(r.id); }); input.endFrame();
   } else if (playing) {
     follow.look(input, dt, player); let drowned = false; if (!lesson.on && (input.hit('Tab') || input.hit('PadBack'))) { chart(true); input.endFrame(); return; }
     if (input.hit('PadStart')) { pause(); return; }
@@ -355,7 +368,7 @@ async function boot() {
   }
   ready = true; $('bar').style.width = '100%'; $('bar').parentElement!.classList.add('done');
   $<HTMLButtonElement>('go').disabled = false; menu();
-  $('go').onclick = () => { if (!started && !save.lesson) teach(); else { if (!started && !save.realm && !save.power) toast('Theo dấu vàng tới linh mạch, nhấn [G] để tĩnh toạ', 6); started = true; play(); } };
+  $('go').onclick = () => { if (!started && !save.lesson) teach(); else { if (!started && !save.realm && !save.power) toast('Theo dấu vàng tới linh mạch, nhấn [G] để tĩnh toạ', 6); else if (!started && !save.gone.length && !save.aim) { const r = way.goal(player.pos); if (r) toast(`Dấu đỏ chỉ tới ${r.name}. [Tab] mở bản đồ để chọn nơi khác`, 7); } started = true; play(); } };
   $('m-lesson').onclick = teach; $('m-orbs').onclick = () => { finished = false; orbs.reset(); keep(); restart(); play(); };
   $('m-again').onclick = () => { const b = $('m-again'); if (b.textContent === AGAIN) { b.textContent = 'Xoá hết tu vi? Nhấn lần nữa'; return; } storm.stop(); path.reset(); setWheel(0); void hero.robe.wear(0); herbs.reset(); vital.full(); save.slain = []; folk.reset(); sect.reset(); spirits.reset(); vital.edge = calm = 0; veins.left.fill(1); keep(); restart(); play(); };
   addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });

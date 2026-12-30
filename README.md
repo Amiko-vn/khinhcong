@@ -30,7 +30,7 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 | B | ngự kiếm: gọi phi kiếm, bay theo hướng nhìn; Shift bay nhanh, Space lên, C xuống (sát đất thì đáp), B lần nữa để thu kiếm |
 | G | cạnh đạo hữu, môn sinh thì trò chuyện (1 đến 3 để trả lời); cạnh tiên thảo thì hái, ở luống đất thì gieo hoặc thu hoạch; chỗ khác thì tĩnh toạ (đi, nhảy hay ra chưởng thì đứng dậy) |
 | 1 đến 5 | chọn hạt giống khi đứng ở luống trống |
-| Tab | bản đồ lớn |
+| Tab | bản đồ lớn: 1 đến 5 hoặc bấm vào tên để chọn miền muốn tới (chọn lại thì tắt dấu đỏ), Q đổi giữa bốn bể và quần đảo |
 | R / H / M / Esc | về chùa / ẩn bảng phím / tắt tiếng / tạm dừng |
 
 Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất kỳ. Chữ hướng dẫn tự đổi theo thứ đang cầm và theo loại tay cầm.
@@ -51,7 +51,7 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 | LT + ↓ | L2 + ↓ | gọi Pháp Tướng Hộ Trận |
 | LT + nhấn cần trái · cần phải · View | L2 + L3 · R3 · Create | Băng Phách Liên Hoa · Hoả Phượng Liệu Nguyên · Thất Tinh Trụy |
 | Nhấn cần trái · cần phải | L3 · R3 | ngự kiếm (A lên, LB xuống, RT nhanh) · khoá yêu thú |
-| View · Menu | Create · Options | bản đồ lớn, trong đó X để về chùa (ở màn tập: bỏ qua) · tạm dừng |
+| View · Menu | Create · Options | bản đồ lớn, trong đó ← → đổi miền muốn tới, X để về chùa (ở màn tập: bỏ qua) · tạm dừng |
 
 ## Chơi
 
@@ -88,7 +88,7 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
   - Mỗi người mười phút tặng một lần; các lời dặn đổi theo cảnh giới
 - Quy Nhạn Kiếm Tông ở Lạc Nhạn Phong, sáu ngọn núi treo xếp hình đàn nhạn phía đông nam:
   - Đội tuần sơn do Lục Thanh Yến dẫn bay thành chữ V quanh cả quần đảo. Ngự kiếm hoặc ngự không tới kề cánh là vào hàng: theo hàng thì hồi khí, thêm chút tu vi, nghe họ chuyện vãn. Rơi từ trên cao gần đội thì có người lao xuống đỡ
-  - Nhập môn: tìm Tống Hành Chu ở sơn môn (chấm xanh trên bản đồ), đáp ba câu của Vấn Tâm Thạch. Sau đó nhận việc: tuần sơn, bắt thanh kiếm sổng của Tiểu Mãn, đưa thư cho đạo hữu, hái thuốc, trừ yêu, trừ ma ở Huyết Ma Uyên
+  - Nhập môn: tìm Tống Hành Chu ở sơn môn (chấm xanh trên bản đồ quần đảo, nhấn Q trong bản đồ), đáp ba câu của Vấn Tâm Thạch. Sau đó nhận việc: tuần sơn, bắt thanh kiếm sổng của Tiểu Mãn, đưa thư cho đạo hữu, hái thuốc, trừ yêu, trừ ma ở Huyết Ma Uyên
   - Xong ba việc và đã Trúc Cơ thì được Vọng Quy chân nhân nhận vào nội môn, đánh yêu thú có đồng môn tới giúp. Thêm ba việc và đã Kim Đan thì Thanh Yến nhờ đi tìm kiếm của đại sư huynh, người mười hai năm chưa về. Trả kiếm xong là chân truyền, được dẫn cả đội bay đi bất cứ đâu, kể cả các miền xa: gặp vách núi thì bên vướng vút lên thành bậc thang trên đầu, thoáng lại dang cánh
 - Lần đầu vào game có màn tập bảy bước ở sân chùa, bấm Enter để bỏ qua.
 - Tiến độ nằm trong trình duyệt của từng máy (localStorage `dapvan.save`), xoá dữ liệu trang là mất.
@@ -118,7 +118,7 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Bốn vùng quanh quần đảo cũ (tâm, bán kính, trảng, linh điền, hồ, kiếm đài, đảo treo): `src/world/lands.ts`; công trình ở đó: `src/world/sites.ts`; hình thanh kiếm: `src/world/sword.ts`
 - Ngự kiếm: tốc độ `TUNE.sword`, khí tốn `TUNE.qi.sword` và hàm `sword()` trong `src/player/controller.ts`; lợi thế theo cảnh giới: `sword` trong `REALMS`; phi kiếm từng cảnh giới (tên, dài ngắn, chuôi, màu, số kiếm hộ vệ): `BLADES` trong `src/play/flysword.ts`, hình chuôi ở `public/kiem/ck*`; thế đứng: `ride`, `surge` trong `src/player/pose.ts`
 - Tiên thảo (loài, thời gian lớn, tu vi, chỗ mọc dại): `HERBS`, `WILD`, `HOMES` trong `src/play/herbs.ts`; ảnh `thao.jpg`, `thao-a.jpg` đóng gói bằng `tools/bake-world/thao.py`; động tác hái: `pick` trong `src/player/pose.ts`
-- Bản đồ lớn: `src/ui/map.ts`
+- Bản đồ lớn: `src/ui/map.ts`; dấu đỏ chỉ đường tới các miền ngoài khơi: `src/ui/way.ts` (miền nào hợp cảnh giới nào: `level` trong `src/world/wild/regions.ts`)
 - Vị trí Phong Linh: `src/world/orbs.ts`; cột gió: `UPDRAFTS` trong `src/world/environment.ts`
 - Dáng nhân vật (đứng, nhảy, lượn, lao, lướt, đáp đất) và gió thổi khi bay (`WIND`): `src/player/pose.ts`. Mỗi dáng vẽ một lần cho bên phải dẫn, bên trái tự soi gương
 - Độ trễ, độ nảy của tay chân, xoay, lộn, nghiêng khi vào cua: `update()` trong `src/player/character.ts`. Sức nặng của người (lấy đà bật lên, chùng gối khi đáp, bước lên bậc không giật): `lag` và `dip` cũng ở đó, lò xo `Heft` ở `src/player/motion.ts`
