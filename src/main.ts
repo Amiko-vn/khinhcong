@@ -302,12 +302,12 @@ async function boot() {
     hurt: down => { wound = 1; follow.kick(0.9); if (down) fell = true; }, struck,
     dodged: () => { player.qi = Math.min(100, player.qi + 6); },
     feast: (gain, name) => { const up = path.add(gain); keep(); sound.ascend(false); fx.burst.flash(player.pos.clone().setY(player.pos.y + 1), 5, [2, 1.25, 0.42], 0.4); fx.ring(player.pos.clone().setY(player.pos.y + 0.3), 4, undefined, true); toast(path.full && !up ? `Hạ ${name}` : path.ripe ? 'Luyện hoá yêu đan, tu vi viên mãn' : up ? `Luyện hoá yêu đan, ${path.title}` : `Luyện hoá yêu đan, tu vi thêm ${gain}`, 3); },
-  }); world.scene.add(beasts.group); art.touch = (id, p, r, k, d) => beasts.touch(id, p, r, k, d); titan = new Titan(hero); ghosts = new Ghosts(hero); world.scene.add(titan.group, ghosts.group, aura.group); arts = new Arts(world.scene, world, player, fx, sound, storm, beasts, titan); storm.summon((await wild).giao); arts.summon((await wild).giao); { const [, , geo, map] = await kin; arts.rites.hatch(geo, map); }
+  }); world.scene.add(beasts.group); art.touch = (id, p, r, k, d) => beasts.touch(id, p, r, k, d); titan = new Titan(hero); ghosts = new Ghosts(hero); world.scene.add(titan.group, ghosts.group, aura.group); arts = new Arts(world.scene, world, player, fx, sound, storm, beasts, titan); storm.summon((await wild).giao); arts.summon((await wild).giao);
   spirits = new Spirits(world, player, fx, sound, await kin, { toast, heal: k => vital.heal(k), touch: (id, p, r, k, d) => beasts.touch(id, p, r, k, d) }); world.scene.add(spirits.group);
   folk = new Folk(world, player, sound, gift); world.scene.add(folk.group);
   await hero.robe.wear(save.realm); await hero.robe.ready(save.realm, renderer).catch(() => {});
   orbs.restore(save.orbs); finished = orbs.got.size === ORB_SITES.length;
-  resize(); restart(); await Promise.all([arts.hand.ready, blade.ready(save.realm, path.step), arts.swarm.forge(save.realm, renderer).catch(() => {})]); await pace.measure();
+  resize(); restart(); await Promise.all([arts.hand.ready, blade.ready(save.realm, path.step), arts.swarm.forge(save.realm, renderer).catch(() => {}), arts.rites.load(renderer).catch(e => console.warn('Không tải được tranh bí thuật', e))]); await pace.measure();
   for (let i = 0; i < 90; i++) { player.update(1 / 60, input, follow.yaw, follow.pitch); hero.update(1 / 60, player); } player.events.length = 0;
   player.sitting = true; for (let i = 0; i < 110; i++) hero.update(1 / 60, player); infant.bake(hero); player.sitting = false; for (let i = 0; i < 70; i++) hero.update(1 / 60, player); arts.rites.dharma.embody(shade, hero); // ngồi xuống một lúc để lấy hình nguyên anh
   // vẽ thử một khung có đủ mọi thứ, kể cả vật đang ẩn, ở xa hay khuất sau lưng, để dịch sẵn chương trình vẽ, lúc chơi khỏi khựng
