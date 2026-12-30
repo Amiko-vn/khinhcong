@@ -50,7 +50,7 @@ export class Dieu extends Foe {
         this.vel.y -= 15 * dt; this.vel.multiplyScalar(1 - 0.5 * dt); { const h = this.a.world.raycast(this.pos, new V(0, -1, 0), 2 + Math.max(0, -this.vel.y * dt)); if (h || this.pos.y < 0.8) { this.vel.set(0, 0, 0); this.spin *= 0.9; } } this.pos.addScaledVector(this.vel, dt); this.turn += this.spin * dt; w.beat = 0.1; w.fold = 0.55; w.rear = 0; g.uDie.value = clamp((this.t - 0.35) / 1.5, 0, 1);
         if (g.uDie.value > 0 && Math.random() < dt * 60) this.a.fx.mote(this.pos.clone().add(new V((Math.random() - 0.5) * 6, Math.random() - 0.5, (Math.random() - 0.5) * 4)), new V(Math.random() - 0.5, 2 + Math.random() * 3, Math.random() - 0.5), 0.2, 1.1, [2.2, 0.8, 0.16]); if (this.t > 1.95) this.gone = true; break;
     }
-    g.uRage.value += (rage - g.uRage.value) * damp(10, dt); g.uHit.value *= 1 - damp(9, dt);
+    g.uRage.value += (rage - g.uRage.value) * damp(10, dt); g.uHit.value *= 1 - damp(9, dt); this.e.feel.look = this.angry && !this.dead ? p : null; // đã nổi giận thì mắt không rời người
   }
   protected flinch(kind: PalmKind, dir: THREE.Vector3) {
     this.e.glow.uHit.value = 1; const big = kind === 3 || kind === 5 || kind > 6, open = this.state === 'ngam' || this.state === 'phun'; // đang lấy đà mà trúng chưởng thì hỏng đòn
