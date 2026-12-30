@@ -24,7 +24,7 @@ export const RANKS: Rank[] = [
   // Độ Kiếp: chàm giông bão, chỉ bạc ánh điện
   { main: 0x1b2b52, mid: 0x1f5a96, dark: 0x060c1e, trim: 0xcfeaff, gem: 0x58dcff, metal: 1, brocade: 0.75, shine: 0.90, gown: true, cape: true, sash: true, hair: 0xdfe9fb, eye: 1, mark: 1, qi: [0.48, 1.45, 2.70], tint: 1, hands: [5, 5, 7, 15, 13] },
   // Đại Đế: đế bào đen huyền viền huyết ngọc, kim long
-  { main: 0x1d0c14, mid: 0x7d1424, dark: 0x090306, trim: 0xffd680, gem: 0xc070ff, metal: 1, brocade: 0.85, shine: 1, gown: true, cape: true, sash: true, hair: 0xf6f2ea, eye: 1, mark: 1, qi: [2.30, 1.02, 1.55], tint: 1, hands: [6, 6, 8, 16, 15] },
+  { main: 0x1d0c14, mid: 0x7d1424, dark: 0x090306, trim: 0xffd680, gem: 0xc070ff, metal: 1, brocade: 0.85, shine: 1, gown: true, cape: true, sash: true, hair: 0xf6f2ea, eye: 1, mark: 1, qi: [2.30, 1.60, 0.86], tint: 1, hands: [6, 6, 8, 16, 15] },
 ];
 export const rankOf = (r: number) => RANKS[Math.min(Math.max(0, r), RANKS.length - 1)];
 

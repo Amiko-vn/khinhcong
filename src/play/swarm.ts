@@ -26,7 +26,7 @@ export const ARRAYS: Array_[] = [
   { real: 60, ghost: 176, form: 'mon', size: 1.9, span: 1.30, speed: 82, spread: 9.5, solid: 1, steel: 0xa9d8b4, gold: 0xe8c46a, edge: [0.55, 2.0, 0.85] }, // Hợp Thể: vạn kiếm trấn sơn hà, thép xanh ngọc chuôi vàng
   { real: 62, ghost: 176, form: 'mon', size: 2.0, span: 1.35, speed: 86, spread: 10, solid: 1, steel: 0xffe2a0, gold: 0xfff4d8, edge: [2.4, 1.45, 0.45] }, // Đại Thừa: nhật quang vạn kiếm, mỗi thanh là một tia nắng
   { real: 64, ghost: 176, form: 'mon', size: 2.05, span: 1.35, speed: 92, spread: 10.5, solid: 1, steel: 0x7fb6e8, gold: 0xdcecff, edge: [0.55, 1.6, 2.7] }, // Độ Kiếp: lôi kiếm, mép lưỡi chạy điện
-  { real: 66, ghost: 174, form: 'mon', size: 2.2, span: 1.40, speed: 98, spread: 11, solid: 1, steel: 0xffcf7a, gold: 0x8a2438, edge: [2.3, 0.95, 1.7] }, // Đại Đế: đế kiếm triều tông, vàng ròng chuôi huyết ngọc
+  { real: 66, ghost: 174, form: 'mon', size: 2.2, span: 1.40, speed: 98, spread: 11, solid: 1, steel: 0xffcf7a, gold: 0x8a2438, edge: [2.4, 1.45, 0.75] }, // Đại Đế: đế kiếm triều tông, vàng ròng chuôi huyết ngọc
 ];
 
 interface One { on: boolean; free: boolean; t: number; wait: number; /** Sát thương tính theo số này; kiếm ảnh thì bằng 0. */ id: number; k: number; r: number; r2: number; p: THREE.Vector3; v: THREE.Vector3; d: THREE.Vector3; mid: THREE.Vector3; end: THREE.Vector3; /** Cổng sáng nó chui ra. */ gate: THREE.Vector3; off: THREE.Vector3; to: THREE.Vector3; fix: boolean; plant: boolean; stuck: number; a: number; s: number; spin: number }
