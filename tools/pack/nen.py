@@ -27,12 +27,13 @@ def cuts(d):
     if L > 32:
         n, m = u32(d, 0, 2)
         if L == 32 + n * 16 + m * 4: return [32, n * 8, n * 4, n * 4, m * 4]          # shape(): thú, phe ác, đạo hữu, vật
-        o, c = 0, []                                                                     # blocks(): môn sinh, nhiều mức nối nhau
-        while o + 32 < L:
-            n, m = u32(d, o, 2); k = (m * 2 + 3) & ~3
-            if n == 0 or o + 32 + n * 16 + k > L: break
-            c += [32, n * 8, n * 4, n * 4, k]; o += 32 + n * 16 + k
-        if o == L: return c
+        for w in (16, 24):                                                               # nhiều mức nối nhau: môn sinh kiểu cũ (16 byte một đỉnh), người có khung xương (24)
+            o, c = 0, []
+            while o + 32 < L:
+                n, m = u32(d, o, 2); k = (m * 2 + 3) & ~3
+                if n == 0 or o + 32 + n * w + k > L: break
+                c += [32, n * 8, *[n * 4] * ((w - 8) // 4), k]; o += 32 + n * w + k
+            if o == L: return c
         k, m = u32(d, 0, 2)
         if L == 8 + k * 24 + m * 8: return [8, k * 24, m * 4, m * 4]                     # xương của thú
         m = u32(d, 0)[0]

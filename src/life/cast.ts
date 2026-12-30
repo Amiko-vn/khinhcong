@@ -1,0 +1,93 @@
+import * as THREE from 'three';
+import { outdoors } from '../world/plant';
+import { flesh } from '../folk/figure';
+import { bytes, colour, relief } from '../core/files';
+import { ripen } from '../core/larder';
+import { Body, type Motion } from './body';
+import { NECK, type Rest } from './frame';
+import { Rack, SKIN } from './skin';
+
+const V = THREE.Vector3, M = new THREE.Matrix4(), S = new THREE.Sphere(), F = new THREE.Frustum(), P = new THREE.Matrix4();
+/** Một kiểu người: thân và đầu là hai tệp riêng, đầu có ảnh riêng cho mặt được nét. */
+export interface Look { rest: Rest; /** Tệp thân (`.bin`, `.avif`, `-n.avif`). */ body: string; head: string; /** Tà trong, lụa mỏng: nắng xuyên qua nhiều hay ít. */ thin?: number; /** Nhiều người mặc chung kiểu áo này: mỗi người một sắc hơi khác. */ many?: boolean }
+/** Một người đang có mặt. Ai lái thì lái `m`; đoàn người tự cho thân cử động và vẽ. */
+export interface Actor {
+  kind: number; body: Body; m: Motion; seed: number; tint: number; blink: number; wait: number; hide: boolean; /** Đổi ánh nhìn thì hay chớp mắt: đặt lên 1. */ wink: number;
+  /** Lần tính trước cách đây bao lâu; người ở xa thì vài khung mới tính một lần. */ owe: number; /** Cách máy quay bao xa, và có đang trong khung nhìn không. */ d: number; seen: boolean;
+}
+export const actor = (kind: number, body: Body, m: Motion, seed: number): Actor => ({ kind, body, m, seed, tint: Math.sin(seed * 91.7) * 0.5 + 0.5, blink: 0, wait: 1 + (seed * 7) % 3, hide: false, wink: 0, owe: 0, d: 0, seen: true });
+
+type Mesh = { p: Float32Array; n: Int8Array; uv: Uint16Array; x: Uint8Array; y: Uint8Array; b: Uint8Array; h: Uint8Array; i: Uint16Array };
+/** Các mức chi tiết nằm nối nhau trong một tệp, mức đầu mịn nhất: số đỉnh, số chỉ số, hộp; vị trí (16 bit, số thứ tư: độ mỏng của vải và mức độ là lớp trong), pháp tuyến, uv, bốn khúc xương và sức nặng, chỉ số tam giác. */
+async function levels(f: string): Promise<Mesh[]> {
+  const b = await bytes(f), out: Mesh[] = []; let o = 0;
+  while (o < b.byteLength) {
+    const [n, m] = new Uint32Array(b, o, 2), box = new Float32Array(b, o + 8, 6); o += 32; const Q = new Uint16Array(b, o, n * 4); o += n * 8; const N = new Int8Array(b, o, n * 4); o += n * 4; const uv = new Uint16Array(b, o, n * 2); o += n * 4; const bo = new Uint8Array(b, o, n * 4); o += n * 4; const h = new Uint8Array(b, o, n * 4); o += n * 4; const i = new Uint16Array(b, o, m); o += (m * 2 + 3) & ~3;
+    const p = new Float32Array(n * 3), x = new Uint8Array(n), y = new Uint8Array(n); for (let k = 0; k < n; k++) { for (let c = 0; c < 3; c++) p[k * 3 + c] = box[c] + (Q[k * 4 + c] / 65535) * box[c + 3]; x[k] = Q[k * 4 + 3] >> 8; y[k] = Q[k * 4 + 3] & 255; } out.push({ p, n: N, uv, x, y, b: bo, h, i });
+  }
+  return out;
+}
+/** Thân và đầu gộp thành một khối; `aX`: độ mỏng, 1 nếu là phần đầu (lấy ảnh khác), mức độ là lớp trong. */
+function join(a: Mesh, b: Mesh) {
+  const g = new THREE.BufferGeometry(), na = a.p.length / 3, nb = b.p.length / 3, both = <T extends Float32Array | Int8Array | Uint16Array | Uint8Array>(x: T, y: T): T => { const r = new (x.constructor as new (n: number) => T)(x.length + y.length); r.set(x); r.set(y, x.length); return r; };
+  const X = new Uint8Array((na + nb) * 4); for (let i = 0; i < na; i++) { X[i * 4] = a.x[i]; X[i * 4 + 2] = a.y[i]; } for (let i = 0; i < nb; i++) { X[(na + i) * 4] = b.x[i]; X[(na + i) * 4 + 1] = 255; } const I = na + nb > 65535 ? new Uint32Array(a.i.length + b.i.length) : new Uint16Array(a.i.length + b.i.length); I.set(a.i); for (let i = 0; i < b.i.length; i++) I[a.i.length + i] = b.i[i] + na;
+  g.setAttribute('position', new THREE.BufferAttribute(both(a.p, b.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(both(a.n, b.n), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(both(a.uv, b.uv), 2, true)); g.setAttribute('aX', new THREE.BufferAttribute(X, 4, true)); g.setAttribute('aBone', new THREE.BufferAttribute(both(a.b, b.b), 4)); g.setAttribute('aHold', new THREE.BufferAttribute(both(a.h, b.h), 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
+}
+/** Xa hơn mỗi mức này (mét) thì đổi sang khối thưa hơn; quá mức cuối thì thôi vẽ. */
+export const FAR = [14, 55, 420];
+const VARY = 'varying vec3 vRest, vRound, vFlow; varying vec4 vWear;', none = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; return t; };
+interface Kind { look: Look; lod: THREE.InstancedMesh[]; ready: boolean; asked: boolean }
+
+/** Vẽ mọi người có khung xương: mỗi kiểu người một khối dùng chung, dáng từng người đọc trong bảng xương. */
+export class Cast {
+  readonly group = new THREE.Group(); readonly kinds: Kind[]; readonly rack: Rack; private files = new Map<string, Promise<unknown>>(); private busy = false;
+  constructor(looks: Look[], readonly max = 40) { this.rack = new Rack(max); this.kinds = looks.map(look => ({ look, lod: [], ready: false, asked: false })); this.group.add(this.chip(looks[0])); }
+  private once<T>(f: string, g: () => Promise<T>) { let p = this.files.get(f) as Promise<T> | undefined; if (!p) this.files.set(f, p = g()); return p; }
+  get idle() { return !this.busy; }
+  /** Tải một kiểu người; dịch và vẽ nháp xong mới cho hiện. Hỏng thì bỏ qua. */
+  async fetch(i: number) {
+    const k = this.kinds[i], { body, head } = k.look; if (k.asked) return; k.asked = this.busy = true;
+    try {
+      const mesh = (f: string) => this.once(`${f}.bin`, () => levels(`${f}.bin`)), pic = (f: string) => this.once<THREE.Texture>(`${f}.avif`, () => colour(`${f}.avif`)), bump = (f: string) => this.once<THREE.Texture>(`${f}-n.avif`, () => relief(`${f}-n.avif`)), [a, b, map, nor, map2, nor2] = await Promise.all([mesh(body), mesh(head), pic(body), bump(body), pic(head), bump(head)]);
+      const [m, d] = this.dress(k.look, map, nor, map2, nor2), tmp = new THREE.Group();
+      k.lod = a.map((q, j) => { const g = join(q, b[Math.min(j, b.length - 1)]); g.setAttribute('iSelf', new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4).setUsage(THREE.DynamicDrawUsage)); const o = new THREE.InstancedMesh(g, m, this.max); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.castShadow = j < 2; o.receiveShadow = j < 2; o.customDepthMaterial = d; o.count = 1; o.setMatrixAt(0, M.makeTranslation(0, -900, 0)); tmp.add(o); return o; });
+      await ripen(tmp); for (const o of k.lod) { o.count = 0; this.group.add(o); } k.ready = true;
+    } catch (e) { console.warn(`Không tải được hình ${body}`, e); } this.busy = false;
+  }
+  private dress(l: Look, map: THREE.Texture, nor: THREE.Texture, map2: THREE.Texture, nor2: THREE.Texture): [THREE.Material, THREE.Material] {
+    const r = l.rest, [a, b] = r.eyes, neck = r.j[NECK][1], u = { uBones: { value: this.rack.tex }, uMap2: { value: map2 }, uNor2: { value: nor2 }, uNeck: { value: neck + 0.055 }, uHair: { value: 0.55 }, uEyeA: { value: new THREE.Vector4(...a) }, uEyeB: { value: new THREE.Vector4(...b) }, uLid: { value: new THREE.Color().setRGB(...r.lid, THREE.SRGBColorSpace) }, uTilt: { value: r.tilt }, uFront: { value: r.front }, uFace: { value: new V((a[0] + b[0]) / 2, a[1] - 0.02, (r.front ?? 0.05) - 0.035) }, uThin: { value: l.thin ?? 0.8 }, uMany: { value: l.many ? 1 : 0 } };
+    const m = new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.76, metalness: 0, envMapIntensity: 0.92 }); m.onBeforeCompile = (q: any) => {
+      Object.assign(q.uniforms, u); q.vertexShader = q.vertexShader.replace('void main() {', `${SKIN}\nattribute vec4 aX; uniform vec3 uFace; ${VARY}\nvoid main() {`)
+        .replace('#include <beginnormal_vertex>', 'bones(); vec3 objectNormal = normalize(way(normal)); vRest = position; vWear = vec4(aX.x, aX.y, iSelf.y, iSelf.z); vRound = normalMatrix * normalize(way(normalize((position - uFace) / vec3(1.0, 1.35, 1.12)))); vFlow = normalMatrix * way(vec3(0.0, -1.0, -0.12));').replace('#include <begin_vertex>', 'vec3 transformed = put(position);')
+        // lớp vải trong so chiều sâu như thể nằm lùi vào vài phân, nên vải gập lại cũng không lòi qua lớp ngoài
+        .replace('#include <project_vertex>', '#include <project_vertex>\nif (aX.z > 0.0) { vec4 k = projectionMatrix * (mvPosition - vec4(0.0, 0.0, 0.016 * aX.z, 0.0)); gl_Position.z = k.z / k.w * gl_Position.w; }');
+      flesh(q); q.fragmentShader = q.fragmentShader.replace('varying vec3 vRest, vRound; ', '').replace('uniform float uBlink,', `${VARY}\n#define uBlink vWear.z\nuniform sampler2D uMap2, uNor2; uniform float uThin, uMany; vec4 pick(sampler2D a, sampler2D b, vec2 p){ vec2 x = dFdx(p), y = dFdy(p); return vWear.y > 0.5 ? textureGrad(b, p, x, y) : textureGrad(a, p, x, y); }\nuniform float`)
+        .replace('texture2D(map, vMapUv)', 'pick(map, uMap2, vMapUv)').replace('#include <normal_fragment_maps>', 'vec3 mapN = pick(normalMap, uNor2, vNormalMapUv).xyz * 2.0 - 1.0; mapN.xy *= normalScale; normal = normalize(tbn * mapN);')
+        // áo mỗi người một sắc hơi khác; lụa mỏng ngược nắng thì nắng xuyên qua
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\ndiffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.86, 0.93, 1.05), vec3(1.06, 1.0, 0.95), vWear.w), uMany * (1.0 - skinK) * (1.0 - hairK)); diffuseColor.rgb *= 1.0 + 0.3 * hairK;')
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+{ vec3 L = directionalLights[0].direction; float back = clamp(-dot(normal, L), 0.0, 1.0) * 0.55 + pow(clamp(dot(normalize(vViewPosition), -L), 0.0, 1.0), 4.0) * 0.5; reflectedLight.directDiffuse += sunNow * RECIPROCAL_PI * diffuseColor.rgb * back * smoothstep(0.05, 0.6, vWear.x) * uThin;
+  // tóc: sợi nằm xuôi theo lọn, nắng và trời bắt thành vệt sáng vắt ngang
+  if (hairK > 0.01) { vec3 v = normalize(vViewPosition), fl = normalize(vFlow), T = normalize(fl - normal * dot(fl, normal)), Sd = directionalLights[0].color, U = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz + v), H = normalize(L + v); float j = clamp(diffuseColor.g * 16.0, 0.0, 1.0) - 0.35, nl = dot(normal, L), lit = clamp(reflectedLight.directDiffuse.g / max(diffuseColor.g * Sd.g * RECIPROCAL_PI * max(nl, 0.05), 1e-4), 0.0, 1.0);
+    T = normalize(T + normal * j * 0.5); float a = dot(T, H), b = dot(T, U), k = clamp(j + 0.6, 0.15, 1.0); reflectedLight.directSpecular += hairK * k * Sd * lit * smoothstep(-0.1, 0.4, nl) * (vec3(0.050, 0.049, 0.048) * pow(max(1.0 - a * a, 0.0), 40.0) + vec3(0.022, 0.018, 0.015) * pow(max(1.0 - a * a, 0.0), 8.0)); reflectedLight.indirectSpecular += hairK * k * reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.004)) * vec3(0.150, 0.170, 0.205) * pow(max(1.0 - b * b, 0.0), 7.0); } }`);
+    }; m.customProgramCacheKey = () => 'nguoi-khop';
+    const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); d.onBeforeCompile = (q: any) => { q.uniforms.uBones = u.uBones; q.vertexShader = q.vertexShader.replace('void main() {', `${SKIN}\nvoid main() {`).replace('#include <begin_vertex>', 'bones(); vec3 transformed = put(position);'); }; d.customProgramCacheKey = () => 'nguoi-khop-bong';
+    return [outdoors(m), d];
+  }
+  /** Mảnh tí hon may cùng thứ vải với người, luôn ẩn: lúc nạp game cho vẽ thử một lần để dịch sẵn chương trình vẽ. */
+  private chip(l: Look) {
+    const [m, d] = this.dress(l, none(), none(), none(), none()), g = new THREE.PlaneGeometry(0.001, 0.001); for (const n of ['aX', 'aBone', 'aHold']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(16), 4)); g.setAttribute('iSelf', new THREE.InstancedBufferAttribute(new Float32Array(4), 4));
+    const o = new THREE.InstancedMesh(g, m, 1); o.setMatrixAt(0, M.makeTranslation(0, -900, 0)); o.castShadow = o.receiveShadow = true; o.customDepthMaterial = d; o.frustumCulled = o.visible = false; return o;
+  }
+  /** Cho mọi người cử động rồi xếp chỗ vẽ. Ai ở gần thì vải tính thật, ở xa thì vải buông theo thân, ngoài khung nhìn thì lâu lâu mới tính. */
+  update(dt: number, cam: THREE.Camera, all: readonly Actor[]) {
+    const eye = cam.position; F.setFromProjectionMatrix(P.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const k of this.kinds) for (const o of k.lod) o.count = 0; let row = 0, live = false;
+    for (let n = 0; n < all.length; n++) {
+      const a = all[n], k = this.kinds[a.kind]; a.d = eye.distanceTo(a.m.pos); if (a.hide || a.d > FAR[2]) { a.owe = Math.min(0.2, a.owe + dt); a.seen = false; continue; } S.center.copy(a.m.pos); S.center.y += 0.9; S.radius = 3 + Math.min(8, a.d * 0.1); a.seen = F.intersectsSphere(S);
+      a.owe += dt; const gap = a.seen ? (a.d < 60 ? 0 : a.d < 160 ? 0.018 : 0.045) : a.d < 12 ? 0 : 0.05; if (a.owe >= gap) { a.m.cloth = a.d < 38 && (a.seen || a.d < 12) ? 1 : 0; a.body.update(Math.min(a.owe, 0.05), a.m); a.owe = 0; }
+      a.wait -= dt * (1 + a.wink * 40); if (a.wait < 0) { a.wink = 0; a.blink += dt / 0.17; if (a.blink >= 1) { a.blink = 0; a.wait = Math.random() < 0.18 ? 0.12 : 1.8 + Math.random() * 3.6; } }
+      if (!a.seen || !k?.ready || row >= this.max) continue; const L = Math.min(k.lod.length - 1, a.d < FAR[0] ? 0 : a.d < FAR[1] ? 1 : 2), o = k.lod[L], i = o.count++; o.setMatrixAt(i, M.makeTranslation(a.m.pos.x, a.m.pos.y, a.m.pos.z)); (o.geometry.getAttribute('iSelf') as THREE.InstancedBufferAttribute).setXYZW(i, row, a.blink ? Math.min(1, Math.sin(a.blink * Math.PI) * 1.25) : 0, a.tint, a.seed); this.rack.put(row++, a.body.row); live = true;
+    }
+    for (const k of this.kinds) for (const o of k.lod) if (o.count) { o.instanceMatrix.needsUpdate = true; o.geometry.getAttribute('iSelf').needsUpdate = true; } if (live) this.rack.send();
+  }
+}
