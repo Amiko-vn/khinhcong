@@ -12,6 +12,13 @@ import { LANDS, NEST, slot } from '../world/lands';
 import { clamp, damp, sstep } from '../core/noise';
 import { Course, Flyer, Skein, WEDGE, wrap, type Mate } from './flight';
 import { BELL, CIRCUIT, HALL, OATH, PATROL, SPOT, YARD, inside } from './home';
+import { bye, talk } from '../life/acts';
+import { pick, some, type Being } from '../life/being';
+import type { Life } from '../life/life';
+import type { RideName } from '../life/ride';
+import type { Folk } from '../folk/folk';
+import { gather, keeper, rest, Stroller, Yard } from './daily';
+import { Guests } from './guest';
 import { poise, rider, Troop, type Rider } from './rider';
 import { HeartStone } from './stone';
 import { Swarm } from './swarm';
@@ -30,19 +37,21 @@ export const FILE = { join: 22, call: 130, speed: 18.5, wait: 14, /** Bay trong 
 
 /** Quy Nhạn Kiếm Tông: các đội ngự kiếm trên trời, người ở Lạc Nhạn Phong, chuyện nhập môn và việc tông môn. */
 export class Sect {
-  group = new THREE.Group(); troop = new Troop(Object.values(STANCES)); readonly all: Rider[] = []; readonly souls: Soul[] = []; swarm: Swarm; patrol: Skein; class_: Skein; near: Member | null = null; talk: Talk | null = null;
+  group = new THREE.Group(); troop = new Troop(STANCES); readonly all: Rider[] = []; readonly souls: Soul[] = []; swarm: Swarm; patrol: Skein; class_: Skein; near: Member | null = null; talk: Talk | null = null;
   /** Đang bay trong hàng của đội nào, ở chỗ nào. */ file: { k: Skein; m: { s: number; k: number; seed: number }; t: number } | null = null; /** Người chơi đang dẫn đội. */ leading = false; murmur: { name: string; text: string; at: THREE.Vector3; t: number } | null = null;
-  private t = 0; private free = 0; private wait = 0; private filed = 0; private paid = 0; private kinds = Object.keys(STANCES); private who = {} as Record<Who, Rider>; private crew: Soul[] = []; private ring: Rider[] = []; private walkers: { r: Rider; from: THREE.Vector3; to: THREE.Vector3; t: number; T: number; rest: number; at: number; h: number }[] = [];
-  private gossip: { g: Gossip; i: number } | null = null; private hush = 6; private used: number[] = []; private seat = new V(); private seatV = new V(); private bowT = 0; private rung = 0; private help: { m: Mate[]; t: number; got: boolean } | null = null; private feast = 0; private shoot = 0; private id = -7e6; private lost = { p: new V(), v: new V(), f: new Flyer(), t: 0, held: 0 }; private began = false; private relic: THREE.Group; private hop = 0;
-  constructor(private world: World, private player: Player, private sound: Sound, private fx: Effects, private beasts: Beasts, private on: Hooks) {
-    const kind = (n: string) => this.kinds.indexOf(n), folk = (n: string, seed: number, name: string, role: string, id?: Who) => { const r = rider(kind(n), new Flyer(), seed, id ? 1 : 0.97 + ((seed * 13) % 1) * 0.06); this.all.push(r); this.souls.push({ r, name, role, id }); if (id) this.who[id] = r; return r; };
-    const mate = (r: Rider, s: number, k: number): Mate => ({ f: r.f, s, k, seed: r.seed, off: 0, to: new V(), tv: new V(), w: 2.3 }), M = MEMBERS; let n = 0; const next = () => NAMES[n++ % NAMES.length], look = (i: number) => (['nu', 'nam', 'nu2', 'nam2'] as const)[i % 4];
+  private t = 0; private free = 0; private wait = 0; private filed = 0; private paid = 0; private who = {} as Record<Who, Rider>; private yard: Yard; private walkers: Stroller[] = []; private guests: Guests; private early: Rider[]; private post = new V(); private chatting: Being | null = null; private meetT = 3; private restT = 40; private rising = new Set<Being>();
+  private gossip: { g: Gossip; i: number } | null = null; private hush = 6; private used: number[] = []; private seat = new V(); private seatV = new V(); private rung = 0; private help: { m: Mate[]; t: number; got: boolean } | null = null; private feast = 0; private shoot = 0; private id = -7e6; private lost = { p: new V(), v: new V(), f: new Flyer(), t: 0, held: 0 }; private began = false; private relic: THREE.Group; private hop = 0;
+  constructor(private world: World, private player: Player, private sound: Sound, private fx: Effects, private beasts: Beasts, private life: Life, friends: Folk, private on: Hooks) {
+    for (const o of friends.all) this.all.push(rider(-1, o.b.f, o.b.seed, o.b.grow, o.b)); this.early = [...this.all]; // kiếm của các đạo hữu ngoài tông môn cũng vẽ chung ở đây
+    const folk = (n: 'nu' | 'nam' | Who, seed: number, name: string, role: string, id?: Who) => { const f = new Flyer(), k = id ? 1 : 0.97 + ((seed * 13) % 1) * 0.06, r = n === 'quy' ? rider(0, f, seed, k) : rider(-1, f, seed, k, life.add(n, seed, k, f)); this.all.push(r); this.souls.push({ r, name, role, id }); if (id) this.who[id] = r; return r; };
+    const mate = (r: Rider, s: number, k: number): Mate => ({ f: r.f, s, k, seed: r.seed, off: 0, to: new V(), tv: new V(), w: 2.3 }), M = MEMBERS; let n = 0; const next = () => NAMES[n++ % NAMES.length], look = (i: number) => (i % 2 ? 'nam' : 'nu');
     // đội tuần sơn: Thanh Yến dẫn đầu, chỗ thứ hai bên cánh trái bỏ trống
     const yen = folk('yen', 0.13, M.yen.name, M.yen.role, 'yen'), left = [1, 3, 4], right = [1, 2, 3, 4]; const a: Mate[] = []; for (const k of left) a.push(mate(folk(look(k), 0.21 + k * 0.17, next(), 'Môn sinh, đội tuần sơn'), 1, k)); for (const k of right) a.push(mate(folk(look(k + 1), 0.34 + k * 0.19, next(), 'Môn sinh, đội tuần sơn'), -1, k)); this.patrol = new Skein(new Course(world, PATROL, 26, 44, 18), mate(yen, 0, 0), a);
     const b: Mate[] = [], boss = folk('nam', 0.77, next(), 'Sư huynh dạy bay'); for (const [s, k] of [[1, 1], [-1, 1], [1, 2], [-1, 2], [1, 3]]) b.push(mate(folk(look(k + (s > 0 ? 1 : 0)), 0.45 + k * 0.23 + s * 0.05, next(), 'Môn sinh lớp mới'), s, k)); this.class_ = new Skein(new Course(world, CIRCUIT, 22, 60, 10), mate(boss, 0, 0), b);
     folk('chu', 0.52, M.chu.name, M.chu.role, 'chu').trail = 0; folk('man', 0.91, M.man.name, M.man.role, 'man').trail = 0; folk('quy', 0.05, M.quy.name, M.quy.role, 'quy').trail = 0;
-    for (let i = 0; i < 6; i++) this.ring.push(folk(look(i), 0.11 + i * 0.157, next(), 'Môn sinh, đang luyện kiếm trận'));
-    for (let i = 0; i < 4; i++) { const r = folk(look(i + 1), 0.29 + i * 0.21, next(), 'Môn sinh'); this.walkers.push({ r, from: new V(), to: new V(), t: 1, T: 1, rest: 1 + i * 4, at: i, h: 0 }); }
+    const six: Being[] = []; for (let i = 0; i < 6; i++) six.push(folk(look(i), 0.11 + i * 0.157, next(), 'Môn sinh, đang luyện kiếm').b!); this.yard = new Yard(life, six);
+    for (let i = 0; i < 4; i++) this.walkers.push(new Stroller(life, folk(look(i + 1), 0.29 + i * 0.21, next(), 'Môn sinh').b!, i, (b, n) => sound.flute(clamp(1 - b.m.pos.distanceTo(player.pos) / 60, 0, 1) ** 2 * 0.8, n)));
+    this.guests = new Guests(life, friends, player, [0, 1].map(i => folk(look(i), 0.37 + i * 0.24, next(), 'Môn sinh Quy Nhạn, sang luận kiếm').b!));
     const D = new V(); this.patrol.eyes = { floor: (x, z, y) => this.land(x, z, y), free: (a, b) => { const l = D.subVectors(b, a).length(); if (l < 0.5) return 1; const h = world.raycast(a, D.divideScalar(l), l + 2.5); return h ? clamp((h.distance - 2.5) / l, 0, 1) : 1; } };
     OATH.y = world.ground.height(OATH.x, OATH.z);
     this.swarm = new Swarm(SPOT.yard.clone().setY(YARD.top + 1)); this.group.add(this.troop.group, this.swarm.mesh, (this.relic = this.oath()), this.stone.group); this.group.visible = false; this.settle();
@@ -51,8 +60,9 @@ export class Sect {
   start(r: THREE.WebGLRenderer, cam: THREE.Camera, scene: THREE.Scene, rt: THREE.WebGLRenderTarget) { this.kit = [r, cam, scene, rt]; this.troop.start(r, cam, scene, rt); }
   /** Bày mọi người vào chỗ của mình; đội tuần sơn vừa rời núi, một lát nữa thì bay qua sân chùa. */
   settle() {
+    for (const r of this.all) if (r.b && !this.early.includes(r)) { r.b.begin(null); r.b.aloft(); }
     const c = this.patrol.course; this.patrol.put(c.near(9, 49) - 390, FILE.speed); this.class_.put(0, 12); this.leading = false; this.home = 0; this.file = null; this.player.flock = null; this.help = null; this.troop.clear();
-    this.who.chu.f.put(SPOT.chu, NEST.yaw - this.head(this.who.chu)); this.who.man.f.put(this.novice(0, A), 0); this.who.quy.f.put(SPOT.master, NEST.yaw - this.head(this.who.quy)); this.ring.forEach((r, i) => r.f.put(this.drill(i, 0, A), 0)); this.walkers.forEach((w, i) => { w.at = i; w.t = 1; w.to.copy(this.perch(i, i)); w.r.f.put(w.to, NEST.yaw); });
+    this.post.copy(SPOT.chu).setY(HALL.top); this.who.chu.b!.put(this.post, NEST.yaw + 0.25); this.who.man.f.put(this.novice(0, A), 0); this.who.quy.f.put(SPOT.master, NEST.yaw - STANCES[0].head); this.yard.reset(); this.walkers.forEach((w, i) => { w.at = i; w.put(); }); this.guests.stop(); this.chatting = null; this.rising.clear();
   }
 
   /** Mặt đất dưới (x, z), kể cả ở các miền xa và đảo lẻ ngoài khơi; đảo treo cao hơn `y` thì không kể. */
@@ -61,38 +71,35 @@ export class Sect {
     const o = isleAt(Math.floor(x / CELL), Math.floor(z / CELL)), h = o ? isleTop(o, lap(x - o.x), lap(z - o.z)) : -28; return h < y ? h : -28;
   }
 
-  /** Mặt người này lệch mũi kiếm bao nhiêu: đứng yên thì xoay kiếm sao cho mặt nhìn đúng hướng. */
-  private head(r: Rider) { return this.troop.kinds[r.kind].s.head; }
-
   // ---- chỗ ở, đường đi của từng người ----
   private novice(t: number, out: THREE.Vector3) { const a = t * 0.34 + Math.sin(t * 0.5) * 0.5; return out.copy(inside(HALL, -8.5 + Math.sin(a) * 4.4, 1.35 + Math.sin(t * 0.7) * 0.55 + Math.sin(t * 2.3) * 0.10, 21 + Math.cos(a * 1.3) * 4.0)); }
-  private drill(i: number, t: number, out: THREE.Vector3) { const a = t * 0.42 + (i / 6) * Math.PI * 2; return out.set(SPOT.yard.x + Math.sin(a) * 14.5, YARD.top + 5.5 + Math.sin(t * 0.6 + i * 1.05) * 1.4, SPOT.yard.z + Math.cos(a) * 14.5); }
-  /** Chỗ đáp thứ `i`, mỗi người `n` đứng lệch ra một chút. */
-  private perch(i: number, n: number) { const l = [SPOT.court, SPOT.yard, SPOT.books, SPOT.spring, SPOT.dorm, SPOT.bell], p = l[i % l.length], a = n * 1.9 + i, d = i % l.length === 5 ? 9 : i % l.length === 1 ? 17 : 5.5; return p.clone().add(A.set(Math.sin(a) * d, 0.85, Math.cos(a) * d)); }
-  private commute(w: Sect['walkers'][0], dt: number, n: number) {
-    if (w.t >= 1) { w.rest -= dt; A.copy(w.to).setY(w.to.y + Math.sin(this.t * 1.1 + n) * 0.10); w.r.f.chase(dt, A, C.set(0, 0, 0), 2.2, 14, NEST.yaw + n * 0.7); if (w.rest > 0) return; let k = w.at; while (k === w.at) k = Math.floor(Math.random() * 6); w.at = k; w.from.copy(w.to); w.to.copy(this.perch(k, n)); const l = w.from.distanceTo(w.to); w.T = 2.5 + l / 13; w.t = 0; w.h = 9 + l * 0.10;
-      for (let tries = 0; tries < 5; tries++) { let ok = true; for (let q = 0; ok && q < 10; q++) { this.arc(w, q / 10, A); this.arc(w, (q + 1) / 10, B); const d = B.clone().sub(A), m = d.length(); if (this.world.raycast(A, d.divideScalar(m), m + 1.5)) ok = false; } if (ok) break; w.h += 14; } return; }
-    w.t = Math.min(1, w.t + dt / w.T); this.arc(w, w.t, A); this.arc(w, Math.min(1, w.t + 0.012), B).sub(A).divideScalar(0.012 * w.T); w.r.f.chase(dt, A, B, 2.6, 26); if (w.t >= 1) w.rest = 8 + Math.random() * 18;
+  /** Người trên mặt đất, hoặc đứng yên trên kiếm: hết việc thì giao việc mới, có khách bắt chuyện thì dừng tay tiếp khách. */
+  private daily(dt: number, on: boolean) {
+    const P = this.player, L = this.life, chu = this.who.chu.b!, man = this.who.man.b!, T = this.talk, id = T?.id, who = id === 'yen' || id === 'chu' || id === 'man' ? this.who[id].b! : null; this.eye.copy(P.pos).setY(P.pos.y + 1.5);
+    if (who !== this.chatting) { const was = this.chatting; this.chatting = who; if (was && was.on !== 'nhay') was.begin(was.on === 'dat' ? bye(was, () => this.eye) : null); } if (who && !this.receiving.has(who) && who.on !== 'nhay') { this.receiving.clear(); this.receiving.add(who); who.begin(talk(who, () => this.eye, () => !!this.talk && this.talk.shown < this.line.length)); } if (!who) this.receiving.clear();
+    if (!chu.doing) chu.begin(keeper(chu, L, this.post, NEST.yaw + 0.25, () => on && chu.m.pos.distanceTo(P.pos) < 7));
+    const shy = on && man.m.pos.distanceTo(P.pos) < 9; man.ride.shaky += ((shy ? 0.4 : 1) - man.ride.shaky) * damp(2, dt); if (man.on === 'kiem' && (!man.doing || man === who)) { const see = shy ? Math.atan2(P.pos.x - man.f.p.x, P.pos.z - man.f.p.z) - man.ride.side * 0.7 : null; if (!shy) this.hop += dt; this.novice(this.hop, A); this.novice(this.hop + 0.05, B).sub(A).multiplyScalar(shy ? 0 : 20); man.f.chase(dt, A, B, 2.4, 9, see); if (!who && (this.restT -= dt) < 0) { this.restT = some(35, 70); man.begin(rest(man, L)); } }
+    if (this.feast > 0) return; this.yard.update(dt); for (const w of this.walkers) if (!w.b.doing) w.b.begin(w.live(this.walkers)); if ((this.meetT -= dt) < 0) { this.meetT = 0.5; gather(L, this.walkers); } this.guests.update(dt, on && !this.beasts.focus);
   }
-  private arc(w: { from: THREE.Vector3; to: THREE.Vector3; h: number }, u: number, out: THREE.Vector3) { const e = u * u * u * (u * (u * 6 - 15) + 10); return out.lerpVectors(w.from, w.to, e).setY(out.y + Math.sin(Math.PI * e) * w.h * (1 - 0.25 * Math.cos(Math.PI * e) ** 2)); }
+  private receiving = new Set<Being>();
 
   // ---- mỗi khung hình ----
-  update(dt: number, cam: THREE.Vector3, on: boolean, height: number) {
-    const P = this.player; this.t += dt; if (on && !this.began) { this.began = true; this.settle(); } if (this.talk) { this.talk.age += dt; this.talk.shown = Math.min(this.line.length, this.talk.shown + dt * 46); } if (!this.began) return;
+  update(dt: number, cam: THREE.Vector3, on: boolean) {
+    const P = this.player; this.t += dt; if (on && !this.began) { this.began = true; this.settle(); } if (this.talk) { this.talk.age += dt; this.talk.shown = Math.min(this.line.length, this.talk.shown + dt * 46); } this.group.visible = true; if (!this.began) return;
     const far = !this.leading && !this.home && Math.hypot(cam.x, cam.z) > 2600; this.group.visible = !far; if (far) { this.quit(); this.talk = this.murmur = this.near = null; return; } // đi xa quần đảo rồi thì cả môn phái nghỉ
     this.load(cam); const air = P.mode === 'sword' || P.mode === 'fly', pa = this.patrol, call = pa.lead.f.p.distanceTo(P.pos);
     if (this.leading) this.lead(dt); else if (this.home > 0) this.away(dt); else pa.tour(dt, this.file?.k === pa ? FILE.speed - 1.5 : this.talk?.id === 'yen' ? FILE.wait : on && air && call < FILE.call ? FILE.wait + 1 : FILE.speed);
     this.class_.tour(dt, this.file?.k === this.class_ ? 14 : 12.5); this.rank(dt, on && air); this.aid(dt, on); this.fight(dt, on); this.errand(dt, on);
-    const t = this.t, w = this.who, hang = (r: Rider, p: THREE.Vector3, face: number, k = 1) => r.f.chase(dt, A.copy(p).setY(p.y + Math.sin(t * 1.15 + r.seed * 9) * 0.09 * k), C.set(0, 0, 0), 2.0, 9, face), to = (r: Rider, reach: number, rest: number) => { const d = A.subVectors(P.pos, r.f.p), h = Math.hypot(d.x, d.z); return on && h < reach && Math.abs(d.y) < 9 ? Math.atan2(d.x, d.z) - this.head(r) : rest - this.head(r); };
-    hang(w.chu, SPOT.chu, to(w.chu, 9, NEST.yaw + 0.25)); hang(w.quy, SPOT.master, to(w.quy, 13, NEST.yaw), 1.6); const shy = on && w.man.f.p.distanceTo(P.pos) < 9; const see = shy ? to(w.man, 9, 0) : null; /* tính trước: hàm này dùng chung biến A */ if (!shy) this.hop += dt; this.novice(this.hop, A); this.novice(this.hop + 0.05, B).sub(A).multiplyScalar(shy ? 0 : 20); w.man.f.chase(dt, A, B, 2.4, 9, see);
-    if (this.feast > 0) this.revel(dt); else { this.ring.forEach((r, i) => { this.drill(i, t, A); this.drill(i, t + 0.05, B).sub(A).multiplyScalar(20); r.f.chase(dt, A, B, 2.4, 20); }); this.walkers.forEach((q, i) => this.commute(q, dt, i)); }
-    this.bowT = Math.max(0, this.bowT - dt); const bow = this.bowT > 0 ? Math.sin((1 - this.bowT / 2.6) * Math.PI) ** 1.5 : 0;
-    for (const s of this.souls) { const r = s.r, d = r.f.p.distanceTo(P.pos), glance = !this.file || this.file.t < 4 || Math.sin(t * 0.23 + r.seed * 40) > 0.45 /* đang bay cùng hàng thì nhìn đường, lâu lâu mới liếc sang */, see = on && (s.id ? this.talk?.id === s.id || d < 16 : d < 9 && glance); poise(r, dt, t, see ? this.eye.set(P.pos.x, P.pos.y + 1.5, P.pos.z) : null, this.troop.kinds[r.kind].s, r === w.man ? (shy ? 0.45 : 1) : 0); const g = pa.lead.f === r.f || pa.mates.some(m => m.f === r.f); r.bow += ((g ? bow : 0) - r.bow) * damp(6, dt); }
-    this.chatter(dt, on); this.greet(dt, on); this.swarm.update(dt, cam, this.feast > 0 ? 1 : 0); this.troop.update(dt, cam, this.all, height); { const s = this.talk?.steps[this.talk.i]; if (typeof s === 'object' && s.heart) this.stone.ask(0.8); } this.stone.update(dt, cam); this.flutter(cam);
+    const t = this.t, q = this.who.quy, d = A.subVectors(P.pos, q.f.p), face = (on && Math.hypot(d.x, d.z) < 13 && Math.abs(d.y) < 9 ? Math.atan2(d.x, d.z) : NEST.yaw) - STANCES[0].head; q.f.chase(dt, A.copy(SPOT.master).setY(SPOT.master.y + Math.sin(t * 1.15 + q.seed * 9) * 0.144), C.set(0, 0, 0), 2.0, 9, face); this.daily(dt, on); if (this.feast > 0) this.revel(dt);
+    { const near = on && (this.talk?.id === 'quy' || q.f.p.distanceTo(P.pos) < 16); poise(q, dt, t, near ? this.eye : null, STANCES[0]); }
+    this.chatter(dt, on); this.greet(dt, on); this.swarm.update(dt, cam, this.feast > 0 ? 1 : 0); { const s = this.talk?.steps[this.talk.i]; if (typeof s === 'object' && s.heart) this.stone.ask(0.8); } this.stone.update(dt, cam); this.flutter(cam);
   }
   private eye = new V();
-  /** Tải từng kiểu người, mỗi lúc một kiểu: người trong đội tuần sơn trước, người ở núi thì lại gần mới tải. */
-  private load(cam: THREE.Vector3) { if (this.t < 2.5 || !this.troop.idle) return; const home = cam.distanceTo(SPOT.court) < 520; if (home && !this.stoned && this.kit) { this.stoned = true; void this.stone.fetch(...this.kit); return; } for (const n of ['nu', 'yen', 'nam', ...(home ? ['chu', 'quy', 'man'] : []), 'nu2', 'nam2']) { const i = this.kinds.indexOf(n); if (!this.troop.kinds[i].asked) { void this.troop.fetch(i); return; } } }
+  /** Vẽ kiếm, dải sáng: gọi sau khi mọi người đã cử động xong, để kiếm không chậm hơn bàn chân một nhịp. */
+  paint(dt: number, cam: THREE.Vector3, height: number) { if (this.group.visible) this.troop.update(dt, cam, this.began ? this.all : this.early, height, this.shown); }
+  private shown = (b: Being) => this.life.ready(b);
+  /** Tông chủ và Vấn Tâm Thạch: lại gần núi mới tải. */
+  private load(cam: THREE.Vector3) { if (this.t < 2.5 || !this.troop.idle || cam.distanceTo(SPOT.court) > 520) return; if (!this.stoned && this.kit) { this.stoned = true; void this.stone.fetch(...this.kit); return; } if (!this.troop.kinds[0].asked) void this.troop.fetch(0); }
   /** Người chơi đi đầu, cả đội bay theo sau; người chơi đứng dưới đất thì đội lượn lờ trên đầu. */
   private lead(dt: number) { const P = this.player, up = P.mode === 'sword' || P.mode === 'fly' || P.mode === 'glide' ? 0 : 9; this.lift += (up - this.lift) * damp(1.4, dt); this.patrol.lead.s = 1; this.patrol.lead.k = 2; let y = P.pos.y + this.lift; if (up) { const h = this.world.raycast(A.copy(P.pos).setY(P.pos.y + 45), B.set(0, -1, 0), 45); if (h) y = Math.max(y, h.point.y + 5); } this.top = this.top === null || !up ? y : this.top + (y - this.top) * damp(2, dt); /* người chơi ở dưới mái nhà thì cả đội đợi trên mái */ this.patrol.follow(dt, A.copy(P.pos).setY(this.top), P.vel, P.yaw, true); }
   private top: number | null = null;
@@ -120,7 +127,7 @@ export class Sect {
   private aid(dt: number, on: boolean) {
     const H = this.help, P = this.player; if (!H) return; H.t += dt; if (!on || H.t > 9 || (!H.got && (P.mode === 'ground' || P.mode === 'wall'))) { for (const m of H.m) m.off = 0; this.help = null; return; }
     const r = B.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw)); H.m.forEach((m, i) => { const s = i ? -1 : 1; m.off = 0.5; m.w = H.got ? (H.t < 5.6 ? 4.6 : 2.8) : 5.5; m.to.copy(P.pos).addScaledVector(r, s * 1.75).setY(P.pos.y + (H.got ? 0.15 : -0.4)); m.tv.copy(P.vel); });
-    if (!H.got && ((H.t > 0.8 && H.m[0].f.p.distanceTo(P.pos) < 7) || H.t > 2.4)) { H.got = true; H.t = 4.6; P.buoy(45); this.sound.event('mount'); this.fx.burst.flash(P.pos.clone().setY(P.pos.y + 0.8), 4, [0.6, 1.1, 1.5], 0.35); const s = this.souls.find(q => q.r.f === H.m[0].f)!; this.speak(CATCH[Math.floor(Math.random() * CATCH.length)], s.name, s.r); this.on.toast('Hai môn sinh Quy Nhạn đỡ lấy bạn', 3); }
+    if (!H.got && ((H.t > 0.8 && H.m[0].f.p.distanceTo(P.pos) < 7) || H.t > 2.4)) { H.got = true; H.t = 4.6; P.buoy(45); this.sound.event('mount'); this.fx.burst.flash(P.pos.clone().setY(P.pos.y + 0.8), 4, [0.6, 1.1, 1.5], 0.35); for (const m of H.m) this.all.find(q => q.f === m.f)?.b?.ride.sign('ky5', 3); const s = this.souls.find(q => q.r.f === H.m[0].f)!; this.speak(CATCH[Math.floor(Math.random() * CATCH.length)], s.name, s.r); this.on.toast('Hai môn sinh Quy Nhạn đỡ lấy bạn', 3); }
   }
 
   // ---- giúp đánh yêu thú, ma tu ----
@@ -134,19 +141,21 @@ export class Sect {
   // ---- hội tông môn ----
   /** Trả kiếm xong: chuông đánh chín hồi, mọi người bay thành vòng quanh chính điện. */
   private revel(dt: number) {
-    this.feast -= dt; const c = SPOT.court, list = [...this.ring, ...this.walkers.map(w => w.r), ...[this.patrol, this.class_].flatMap(k => [k.lead, ...k.mates]).map(m => this.all.find(r => r.f === m.f)!)], n = list.length;
-    list.forEach((r, i) => { const k = i % 2, a = this.t * (k ? -0.24 : 0.30) + (i / n) * Math.PI * 2, R = 30 + k * 9, y = c.y + 15 + k * 7 + Math.sin(this.t * 0.7 + i) * 1.6; A.set(c.x + Math.sin(a) * R, y, c.z + Math.cos(a) * R); B.set(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(R * (k ? -0.24 : 0.30)); const m = [...this.patrol.mates, ...this.class_.mates, this.patrol.lead, this.class_.lead].find(q => q.f === r.f); if (m) { m.off = 0.4; m.w = 1.5; m.to.copy(A); m.tv.copy(B); } else r.f.chase(dt, A, B, 1.5, 40); });
+    this.feast -= dt; const c = SPOT.court, home = [...this.yard.who, ...this.walkers.map(w => w.b)], list = [...home.map(b => ({ f: b.f, b })), ...[this.patrol, this.class_].flatMap(k => [k.lead, ...k.mates]).map(m => ({ f: m.f, b: null }))], n = list.length; if (!this.rising.size) { this.yard.halt(); for (const w of this.walkers) w.free = false; }
+    list.forEach((r, i) => { if (r.b && !this.up(r.b)) return; const k = i % 2, a = this.t * (k ? -0.24 : 0.30) + (i / n) * Math.PI * 2, R = 30 + k * 9, y = c.y + 15 + k * 7 + Math.sin(this.t * 0.7 + i) * 1.6; A.set(c.x + Math.sin(a) * R, y, c.z + Math.cos(a) * R); B.set(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(R * (k ? -0.24 : 0.30)); const m = [...this.patrol.mates, ...this.class_.mates, this.patrol.lead, this.class_.lead].find(q => q.f === r.f); if (m) { m.off = 0.4; m.w = 1.5; m.to.copy(A); m.tv.copy(B); } else r.f.chase(dt, A, B, 1.5, 40); });
     if ((this.rung -= dt) < 0 && this.feast > 8) { this.rung = 4.2; this.toll(1); } if (Math.random() < dt * 5) this.fx.burst.petals(A.set(c.x + (Math.random() - 0.5) * 50, c.y + 22 + Math.random() * 8, c.z + (Math.random() - 0.5) * 50), 10, [1.5, 0.7, 0.8], 5, 0.22);
-    if (this.feast <= 0) for (const w of this.walkers) { w.t = 1; w.rest = 1 + Math.random() * 5; }
+    if (this.feast <= 0) this.rising.clear();
   }
+  /** Đang đứng dưới đất thì gọi kiếm bay lên; đã ở trên kiếm thì trả về `true`. */
+  private up(b: Being) { if (b.on === 'kiem') { if (b.doing) b.begin(null); this.rising.add(b); return true; } if (b.on !== 'nhay' && !this.rising.has(b)) { this.rising.add(b); b.begin(b.mount()); } return false; }
   private toll(v: number) { const d = this.player.pos.distanceTo(SPOT.bell); this.sound.toll(v * clamp(1 - d / 620, 0, 1) ** 1.5); }
 
   // ---- lời qua tiếng lại ----
-  private speak(text: string, name: string, r: Rider) { this.murmur = { name, text, at: r.f.p, t: 1.7 + text.length * 0.055 }; }
+  private speak(text: string, name: string, r: Rider) { this.murmur = { name, text, at: r.f.p, t: 1.7 + text.length * 0.055 }; r.b?.ride.sign(pick(['ky1', 'ky2', 'ky8', 'ky4'] as RideName[]), 1.2 + text.length * 0.03); }
   private chatter(dt: number, on: boolean) {
     if (this.murmur && (this.murmur.t -= dt) <= 0) this.murmur = null; const pa = this.patrol, P = this.player, mis = slot(1, 2), L = pa.lead.f.p, close = [pa.lead, ...pa.mates].reduce((d, m) => Math.min(d, m.f.p.distanceTo(P.pos)), 1e9);
     const at = Math.hypot(L.x - 9, L.z - 49) < 150 ? 'chua' : Math.hypot(L.x - mis.x, L.z - mis.z) < 95 ? 'khuyet' : Math.hypot(L.x - LANDS.kiem.x, L.z - LANDS.kiem.z) < 330 ? 'kiem' : Math.hypot(L.x - LANDS.thuoc.x, L.z - LANDS.thuoc.z) < 250 ? 'thuoc' : '';
-    if (at === 'khuyet' && this.was !== 'khuyet' && !this.leading) { this.bowT = 2.6; this.toll(0.8); this.hush = Math.min(this.hush, 0.2); } this.was = at; this.hush -= dt; if (this.talk || !on || close > 46 || this.feast > 0) { this.gossip = null; return; }
+    if (at === 'khuyet' && this.was !== 'khuyet' && !this.leading) { for (const m of [pa.lead, ...pa.mates]) this.all.find(r => r.f === m.f)?.b?.ride.sign('ky0', some(2.4, 2.9)); this.toll(0.8); this.hush = Math.min(this.hush, 0.2); } this.was = at; this.hush -= dt; if (this.talk || !on || close > 46 || this.feast > 0) { this.gossip = null; return; }
     if (this.gossip) { if (this.murmur) return; const { g, i } = this.gossip; if (i >= g.l.length) { this.gossip = null; this.hush = 9 + Math.random() * 9; return; } const [w, s] = g.l[i], m = w ? pa.mates[(w - 1) % pa.mates.length] : pa.lead, o = this.souls.find(q => q.r.f === m.f)!; this.speak(s, o.name, o.r); this.gossip.i++; this.sound.word(w ? 'mon' : 'yen'); return; }
     if (this.hush > 0 || this.murmur) return; const R = save.sect.rank, fit = (g: Gossip) => (g.at ?? '') === at && R >= (g.min ?? 0) && R <= (g.max ?? 9), l = GOSSIP.map((g, i) => ({ g, i })), can = l.filter(q => fit(q.g) && !this.used.includes(q.i)), pool = can.length ? can : l.filter(q => !q.g.at && fit(q.g) && !this.used.includes(q.i)); if (!pool.length) { this.used.length = 0; return; } const q = pool[Math.floor(Math.random() * pool.length)]; this.used.push(q.i); if (this.used.length > 11) this.used.shift(); this.gossip = { g: q.g, i: 0 };
   }
@@ -187,7 +196,7 @@ export class Sect {
   private home = 0;
   private away(dt: number) { const c = this.patrol, l = c.lead.f; this.home -= dt; A.set(-l.p.x, 0, -l.p.z).normalize().multiplyScalar(34 + (9 - this.home) * 9).setY(9); this.seatV.copy(A); B.copy(l.p).addScaledVector(A, 0.5); l.chase(dt, B, A, 1.6, 30); c.follow(dt, l.p, l.v, null); if (this.home <= 0 || l.p.distanceTo(this.player.pos) > 520) { this.home = 0; c.put(c.course.near(l.p.x, l.p.z), FILE.speed); this.troop.clear(); } }
   /** Thế giới quấn vòng, người chơi vừa được dời đi `d`: đội đang theo sau thì dời cùng. */
-  carry(d: THREE.Vector3) { if (!this.leading && !this.home) return; const c = this.patrol; c.carry(d); this.troop.carry(d, this.all, new Set([c.lead, ...c.mates].map(m => m.f))); }
+  carry(d: THREE.Vector3) { if (!this.leading && !this.home) return; const c = this.patrol, who = new Set([c.lead, ...c.mates].map(m => m.f)); c.carry(d); this.troop.carry(d, this.all, who); for (const r of this.all) if (r.b && who.has(r.f)) r.b.carry(d); }
 
   // ---- nhập môn và việc tông môn ----
   /** Lời của Hành Chu: Vấn Tâm cho người mới, giao việc và nhận việc cho người trong tông môn. */
@@ -214,7 +223,7 @@ export class Sect {
   /** Dòng việc đang làm, hiện dưới tu vi. */
   get note() { const q = save.sect, d = this.duty; if (q.sword === 1) return 'Tìm kiếm của đại sư huynh ở Vạn Kiếm Phong'; if (q.sword === 2) return 'Mang kiếm về Lạc Nhạn Phong'; if (!d) return ''; return this.done ? `${d.name}: đã xong, về báo Hành Chu` : d.need > 1 ? `${d.name} ${Math.floor(q.got)}/${d.need}${d.id === 'tuan' ? ' giây' : ''}` : d.id === 'thu' ? `${d.name} cho ${PEOPLE[q.data]?.name ?? 'đạo hữu'}` : d.name; }
   /** Người của tông môn trên bản đồ: đội tuần sơn đang bay tới đâu, ai giữ sơn môn, việc đang làm ở đâu. */
-  marks(goal: { p: THREE.Vector3; name: string } | null) { if (!this.began) return []; const p = this.patrol.lead.f.p, l: { name: string; x: number; z: number; goal?: boolean }[] = [{ name: 'Đội tuần sơn', x: p.x, z: p.z }, { name: MEMBERS.chu.name, x: SPOT.chu.x, z: SPOT.chu.z }]; if (goal) { const q = l.find(o => o.name === goal.name); if (q) q.goal = true; else l.push({ name: goal.name === REGION.huyet.name ? this.duty?.name ?? goal.name : goal.name /* tên miền đã có sẵn trên bản đồ */, x: goal.p.x, z: goal.p.z, goal: true }); } return l; }
+  marks(goal: { p: THREE.Vector3; name: string } | null) { if (!this.began) return []; const p = this.patrol.lead.f.p, l: { name: string; x: number; z: number; goal?: boolean }[] = [{ name: 'Đội tuần sơn', x: p.x, z: p.z }, { name: MEMBERS.chu.name, x: this.who.chu.f.p.x, z: this.who.chu.f.p.z }]; if (goal) { const q = l.find(o => o.name === goal.name); if (q) q.goal = true; else l.push({ name: goal.name === REGION.huyet.name ? this.duty?.name ?? goal.name : goal.name /* tên miền đã có sẵn trên bản đồ */, x: goal.p.x, z: goal.p.z, goal: true }); } return l; }
   /** Chỗ cần tới cho việc đang làm. */
   goal(folk: (i: number) => { p: THREE.Vector3; name: string }): { p: THREE.Vector3; name: string } | null {
     const q = save.sect, d = this.duty, to = (w: Who) => ({ p: this.who[w].f.p, name: MEMBERS[w].name }); if (this.talk) return null; if (q.sword === 1) return this.player.pos.distanceTo(LANDS_KIEM) < 260 ? { p: OATH, name: 'Nhạn lệnh rung lên' } : { p: LANDS_KIEM, name: LANDS.kiem.name }; if (q.sword === 2) return to('quy'); if (d && this.done) return to('chu');
@@ -239,7 +248,7 @@ export class Sect {
   private flutter(cam: THREE.Vector3) { const g = this.relic; g.visible = save.sect.sword < 2 && cam.distanceTo(OATH) < 160; if (g.visible && save.sect.sword === 1 && Math.random() < 0.12) this.fx.mote(OATH.clone().add(A.set(Math.random() - 0.5, 0.3 + Math.random(), Math.random() - 0.5)), new V(0, 0.8, 0), 0.07, 1.4, [1.5, 0.5, 0.42]); }
 
   /** Người ở gần nhất trong khoảng nhìn rõ, để ghi tên trên đầu. */
-  label(cam: THREE.Vector3): { at: THREE.Vector3; up: number; name: string; role: string } | null { let b: Soul | null = null, d = 24; for (const s of this.souls) { const q = cam.distanceTo(s.r.f.p); if (q < d && q > 1.5 && !(this.talk && s.id === this.talk.id) && this.troop.kinds[s.r.kind].ready) { d = q; b = s; } } return b ? { at: b.r.f.p, up: b.id === 'quy' ? 1.6 : 2.05, name: b.name, role: b.role } : null; }
+  label(cam: THREE.Vector3): { at: THREE.Vector3; up: number; name: string; role: string } | null { let b: Soul | null = null, d = 24; for (const s of this.souls) { const q = cam.distanceTo(s.r.f.p); if (q < d && q > 1.5 && !(this.talk && s.id === this.talk.id) && (s.r.b ? !s.r.b.a.hide && this.life.ready(s.r.b) : this.troop.kinds[0].ready)) { d = q; b = s; } } return b ? { at: b.r.f.p, up: b.r.b ? b.r.b.crown + 0.12 : 1.6, name: b.name, role: b.role } : null; }
   get rankName() { return save.sect.rank ? `${SECT}, ${RANKS[save.sect.rank].toLowerCase()}` : ''; }
   reset() { save.sect = outsider(); this.talk = null; this.leading = false; this.feast = 0; this.began = false; this.quit(); }
 }

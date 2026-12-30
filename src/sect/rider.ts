@@ -7,17 +7,19 @@ import { flesh, image } from '../folk/figure';
 import { warm } from '../core/warm';
 import { bytes } from '../core/files';
 import { clamp, damp, sstep } from '../core/noise';
+import type { Being } from '../life/being';
 import type { Flyer } from './flight';
 
 const V = THREE.Vector3, M = new THREE.Matrix4(), S = new V(), T = new V(), U = new V(), W = new V(), WHITE = new THREE.Color(1, 1, 1), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler();
 /** Số đo của một kiểu người đang đứng trên kiếm (mét), khối ở sẵn tư thế nghỉ: kiếm nằm dọc +Z, bàn chân ở y = 0, `yaw` là hướng ngực, `head` là hướng mặt (radian, 0 nhìn về mũi kiếm, dương là quay sang trái). */
 export interface Stance {
-  file: string; /** Hình cùng dáng mượn tạm lúc chưa tải xong. */ alt?: string; hip: number; chest: number; yaw: number; /** Khớp cổ (x, y, z). */ neck: [number, number, number]; head: number; /** Lúc nghỉ mặt ngẩng lên bao nhiêu. */ nod: number; /** Ma trận 3×4 (theo hàng) đưa một điểm về hệ của đầu: gốc ở khớp cổ, mặt nhìn về +Z. */ toHead: number[]; /** Vải bắt đầu bay từ đâu ra sau lưng (z). */ back: number;
+  file: string; hip: number; chest: number; yaw: number; /** Khớp cổ (x, y, z). */ neck: [number, number, number]; head: number; /** Lúc nghỉ mặt ngẩng lên bao nhiêu. */ nod: number; /** Ma trận 3×4 (theo hàng) đưa một điểm về hệ của đầu: gốc ở khớp cổ, mặt nhìn về +Z. */ toHead: number[]; /** Vải bắt đầu bay từ đâu ra sau lưng (z). */ back: number;
   /** Hai mắt trong hệ của đầu: tâm x, y, nửa bề rộng, nửa bề cao; độ xếch; phần mặt nằm trước z nào; màu mí. */ eyes: [number, number, number, number][]; tilt: number; front: number; lid: [number, number, number];
   /** Kiếm dưới chân: dài, nửa bề ngang, màu thép; bàn chân cao hơn mặt lưỡi bao nhiêu. */ sword: [number, number, number]; /** Ngồi xếp bằng thì không khuỵu gối, không ngả người. */ sit?: boolean;
 }
-export interface Rider { kind: number; f: Flyer; seed: number; scale: number; tint: number; /** Ngoái đầu: trái phải, lên xuống (radian). */ look: THREE.Vector2; crouch: number; /** Chao người so với thanh kiếm. */ wob: number; bow: number; blink: number; wait: number; /** Dải kiếm quang đậm cỡ nào. */ trail: number; hide: boolean }
-export const rider = (kind: number, f: Flyer, seed: number, scale = 1): Rider => ({ kind, f, seed, scale, tint: Math.sin(seed * 91.7) * 0.5 + 0.5, look: new THREE.Vector2(), crouch: 0.3, wob: 0, bow: 0, blink: 0, wait: 1 + (seed * 7) % 3, trail: 1, hide: false });
+export interface Rider { kind: number; f: Flyer; seed: number; scale: number; tint: number; /** Ngoái đầu: trái phải, lên xuống (radian). */ look: THREE.Vector2; crouch: number; /** Chao người so với thanh kiếm. */ wob: number; bow: number; blink: number; wait: number; /** Dải kiếm quang đậm cỡ nào. */ trail: number; hide: boolean; /** Người có khung xương đứng trên thanh kiếm này: `Life` vẽ người, ở đây chỉ vẽ kiếm. */ b?: Being }
+/** `kind`: kiểu người vẽ ngay ở đây, −1 là chỉ có kiếm. */
+export const rider = (kind: number, f: Flyer, seed: number, scale = 1, b?: Being): Rider => ({ kind, f, seed, scale, b, tint: Math.sin(seed * 91.7) * 0.5 + 0.5, look: new THREE.Vector2(), crouch: 0.3, wob: 0, bow: 0, blink: 0, wait: 1 + (seed * 7) % 3, trail: 1, hide: false });
 
 const HEAD = /* glsl */ `
 attribute vec4 iMove, iPose, iSelf; attribute vec2 aX, iHead; uniform float uTime, uHip, uChest, uYaw, uHeadYaw, uBack, uSit; uniform vec3 uPivot, uFace; uniform mat4 uToHead; varying vec3 vRest, vRound; varying float vThin, vBlink, vTint; varying vec3 vFlow;
@@ -53,14 +55,16 @@ export async function blocks(f: string) {
 /** Xa hơn mỗi mức này (mét) thì đổi sang khối thưa hơn; quá mức cuối chỉ còn đốm sáng và dải kiếm quang. */
 export const FAR = [16, 70, 420];
 const MAX = 40, NT = 24;
-interface Kind { s: Stance; lod: THREE.InstancedMesh[]; ready: boolean; asked: boolean; group: THREE.Group; /** Chưa tải xong thì mượn hình của kiểu người nào. */ alt?: Kind }
+interface Kind { s: Stance; lod: THREE.InstancedMesh[]; ready: boolean; asked: boolean; group: THREE.Group }
+/** Phi kiếm của môn sinh: dài, nửa bề ngang (mét). */
+const SWORD = [2.3, 0.105];
 
-/** Vẽ mọi người đang ngự kiếm: mỗi kiểu người một khối dùng chung, cử động tính ngay trong chương trình vẽ. */
+/** Phi kiếm, dải kiếm quang và đốm sáng của mọi người đang ngự kiếm; riêng người ngồi xếp bằng trên kiếm thì vẽ luôn cả người ở đây, cử động tính ngay trong chương trình vẽ. */
 export class Troop {
   group = new THREE.Group(); readonly kinds: Kind[]; private swords: THREE.InstancedMesh; private tails: THREE.Mesh; private dots: THREE.Points; private pts: { p: Float32Array; n: number; wait: number }[] = Array.from({ length: MAX }, () => ({ p: new Float32Array(NT * 3), n: 0, wait: 0 })); private busy = false;
   private kit: [THREE.WebGLRenderer, THREE.Camera, THREE.Scene, THREE.WebGLRenderTarget] | null = null;
   constructor(stances: Stance[]) {
-    this.kinds = stances.map(s => ({ s, lod: [], ready: false, asked: false, group: new THREE.Group() })); for (const k of this.kinds) { this.group.add(k.group); k.alt = this.kinds.find(o => o.s.file === k.s.alt); }
+    this.kinds = stances.map(s => ({ s, lod: [], ready: false, asked: false, group: new THREE.Group() })); for (const k of this.kinds) this.group.add(k.group);
     this.swords = this.forge(); this.tails = this.ribbon(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX * 3), 3)); g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(MAX), 1));
     // từ xa: mỗi người là một đốm sáng, cả hàng thành hình chữ V lấp lánh giữa trời
     this.dots = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime, uMap: { value: haloTex() }, uH: { value: 1080 } }, vertexShader: 'attribute float aA; uniform float uTime, uH; varying float vA; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; float d = -m.z, s = 2.1 * projectionMatrix[1][1] * uH * 0.5 / max(d, 1.0); gl_PointSize = clamp(s, 7.0 * uH / 1080.0, 60.0); vA = aA * (0.8 + 0.2 * sin(uTime * 3.0 + position.y * 9.0)); }', fragmentShader: 'uniform sampler2D uMap; varying float vA; void main(){ float a = texture2D(uMap, gl_PointCoord).a; gl_FragColor = vec4(vec3(0.62, 0.86, 1.10) * a * vA, 1.0); }' }));
@@ -115,29 +119,30 @@ vec3 roundN = normalize(normalize((vRest - uFace) / vec3(1.0, 1.35, 1.12)) * mat
   carry(d: THREE.Vector3, all: Rider[], who: Set<Flyer>) { all.forEach((r, i) => { const q = this.pts[i]; if (q && who.has(r.f)) for (let j = 0; j < q.p.length; j += 3) { q.p[j] += d.x; q.p[j + 1] += d.y; q.p[j + 2] += d.z; } }); }
   /** Quên các dải sáng cũ: dùng khi cả đội vừa được dời đi nơi khác. */
   clear() { for (const q of this.pts) q.n = 0; }
-  update(dt: number, cam: THREE.Vector3, all: Rider[], height: number) {
-    const near = new Map<number, number[]>(), pos = this.tails.geometry.getAttribute('position') as THREE.BufferAttribute, al = this.tails.geometry.getAttribute('aA') as THREE.BufferAttribute, dp = this.dots.geometry.getAttribute('position') as THREE.BufferAttribute, da = this.dots.geometry.getAttribute('aA') as THREE.BufferAttribute; let ns = 0; (this.dots.material as THREE.ShaderMaterial).uniforms.uH.value = height;
+  /** `ready`: người này đã tải xong hình chưa. */
+  update(dt: number, cam: THREE.Vector3, all: Rider[], height: number, ready: (b: Being) => boolean) {
+    const pos = this.tails.geometry.getAttribute('position') as THREE.BufferAttribute, al = this.tails.geometry.getAttribute('aA') as THREE.BufferAttribute, dp = this.dots.geometry.getAttribute('position') as THREE.BufferAttribute, da = this.dots.geometry.getAttribute('aA') as THREE.BufferAttribute; let ns = 0; (this.dots.material as THREE.ShaderMaterial).uniforms.uH.value = height;
     for (const k of this.kinds) for (const o of k.lod) o.count = 0;
     for (let i = 0; i < MAX; i++) {
-      const r = all[i], q = this.pts[i]; if (!r || r.hide || (r.kind >= 0 && !this.kinds[r.kind].ready && !this.kinds[r.kind].alt?.ready && cam.distanceTo(r.f.p) < 200)) /* hình người chưa tải xong thì đừng cho kiếm bay một mình trước mắt */ { q.n = 0; da.setX(i, 0); for (let j = 0; j < NT * 2; j++) al.setX(i * NT * 2 + j, 0); continue; } const f = r.f, d = cam.distanceTo(f.p), k0 = this.kinds[Math.max(0, r.kind)], k = k0.ready || !k0.alt?.ready ? k0 : k0.alt, s = k.s, bare = r.kind < 0; /* chỉ có kiếm, không có người */
+      const r = all[i], q = this.pts[i], b = r?.b, out = b ? b.blade : 1; if (!r || r.hide || out <= 0 || b?.a.hide || (b ? !ready(b) && cam.distanceTo(r.f.p) < 200 : r.kind >= 0 && !this.kinds[r.kind].ready && cam.distanceTo(r.f.p) < 200)) /* hình người chưa tải xong thì đừng cho kiếm bay một mình trước mắt; người đã xuống đất thì kiếm thu lại */ { q.n = 0; da.setX(i, 0); for (let j = 0; j < NT * 2; j++) al.setX(i * NT * 2 + j, 0); continue; } const f = r.f, d = cam.distanceTo(f.p), k = this.kinds[Math.max(0, r.kind)], s = k.s, bare = r.kind < 0 /* chỉ có kiếm, không có người */, sw = bare ? SWORD : s.sword;
       r.wait -= dt; if (r.wait < 0) { r.blink += dt / 0.17; if (r.blink >= 1) { r.blink = 0; r.wait = Math.random() < 0.18 ? 0.12 : 1.8 + Math.random() * 3.6; } }
       if (d < FAR[2]) {
         M.compose(f.p, f.q, S.setScalar(r.scale)); if (k.ready && !bare) { const L = Math.min(k.lod.length - 1, d < FAR[0] ? 0 : d < FAR[1] ? 1 : 2), o = k.lod[L], n = o.count++, g = o.geometry; o.setMatrixAt(n, M); const lean = clamp(f.push * 0.022, -0.22, 0.24);
           (g.getAttribute('iMove') as THREE.InstancedBufferAttribute).setXYZW(n, f.phase + r.seed * 40, 0.14 + 0.86 * f.wind, lean, clamp(f.roll * 0.8, -0.8, 0.8)); (g.getAttribute('iPose') as THREE.InstancedBufferAttribute).setXYZW(n, r.crouch, r.wob, r.look.x, r.look.y); (g.getAttribute('iSelf') as THREE.InstancedBufferAttribute).setXYZW(n, r.seed, r.blink ? Math.min(1, Math.sin(r.blink * Math.PI) * 1.25) : 0, r.tint, r.bow);
           // hướng thẳng đứng nhìn từ thân người đang nghiêng: đầu xoay ngược lại chừng hai phần ba
           T.set(0, 1, 0).applyQuaternion(Q.copy(f.q).multiply(Q2.setFromEuler(E.set(s.sit ? 0 : lean, 0, -r.wob))).invert()); (g.getAttribute('iHead') as THREE.InstancedBufferAttribute).setXY(n, clamp(Math.asin(clamp(T.z, -1, 1)) * 0.66, -0.5, 0.5), clamp(-Math.asin(clamp(T.x, -1, 1)) * 0.66, -0.5, 0.5)); }
-        if (s.sword[0] > 0) { M.compose(f.p, f.q, S.set(s.sword[1] / 0.098, (s.sword[1] / 0.098 + s.sword[0] / 2.2) / 2, s.sword[0] / 2.2).multiplyScalar(r.scale)); this.swords.setMatrixAt(ns, M); this.swords.setColorAt(ns++, WHITE); }
+        if (sw[0] > 0) { M.compose(f.p, f.q, S.set(sw[1] / 0.098, (sw[1] / 0.098 + sw[0] / 2.2) / 2, sw[0] / 2.2).multiplyScalar(r.scale * out)); this.swords.setMatrixAt(ns, M); this.swords.setColorAt(ns++, WHITE); }
       }
-      dp.setXYZ(i, f.p.x, f.p.y + 0.8, f.p.z); da.setX(i, sstep(60, 170, d) * 0.85 * r.trail);
+      dp.setXYZ(i, f.p.x, f.p.y + 0.8, f.p.z); da.setX(i, sstep(60, 170, d) * 0.85 * r.trail * out);
       // dải kiếm quang: sinh ở đốc kiếm, càng xa càng được vẽ dày lên để không đứt thành nét rời
-      T.set(0, -0.02, -s.sword[0] * 0.44).applyQuaternion(f.q).add(f.p); const P = q.p; if (q.n && Math.hypot(P[0] - T.x, P[1] - T.y, P[2] - T.z) > 12) q.n = 0; q.wait -= dt; if (q.wait <= 0 || !q.n) { q.wait = Math.max(0, q.wait + 0.05); P.copyWithin(3, 0, (NT - 1) * 3); q.n = Math.min(NT, q.n + 1); } P[0] = T.x; P[1] = T.y; P[2] = T.z;
-      const show = d < 900 && r.trail > 0, bright = r.trail * sstep(3, 13, f.v.length()) * clamp((d - 1.5) / 3, 0, 1); U.set(1, 0, 0).applyQuaternion(f.q); let run = 0;
+      T.set(0, -0.02, -sw[0] * 0.44).applyQuaternion(f.q).add(f.p); const P = q.p; if (q.n && Math.hypot(P[0] - T.x, P[1] - T.y, P[2] - T.z) > 12) q.n = 0; q.wait -= dt; if (q.wait <= 0 || !q.n) { q.wait = Math.max(0, q.wait + 0.05); P.copyWithin(3, 0, (NT - 1) * 3); q.n = Math.min(NT, q.n + 1); } P[0] = T.x; P[1] = T.y; P[2] = T.z;
+      const show = d < 900 && r.trail > 0, bright = r.trail * out * sstep(3, 13, f.v.length()) * clamp((d - 1.5) / 3, 0, 1); U.set(1, 0, 0).applyQuaternion(f.q); let run = 0;
       for (let j = 0; j < NT; j++) { const a = Math.min(j, q.n - 1), b = Math.max(a - 1, 0), c = Math.min(a + 1, q.n - 1), o = i * NT * 2 + j * 2; if (!show) { al.setX(o, 0); al.setX(o + 1, 0); continue; }
         T.set(P[b * 3] - P[c * 3], P[b * 3 + 1] - P[c * 3 + 1], P[b * 3 + 2] - P[c * 3 + 2]); W.set(cam.x - P[a * 3], cam.y - P[a * 3 + 1], cam.z - P[a * 3 + 2]); const e = W.length(); W.cross(T); if (W.lengthSq() > 1e-8) { W.normalize(); if (W.dot(U) < 0) W.negate(); W.lerp(U, 0.25).normalize(); } else W.copy(U);
         const z = j / (NT - 1), wd = Math.max((0.05 + 0.15 * sstep(0, 0.4, z)) * r.scale, e * 0.0011), fade = bright * (1 - z) ** 1.7 * Math.min(1, j / 1.5 + 0.1) * 0.62; run += j && a !== b ? T.length() * 0.5 : 0; for (const h of [0, 1]) { const y = h ? 1 : -1; pos.setXYZ(o + h, P[a * 3] + W.x * wd * y, P[a * 3 + 1] + W.y * wd * y, P[a * 3 + 2] + W.z * wd * y); al.setXYZ(o + h, fade, y, run * 0.3); } }
     }
     for (const k of this.kinds) for (const o of k.lod) if (o.count) { o.instanceMatrix.needsUpdate = true; for (const n of ['iMove', 'iPose', 'iSelf', 'iHead']) o.geometry.getAttribute(n).needsUpdate = true; }
-    this.swords.count = ns; this.swords.instanceMatrix.needsUpdate = true; pos.needsUpdate = al.needsUpdate = dp.needsUpdate = da.needsUpdate = true; near.clear();
+    this.swords.count = ns; this.swords.instanceMatrix.needsUpdate = true; pos.needsUpdate = al.needsUpdate = dp.needsUpdate = da.needsUpdate = true;
   }
 }
 /** Dáng người theo đường bay: vọt đi thì khuỵu gối, rẽ thì chao, đứng yên thì nhún theo nhịp kiếm dập dềnh; mắt nhìn theo hướng sắp rẽ hoặc nhìn người ở gần. */
