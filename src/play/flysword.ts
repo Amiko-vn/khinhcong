@@ -108,11 +108,6 @@ export class FlySword {
     }
     return { root, small, aura };
   }
-  /** Thêm một thanh y hệt phi kiếm của cảnh giới `i`, để pháp thuật dùng riêng: mũi hướng +Z, kiếm cương cháy sẵn. Chuôi chưa tải xong thì thôi. */
-  mint(i: number) {
-    const f = this.made[i]; if (!f || (BLADES[i].hilt && !f.root.children.some(o => o.scale.x === BLADES[i].hilt![1]))) return null; const o = f.root.clone(); o.visible = true; o.traverse(m => { const q = m as THREE.Mesh, a = q.material as THREE.ShaderMaterial; if (q.isMesh && a.isShaderMaterial) { q.material = a.clone(); const u = (q.material as THREE.ShaderMaterial).uniforms; u.uTime = uTime; u.uA.value = 1; u.uFast.value = 1; } });
-    const g = new THREE.Group(); o.position.z = BLADES[i].len * (STAND - 0.42); g.add(o); g.userData.len = BLADES[i].len + (BLADES[i].hilt?.[1] ?? 0.3) * 0.6; g.userData.tip = BLADES[i].len * 0.58; g.userData.dim = [BLADES[i].wide, BLADES[i].len, -BLADES[i].len * STAND]; return g;
-  }
   event(e: string) { if (e === 'mount') { this.k = 0; this.out = 0; this.seen = false; this.spread = 0; } if (e === 'unmount') this.out = Math.max(this.out, 1e-3); }
   /** `base`: gốc của người (chỗ hai bàn chân), tính sau khi dáng người đã xong. */
   update(dt: number, p: Player, base: THREE.Object3D, cam: THREE.Vector3, fx: Effects) {

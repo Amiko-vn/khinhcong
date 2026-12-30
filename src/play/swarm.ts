@@ -4,7 +4,8 @@ import type { Player } from '../player/controller';
 import type { Effects } from '../core/fx';
 import type { Hue } from '../core/burst';
 import type { Sound } from '../core/audio';
-import { King } from './king';
+import { King, KINGS } from './king';
+import { relic } from './relic';
 import { swordParts } from '../world/sword';
 import { NOISE } from '../core/qihand';
 import { uTime } from '../core/shading';
@@ -37,9 +38,9 @@ function forge() {
 export class Swarm {
   group = new THREE.Group(); private all: One[] = []; private A = ARRAYS[0]; private n = 0; private blades: THREE.InstancedMesh; private tails: THREE.Mesh; private gates: THREE.InstancedMesh; private hue = { value: new THREE.Color() }; private u = { uSolid: { value: 0 }, uSteel: { value: new THREE.Color() }, uGold: { value: new THREE.Color() }, uEdge: { value: new THREE.Color() } };
   private tone: Hue = [1, 1, 1]; private t = 0; private arcT = 0; private aim = new V(0, 0, 1); private eye = new V(); /** Hai thanh thay phiên: phát chiêu liên tiếp thì thanh trước vẫn cắm đó mà tan từ từ. */ kings: King[]; private king: King; private spark = 0; private tier = 0;
-  /** Đúc một thanh phi kiếm của cảnh giới này để làm thần kiếm. */ mint: (tier: number) => THREE.Object3D | null = () => null;
+ 
   constructor(private world: World, private player: Player, private fx: Effects, sound: Sound) {
-    this.kings = [0, 1].map(() => new King(world, fx, sound, i => this.mint(i))); this.king = this.kings[0]; for (const k of this.kings) this.group.add(k.group);
+    this.kings = [0, 1].map(() => new King(world, fx, sound)); this.king = this.kings[0]; for (const k of this.kings) this.group.add(k.group);
     const g = forge(), at = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array(MAX * n), n).setUsage(THREE.DynamicDrawUsage), aA = at(3); g.setAttribute('aA', aA);
     this.blades = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { uTime, uHue: this.hue, ...this.u },
       vertexShader: 'attribute vec3 aA; attribute float aE; varying vec3 vA, vN, vP, vL; varying float vE; void main(){ vA = aA; vE = aE; vL = position; vec4 m = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalMatrix * mat3(instanceMatrix) * normal; vP = m.xyz; gl_Position = projectionMatrix * m; }',
@@ -115,7 +116,10 @@ export class Swarm {
     if (A.form === 'long' && (this.arcT -= dt) <= 0) { this.arcT = 0.05; const L = this.all.filter(s => s.on && !s.stuck && s.t > 0), a = L[Math.floor(Math.random() * L.length)]; if (a) { const b = L.filter(s => s !== a && s.p.distanceToSquared(a.p) < 20)[0]; if (b) B.arc(() => a.p, () => b.p, 0.02, this.tone, 0.16, 0.2); } }
     return kick;
   }
+  /** Nạp sẵn thần kiếm của cảnh giới này và đẩy lên card. */
+  async forge(rank: number, gl?: THREE.WebGLRenderer) { const i = Math.min(rank, KINGS.length - 1); if (!KINGS[i]) return; const r = await relic(i); if (gl) for (const t of [r.map, r.nor, r.mask]) gl.initTexture(t); }
   update(dt: number, cam: THREE.Vector3) {
+    this.forge(this.player.gift.rank).catch(() => {});
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), S = new V(), Z = new V(0, 0, 1), aA = this.blades.geometry.getAttribute('aA') as THREE.InstancedBufferAttribute, G = this.tails.geometry as THREE.InstancedBufferGeometry, aP = G.getAttribute('aP') as THREE.InstancedBufferAttribute, aM = G.getAttribute('aM') as THREE.InstancedBufferAttribute, aQ = G.getAttribute('aQ') as THREE.InstancedBufferAttribute, gA = this.gates.geometry.getAttribute('aA') as THREE.InstancedBufferAttribute; let n = 0, g = 0; void cam; for (const k of this.kings) k.update(dt);
     for (const s of this.all) {
       const fly = s.free && s.t >= s.wait && !s.stuck, show = s.on && s.t > 0; s.a = show ? (s.stuck ? Math.min(s.a, s.stuck / 0.4) : Math.min(1, s.a + dt * (this.A.form === 'mon' ? 7 : 5))) : Math.max(0, s.a - dt * 7); if (s.a <= 0.01) { s.mid.copy(s.p); s.end.copy(s.p); continue; }
