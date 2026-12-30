@@ -52,6 +52,14 @@ export const HEADS: Record<string, { spec: FaceSpec; light: number; shine?: stri
       jaw: { at: [0.6646, 0.3262], shut: -0.52, wide: 0.10, rest: 0.42 }, ears: { at: [[0.1209, 0.8139, 0.3227], [-0.1209, 0.8139, 0.3227]], back: 0.5 }, soft: 0.012, fierce: 1.0,
     },
   },
+  hondon: { // đầu mãnh thú sừng gai giữa bờm khói, mắt vàng cháy, miệng gầm không bao giờ khép hẳn
+    light: 2.0, fur: { k: 0.5, mask: 'smoothstep(0.42, 0.24, c.r)' }, mouth: [0, 0.6254, 0.3917], shine: 'vec3(1.05, 0.12, 1.5) * smoothstep(0.05, 0.16, c.r - c.g) * smoothstep(0.02, 0.10, c.b - c.g) * (0.8 + 0.5 * sin(uTime * 2.1 + vAt.y * 9.0))',
+    spec: {
+      eyes: [{ at: [0.0452, 0.7352, 0.4045], out: [0.40, 0.02, 0.916], w: 0.0185, h: 0.0082, tilt: 0.34 }, { at: [-0.0452, 0.7352, 0.4045], out: [-0.40, 0.02, 0.916], w: 0.0185, h: 0.0082, tilt: 0.34 }], nose: [0, 0.7013, 0.4852],
+      iris: [0.85, 0.36, 0.01], core: [1.4, 0.85, 0.12], lid: [0.03, 0.03, 0.045], glow: [2.2, 1.2, 0.12], pupil: 1, fill: 1.0, lit: [0.9, 2.0],
+      jaw: { at: [0.631, 0.2799], shut: -0.46, wide: 0.12, rest: 0.40 }, ears: { at: [[0.14, 0.7701, 0.3008], [-0.14, 0.7701, 0.3008]], back: 0.5 }, soft: 0.014, fierce: 1.0,
+    },
+  },
   nguu: {
     light: 1.9, shine: 'vec3(1.0, 0.28, 2.3) * smoothstep(0.30, 0.60, c.b) * smoothstep(0.14, 0.34, c.b - c.g) * (0.7 + 0.5 * sin(uTime * 7.0) * sin(uTime * 3.1))', mouth: [0.0, 0.5288, 0.4574],
     spec: {
