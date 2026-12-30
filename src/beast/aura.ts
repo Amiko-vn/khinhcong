@@ -14,18 +14,29 @@ const SOUL: Record<Soul, { hue: number[]; breath: [number, number, number]; calm
   lan: { hue: [2.1, 1.05, 0.25], breath: [0.80, 0.62, 0.44], calm: 4, wrath: 30 }, // lửa vàng quanh bờm
 };
 
+/** Tiếng gầm thành hình: vừa cất tiếng thì một vòng sóng khí bật khỏi miệng, rồi linh khí phun theo suốt tiếng gầm. */
+export class Cry {
+  private on = false; private left = 0; private a = new V(); private b = new V();
+  /** `loud`: đang gầm to cỡ nào (0 tới 1); `m`, `f`: miệng và hướng mặt; `size`: cỡ con thú (mét). Trả về true đúng khung hình bật tiếng. */
+  update(dt: number, fx: Effects, loud: number, m: THREE.Vector3, f: THREE.Vector3, size: number, hue: number[], many = 60) {
+    let burst = false;
+    if (loud > 0.55 && !this.on) { this.on = burst = true; this.left = 0.8; const c = (k: number) => hue[k] * 0.6 + 0.3; fx.ring(this.a.copy(m).addScaledVector(f, 0.14 * size), 1.5 * size, f, [c(0), c(1), c(2)]); fx.ring(this.b.copy(m).addScaledVector(f, 0.54 * size), 0.9 * size, f, [1, 1, 1]); } else if (loud < 0.2) this.on = false;
+    if (this.left > 0) { this.left -= dt; if (Math.random() < dt * many) fx.mote(m, this.a.copy(f).multiplyScalar(rnd(6, 12)).add(this.b.set(rnd(-2, 2), rnd(-1.5, 2), rnd(-2, 2))), 0.05 * size, 0.45, hue); }
+    return burst;
+  }
+}
+
 /** Khí thế của một con thú: hơi thở phả ra theo đúng nhịp ngực, linh khí toả quanh mình, tiếng gầm dồn thành sóng, móng chạm đất thì nở hoa hay toé lửa. Gọi mỗi khung sau `Quad.pose`. */
 export class Presence {
-  private due = 0; private puffed = false; private roared = false; private blow = 0; private a = new V(); private b = new V(); private f = new V();
+  private due = 0; private puffed = false; private cry = new Cry(); private a = new V(); private b = new V(); private f = new V();
   constructor(private fx: Effects, private kind: Soul) {}
   update(dt: number, q: Quad, d: number) {
     if (d > 55 || q.glow.uDie.value > 0) return;
     const S = SOUL[this.kind], fx = this.fx, z = q.size, rage = q.glow.uRage.value, roar = q.act.roar, m = q.mouth, f = q.front(this.f), hue = S.hue;
     // hơi thở: mỗi lần ngực xẹp xuống thì phả ra một làn; mệt hay giận thì phả mạnh
     const out = q.exhale > 0.75; if (out && !this.puffed && d < 26 && (q.effort > 0.12 || rage > 0.15 || this.kind === 'ho' || this.kind === 'lan')) { const k = clamp(0.25 + q.effort + rage * 0.6, 0, 1); fx.puff(m, 2 + Math.round(k * 2), { v: 0.25, up: 0.35, size: (0.10 + 0.10 * k) * z * 0.5, a: 0.10 + 0.16 * k, life: 0.7, c: S.breath, dir: this.a.copy(f).multiplyScalar(0.9 + 1.6 * k) }); } this.puffed = out;
-    // tiếng gầm: một vòng sóng khí bật ra từ miệng, bụi dưới chân bị thổi dạt, rồi hơi nóng phun theo suốt tiếng gầm
-    if (roar > 0.55 && !this.roared) { this.roared = true; this.blow = 0.8; const p = this.a.copy(m).addScaledVector(f, 0.35 * z * 0.4); fx.ring(p, 1.5 * z, f, [hue[0] * 0.6 + 0.3, hue[1] * 0.6 + 0.3, hue[2] * 0.6 + 0.3]); fx.ring(p.clone().addScaledVector(f, 0.4 * z), 0.9 * z, f, [1, 1, 1]); fx.puff(this.b.copy(q.group.position), 22, { v: 6, up: 1.2, size: 0.75, a: 0.24, life: 0.9, r: 0.45 * z }); } else if (roar < 0.2) this.roared = false;
-    if (this.blow > 0) { this.blow -= dt; if (Math.random() < dt * 60) fx.mote(m, this.a.copy(f).multiplyScalar(rnd(6, 12)).add(this.b.set(rnd(-2, 2), rnd(-1.5, 2), rnd(-2, 2))), 0.05 * z, 0.45, hue); }
+    // tiếng gầm: bụi dưới chân bị thổi dạt ra
+    if (this.cry.update(dt, fx, roar, m, f, z, hue)) fx.puff(this.b.copy(q.group.position), 22, { v: 6, up: 1.2, size: 0.75, a: 0.24, life: 0.9, r: 0.45 * z });
     // linh khí quanh mình
     this.due += dt * (S.calm + (S.wrath - S.calm) * rage) * clamp(1.4 - d / 45, 0.2, 1);
     while (this.due >= 1) {

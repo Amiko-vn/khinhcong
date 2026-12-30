@@ -26,6 +26,11 @@ export interface DragonArt { head: THREE.BufferGeometry; headMat: THREE.MeshStan
 interface Lock { k: number; a: number; len: number; w: number; roll: number; lift: number; ph: number }
 const SEG = 5;
 
+/** Mỗi đốt râu chia nhỏ mấy khúc lúc vẽ, để sợi râu cong mềm chứ không gãy khúc. */
+const FINE = 3;
+/** Điểm trên đường cong đi qua b và c, cách b một đoạn `t` (0 tới 1). */
+const curve = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, t: number, o: THREE.Vector3) => { const f = (p: number, q: number, r: number, s: number) => q + 0.5 * t * (r - p + t * (2 * p - 5 * q + 4 * r - s + t * (3 * (q - r) + s - p))); return o.set(f(a.x, b.x, c.x, d.x), f(a.y, b.y, c.y, d.y), f(a.z, b.z, c.z, d.z)); };
+
 /** Hình của một con giao long. Đầu đi tới đâu, các đốt sau trườn theo tới đó; cộng thêm sóng uốn chạy dọc thân. */
 export class Dragon {
   group = new THREE.Group(); glow = glow(); head = new THREE.Group();
@@ -57,7 +62,7 @@ export class Dragon {
     mg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * SEG * 6), 3)); mg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * SEG * 6), 3)); mg.setAttribute('uv', new THREE.BufferAttribute(mu, 2)); mg.setIndex(mi);
     this.mane = new THREE.Mesh(mg, own(art.hair));
     // râu: hai sợi vàng mảnh trôi theo đầu
-    const W = 18, wg = new THREE.BufferGeometry(), wi: number[] = []; for (let s = 0; s < 2; s++) for (let j = 0; j < W; j++) { this.wp[s].push(new V()); if (j < W - 1) for (let q = 0; q < 4; q++) { const o = (s * W + j) * 4, a = o + q, b = o + ((q + 1) % 4); wi.push(a, a + 4, b, b, a + 4, b + 4); } }
+    const W = 17 * FINE + 1, wg = new THREE.BufferGeometry(), wi: number[] = []; for (let s = 0; s < 2; s++) for (let j = 0; j < W; j++) { if (j % FINE === 0) this.wp[s].push(new V()); if (j < W - 1) for (let q = 0; q < 4; q++) { const o = (s * W + j) * 4, a = o + q, b = o + ((q + 1) % 4); wi.push(a, a + 4, b, b, a + 4, b + 4); } }
     wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(2 * W * 12), 3)); wg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(2 * W * 12), 3)); wg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(2 * W * 8), 2)); wg.setIndex(wi);
     this.whisk = new THREE.Mesh(wg, enchant(new THREE.MeshStandardMaterial({ color: 0xd0a050, roughness: 0.35, metalness: 0.5 }), this.glow, tone));
     this.group.add(this.body, this.head, this.mane, this.whisk, ...this.legs.map(l => l.m));
@@ -132,7 +137,7 @@ export class Dragon {
     this.wp.forEach((p, s) => {
       const sg = s ? -1 : 1; p[0].copy(Dragon.SNOUT).setX(Dragon.SNOUT.x * sg).applyQuaternion(this.head.quaternion).add(this.head.position); const rest = new V();
       for (let j = 1; j < W; j++) { const k = j / W; rest.copy(p[j - 1]).addScaledVector(X, sg * L * (0.95 - k * 0.75)).addScaledVector(Z, L * (0.35 - 1.5 * k)).addScaledVector(Y, L * (Math.sin(t * 3 - j * 0.45 + s) * 0.55 + 0.2)); if (snap) p[j].copy(rest); else p[j].lerp(rest, damp(16 - 11 * k, dt)); d.subVectors(p[j], p[j - 1]); p[j].copy(p[j - 1]).addScaledVector(d, L / (d.length() || 1)); }
-      for (let j = 0; j < W; j++) { const r = 0.034 * (1 - (j / W) * 0.85); [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([a, b], q) => { const o = (s * W + j) * 4 + q, nx = Y.x * a + Z.x * b, ny = Y.y * a + Z.y * b, nz = Y.z * a + Z.z * b; pa.setXYZ(o, p[j].x + nx * r, p[j].y + ny * r, p[j].z + nz * r); na.setXYZ(o, nx, ny, nz); }); }
+      for (let j = 0, M = (W - 1) * FINE + 1; j < M; j++) { const r = 0.034 * (1 - (j / M) * 0.85), i = Math.min(W - 2, Math.floor(j / FINE)), c = curve(p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(W - 1, i + 2)], j / FINE - i, d); [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([a, b], q) => { const o = (s * M + j) * 4 + q, nx = Y.x * a + Z.x * b, ny = Y.y * a + Z.y * b, nz = Y.z * a + Z.z * b; pa.setXYZ(o, c.x + nx * r, c.y + ny * r, c.z + nz * r); na.setXYZ(o, nx, ny, nz); }); }
     });
     pa.needsUpdate = na.needsUpdate = true;
   }

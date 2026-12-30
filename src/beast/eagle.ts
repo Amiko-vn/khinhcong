@@ -8,7 +8,7 @@ import { uTime } from '../core/shading';
 const V = THREE.Vector3;
 /** Nửa sải cánh, mét. Khối gốc có nửa sải bằng 1. */
 export const SPAN = 4.2;
-export interface EagleArt { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; /** Gương mặt: mắt biết nhìn, chớp, trừng. */ face?: FaceSpec }
+export interface EagleArt { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; /** Gương mặt: mắt biết nhìn, chớp, trừng. */ face?: FaceSpec; /** Khối đầu riêng, đã đặt đúng chỗ trên thân; cổ thân và cổ đầu cùng uốn theo gương mặt. */ head?: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial } }
 /** Chỗ khớp dọc cánh, tính theo phần nửa sải: vai, khuỷu, cổ cánh. */
 const HINGE = [0.115, 0.42, 0.72];
 /** Đuôi bắt đầu từ đây (z, theo phần nửa sải), và khớp đuôi. */
@@ -52,6 +52,7 @@ export class Eagle {
     const root = add(null, 0); for (const s of [1, -1]) { let p = root, at = 0; for (const h of HINGE) { p = add(p, s * (h - at)); at = h; } } add(root, 0, TAIL);
     const skin = flow(enchant(art.mat.clone(), this.glow, 'vec3(1.8, 0.55, 0.12)'), this.uFlow); if (art.face) { this.eyes = new Face(art.face); this.eyes.dress(skin); }
     const m = this.mesh = new THREE.SkinnedMesh(art.geo, skin); m.add(root); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(B)); m.scale.setScalar(span); m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new V(), 1.5); this.group.add(m);
+    if (art.head && this.eyes) { const h = new THREE.Mesh(art.head.geo, this.eyes.dress(enchant(art.head.mat.clone(), this.glow, 'vec3(0.5, 1.6, 1.8)'))); h.castShadow = h.receiveShadow = true; m.add(h); }
   }
   /** `dir`: hướng thân; `spin`: đang rơi xoáy. */
   pose(dt: number, pos: THREE.Vector3, dir: THREE.Vector3, spin = 0) {

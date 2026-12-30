@@ -25,13 +25,13 @@ export const KINS: Kin[] = [
 type Mood = 'nha' | 'chay' | 'theo' | 'danh' | 'ket' | 'vuot';
 interface One { k: Kin; q: Quad | null; e: Eagle | null; home: THREE.Vector3; pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; spot: THREE.Vector3; t: number; wait: number; mood: Mood; air: number; aloft: number; idle: number; cd: number; foe: Foe | null; side: number; drip: number; hid: number; bit: boolean }
 
-export const loadKin = () => Promise.all([loadQuad('loc'), loadQuad('lan'), shape('loan.bin'), image('loan.jpg', true), image('loan-n.jpg', false)]);
+export const loadKin = () => Promise.all([loadQuad('loc'), loadQuad('lan'), shape('loan.bin'), image('loan.webp', true), image('loan-n.jpg', false)]);
 
 /** Linh thú: sống ở chốn riêng, tới gần nhẹ nhàng thì kết duyên được, rồi chạy theo dưới đất và đạp mây theo lên trời. */
 export class Spirits {
   group = new THREE.Group(); all: One[] = []; near: One | null = null; private id = -5e6;
   constructor(private world: World, private player: Player, private fx: Effects, private sound: Sound, [loc, lan, geo, map, nor]: Awaited<ReturnType<typeof loadKin>>, private cb: { toast(s: string, t: number): void; heal(part: number): void; touch(id: number, p: THREE.Vector3, r: number, kind: PalmKind, d: THREE.Vector3): THREE.Vector3 | null }) {
-    for (const k of KINS) { const home = new V(...k.at); home.y = this.floor(home, 40); const e = k.id === 'loan' ? new Eagle({ geo, mat: new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide }) }, 2.9) : null, q = e ? null : new Quad(k.id === 'loc' ? loc : lan, BREED[k.id as 'loc' | 'lan']); this.group.add((q ?? e)!.group);
+    for (const k of KINS) { const home = new V(...k.at); home.y = this.floor(home, 40); const e = k.id === 'loan' ? new Eagle({ geo, mat: new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.66, metalness: 0.0, alphaTest: 0.45 }) }, 2.9) : null, q = e ? null : new Quad(k.id === 'loc' ? loc : lan, BREED[k.id as 'loc' | 'lan']); this.group.add((q ?? e)!.group);
       this.all.push({ k, q, e, home, pos: home.clone(), vel: new V(), yaw: Math.random() * 6, spot: home.clone(), t: 0, wait: 2, mood: save.pet === k.id ? 'theo' : 'nha', air: 0, aloft: 0, idle: 0, cd: 2, foe: null, side: k.id === 'loan' ? -1 : 1, drip: 0, hid: 0, bit: false }); if (save.pet === k.id) this.bring(this.all.at(-1)!); }
   }
   get pet() { return this.all.find(o => o.k.id === save.pet) ?? null; }

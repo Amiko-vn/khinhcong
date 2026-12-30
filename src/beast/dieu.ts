@@ -3,6 +3,7 @@ import { clamp, damp } from '../core/noise';
 import type { PalmKind } from '../player/palm';
 import { Eagle, SPAN, type EagleArt } from './eagle';
 import { Foe, type Arena, type Lair } from './foe';
+import { Cry } from './aura';
 
 const V = THREE.Vector3;
 /** Xích Vũ Điêu. `see`: thấy người từ xa bao nhiêu; `leash`: đuổi xa ổ bao nhiêu thì bỏ; `aim`: lấy đà mấy giây; `dive`: tốc độ bổ nhào; `claw`, `flame`: sát thương vuốt và lông lửa; `rest`: bổ hụt thì đuối sức mấy giây. */
@@ -57,5 +58,11 @@ export class Dieu extends Foe {
     if (big || open) { this.vel.copy(dir).multiplyScalar(kind === 5 ? 20 : kind > 6 ? 6 : 11).add(new V(0, 3, 0)); this.go('choang', kind === 5 || kind === 8 || kind === 10 ? 1.7 : 1.1); } else if (this.state !== 'bo') this.vel.addScaledVector(dir, 6);
   }
   protected fall() { this.e.glow.uHit.value = 1.4; this.spin = (Math.random() < 0.5 ? 1 : -1) * 6; this.vel.multiplyScalar(0.4).add(new V(0, 4, 0)); this.a.sound.screech(1); }
-  show(dt: number, near: boolean) { this.e.group.visible = near; if (near) this.e.pose(dt, this.pos, this.dir, this.turn); }
+  show(dt: number, near: boolean) { this.e.group.visible = near; if (!near) return; this.e.pose(dt, this.pos, this.dir, this.turn); this.might(dt); }
+  private cry = new Cry(); private due = 0;
+  /** Khí thế: thét thì sóng khí bật khỏi mỏ; tàn lửa rơi từ hai cánh, nổi giận thì cháy bùng lên. */
+  private might(dt: number) {
+    const g = this.e.glow, r = g.uRage.value, fx = this.a.fx, d = this.pos.distanceTo(this.a.player.pos); if (d > 80 || g.uDie.value > 0) return; const f = this.dir.clone().normalize(); this.cry.update(dt, fx, r, this.pos.clone().addScaledVector(f, SPAN * 0.42), f, 1.9, [2.2, 0.8, 0.16]);
+    this.due += dt * (4 + 26 * r) * clamp(1.4 - d / 60, 0.2, 1); while (this.due >= 1) { this.due -= 1; const x = new V(Math.random() * 1.8 - 0.9, 0.05, -0.12 - Math.random() * 0.2).multiplyScalar(SPAN).applyQuaternion(this.e.group.quaternion).add(this.pos); fx.mote(x, new V((Math.random() - 0.5) * 0.8, 0.2 - Math.random() * 1.2, (Math.random() - 0.5) * 0.8), 0.06 + Math.random() * 0.08, 0.7 + Math.random() * 0.7, [2.2, 0.75, 0.14]); }
+  }
 }
