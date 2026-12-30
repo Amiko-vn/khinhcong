@@ -29,11 +29,11 @@ export interface Wing { beat: number; rate: number; fold: number; rear: number }
 export class Eagle {
   group = new THREE.Group(); glow = glow(); wing: Wing = { beat: 0.3, rate: 5, fold: 0, rear: 0 }; private now: Wing = { ...this.wing };
   private bones: THREE.Bone[] = []; private ph = Math.random() * 6; private bank = 0; private face = new THREE.Quaternion(); private was = new V(0, 0, 1);
-  constructor(art: EagleArt) {
+  constructor(art: EagleArt, private span = SPAN) {
     if (!art.geo.getAttribute('skinIndex')) rig(art.geo);
     const B = this.bones, add = (p: THREE.Object3D | null, x: number, z = 0) => { const b = new THREE.Bone(); b.position.set(x, 0, z); p?.add(b); B.push(b); return b; };
     const root = add(null, 0); for (const s of [1, -1]) { let p = root, at = 0; for (const h of HINGE) { p = add(p, s * (h - at)); at = h; } } add(root, 0, TAIL);
-    const m = new THREE.SkinnedMesh(art.geo, enchant(art.mat.clone(), this.glow, 'vec3(1.8, 0.55, 0.12)')); m.add(root); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(B)); m.scale.setScalar(SPAN); m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new V(), 1.5); this.group.add(m);
+    const m = new THREE.SkinnedMesh(art.geo, enchant(art.mat.clone(), this.glow, 'vec3(1.8, 0.55, 0.12)')); m.add(root); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(B)); m.scale.setScalar(span); m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new V(), 1.5); this.group.add(m);
   }
   /** `dir`: hướng thân; `spin`: đang rơi xoáy. */
   pose(dt: number, pos: THREE.Vector3, dir: THREE.Vector3, spin = 0) {
@@ -41,7 +41,7 @@ export class Eagle {
     const d = dir.clone().normalize(), turn = (this.was.x * d.z - this.was.z * d.x) / Math.max(dt, 1e-3); this.was.copy(d); this.bank = mix(this.bank, Math.max(-1.1, Math.min(1.1, turn * 0.75)), damp(3.5, dt));
     const back = new V(0, 1, 0).multiplyScalar(w.rear), f = d.clone().multiplyScalar(1 - w.rear * 0.55).add(back).normalize(), up = new V(0, 1, 0).addScaledVector(d, -w.rear * 1.4), x = new V().crossVectors(up, f); if (x.lengthSq() < 1e-3) x.set(1, 0, 0); x.normalize(); up.crossVectors(f, x);
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, f)).multiply(new THREE.Quaternion().setFromAxisAngle(new V(0, 0, 1), this.bank + spin)); this.face.slerp(q, spin ? 1 : damp(9, dt));
-    this.group.position.copy(pos).addScaledVector(up, -s * 0.16 * w.beat * SPAN * 0.4); this.group.quaternion.copy(this.face);
+    this.group.position.copy(pos).addScaledVector(up, -s * 0.16 * w.beat * this.span * 0.4); this.group.quaternion.copy(this.face);
     const lag = (o: number) => Math.sin(this.ph - o), open = 1 - w.fold; // cánh ngoài đi sau cánh trong một nhịp, nên cánh mềm như thật
     for (const [i, e] of [[1, 1], [4, -1]]) {
       B[i].rotation.set(-0.12 * w.beat * Math.cos(this.ph), e * (w.fold * 0.75 + 0.04 * w.beat * s), e * ((0.10 + s * 0.85 * w.beat) * open + 0.12 * w.fold), 'ZYX');
