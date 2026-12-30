@@ -21,8 +21,8 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 | Chuột trái / J | liên hoàn ba chưởng: Thôi Vân, Phất Liễu, Song Hạc (dùng được khi lượn, khi đang nhảy) |
 | Q | Hồi Phong Chưởng: xoay người, khí quét quanh |
 | E | Phá Vân Chưởng: tụ khí rồi đẩy một chưởng lớn bay xa |
-| 1 · 2 · 3 · 4 · 5 | pháp thuật, mỗi cảnh giới mở thêm một: Vạn Kiếm Quyết, Cửu Thiên Lôi Quyết, Kình Thiên Chưởng, Thần Long Hàng Thế, Pháp Tướng Thiên Địa |
-| V | khoá mắt vào yêu thú, bấm lần nữa để bỏ |
+| 1 · 2 · 3 · 4 · 5 · 6 | pháp thuật, mỗi cảnh giới mở thêm một: Vạn Kiếm Quyết, Cửu Thiên Lôi Quyết, Kình Thiên Chưởng, Thần Long Hàng Thế, Pháp Tướng Thiên Địa, Hư Không Thôn Thiên |
+| V | khoá mắt vào yêu thú, ma đầu, bấm lần nữa để bỏ |
 | Chạy vào vách | chạy tường; gặp mái hiên thì tự lộn lên nóc |
 | T | bảng chỉnh cảm giác bay (nhớ cho lần sau) |
 | B | ngự kiếm: gọi phi kiếm, bay theo hướng nhìn; Shift bay nhanh, Space lên, C xuống (sát đất thì đáp), B lần nữa để thu kiếm |
@@ -44,7 +44,7 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 | LB | L1 | lao xuống |
 | X | □ | liên hoàn ba chưởng |
 | B · Y | ○ · △ | Hồi Phong Chưởng · Phá Vân Chưởng |
-| ↑ · ← · → | ↑ · ← · → | ba pháp thuật; ở luống trống thì ← → đổi hạt giống |
+| ↑ · ← · → | ↑ · ← · → | ba pháp thuật đầu, giữ thêm LT (L2) là ba phép sau; ở luống trống thì ← → đổi hạt giống |
 | ↓ | ↓ | tĩnh toạ |
 | Nhấn cần trái · cần phải | L3 · R3 | ngự kiếm (A lên, LB xuống, RT nhanh) · khoá yêu thú |
 | View · Menu | Create · Options | bản đồ lớn, trong đó X để về chùa (ở màn tập: bỏ qua) · tạm dừng |
@@ -53,7 +53,16 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 
 - Bay tự do khắp quần đảo. Mười ba linh mạch (vòng trận và cột sáng vàng) nằm rải rác, thêm sáu linh nhãn ánh tím đặc hơn mà từ Trúc Cơ mới hút nổi; vào vòng, đứng yên, nhấn G để tĩnh toạ hút linh khí. Linh mạch cạn thì khoảng 7 phút sau đầy lại, kể cả lúc tắt game.
 - Quanh quần đảo cũ có bốn vùng: Vạn Thú Lâm (rừng già, sáu trảng, trảng nào cũng có yêu thú: giao già ở trảng chính, điêu lớn ở năm trảng quanh), Linh Dược Cốc (linh điền, dược lư, hồ sen), Vạn Kiếm Phong (rừng trụ đá, kiếm đài) và Phù Không Tiên Đảo (chín đảo treo, tiên cung, cầu treo, thác đổ xuống biển).
-- Ngự kiếm dùng được ngay từ đầu. Luyện Khí thì tốn khí, Trúc Cơ bay rất lâu, Kim Đan không còn hao khí và nhanh hơn. Lên cảnh giới thì phi kiếm cũng đổi: Thanh Phong Kiếm, Bích Hạc Kiếm, Kim Long Kiếm, Tử Tiêu Thần Kiếm, Thái Hư Thần Kiếm; từ Trúc Cơ có thêm kiếm hộ vệ bay theo, tới Hóa Thần thì kết thành kiếm luân sau lưng.
+- Thế giới rộng mười sáu cây số mỗi chiều và khép vòng: bay mãi một hướng thì về lại chỗ cũ, không có rìa. Trần bay hơn hai nghìn mét. Ngoài khơi rải rác đảo núi, rừng cột đá, đảo treo, và năm miền lớn:
+  - Huyết Ma Uyên (đông nam): dung nham, huyết điện của Huyết Ma Giáo
+  - U Minh Cốc (tây nam): khe núi mù sương, mộ địa, minh toạ của Quỷ Mẫu
+  - Huyền Băng Hải Vực (bắc): núi tuyết, băng tinh, hồ băng
+  - Cổ Chiến Trường (đông): sa mạc cắm đầy cổ kiếm khổng lồ, hài cốt cự thú
+  - Cửu Thiên Thiên Cung (tây, trên tầng mây gần nghìn mét): cung điện và đảo treo, không có kẻ địch
+  - Mỗi miền có linh mạch thiên cấp rất đặc, từ Nguyên Anh mới hút nổi
+- Phe ác đóng ở bốn miền dưới đất và ở một số đảo lẻ. Quân thường: Huyết Ma đệ tử, U Minh quỷ tốt, Huyền Băng thi binh, Cổ chiến hồn; tên to hơn là đầu lĩnh, mạnh và cho nhiều tu vi hơn. Bốn trùm: Huyết Ma Lão Tổ, Cửu U Quỷ Mẫu, Huyền Băng Ma Tôn, Cổ Ma Tướng; còn nửa máu thì nổi giận, gọi thêm quân và ra chiêu mới. Trùm sống lại sau 15 phút. Từ Trúc Cơ, thỉnh thoảng Huyết Ma Giáo kéo tới tập kích quần đảo; từ Kim Đan có thể gặp Tà Kiếm Khách, sát thủ đi một mình.
+- Vòng đỏ trên đất, vệt đỏ trên không là chỗ đòn sắp đánh xuống: ra khỏi đó, hoặc lướt đúng lúc để đòn xuyên qua. Trúng đủ nặng thì ma đầu choáng.
+- Ngự kiếm dùng được ngay từ đầu. Luyện Khí thì tốn khí, Trúc Cơ bay rất lâu, Kim Đan không còn hao khí và nhanh hơn. Lên cảnh giới thì phi kiếm cũng đổi: Thanh Phong Kiếm, Bích Hạc Kiếm, Kim Long Kiếm, Tử Tiêu Thần Kiếm, Thái Hư Thần Kiếm, Hư Không Toái Tinh Kiếm; từ Trúc Cơ có thêm kiếm hộ vệ bay theo, tới Hóa Thần thì kết thành kiếm luân sau lưng.
 - Năm loài tiên thảo mọc dại ở các vùng. Hái một khóm được hai hạt giống, đem gieo ở 24 luống trong Linh Dược Cốc; cây lớn theo giờ thật (3 đến 20 phút), kể cả lúc tắt game. Thu hoạch được 3 đến 14 tu vi, đầy khí và có hạt gieo tiếp. Khóm dại mọc lại sau 15 phút.
 - Yêu thú canh linh mạch, và mạnh lên theo cảnh giới của bạn. Xích Vũ Điêu (mười một ổ) bổ nhào và phóng lông lửa; Bích Thuỷ Giao (bốn linh nhãn và trảng chính Vạn Thú Lâm) húc, phun thuỷ châu, quấn vòng siết, nên có Trúc Cơ rồi hãy đánh. Chấm đỏ báo con sắp ra đòn: lướt (Shift) đúng lúc thì đòn xuyên qua, chưởng trúng lúc điêu đang lấy đà thì hỏng đòn, Phá Vân Chưởng (E) trúng lúc giao đang gầm thì nó choáng. Đầu giao là chỗ hiểm. Hạ được thì yêu đan tự bay về, luyện thành tu vi; ổ đầy lại sau 4 đến 10 phút.
 - Khí huyết là vạch đỏ dưới thanh khí, chỉ hiện khi bị thương; yên 4 giây thì tự hồi, tĩnh toạ hồi nhanh hơn. Cạn thì tỉnh lại ở chùa, không mất tu vi.
@@ -63,8 +72,9 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Trúc Cơ đủ 300 tu vi thì độ tử lôi kiếp, mười hai đạo đánh thành hàng, thành vòng. Đạo cuối rất to: lướt ra thật xa, hoặc tung Phá Vân Chưởng (E) lúc cột sắp đỏ để đánh tan nó. Qua được là Kim Đan: đại khinh công cao gần gấp rưỡi, chưởng ánh vàng to và xa gần gấp đôi, đang bay mà đẩy Phá Vân Chưởng xuống dưới thì tự hất mình lên.
 - Kim Đan đủ 800 tu vi thì độ cửu cửu thiên kiếp, mười lăm đạo sét vàng: có cột đuổi nối nhau, có hình chữ thập, ba lượt cuối là lôi long. Thấy vệt đỏ thì lướt sang bên, hoặc đón đầu rồng mà tung Phá Vân Chưởng (E) để đánh tan luôn cả các lượt còn lại. Qua được là Nguyên Anh: kim đan vỡ, nguyên anh ra đời, từ đó ngự không (bay hẳn, không rơi, không hao khí), ngự kiếm rất nhanh.
 - Nguyên Anh đủ 2000 tu vi thì độ hóa thần đại kiếp, mười tám đạo huyết lôi. Hai lần Thiên Nhãn mở ra giữa mây, tia nhìn đỏ đuổi theo chừng năm giây: vòng gấp hoặc lướt ngang thì nó trượt qua, đứng yên hay bay thẳng thì trúng. Qua được là Hóa Thần: pháp tướng hiện ra giữa trời, một bước lướt xa gần bốn mươi mét.
-- Mỗi cảnh giới một diện mạo: áo trắng xanh của Luyện Khí, trắng ngọc của Trúc Cơ, đỏ kim tuyến của Kim Đan, tím và áo choàng của Nguyên Anh, đen vàng tóc bạc với áo choàng, dải lụa của Hóa Thần. Lên bậc thì khí đổi màu, chưởng tung ra nhiều dấu tay hơn, sen nở dưới chân (từ Kim Đan), pháp luân hiện sau đầu, lướt để lại bóng ảnh.
-- Năm pháp thuật, mỗi lần lên cảnh giới mở thêm một: Vạn Kiếm Quyết, Cửu Thiên Lôi Quyết, Kình Thiên Chưởng, Thần Long Hàng Thế (rồng vàng quấn quanh người rồi lao đi cắn xé), Pháp Tướng Thiên Địa (hoá thân khổng lồ nghìn tay ấn xuống). Cảnh giới càng cao thì kiếm và sét càng nhiều. Không có yêu thú thì phép đánh vào chỗ đang nhìn; đang bay thì chỗ ấy đi cùng người, luôn ở phía trước.
+- Hóa Thần đủ 5000 tu vi thì độ hư không đại kiếp. Trời nứt ra, vết nứt không gian mở quanh người: thấy vệt sáng thì lách sang bên trước khi nó xé. Sau đó Tâm Ma hiện ra, giống hệt bạn, dùng kiếm khí, ám khí và tàn ảnh; còn nửa máu thì tách làm ba, chỉ một là thật. Diệt được Tâm Ma là thành Luyện Hư: mỗi bước xé không gian đi hơn sáu mươi mét, bay nhanh gấp 1,7 lần.
+- Mỗi cảnh giới một diện mạo: áo trắng xanh của Luyện Khí, trắng ngọc của Trúc Cơ, đỏ kim tuyến của Kim Đan, tím và áo choàng của Nguyên Anh, đen vàng tóc bạc với áo choàng, dải lụa của Hóa Thần, trắng ngọc bạch kim ngả sang màu ngân hà của Luyện Hư. Lên bậc thì khí đổi màu, chưởng tung ra nhiều dấu tay hơn, sen nở dưới chân (từ Kim Đan), pháp luân hiện sau đầu, lướt để lại bóng ảnh.
+- Sáu pháp thuật, mỗi lần lên cảnh giới mở thêm một: Vạn Kiếm Quyết, Cửu Thiên Lôi Quyết, Kình Thiên Chưởng, Thần Long Hàng Thế (rồng vàng quấn quanh người rồi lao đi cắn xé), Pháp Tướng Thiên Địa (hoá thân khổng lồ nghìn tay ấn xuống), Hư Không Thôn Thiên (mở hắc động hút hết kẻ địch, đạn phép vào rồi nổ tung). Cảnh giới càng cao thì kiếm và sét càng nhiều. Không có yêu thú thì phép đánh vào chỗ đang nhìn; đang bay thì chỗ ấy đi cùng người, luôn ở phía trước.
 - Bốn nữ đạo hữu sống trên quần đảo, tới gần rồi nhấn G để trò chuyện (chấm hồng trên bản đồ):
   - Vân Hạc ở sân chùa: chỉ linh mạch, truyền một ít tu vi
   - Thanh Nhược ở Linh Dược Cốc: chữa thương, cho hạt giống
@@ -78,20 +88,22 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 
 - Cảnh giới, tu vi cần, mỗi cảnh giới cho thêm gì: `REALMS` trong `src/play/realm.ts`
 - Linh mạch (chỗ đặt, dày mỏng, cảnh giới nào hút được, thời gian đầy lại): `VEINS`, `VEIN` trong `src/world/veins.ts`
-- Độ kiếp: từng đạo sét đánh kiểu gì, báo trước bao lâu ở `TRIALS`; bán kính, số lần chịu được ở `TRIAL`, đều trong `src/play/storm.ts`. Lúc phát triển gõ `trial('dodge', 0.25)` ở console để máy độ kiếp thử, thêm `, 99, 1` là kiếp lên Kim Đan, `, 99, 2` là lên Nguyên Anh. `, 99, 3` là lên Hóa Thần. Thiên Nhãn (tia nhanh chậm, đuổi bao lâu): `EYE` trong `src/play/eye.ts`. Lôi long (to nhỏ, tốc độ lao, chốt đường trước bao lâu): `LOONG` trong `src/play/loong.ts`
+- Độ kiếp: từng đạo sét đánh kiểu gì, báo trước bao lâu ở `TRIALS`; bán kính, số lần chịu được ở `TRIAL`, đều trong `src/play/storm.ts`. Lúc phát triển gõ `trial('dodge', 0.25)` ở console để máy độ kiếp thử, thêm `, 99, 1` là kiếp lên Kim Đan, `, 99, 2` là lên Nguyên Anh. `, 99, 3` là lên Hóa Thần, `, 99, 4` là lên Luyện Hư. Vết nứt không gian: `RIFT` trong `src/play/rift.ts`; Tâm Ma: `DEMON` trong `src/ma/demon.ts`. Thiên Nhãn (tia nhanh chậm, đuổi bao lâu): `EYE` trong `src/play/eye.ts`. Lôi long (to nhỏ, tốc độ lao, chốt đường trước bao lâu): `LOONG` trong `src/play/loong.ts`
 - Nguyên anh (cỡ, đầu to gấp mấy, hiện bao lâu): `INFANT` trong `src/play/infant.ts`; hình của nó chụp từ chính nhân vật lúc nạp game
 - Ngự không: tốc độ `TUNE.fly`, cách bay ở `soar()` trong `src/player/controller.ts`; dáng `aloft`, `waft`, `comet` trong `src/player/pose.ts`; cảnh giới nào bay được: `fly` trong `REALMS`
 - Viên kim đan lúc kết đan và lúc tĩnh toạ: `src/play/core.ts`; dấu bàn tay bay theo chưởng: `prints()` trong `src/core/qi.ts`
 - Trang phục, màu khí, số dấu tay từng cảnh giới: `RANKS` trong `src/player/regalia.ts`, ảnh thêu `public/hero/ao-*.jpg`, `choang-*.jpg`, `gam.jpg`; áo choàng và dải lụa: `src/player/cloak.ts`; pháp luân, đốm khí, sen dưới chân: `AURA` trong `src/play/aura.ts`
 - Yêu thú: ổ ở đâu, cho bao nhiêu tu vi, bao lâu có con khác ở `LAIRS`, mạnh lên theo cảnh giới ở `GROW`, sát thương từng chiêu ở `BITE`, tầm tự ngắm ở `LOCK`, đều trong `src/beast/beasts.ts`; máu, tốc độ, sát thương từng loài: `DIEU` (`src/beast/dieu.ts`), `GIAO` (`src/beast/giao.ts`). Khí huyết người chơi: `src/play/vital.ts`
-- Năm pháp thuật: số kiếm, số tia sét, cỡ lôi trận, bàn tay rơi nhanh chậm ở `ARTS` trong `src/play/arts.ts`; khí tốn, hồi chiêu ở `PALMS` trong `src/player/palm.ts`; bàn tay của Kình Thiên Chưởng: `src/play/skyhand.ts` (hình ở `public/kiem/tay.*`); chỗ phép đánh xuống lúc đang bay: `lead()` trong `src/play/arts.ts`; rồng vàng: `WYRM` trong `src/play/wyrm.ts`; pháp tướng: `TITAN` trong `src/player/echo.ts`. Hiệu ứng trúng đòn, trận đồ, tia sét, cánh hoa: `src/core/burst.ts`. Khựng hình lúc trúng, chậm lại lúc kết liễu: `struck()` trong `src/main.ts`
+- Các pháp thuật: số kiếm, số tia sét, cỡ lôi trận, bàn tay rơi nhanh chậm ở `ARTS` trong `src/play/arts.ts`; khí tốn, hồi chiêu ở `PALMS` trong `src/player/palm.ts`; bàn tay của Kình Thiên Chưởng: `src/play/skyhand.ts` (hình ở `public/kiem/tay.*`); chỗ phép đánh xuống lúc đang bay: `lead()` trong `src/play/arts.ts`; rồng vàng: `WYRM` trong `src/play/wyrm.ts`; pháp tướng: `TITAN` trong `src/player/echo.ts`; hắc động: `HOLE` trong `src/play/hole.ts`. Hiệu ứng trúng đòn, trận đồ, tia sét, cánh hoa: `src/core/burst.ts`. Khựng hình lúc trúng, chậm lại lúc kết liễu: `struck()` trong `src/main.ts`
 - Hình yêu thú trong `public/beast/`: thân giao dựng bằng code (`src/beast/dragon.ts`), đầu và chân là khối 3D; cánh điêu gập, đập ở `src/beast/eagle.ts`
+- Phe ác: từng loại (tên, cỡ, máu, sát thương, chiêu, tu vi, số đo khối) ở `FIENDS`, chỗ đóng quân ở `POSTS`, đều trong `src/ma/roster.ts`; các chiêu ở `src/ma/moves.ts`, vùng nguy hiểm trên đất và trên không ở `src/ma/perils.ts`; cách nghĩ, choáng, đầu lĩnh: `MA` trong `src/ma/fiend.ts`; bao xa thì hiện quân, bao lâu tập kích một lần: `HORDE` trong `src/ma/horde.ts`; dáng tay, thân: `POSES` trong `src/ma/body.ts`; khối và ảnh trong `public/ma/`
 - Cho máy đánh thử: `duel(ổ, cảnh giới, { skill, arts })` trong console trả về mất mấy giây, trúng mấy đòn
 - Đạo hữu: tên, chỗ đứng, lời thoại ở `PEOPLE` trong `src/folk/people.ts`; bao lâu tặng quà một lần, lại gần bao xa mới tải ở `FOLK` trong `src/folk/folk.ts`; quà là gì ở `gift()` trong `src/main.ts`; thở, ngoái nhìn, chớp mắt, tà áo lay ở `src/folk/figure.ts`; khối và ảnh trong `public/daohuu/`
 - Màn tập: `STEPS` trong `src/play/lesson.ts`; lưu tiến độ: `src/play/save.ts`
 - Cảm giác bay (trọng lực, lực nhảy, tốc độ lượn, khí): `TUNE` trong `src/player/controller.ts`
 - Bản đồ (vị trí chùa, đỉnh núi, đảo, cầu): `src/world/layout.ts`
-- Bốn vùng mới (tâm, bán kính, trảng, linh điền, hồ, kiếm đài, đảo treo, rìa bản đồ `EDGE`): `src/world/lands.ts`; công trình ở đó: `src/world/sites.ts`; hình thanh kiếm: `src/world/sword.ts`
+- Thế giới rộng: vòng lặp `LOOP`, năm miền `REGIONS`, sân bãi `YARDS`, đảo treo `HEAVEN`, đảo lẻ `isleAt` trong `src/world/wild/regions.ts`; công trình, đạo cụ của miền: `src/world/wild/sites.ts`; dựng ở luồng nền: `src/world/wild/forge.ts`; đất đá: `src/world/wild/look.ts`; trời, sương từng miền: `src/world/wild/air.ts`; ảnh và khối trong `public/mien/`
+- Bốn vùng quanh quần đảo cũ (tâm, bán kính, trảng, linh điền, hồ, kiếm đài, đảo treo): `src/world/lands.ts`; công trình ở đó: `src/world/sites.ts`; hình thanh kiếm: `src/world/sword.ts`
 - Ngự kiếm: tốc độ `TUNE.sword`, khí tốn `TUNE.qi.sword` và hàm `sword()` trong `src/player/controller.ts`; lợi thế theo cảnh giới: `sword` trong `REALMS`; phi kiếm từng cảnh giới (tên, dài ngắn, chuôi, màu, số kiếm hộ vệ): `BLADES` trong `src/play/flysword.ts`, hình chuôi ở `public/kiem/ck*`; thế đứng: `ride`, `surge` trong `src/player/pose.ts`
 - Tiên thảo (loài, thời gian lớn, tu vi, chỗ mọc dại): `HERBS`, `WILD`, `HOMES` trong `src/play/herbs.ts`; ảnh `thao.jpg`, `thao-a.jpg` đóng gói bằng `tools/bake-world/thao.py`; động tác hái: `pick` trong `src/player/pose.ts`
 - Bản đồ lớn: `src/ui/map.ts`

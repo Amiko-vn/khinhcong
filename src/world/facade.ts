@@ -103,7 +103,7 @@ const LOOK: Partial<Record<MatName, string>> = {
     bN = normalize(G + (a.n * 0.28 + b.n.zyx * 0.20) * mix(1.0, 0.55, skin)); bA = sn.b * mix(0.82, 1.0, a.ao); bR = mix(0.90, 0.74, st * 0.5);`,
 };
 
-function facade(art: Art, kind: MatName, side: THREE.Side = THREE.FrontSide) {
+function facade(art: Art, kind: MatName, side: THREE.Side = THREE.FrontSide, tone = '', key = '') {
   const see = kind === 'teal' || kind === 'ridge' ? 'thin' : kind === 'painted' || kind === 'lamp' ? 'slim' : 'thick', m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side }); m.alphaToCoverage = true;
   m.onBeforeCompile = (s: any) => {
     Object.assign(s.uniforms, { uB: { value: art.build }, uBN: { value: art.buildN }, uNoise: U.uNoise, uHeroV: U.uHeroV, uPress: U.uPress, uWall: U.uWall, uLedge: U.uLedge, uHero: U.uHero, uVeil: U.uVeil, uSN: { value: art.statueN }, uSM: { value: art.statueM } });
@@ -114,13 +114,14 @@ function facade(art: Art, kind: MatName, side: THREE.Side = THREE.FrontSide) {
         vec3 N = normalize(vWN)${side === THREE.DoubleSide ? ' * (gl_FrontFacing ? 1.0 : -1.0)' : ''}, w = pow(abs(N), vec3(8.0)), col = vec3(0.5); w /= w.x + w.y + w.z; bN = N; bR = 0.8; bA = 1.0; bM = 0.0; bE = vec3(0.0);
         vec4 n1 = texture2D(uNoise, (vWP.xz + vWP.yy * vec2(0.7, 0.4)) * 0.021), n2 = texture2D(uNoise, (vWP.xz + vWP.yy * vec2(0.9, 0.5)) * 0.13 + 0.4);
         ${LOOK[kind]}
+        ${tone}
         diffuseColor.rgb = col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bM;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(bN, 0.0)).xyz);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += bE;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= bA; reflectedLight.indirectSpecular *= bA; reflectedLight.directDiffuse *= mix(1.0, bA, ' + (kind === 'statue' ? '0.85' : '0.3') + ');');
     farLit(s);
   };
-  m.customProgramCacheKey = () => 'nha-' + kind + side; return m;
+  m.customProgramCacheKey = () => 'nha-' + kind + side + key; return m;
 }
 
 /** Chữ khắc phát sáng dọc sống cự kiếm. */
@@ -135,7 +136,9 @@ function sign() {
   return map;
 }
 
-export function buildMaterials(art: Art, outdoors: <T extends THREE.Material>(m: T) => T): Record<MatName, THREE.Material> {
+/** `tone`: đoạn mã đổi sắc từng vật liệu, cho công trình ở các miền xa. */
+export function buildMaterials(art: Art, outdoors: <T extends THREE.Material>(m: T) => T, tone?: (k: MatName) => string, key = ''): Record<MatName, THREE.Material> {
+  const facadeOf = (a: Art, k: MatName, side?: THREE.Side) => facade(a, k, side, tone?.(k) ?? '', key);
   const D = THREE.DoubleSide, map = sign(), std = (o: THREE.MeshStandardMaterialParameters) => {
     const m = outdoors(new THREE.MeshStandardMaterial({ ...o, alphaToCoverage: true })), old = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.onBeforeCompile = (s, r) => {
@@ -145,10 +148,10 @@ export function buildMaterials(art: Art, outdoors: <T extends THREE.Material>(m:
     m.customProgramCacheKey = () => 'xuyen-' + key; return m;
   };
   return {
-    roof: facade(art, 'roof', D), glaze: facade(art, 'glaze', D), under: facade(art, 'under', D), timber: facade(art, 'timber', D), column: facade(art, 'column'), painted: facade(art, 'painted'), wall: facade(art, 'wall', D), stone: facade(art, 'stone', D),
-    pave: facade(art, 'pave', D), relief: facade(art, 'relief'), door: facade(art, 'door'), teal: facade(art, 'teal'), ridge: facade(art, 'ridge'), statue: facade(art, 'statue'),
+    roof: facadeOf(art, 'roof', D), glaze: facadeOf(art, 'glaze', D), under: facadeOf(art, 'under', D), timber: facadeOf(art, 'timber', D), column: facadeOf(art, 'column'), painted: facadeOf(art, 'painted'), wall: facadeOf(art, 'wall', D), stone: facadeOf(art, 'stone', D),
+    pave: facadeOf(art, 'pave', D), relief: facadeOf(art, 'relief'), door: facadeOf(art, 'door'), teal: facadeOf(art, 'teal'), ridge: facadeOf(art, 'ridge'), statue: facadeOf(art, 'statue'),
     bronze: std({ color: 0x7a6238, roughness: 0.42, metalness: 0.85, side: D }), gold: std({ color: 0xd9a441, roughness: 0.32, metalness: 0.9 }), rope: std({ color: 0x4a3a28, roughness: 1 }),
-    lantern: facade(art, 'lantern'), lamp: facade(art, 'lamp'), stair: facade(art, 'stair', D), sign: std({ map, roughness: 0.5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16 }),
-    steel: facade(art, 'steel', D), rune: new THREE.MeshBasicMaterial({ map: runes(), color: new THREE.Color(0.55, 1.5, 1.9), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: D }),
+    lantern: facadeOf(art, 'lantern'), lamp: facadeOf(art, 'lamp'), stair: facadeOf(art, 'stair', D), sign: std({ map, roughness: 0.5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16 }),
+    steel: facadeOf(art, 'steel', D), rune: new THREE.MeshBasicMaterial({ map: runes(), color: new THREE.Color(0.55, 1.5, 1.9), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: D }),
   };
 }

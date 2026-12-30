@@ -1,0 +1,124 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MeshBVH } from 'three-mesh-bvh';
+import type { World } from '../world';
+import type { Art } from '../art';
+import type { MatName } from '../builder';
+import { buildMaterials } from '../facade';
+import { landMaterial } from '../land';
+import { rockGeo } from '../terrain';
+import { billboards } from '../environment';
+import { outdoors } from '../plant';
+import { image, shape } from '../../beast/art';
+import { VIEW } from '../../core/shading';
+import { clamp, rng } from '../../core/noise';
+import { CELL, CLOUDS, HEAVEN, LOOP, REGION, REGIONS, isleAt, wildAt, wildHeight, wrap, type Isle, type Theme } from './regions';
+import { TONE, wildLand } from './look';
+import { Motes } from './air';
+import { CN, SHOAL, SLOT } from './shoal';
+import type { Built, Geo, Job } from './forge';
+import type { PropName, PropSpot } from './sites';
+
+const V = THREE.Vector3;
+/** Một khối đất có va chạm riêng: quần đảo cũ, một miền, hay một đảo nhỏ. `at`: gốc toạ độ của khối trong thế giới; `R`: bán kính trụ đứng trùm hết khối. */
+export interface Body { id: string; at: THREE.Vector3; R: number; bvh: MeshBVH; built: number; ghost: number }
+interface Site { id: string; x: number; z: number; R: number; theme: Theme | null; isle: Isle | null; group: THREE.Group; /** Bản thô nhìn từ xa. */ far: THREE.Group | null; near: THREE.Group | null; fine: { m: THREE.Mesh; s: THREE.Sphere }[]; body: Body | null; state: 'idle' | 'asked' | 'raising' | 'here'; rise: number; chart: Built['chart'] | null; trees: string }
+/** Tới cách bìa miền chừng này mét thì bắt đầu dựng; đảo nhỏ dựng trong tầm `isle`, xa quá `drop` thì bỏ. */
+export const WILD = { near: 1500, isle: 2700, drop: 3300, tree: 900 };
+/** Hai đốm lửa trong hốc mắt đầu lâu trên cổng quỷ, theo toạ độ khối cao 1. */
+const EYES = () => mergeGeometries([-1, 1].map(k => new THREE.SphereGeometry(0.0125, 12, 8).scale(1.25, 0.8, 0.7).translate(k * 0.066, 0.678, 0.128)))!;
+const PROP: Record<PropName, { rough: number }> = { quymon: { rough: 0.85 }, matuong_da: { rough: 0.9 }, longcot: { rough: 0.8 }, khocthu: { rough: 0.95 }, bangtinh: { rough: 0.22 }, mobia: { rough: 0.9 } };
+/** Thế giới ngoài quần đảo cũ: năm miền lớn và biển vô tận đầy đảo nhỏ, dựng dần ở luồng nền khi người chơi bay tới. */
+export class Wild {
+  group = new THREE.Group(); sites: Site[] = []; motes = new Motes(); private isles = new Map<string, Site>(); private worker: Worker | null = null; private kit: [THREE.WebGLRenderer, THREE.Camera, THREE.WebGLRenderTarget] | null = null;
+  private steps: (() => void | Promise<void>)[] = []; private busy = false; private tex: Promise<{ land: THREE.Texture; landN: THREE.Texture }> | null = null; private rocks = [1, 2, 3].map(s => rockGeo(s, 4)); private green: { land: THREE.Material; rock: THREE.Material };
+  private props = new Map<PropName, Promise<{ g: THREE.BufferGeometry; m: THREE.Texture; n: THREE.Texture } | null>>(); private slots: string[] = Array(SLOT).fill(''); private cell = ''; private base = new URL(`${import.meta.env.BASE_URL}mien/`, document.baseURI).href;
+  /** Miền đang đứng trong. */ here: Theme | null = null;
+  constructor(private world: World, private art: Art) {
+    const t = new THREE.DataArrayTexture(new Uint8Array(CN * CN * SLOT), CN, CN, SLOT); t.format = THREE.RedFormat; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; SHOAL.tex.value = t; this.green = { land: landMaterial(art, 'terrain'), rock: landMaterial(art, 'rock') };
+    for (const r of REGIONS) this.sites.push(this.site(r.id, r.x, r.z, r.R * 1.24, r.id, null)); this.group.add(this.motes.mesh);
+  }
+  private site(id: string, x: number, z: number, R: number, theme: Theme | null, isle: Isle | null): Site { const group = new THREE.Group(); group.position.set(x, 0, z); this.group.add(group); return { id, x, z, R, theme, isle, group, far: null, near: null, fine: [], body: null, state: 'idle', rise: 0, chart: null, trees: '' }; }
+  /** Bắt đầu dựng: gọi khi đã vào game. */
+  start(r: THREE.WebGLRenderer, cam: THREE.Camera, rt: THREE.WebGLRenderTarget) {
+    this.kit = [r, cam, rt]; try { this.worker = new Worker(new URL('./forge.ts', import.meta.url), { type: 'module' }); } catch { return; }
+    this.worker.onmessage = (e: MessageEvent<Built & { error?: string }>) => { if (e.data.error) { console.warn('miền', e.data.id, e.data.error); return; } this.take(e.data); }; for (const s of this.sites) this.ask({ id: `${s.id}:xa`, base: this.base, kind: 'far', theme: s.theme! });
+  }
+  private ask(j: Job) { this.worker?.postMessage(j); }
+  private geo(g: Geo) { const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(g.pos, 3)); o.setAttribute('normal', new THREE.BufferAttribute(g.nor, 3)); if (g.uv) o.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2)); if (g.lit) o.setAttribute('aLit', new THREE.BufferAttribute(g.lit, 4, true)); o.setIndex(new THREE.BufferAttribute(g.idx, 1)); return o; }
+  /** Mặt đất chia mảnh: các mảnh chung một bộ đỉnh, mỗi mảnh vẽ một đoạn chỉ số. */
+  private ground(b: Built, mat: THREE.Material, cast: boolean) {
+    const out: THREE.Mesh[] = []; for (const [s, n, x, y, z, r, k = 0] of b.tiles) { const L = b.land[k], g = new THREE.BufferGeometry(), whole = this.shared.get(L) ?? this.shared.set(L, this.geo(L)).get(L)!; for (const a of ['position', 'normal', 'aLit']) if (whole.getAttribute(a)) g.setAttribute(a, whole.getAttribute(a)); g.setIndex(new THREE.BufferAttribute(L.idx.subarray(s, s + n), 1)); g.boundingSphere = new THREE.Sphere(new V(x, y, z), r); g.boundingBox = new THREE.Box3(new V(x - r, y - r, z - r), new V(x + r, y + r, z + r)); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = cast; out.push(m); } return out;
+  }
+  private shared = new WeakMap<Geo, THREE.BufferGeometry>();
+  private soil() {
+    return this.tex ??= (async () => { const px = async (f: string) => { const b = await createImageBitmap(await (await fetch(this.base + f)).blob(), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(b, 0, 0); b.close(); return x.getImageData(0, 0, c.width, c.height); };
+      const [c, h, n] = await Promise.all([px('dat.jpg'), px('dat-h.jpg'), px('dat-n.jpg')]); for (let i = 0; i < c.data.length; i += 4) c.data[i + 3] = h.data[i];
+      const set = (p: ImageData, srgb: boolean) => { const t = new THREE.DataArrayTexture(new Uint8Array(p.data.buffer), p.width, p.width, p.height / p.width); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }; return { land: set(c, true), landN: set(n, false) }; })();
+  }
+  private prop(p: PropName) { return this.props.get(p) ?? this.props.set(p, (async () => { try { const [g, m, n] = await Promise.all([shape(`mien/${p}.bin`), image(`mien/${p}.jpg`, true), image(`mien/${p}-n.jpg`, false)]); return { g, m, n }; } catch { return null; } })()).get(p)!; }
+
+  /** Hàng từ luồng nền về: chia thành từng việc nhỏ, mỗi khung hình làm một việc. */
+  private take(b: Built) {
+    const far = b.id.endsWith(':xa'), id = far ? b.id.slice(0, -3) : b.id, s = this.sites.find(q => q.id === id) ?? this.isles.get(id); if (!s) return; if (!far) s.state = 'raising';
+    const g = new THREE.Group(), T = s.theme, list: THREE.Mesh[] = [], r = this.kit![0]; let mats: Record<MatName, THREE.Material>, soil: THREE.Material, stone: THREE.Material; const add = (m: THREE.Mesh) => { list.push(m); g.add(m); };
+    this.steps.push(async () => { if (T && T !== 'thien') { const t = await this.soil(); for (const x of [t.land, t.landN]) r.initTexture(x); soil = wildLand(t, T); stone = wildLand(t, T, true); } else { soil = this.green.land; stone = this.green.rock; } s.chart = b.chart; });
+    this.steps.push(() => { for (const m of this.ground(b, soil, !far)) add(m); });
+    if (!far) {
+      if (b.build.length) this.steps.push(() => { mats = buildMaterials(this.art, outdoors, TONE[T!], T!); for (const [k, q] of b.build) { const m = new THREE.Mesh(this.geo(q), mats[k as MatName]); m.castShadow = m.receiveShadow = true; add(m); } for (const [k, q] of b.fine) { const m = new THREE.Mesh(this.geo(q), mats[k as MatName]); m.receiveShadow = true; m.geometry.computeBoundingSphere(); s.fine.push({ m, s: m.geometry.boundingSphere! }); add(m); } });
+      this.steps.push(() => b.rocks.forEach((a, i) => { if (!a.length) return; const m = new THREE.InstancedMesh(this.rocks[i], stone, a.length / 16); (m.instanceMatrix.array as Float32Array).set(a); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); add(m); }));
+      for (const p of new Set(b.props.map(q => q.p))) this.steps.push(async () => { const a = await this.prop(p); if (!a) return; r.initTexture(a.m); r.initTexture(a.n); this.stand(p, a, b.props.filter(q => q.p === p), T!).forEach(add); });
+      if (T === 'thien') this.steps.push(() => { const c = cloudSea(); list.push(c); g.add(c); }); if (T === 'minh') this.steps.push(() => { const c = gloomFog(); list.push(c); g.add(c); });
+      if (b.solid) { const o = b.solid; this.steps.push(() => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(o.pos, 3)); s.body = { id: s.id, at: s.group.position, R: s.R, bvh: MeshBVH.deserialize(o.bvh, q, { setIndex: true }), built: o.built, ghost: o.ghost }; this.world.bodies.push(s.body); }); }
+    }
+    this.steps.push(async () => { const [r, cam, rt] = this.kit!, old = r.getRenderTarget(); r.setRenderTarget(rt); const made = r.compileAsync(g, cam, this.world.scene); r.setRenderTarget(old); await made; });
+    // đưa lên card từng khối một, rồi mới thay bản thô
+    if (!far && !s.isle) { g.visible = true; for (const m of list) m.visible = false; this.steps.push(() => { s.group.add(g); }); for (let i = 0; i < list.length; i += 3) this.steps.push(() => { for (const m of list.slice(i, i + 3)) m.visible = true; }); this.steps.push(() => { if (s.far) s.far.visible = false; s.near = g; s.state = 'here'; }); }
+    else this.steps.push(() => { s.group.add(g); if (far) { s.far = g; if (s.near) g.visible = false; } else { s.near = g; s.state = 'here'; s.rise = 1; } });
+    if (b.trees.length) { s.trees = s.id; this.steps.push(() => this.world.veg.forest.plant(s.id, b.trees.map(t => ({ kind: this.world.veg.first[t.sp === 'pine' ? 'pine' : 'wild'] + (t.yaw > 3.14 ? 1 : 0), x: t.x + s.group.position.x, y: t.y, z: t.z + s.group.position.z, s: t.s, yaw: t.yaw, tilt: 0.05, tint: new THREE.Color(...t.tint) })))); }
+  }
+  private stand(p: PropName, a: { g: THREE.BufferGeometry; m: THREE.Texture; n: THREE.Texture }, l: PropSpot[], T: Theme) {
+    const tint = { huyet: [0.80, 0.66, 0.64], minh: [0.72, 0.82, 0.74], bang: [1, 1, 1], chien: [1.05, 0.95, 0.80], thien: [1, 1, 1] }[T], mat = outdoors(new THREE.MeshStandardMaterial({ map: a.m, normalMap: a.n, roughness: PROP[p].rough, color: new THREE.Color(...(p === 'khocthu' || p === 'quymon' || p === 'matuong_da' ? tint : [1, 1, 1]) as [number, number, number]) })); if (p === 'bangtinh') { mat.emissive = new THREE.Color(0.05, 0.13, 0.22); mat.emissiveMap = a.m; }
+    const fill = ({ huyet: [0.42, 0.17, 0.12], minh: [0.10, 0.26, 0.20] } as Partial<Record<Theme, [number, number, number]>>)[T]; if (fill) { mat.emissive = new THREE.Color(...fill); mat.emissiveMap = a.m; }
+    const cells = new Map<string, PropSpot[]>(); for (const q of l) { const k = `${Math.floor(q.x / 230)},${Math.floor(q.z / 230)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(q); }
+    const lay_ = (g: THREE.BufferGeometry, mt: THREE.Material, c: PropSpot[], sh: boolean) => { const m = new THREE.InstancedMesh(g, mt, c.length), M = new THREE.Matrix4(); c.forEach((q, i) => m.setMatrixAt(i, M.compose(new V(q.x, q.y, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q.tilt ?? 0, q.yaw, (q.tilt ?? 0) * 0.6, 'YXZ')), new V(q.s, q.s, q.s)))); m.castShadow = m.receiveShadow = sh; m.computeBoundingSphere(); return m; };
+    const all = [...cells.values()].map(c => lay_(a.g, mat, c, true));
+    if (p === 'quymon') all.push(lay_(EYES(), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 1.1, 0.25) }), l, false)); return all;
+  }
+
+  /** Bay quá nửa vòng thế giới thì dời mọi thứ về phía bên kia: trả về quãng dời, người và máy quay dời theo. */
+  turn(p: THREE.Vector3) { const x = Math.abs(p.x) > LOOP / 2 ? -Math.sign(p.x) * LOOP : 0, z = Math.abs(p.z) > LOOP / 2 ? -Math.sign(p.z) * LOOP : 0; if (!x && !z) return null; for (const s of this.isles.values()) { s.group.position.x += x; s.group.position.z += z; s.x += x; s.z += z; if (s.trees) this.world.veg.forest.shift(s.id, x, z); } return new V(x, 0, z); }
+  update(dt: number, p: THREE.Vector3, cam: THREE.Vector3) {
+    this.here = wildAt(p.x, p.y, p.z)?.id ?? null; this.motes.update(dt, this.here, cam, VIEW.h); if (!this.worker) return;
+    if (!this.busy && this.steps.length) { const f = this.steps.shift()!; try { const x = f(); if (x) { this.busy = true; x.catch(e => console.warn('miền', e)).finally(() => { this.busy = false; }); } } catch (e) { console.warn('miền', e); } }
+    for (const s of this.sites) {
+      s.group.position.x = p.x + wrap(s.x - p.x); s.group.position.z = p.z + wrap(s.z - p.z); const d = Math.hypot(s.group.position.x - p.x, s.group.position.z - p.z) - s.R; if (d < WILD.near && s.state === 'idle') { s.state = 'asked'; this.ask({ id: s.id, base: this.base, kind: 'near', theme: s.theme! }); }
+      if (s.fine.length) for (const q of s.fine) q.m.visible = s.state === 'here' && cam.distanceTo(this.spot.copy(q.s.center).add(s.group.position)) < q.s.radius + 170;
+    }
+    const ci = Math.floor(p.x / CELL), cj = Math.floor(p.z / CELL), k = `${ci},${cj}`; if (k !== this.cell) { this.cell = k; this.stream(ci, cj, p); }
+    for (const s of this.isles.values()) if (s.rise > 0) { s.rise = Math.max(0, s.rise - dt / 2.6); const e = s.rise * s.rise * (3 - 2 * s.rise); s.near!.position.y = -e * (s.isle!.h + 40); }
+    this.shoal(p);
+  }
+  private spot = new V();
+  private stream(ci: number, cj: number, p: THREE.Vector3) {
+    const R = Math.ceil(WILD.isle / CELL), want: [number, Isle, number, number][] = []; for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const o = isleAt(ci + i, cj + j); if (!o) continue; const x = p.x + wrap(o.x - p.x), z = p.z + wrap(o.z - p.z), d = Math.hypot(x - p.x, z - p.z); if (d < WILD.isle + CELL * 0.5) want.push([d, o, x, z]); }
+    want.sort((a, b) => a[0] - b[0]); for (const [, o, x, z] of want) if (!this.isles.has(`d${o.key}`)) { const s = this.site(`d${o.key}`, x, z, o.R * 1.36, null, o); this.isles.set(s.id, s); s.state = 'asked'; this.ask({ id: s.id, base: this.base, kind: 'isle', isle: o }); }
+    for (const [id, s] of this.isles) if (Math.hypot(s.x - p.x, s.z - p.z) > WILD.drop + CELL * 0.6 && s.state === 'here') this.drop(id, s);
+  }
+  private drop(id: string, s: Site) { this.isles.delete(id); this.group.remove(s.group); s.near?.traverse(o => { const m = o as THREE.InstancedMesh; if (!m.isMesh) return; if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose(); }); if (s.body) { const i = this.world.bodies.indexOf(s.body); if (i > 0) this.world.bodies.splice(i, 1); } if (s.trees) this.world.veg.forest.clear(s.id); }
+  /** Chép đáy biển của mấy vùng đất gần nhất vào ảnh cho mặt biển đọc. */
+  private shoal(p: THREE.Vector3) {
+    const l = [...this.sites, ...this.isles.values()].filter(s => s.chart && s.theme !== 'thien' && s.isle?.kind !== 2).map((s): [number, Site] => [Math.hypot(s.group.position.x - p.x, s.group.position.z - p.z) - s.R, s]).sort((a, b) => a[0] - b[0]).slice(0, SLOT).map(q => q[1]), at = SHOAL.at.value;
+    this.slots.forEach((id, i) => { if (id && !l.some(s => s.id === id)) { this.slots[i] = ''; at[i].w = 0; } });
+    for (const s of l) { let i = this.slots.indexOf(s.id); if (i < 0) { i = this.slots.indexOf(''); if (i < 0) continue; this.slots[i] = s.id; const t = SHOAL.tex.value!, D = t.image.data as Uint8Array, c = s.chart!, n = c.n; for (let y = 0; y < CN; y++) for (let x = 0; x < CN; x++) { const u = clamp((x + 0.5) / CN * n - 0.5, 0, n - 1.001), v = clamp((y + 0.5) / CN * n - 0.5, 0, n - 1.001), a = Math.floor(u), b = Math.floor(v), f = u - a, g = v - b, o = b * n + a, h = (c.h[o] * (1 - f) + c.h[o + 1] * f) * (1 - g) + (c.h[o + n] * (1 - f) + c.h[o + n + 1] * f) * g; D[(i * CN + y) * CN + x] = clamp((h + 28) / 30, 0, 1) * 255; } t.addLayerUpdate(i); t.needsUpdate = true; } at[i].set(s.group.position.x, s.group.position.z, s.chart!.half, s.theme === 'minh' && !s.isle ? 2 : 1); }
+  }
+  /** Số liệu để thử. */
+  /** Các đảo lẻ đã dựng xong quanh đây. */
+  near() { return [...this.isles.values()].filter(s => s.isle && s.body).map(s => ({ id: s.id, isle: s.isle! })); }
+  get stats() { return { steps: this.steps.length, busy: this.busy, isles: this.isles.size, bodies: this.world.bodies.length, sites: this.sites.map(s => `${s.id}:${s.state}${s.far ? '+xa' : ''}`) }; }
+}
+
+/** Biển mây dưới chân Thiên Cung. */
+function cloudSea() { const r = rng(9), l: { p: THREE.Vector3; s: number; a: number }[] = []; for (let i = 0; i < 150; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 640, s = 60 + r() * 90; l.push({ p: new V(Math.cos(a) * d, CLOUDS - 20 + r() * 46 - (d / 640) * 30, Math.sin(a) * d), s, a: 0.34 + r() * 0.3 }); } for (const f of HEAVEN) for (let i = 0; i < 3; i++) { const a = r() * 6.283; l.push({ p: new V(f.x + Math.cos(a) * f.R * 1.1, f.top - f.deep * (0.25 + r() * 0.5), f.z + Math.sin(a) * f.R * 1.1), s: 18 + f.R * 0.3 * (0.5 + r()), a: 0.2 + r() * 0.2 }); } return billboards(l, 0.8, '1.06, 1.03, 1.0'); }
+/** Âm khí đọng trong lòng U Minh Cốc. */
+function gloomFog() { const r = rng(31), l: { p: THREE.Vector3; s: number; a: number }[] = []; for (let i = 0, t = 0; i < 130 && t < 4000; t++) { const a = r() * 6.283, d = Math.sqrt(r()) * REGION.minh.R * 0.95, x = Math.cos(a) * d, z = Math.sin(a) * d, y = wildHeight('minh', x, z); if (y > 26) continue; l.push({ p: new V(x, Math.max(0, y) + 5 + r() * 16, z), s: 16 + r() * 26, a: 0.2 + r() * 0.26 }); i++; } return billboards(l, 0.6, '0.46, 0.62, 0.55'); }

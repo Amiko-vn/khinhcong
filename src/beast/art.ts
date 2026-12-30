@@ -8,7 +8,9 @@ export async function shape(f: string) {
   const b = await (await fetch(at(f))).arrayBuffer(), [n, m] = new Uint32Array(b, 0, 2), box = new Float32Array(b, 8, 6); let o = 32;
   const P = new Uint16Array(b, o, n * 4); o += n * 8; const N = new Int8Array(b, o, n * 4); o += n * 4; const T = new Uint16Array(b, o, n * 2); o += n * 4; const I = new Uint32Array(b, o, m), p = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = box[k] + (P[i * 4 + k] / 65535) * box[k + 3];
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2, true)); g.setIndex(new THREE.BufferAttribute(I, 1));
+  // ô thứ tư của vị trí: phần thuộc cánh tay trên (byte thấp) và cẳng tay (byte cao), chỉ khối nào có mới ghi
+  let arm = false; for (let i = 0; i < n && !arm; i++) arm = P[i * 4 + 3] > 0; if (arm) { const A = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { A[i * 4] = P[i * 4 + 3] & 255; A[i * 4 + 1] = P[i * 4 + 3] >> 8; } g.setAttribute('aArm', new THREE.BufferAttribute(A, 4, true)); } return g;
 }
 export async function image(f: string, color: boolean, wrap = false) { const t = await new THREE.TextureLoader().loadAsync(at(f)); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 /** Chỗ nào trên ảnh màu ánh cam rực thì tự phát sáng (than hồng trong lông điêu). */

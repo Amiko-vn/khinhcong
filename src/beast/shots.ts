@@ -5,11 +5,14 @@ import type { World } from '../world/world';
 import type { Effects } from '../core/fx';
 
 const V = THREE.Vector3;
-export type ShotKind = 'lua' | 'thuy';
+export type ShotKind = 'lua' | 'thuy' | 'huyet' | 'quy' | 'han' | 'am';
 /** `r`: chạm trong tầm này là trúng; `turn`: bám theo người, radian mỗi giây; `size`: cỡ hạt sáng. */
 const KIND: Record<ShotKind, { r: number; turn: number; life: number; size: number; core: [number, number, number]; rim: [number, number, number]; long: number }> = {
   lua: { r: 1.0, turn: 0.15, life: 2.6, size: 0.24, core: [3.4, 2.2, 0.9], rim: [2.2, 0.5, 0.08], long: 3.2 },
   thuy: { r: 1.5, turn: 0.85, life: 5.5, size: 0.62, core: [1.6, 2.4, 2.8], rim: [0.15, 0.9, 1.5], long: 1 },
+  // đạn của phe ác: huyết đan, quỷ hoả (bám theo người), băng nhận, ám khí
+  huyet: { r: 1.1, turn: 0.35, life: 3.2, size: 0.34, core: [3.0, 0.9, 0.7], rim: [2.0, 0.08, 0.06], long: 1.5 }, quy: { r: 1.1, turn: 1.5, life: 6.5, size: 0.42, core: [1.4, 2.8, 2.0], rim: [0.08, 1.35, 0.70], long: 1.2 },
+  han: { r: 0.9, turn: 0.1, life: 2.4, size: 0.20, core: [2.4, 2.9, 3.3], rim: [0.25, 1.0, 2.2], long: 6 }, am: { r: 0.9, turn: 0.2, life: 2.4, size: 0.18, core: [2.2, 1.5, 3.0], rim: [0.75, 0.18, 1.9], long: 5 },
 };
 interface Shot { g: THREE.Group; m: THREE.Mesh; h: THREE.Sprite; u: Record<string, { value: THREE.Color | number }>; on: boolean; kind: ShotKind; v: THREE.Vector3; t: number; dmg: number; drip: number }
 
@@ -28,7 +31,7 @@ export class Shots {
   }
   fire(kind: ShotKind, p: THREE.Vector3, v: THREE.Vector3, dmg: number) {
     const s = this.all.find(q => !q.on); if (!s) return; const k = KIND[kind]; s.on = true; s.kind = kind; s.t = 0; s.dmg = dmg; s.drip = 0; s.v.copy(v); s.g.position.copy(p); s.g.visible = true;
-    (s.u.uCore.value as THREE.Color).setRGB(...k.core); (s.u.uRim.value as THREE.Color).setRGB(...k.rim); s.h.material.color.setRGB(...k.rim).multiplyScalar(0.55); s.h.scale.setScalar(k.size * 9);
+    (s.u.uCore.value as THREE.Color).setRGB(...k.core); (s.u.uRim.value as THREE.Color).setRGB(...k.rim); s.h.material.color.setRGB(...k.rim).multiplyScalar(kind === 'quy' ? 0.3 : 0.55); s.h.scale.setScalar(k.size * 9);
   }
   private burst(s: Shot) { s.on = false; s.g.visible = false; const p = s.g.position, k = KIND[s.kind]; for (let i = 0; i < 12; i++) this.fx.mote(p, new V(Math.random() - 0.5, Math.random() - 0.4, Math.random() - 0.5).multiplyScalar(11), k.size * 0.55, 0.5, k.rim.map(x => x * 1.3)); this.fx.ring(p.clone(), 1.6 + k.size * 2); }
   clear() { for (const s of this.all) if (s.on) { s.on = false; s.g.visible = false; } }

@@ -9,7 +9,7 @@ import { clamp, damp, mix, sstep } from '../core/noise';
 class Chase {
   e = 0; private v = 0; private x = 0;
   constructor(private k: number, private max: number) {}
-  reset(x: number) { this.x = x; this.e = this.v = 0; }
+  reset(x: number) { this.x = x; this.e = this.v = 0; } carry(d: number) { this.x += d; }
   to(x: number, dt: number) {
     if (dt <= 0) return x + this.e; const { k, max } = this, u = (x - this.x) / dt, w = this.v - u, q = w + k * this.e, f = Math.exp(-k * dt);
     this.e = (this.e + q * dt) * f; this.v = (w - k * q * dt) * f + u; this.x = x; return x + max * Math.tanh(this.e / max); // càng gần mức trễ tối đa càng ghì lại, không chạm trần đánh cộp
@@ -35,6 +35,8 @@ export class Follow {
   get forward() { return new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); }
   kick(k: number) { if (this.shake < 0.05) this.t = 0; this.shake = Math.max(this.shake, k); }
   snap() { this.first = true; }
+  /** Dời cả máy quay theo người khi vòng quanh thế giới. */
+  carry(d: THREE.Vector3) { this.at[0].carry(d.x); this.at[2].carry(d.z); for (const c of this.cuts) c.d += c.n.dot(d); this.cam.position.add(d); }
 
   look(input: Input, dt: number, p: Player) {
     // chuột rê tới đâu góc nhìn trôi theo tới đó trong vài khung hình, nên nét xoay liền chứ không nhảy nấc
@@ -92,10 +94,9 @@ export class Follow {
     // cần máy co duỗi có gia tốc chứ không giật cục; lọt sau vách trong chớp mắt cũng không sao, vì mặt trong của tường không vẽ ra. Nhào qua mép mái chỉ là một nhịp: giữ nguyên khoảng cách
     this.tight = mix(this.tight, 1 - Math.min(1, lim / want), damp(7, dt)); if (first) this.d.set(lim); this.d.to(lim, lim > this.d.x ? 3.6 : p.arc ? 2 : this.wide ? 34 : 13, dt);
     // sát mặt đá thì lách ra cho mép khung hình khỏi cắt vào; lỡ chui qua mặt ngói thì vẫn đẩy về phía có người, không đảo chiều
-    const eye = this.cam.position.copy(piv).addScaledVector(back, this.d.x), hit = W.bvh.closestPointToPoint(eye, this.spot, 0, 0.36); A.set(0, 0, 0);
+    const eye = this.cam.position.copy(piv).addScaledVector(back, this.d.x), hit = W.touch(eye, 0.36, this.spot); A.set(0, 0, 0);
     if (hit && hit.distance < 0.36) {
-      const g = W.bvh.geometry, q = g.getAttribute('position'), i = hit.faceIndex * 3, at = (v: THREE.Vector3, j: number) => v.fromBufferAttribute(q as THREE.BufferAttribute, g.index ? g.index.getX(j) : j);
-      at(P0, i); at(P1, i + 1); at(P2, i + 2); N.subVectors(P1, P0).cross(P2.sub(P0)).normalize(); A.subVectors(eye, hit.point); const within = inside && A.dot(N) < 0; if (N.dot(P1.subVectors(open, hit.point)) < 0) N.negate(); // mặt đá ngoảnh về phía người
+      W.faceOf(eye, hit.faceIndex, N); A.subVectors(eye, hit.point); const within = inside && A.dot(N) < 0; if (N.dot(P1.subVectors(open, hit.point)) < 0) N.negate(); // mặt đá ngoảnh về phía người
       if (A.dot(N) > 1e-3) A.multiplyScalar(0.36 / hit.distance - 1); else A.copy(N).multiplyScalar(0.36 + hit.distance); if (inside) A.multiplyScalar(within ? 0 : 1 - sstep(0.3, 0.8, N.dot(f))); // đã nằm trong lòng tường thì ở yên đấy, mặt trong không vẽ
     }
     (['x', 'y', 'z'] as const).forEach((a, i) => { const q = this.shy[i]; if (first) q.set(A[a]); eye[a] += q.to(A[a], 15, dt); });

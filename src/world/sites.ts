@@ -13,7 +13,7 @@ const gate = (b: Builder, w: number, h: number) => {
   b.painted(w + 2.6, 0.62, 0.5, 0, h - 1.2, 0, 'x', 3, 2); b.painted(w + 1.6, 0.42, 0.4, 0, h - 2.2, 0, 'x', 3, 0); b.tile = 'glaze'; b.roof(h - 0.5, w / 2 + 2.5, 2.2, w / 2, 0.15, 1.9, 1.0, true, 1.8); b.tile = 'roof';
 };
 /** Đình tám cạnh. */
-const kiosk = (b: Builder, k: number) => {
+export const kiosk = (b: Builder, k: number) => {
   b.cyl('pave', 9 * k, 8.6 * k, 2.6, 0, -2, 0, 8); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.39; b.cyl('column', 0.26, 0.24, 4.6, Math.cos(a) * 5.4 * k, 0.6, Math.sin(a) * 5.4 * k, 8); }
   b.cyl('timber', 5.9 * k, 5.9 * k, 0.5, 0, 4.9, 0, 8, false); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.785; b.lamp(Math.cos(a) * 5 * k, 4.9, Math.sin(a) * 5 * k, 0.85); } b.tile = 'glaze'; b.roof(5.2, 7.2 * k, 7.2 * k, 0.15, 0.15, 4.6 * k, 1.4, true, 1.8); b.tile = 'roof';
 };
@@ -25,7 +25,7 @@ const hang = (b: Builder, A: THREE.Vector3, B: THREE.Vector3, sag: number) => {
   for (const p of [A, B]) for (const s of [-1, 1]) { b.cyl('column', 0.36, 0.3, 5.2, p.x + sx * s * 2.0, p.y - 1.2, p.z + sz * s * 2.0, 8); b.lamp(p.x + sx * s * 2.0, p.y + 3.9, p.z + sz * s * 2.0 + 0.45, 0.7); }
 };
 /** Kiếm cắm trong đất. `y`: chắn tay cao bao nhiêu so với mặt đất. */
-const planted = (b: Builder, x: number, y: number, z: number, yaw: number, lean: number, len: number, w: number, t: number, mats: [MatName, MatName, MatName], big: boolean) => {
+export const planted = (b: Builder, x: number, y: number, z: number, yaw: number, lean: number, len: number, w: number, t: number, mats: [MatName, MatName, MatName], big: boolean) => {
   const q = swordParts(len, w, t), m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, yaw, 0, 'YXZ')).setPosition(x, y, z);
   for (const [g, k] of [[q.blade, mats[0]], [q.guard, mats[1]], [q.grip, mats[2]], [q.pommel, mats[1]]] as const) { g.applyMatrix4(m); if (big) b.add(k, g); else b.small(k, g); }
 };
