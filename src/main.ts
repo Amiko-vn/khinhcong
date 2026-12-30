@@ -107,7 +107,7 @@ input.onMenu = c => {
   if (by) all[clamp(i + by, 0, all.length - 1)]?.focus(); else if (c === 'Space') (all[i] ?? all[0])?.click(); else if (c === 'PadStart') $('go').click();
 };
 
-const proj = new THREE.Vector3(), WAY = new THREE.Vector3(), /** Các mốc đang đứng ở đâu trên màn hình, để mốc sau né mốc trước. */ spots = new Map<string, [number, number]>(), shift = new Map<string, number>(); let hudT = 0;
+const proj = new THREE.Vector3(), WAY = new THREE.Vector3(), /** Các mốc đang đứng ở đâu trên màn hình, để mốc sau né mốc trước. */ spots = new Map<string, [number, number, number]>(), shift = new Map<string, number>(); let hudT = 0;
 function hud(dt: number) {
   hudT = dt; proj.copy(player.pos).setY(player.pos.y + 2).project(cam); body.x = (proj.x * 0.5 + 0.5) * innerWidth; body.top = (-proj.y * 0.5 + 0.5) * innerHeight; proj.copy(player.pos).project(cam); body.low = (-proj.y * 0.5 + 0.5) * innerHeight;
   $('got').textContent = String(orbs.got.size);
@@ -182,15 +182,16 @@ function point(id: string, p: THREE.Vector3 | null, name: string, dist = '') {
   const g = $(id); g.hidden = !p; if (!p) { spots.delete(id); shift.delete(id); return; }
   proj.copy(p).setY(p.y + 1.5).sub(cam.position).clampLength(0, 600).add(cam.position).project(cam); /* đích xa quá tầm nhìn của camera thì kéo về gần, vẫn đúng hướng */ let { x, y } = proj; if (proj.z > 1) { x = -x; y = -Math.abs(y) - 1; }
   const m = Math.max(Math.abs(x) / 0.88, Math.abs(y) / 0.76, 1); x /= m; y /= m;
-  const X = (x * 0.5 + 0.5) * innerWidth, Y0 = (-y * 0.5 + 0.5) * innerHeight - 30; let Y = Y0;
+  const X = (x * 0.5 + 0.5) * innerWidth, Y0 = (-y * 0.5 + 0.5) * innerHeight - 30; let Y = Y0; const text = `${name} ${dist || away(p.distanceTo(player.pos))}`, wide = text.length * 3.75; // nửa bề ngang của chữ, ước theo số chữ cho khỏi bắt trình duyệt đo lại mỗi khung
+  const lid0 = X - wide < 276 ? 142 + ($('boon').hidden ? 0 : 23) + ($('duty').hidden ? 0 : 23) : 0; if (Y < lid0) Y = lid0; // góc trái phía trên là cảnh giới và việc đang làm
   // né bảng phím ở góc trái, dãy chiêu ở góc phải, thân người, rồi tới các mốc đã đặt trước; dời êm chứ không nhảy
-  if (X < 400 && !$('keys').hidden && !$('keys').classList.contains('off')) Y = Math.min(Y, innerHeight - 440); if (X > innerWidth - 520) Y = Math.min(Y, innerHeight - 226);
+  if (X - wide < 372 && !$('keys').hidden && !$('keys').classList.contains('off')) Y = Math.min(Y, innerHeight - 440); if (X + wide > innerWidth - 490) Y = Math.min(Y, innerHeight - 226);
   { const c = Math.abs(X - innerWidth / 2), lid = !$('murmur').hidden && c < 390 ? 264 : !$('near').hidden && c < 250 ? 206 : 0; if (lid && Y > innerHeight - lid && Y - 40 < innerHeight - 170) Y = innerHeight - lid; } // lời mời bấm phím, lời môn sinh ở giữa phía dưới
   if ((id === 'way' || id === 'errand') && Math.abs(X - body.x) < Math.max(80, (body.low - body.top) * 0.45) && Y > body.top - 16 && Y - 40 < body.low) Y = Math.max(60, body.top - 16);
-  for (const [k, [a, b]] of spots) if (k !== id && k < id && Math.abs(a - X) < 130 && Math.abs(b - Y) < 42) Y = b < 110 ? b + 42 : b - 42;
-  const s0 = shift.get(id), s = s0 === undefined ? Y - Y0 : s0 + (Y - Y0 - s0) * Math.min(1, hudT * 9); shift.set(id, s); Y = Y0 + s; spots.set(id, [X, Y]);
+  for (const [k, [a, b, w]] of spots) if (k !== id && k < id && Math.abs(a - X) < wide + w + 10 && Math.abs(b - Y) < 42) Y = b < Math.max(110, lid0 + 42) ? b + 42 : b - 42;
+  const s0 = shift.get(id), s = s0 === undefined ? Y - Y0 : s0 + (Y - Y0 - s0) * Math.min(1, hudT * 9); shift.set(id, s); Y = Y0 + s; spots.set(id, [X, Y, wide]);
   g.style.transform = `translate(${X.toFixed(1)}px, ${Y.toFixed(1)}px) translate(-50%, -100%)`;
-  g.lastElementChild!.textContent = `${name} ${dist || away(p.distanceTo(player.pos))}`;
+  g.lastElementChild!.textContent = text;
 }
 /** Tên vùng vừa bay tới thì hiện lên một lần, và lời nhắc khi sắp hết khí trên kiếm. */
 function roam(dt: number) {
