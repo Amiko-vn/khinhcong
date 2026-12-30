@@ -44,9 +44,9 @@ export const LAIRS: Lair[] = [
 export const GROW = { dieu: { hp: [1, 2.8, 8, 24, 62, 150, 290, 570, 1100, 2150], hit: [1, 1.5, 2.2, 3, 4, 5.6, 8, 11.3, 16, 22.8] }, giao: { hp: [1, 1, 2.6, 8.5, 22, 54, 105, 205, 400, 780], hit: [1, 1, 1.5, 2.2, 3, 4.2, 6, 8.5, 12, 17] }, ho: { hp: [1, 2.8, 8, 24, 62, 150, 290, 570, 1100, 2150], hit: [1, 1.5, 2.2, 3, 4, 5.6, 8, 11.3, 16, 22.8] }, ly: { hp: [1, 2.6, 7.5, 23, 60, 146, 285, 555, 1080, 2100], hit: [1, 1.5, 2.2, 3, 4, 5.6, 8, 11.3, 16, 22.8] }, ...FAR_GROW };
 const HP = { dieu: DIEU.hp, giao: GIAO.hp, ho: HO.hp, ly: LY.hp, ...FAR_HP }, TONE = { dieu: FIRE, giao: JADE, ho: [0.3, 1.5, 1.8], ly: [2.2, 0.7, 0.5], ...FAR_TONE } as const;
 /** Sát thương từng thế chưởng ở Luyện Khí (6: mỗi thanh kiếm, 7: mỗi tia sét, 8: cú đè); cảnh giới sau nhân thêm `might` trong `src/play/vital.ts`. */
-export const BITE: Record<PalmKind, number> = { 1: 10, 2: 10, 3: 22, 4: 18, 5: 48, 6: 5, 7: 19, 8: 150, 9: 36, 10: 320, 11: 44, 12: 18, 13: 32, 14: 32, 15: 20 };
+export const BITE: Record<PalmKind, number> = { 1: 10, 2: 10, 3: 22, 4: 18, 5: 48, 6: 5, 7: 19, 8: 150, 9: 36, 10: 320, 11: 44, 12: 18, 13: 32, 14: 32, 15: 20, 16: 105, 17: 34, 18: 36, 19: 96 };
 /** Đòn nặng cỡ nào: chớp to, hình khựng và máy rung theo. */
-const WEIGHT: Record<PalmKind, number> = { 1: 0.9, 2: 0.9, 3: 1.5, 4: 1.2, 5: 2.2, 6: 0.6, 7: 1.4, 8: 3, 9: 1.7, 10: 3.6, 11: 1.6, 12: 1.3, 13: 1.4, 14: 1.6, 15: 1 };
+const WEIGHT: Record<PalmKind, number> = { 1: 0.9, 2: 0.9, 3: 1.5, 4: 1.2, 5: 2.2, 6: 0.6, 7: 1.4, 8: 3, 9: 1.7, 10: 3.6, 11: 1.6, 12: 1.3, 13: 1.4, 14: 1.6, 15: 1, 16: 3.6, 17: 1, 18: 1.2, 19: 2.2 };
 const HUES: Partial<Record<PalmKind, Hue>> = { 7: VIOLET, 12: GOLD, 13: [0.75, 1.55, 2.25], 14: FIRE, 15: [0.85, 1.25, 2.3] };
 /** Chưởng tự bắt mục tiêu trong tầm `far` mét, lệch hướng nhìn không quá `wide` radian. */
 export const LOCK = { far: 34, wide: 0.5, hold: 75 };

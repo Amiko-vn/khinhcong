@@ -88,6 +88,8 @@ export class Storm {
   get total() { return this.trial.strikes.length; }
   /** `i`: thiên kiếp của cảnh giới thứ i. */
   start(i: number) { this.trial = TRIALS[Math.min(i, TRIALS.length - 1)]; this.hue.value = this.trial.hue; this.on = true; this.note(this.trial.say); this.t = this.hits = this.fired = 0; this.safe = 0; this.wait = 3.4 + this.trial.strikes[0][0]; this.sound.thunder(0.5, 0.4); }
+  /** Pháp thuật mượn sét của trời: đổi màu sét theo `hue`; đang độ kiếp thì giữ màu của kiếp. */
+  paint(hue: number) { if (!this.on) this.hue.value = hue; }
   /** Bỏ dở: về chùa hay mở màn tập giữa chừng. */
   stop() { this.on = false; for (const k of this.marks) { k.on = false; k.m.visible = false; } this.loong?.stop(); this.eye.stop(); this.rifts.stop(); this.wheel.stop(); this.hand.stop(); this.sea.stop(); this.haunted = false; this.demon?.stop(); }
   private finish(won: boolean) { this.stop(); this.end(won); }
