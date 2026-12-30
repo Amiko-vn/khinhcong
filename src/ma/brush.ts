@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { relief, send } from '../core/files';
 import { uTime } from '../core/shading';
 import { clamp, mix, sstep } from '../core/noise';
 import { GOLD, WHITE, type Hue } from '../core/burst';
@@ -48,7 +49,7 @@ export class Brush {
     }
   }
   /** Nạp tranh của một phái, và tranh dùng chung. */
-  async load(s: Sect | 'chung', r: THREE.WebGLRenderer) { await Promise.all([...new Set([...ART.chung, ...ART[s]])].filter(f => !this.asked.has(f)).map(async f => { this.asked.add(f); try { const b = await (await fetch(`${import.meta.env.BASE_URL}ma/phep/${f}.jpg`)).blob(), t = new THREE.Texture(await createImageBitmap(b, { imageOrientation: 'flipY', colorSpaceConversion: 'none' })); t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; await new Promise(q => requestAnimationFrame(q)); r.initTexture(t); this.tex.set(f, t); for (const [k, q] of Object.entries(BOLTS)) if (q.art === f) (this.bolts.get(k)!.m.material as THREE.ShaderMaterial).uniforms.uMap.value = t; if (f === 'vet') for (const q of this.strips) q.u.uMap.value = t; } catch (e) { this.asked.delete(f); console.warn(`Không tải được tranh ${f}`, e); } })); }
+  async load(s: Sect | 'chung', r: THREE.WebGLRenderer) { await Promise.all([...new Set([...ART.chung, ...ART[s]])].filter(f => !this.asked.has(f)).map(async f => { this.asked.add(f); try { const t = await relief(`ma/phep/${f}.avif`); t.anisotropy = 4; await send(r, [t]); this.tex.set(f, t); for (const [k, q] of Object.entries(BOLTS)) if (q.art === f) (this.bolts.get(k)!.m.material as THREE.ShaderMaterial).uniforms.uMap.value = t; if (f === 'vet') for (const q of this.strips) q.u.uMap.value = t; } catch (e) { this.asked.delete(f); console.warn(`Không tải được tranh ${f}`, e); } })); }
   has(f: string) { return this.tex.has(f); }
   /** Màu của phái, hãm bớt cho khỏi cháy trắng. */
   private dye(c: THREE.Color, h: Hue) { const k = Math.min(1, 1.15 / Math.max(...h), 0.62 / (h[0] * 0.2126 + h[1] * 0.7152 + h[2] * 0.0722)); /* mắt thấy lục sáng gấp mấy lần đỏ, cùng một số mà lục cháy trắng trước */ c.setRGB(h[0] * k, h[1] * k, h[2] * k); }

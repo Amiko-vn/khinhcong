@@ -1,12 +1,10 @@
-import type * as THREE from 'three';
 import type { Hue } from '../core/burst';
-import type { SerpentArt } from './dragon';
-import type { Arena, Far, Foe, Lair } from './foe';
-import { Hung, HUNG } from './hung';
-import { Lang, LANG } from './lang';
-import { Nguu, NGUU } from './nguu';
-import type { QuadArt } from './quad';
-import { Xa, XA } from './xa';
+import type { Sect } from '../ma/brush';
+import type { Far, Lair } from './foe';
+import { HUNG } from './hung';
+import { LANG } from './lang';
+import { NGUU } from './nguu';
+import { XA } from './xa';
 
 /** Một bầy sói quanh một chỗ: Lang Vương đứng giữa, sói đàn rải quanh ổ. */
 const pack = (n: number, x: number, y: number, z: number): Lair[] => [
@@ -27,10 +25,9 @@ export const FAR_HP: Record<Far, number> = { lang: LANG.hp, hung: HUNG.hp, nguu:
 export const FAR_TONE: Record<Far, Hue> = { lang: [2.2, 0.35, 0.3], hung: [0.7, 1.5, 2.3], nguu: [1.3, 0.6, 2.3], xa: [0.4, 1.8, 1.0] };
 /** Bị hố đen hút mạnh cỡ nào: thân càng nặng càng khó dời. */
 export const FAR_PULL: Record<Far, number> = { lang: 1, hung: 0.3, nguu: 0.35, xa: 0.25 };
-/** Hình của bốn loài; loài nào chưa tải thì chưa có. */
-export interface FarArt { lang: QuadArt; hung: QuadArt; nguu: QuadArt; xa: SerpentArt }
+/** Loài nào mượn bộ tranh chiêu thức của phái nào. Bộ `kiem` có vầng trăng. */
+export const FAR_BRUSH: Record<Far, Sect[]> = { lang: ['huyet', 'kiem'], hung: ['bang'], nguu: ['chien'], xa: ['quy'] };
 export const isFar = (l: Lair): l is Lair & { kind: Far } => l.kind === 'lang' || l.kind === 'hung' || l.kind === 'nguu' || l.kind === 'xa';
-export function raise(l: Lair & { kind: Far }, home: THREE.Vector3, a: Arena, A: FarArt): Foe { return l.kind === 'lang' ? new Lang(l, home, a, A.lang) : l.kind === 'hung' ? new Hung(l, home, a, A.hung) : l.kind === 'nguu' ? new Nguu(l, home, a, A.nguu) : new Xa(l, home, a, A.xa); }
 /** Con này to cỡ giao long hay không: gục thì nổ to hơn. */
 export const huge = (l: Lair) => l.kind === 'giao' || l.kind === 'xa' || (l.big ?? 1) > 1.2;
 /** Loài đi dưới đất: khoá mắt thì máy quay lệch sang vai. */

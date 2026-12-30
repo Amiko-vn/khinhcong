@@ -4,7 +4,7 @@ import { COMMON as LAND } from '../land';
 import type { MatName } from '../builder';
 import type { Theme } from './regions';
 
-/** Lớp ảnh trong `public/mien/dat.jpg`. */
+/** Lớp ảnh trong `public/mien/dat.avif`. */
 const G = { dung: 0, tuyet: 1, cat: 2, minh: 3, bang: 4, vach: 5, sa: 6, ho: 7 };
 /** Mỗi miền: lớp nền phẳng, lớp vách, màu nhân vào từng lớp. */
 const SOIL: Record<Exclude<Theme, 'thien'>, { flat: number; steep: number; tf: string; ts: string }> = {

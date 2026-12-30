@@ -20,7 +20,7 @@ export function spectral(d: Dragon, u: Record<string, { value: any }>, c: { deep
         fragmentShader: `varying vec3 vN, vE, vW; varying vec2 vU; uniform sampler2D uMap, uNoise; uniform float uTime, uA, uRage, uCut, uHas;
           float n(vec2 p){ return texture2D(uNoise, p).b * 0.62 + texture2D(uNoise, p * 2.7 + 0.37).b * 0.38; }
           void main(){
-            vec4 t = uHas > 0.5 ? texture2D(uMap, vU) : vec4(0.6); if (t.a < uCut) discard; float l = dot(t.rgb, vec3(0.3, 0.5, 0.2)), f = 1.0 - abs(dot(normalize(vN), normalize(vE)));
+            vec4 t = uHas > 0.5 ? sRGBTransferEOTF(texture2D(uMap, vU)) : vec4(0.6); if (t.a < uCut) discard; float l = dot(t.rgb, vec3(0.3, 0.5, 0.2)), f = 1.0 - abs(dot(normalize(vN), normalize(vE)));
             vec2 q = vec2(vW.x + vW.y * 0.7, vW.z - vW.y * 0.6) * 0.045; float a = n(q + uTime * vec2(0.11, -0.17)), b = n(q * 1.9 - uTime * vec2(0.21, 0.09) + a * 0.35), arc = smoothstep(0.045, 0.0, abs(a - b)), jolt = 0.65 + 0.35 * sin(uTime * 37.0 + vW.y * 0.4) * sin(uTime * 23.0);
             vec3 hot = mix(${c.hot}, ${c.rage}, uRage), c = mix(${c.deep}, ${c.lit}, smoothstep(0.03, 0.42, l)); c += hot * (pow(f, 2.6) * 1.15 + arc * 1.9 * jolt + smoothstep(0.34, 0.8, l) * 0.5);
             float gone = n(vW.xz * 0.09 + vW.y * 0.05); if (gone > uA * 1.25) discard; c += hot * 2.5 * smoothstep(0.12, 0.0, uA * 1.25 - gone) * step(uA, 0.99);

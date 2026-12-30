@@ -5,7 +5,7 @@ import type { MatName } from './builder';
 import type { Art } from './art';
 import { PADS } from './layout';
 
-/** Lớp ảnh trong `build.jpg`: đá hoa cương, vữa, gỗ, ngói xám, ngói lưu ly, cửa chạm, xà vẽ (4 dải), phù điêu, đá lát sân. */
+/** Lớp ảnh trong `build.avif`: đá hoa cương, vữa, gỗ, ngói xám, ngói lưu ly, cửa chạm, xà vẽ (4 dải), phù điêu, đá lát sân. */
 const PARS = /* glsl */ `
 uniform highp sampler2DArray uB, uBN; uniform sampler2D uNoise, uSN, uSM; varying vec3 vWP; varying vec3 vWN; varying vec2 vT;
 vec3 bN; float bR, bA, bM; vec3 bE;
@@ -84,7 +84,7 @@ const LOOK: Partial<Record<MatName, string>> = {
   stair: `Px a = cube(0.0, vWP, w, 0.5); float g = lum(a.c), e = fract(vT.y); col = vec3(0.45, 0.435, 0.40) * mix(0.82, 1.10, smoothstep(0.08, 0.46, g)) * mix(0.76, 1.06, n1.b); col *= mix(0.42, 1.0, smoothstep(0.0, 0.34, e)) * mix(1.0, 1.16, smoothstep(0.90, 0.97, e)); col = mix(col, vec3(0.085, 0.105, 0.036), smoothstep(0.52, 0.74, n1.g * 0.4 + n2.b * 0.5 + (1.0 - e) * 0.16) * 0.6); bN = normalize(N + a.n * 0.3); bR = 0.85;`,
   teal: `float j = abs(fract(vT.y * 2.2) - 0.5), aa = clamp(fwidth(vT.y * 2.2), 0.0, 0.5); col = mix(vec3(0.030, 0.150, 0.160), vec3(0.070, 0.300, 0.280), n2.g * 0.7 + n1.b * 0.4) * mix(1.0, 0.55, smoothstep(0.44 - aa, 0.5, j) * (1.0 - aa)); bR = 0.26 + n2.b * 0.2;`,
   ridge: `float j = abs(fract(vT.y * 2.2) - 0.5), aa = clamp(fwidth(vT.y * 2.2), 0.0, 0.5); col = mix(vec3(0.060, 0.068, 0.076), vec3(0.170, 0.180, 0.190), n2.g * 0.7 + n1.b * 0.4) * mix(1.0, 0.55, smoothstep(0.44 - aa, 0.5, j) * (1.0 - aa)); bR = 0.7;`,
-  /* Tượng tiên ông: nét khắc, chỗ khuất, đường nước mưa, mép mòn đều in sẵn trong `tuong-n.jpg`, `tuong-m.jpg`.
+  /* Tượng tiên ông: nét khắc, chỗ khuất, đường nước mưa, mép mòn đều in sẵn trong `tuong-n.avif`, `tuong-m.avif`.
      Thân áo ghép từ những khối đá cao hơn một mét, mạch mờ dần khi lên tới tay và mặt; sàn bệ lát đá vòng quanh chân tượng. */
   statue: `
     vec4 sn = texture2D(uSN, vT), sm = texture2D(uSM, vT); vec2 sd = (sn.xy * 2.0 - 1.0) * 1.15; vec3 G = normalize(frame(vWP, N, vT) * vec3(sd, sqrt(max(1.0 - dot(sd, sd), 0.02))));

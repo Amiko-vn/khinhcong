@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { U } from '../world/plant';
 import { clamp } from './noise';
 
-/** Nước bắn trên mặt biển. Mỗi tia là ảnh `nuoc.jpg` dựng đứng trên mặt nước, luôn quay mặt về máy: bật lên, xoè ra rồi rã thành giọt. Vòng sóng loang thì mặt biển tự vẽ theo `uRip`. */
+/** Nước bắn trên mặt biển. Mỗi tia là ảnh `nuoc.avif` dựng đứng trên mặt nước, luôn quay mặt về máy: bật lên, xoè ra rồi rã thành giọt. Vòng sóng loang thì mặt biển tự vẽ theo `uRip`. */
 const N = 28, LEFT = [0.664, 0.586];
 export class Spray {
   /** Chỗ đứng và chiều cao; bề ngang (âm là lật gương), tuổi (1 là hết), ô ảnh. */ private at = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); private how = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4);

@@ -6,7 +6,7 @@ const V = THREE.Vector3; type V3 = THREE.Vector3;
 const UP = new V(0, 1, 0), TAU = Math.PI * 2;
 type Rnd = () => number;
 
-/** Ô ảnh trong `flora.jpg` (8 × 4 ô vuông): [cột, hàng, rộng, cao, mép dưới, mép trên của phần có hình]. */
+/** Ô ảnh trong `flora.avif` (8 × 4 ô vuông): [cột, hàng, rộng, cao, mép dưới, mép trên của phần có hình]. */
 export const CELLS = {
   peach0: [0, 0, 1, 1, 0, 0.82], peach1: [1, 0, 1, 1, 0, 0.92], pine0: [2, 0, 1, 1, 0, 0.78], pine1: [3, 0, 1, 1, 0, 0.79], maple0: [4, 0, 1, 1, 0, 0.68], maple1: [5, 0, 1, 1, 0, 0.77],
   leaf0: [6, 0, 1, 1, 0, 0.87], leaf1: [7, 0, 1, 1, 0, 0.82], ginkgo: [0, 1, 1, 1, 0, 0.81], bamboo0: [1, 1, 1, 1, 0, 0.99], bamboo1: [2, 1, 1, 1, 0, 0.95], fern: [3, 1, 1, 1, 0, 0.69],

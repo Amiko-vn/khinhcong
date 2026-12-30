@@ -32,9 +32,11 @@ export class Arts {
     this.hole = new Hole(fx); scene.add(this.hand.group, this.hole.group); this.rites = new Rites(scene, world, player, fx, sound, storm, beasts);
   }
   hole: Hole;
+  /** Tải tranh và khối của mọi phép dùng được ở cảnh giới `rank`. Vào chơi rồi mới tải; lên cảnh giới thì tải trước cho bậc kế tiếp. */
+  async equip(rank: number, gl: THREE.WebGLRenderer) { await this.rites.load(rank, gl); await this.swarm.forge(rank, gl).catch(() => {}); if (rank > 1) await this.hand.load(gl); }
   private get tier() { return clamp(this.player.gift.rank, 0, ARTS.bolts.length - 1); }
   /** Có hình giao long rồi thì mới gọi được rồng. */
-  summon(art: DragonArt) { this.wyrm = new Wyrm(art, this.fx); this.scene.add(this.wyrm.group); }
+  summon(art: DragonArt) { const w = new Wyrm(art, this.fx); return { g: w.group, on: () => { this.scene.add(w.group); this.wyrm = w; } }; }
   /** Chỗ mục tiêu đang ở; không có yêu thú thì là điểm đã ngắm. */
   private get goal() { return this.foe && !this.foe.gone ? this.foe.heart : this.spot; }
   private seek(look: THREE.Vector3, far: number) {

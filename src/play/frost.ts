@@ -68,7 +68,7 @@ export class Frost {
     for (const m of [this.rime, this.flower, this.spikes, this.shards, this.wind]) { m.frustumCulled = false; if (!m.renderOrder) m.renderOrder = 5; this.group.add(m); } this.group.visible = false;
   }
   /** Nạp tranh băng. */
-  async load() { const [r, a, n, k] = await Promise.all([relief('thuat/bt'), picture('thuat/bc.jpg'), picture('thuat/bc-n.jpg', true), picture('thuat/bn.jpg')]), u = this.u; u.uPic.value = a; u.uNor.value = n; u.uRime.value = k; u.uPic2.value = r.map; u.uNor2.value = r.nor; const g = r.geo.clone().rotateX(Math.PI / 2); g.computeVertexNormals(); this.spikes.geometry = g; return [a, n, k, r.map, r.nor]; }
+  async load() { const [r, a, n, k] = await Promise.all([relief('thuat/bt'), picture('thuat/bc.avif'), picture('thuat/bc-n.avif', true), picture('thuat/bn.avif')]), u = this.u; u.uPic.value = a; u.uNor.value = n; u.uRime.value = k; u.uPic2.value = r.map; u.uNor2.value = r.nor; const g = r.geo.clone().rotateX(Math.PI / 2); g.computeVertexNormals(); this.spikes.geometry = g; return [a, n, k, r.map, r.nor]; }
   get busy() { return this.t >= 0 && this.t < FROST.grow + FROST.shut; }
   /** `low`: gốc sen nằm trên mặt đất; không thì hoa nở giữa trời. */
   bloom(at: THREE.Vector3, rank: number, low: boolean, floor: (p: THREE.Vector3) => number) { this.at.copy(at); this.s = FROST.size[clamp(rank, 0, 5)]; this.low = low; this.t = 0; this.sound.shimmer(true); const f = at.clone().setY(at.y + 0.15); this.fx.burst.rune(f, UP, this.s * 0.95, ICE, FROST.grow + FROST.shut + 0.5, 0.5); this.fx.puff(f, 40, { v: this.s, up: 3, size: 1.5, a: 0.28, life: 1.6, c: [0.85, 1.02, 1.15] }); this.fx.ring(f, this.s * 1.2, undefined, ICE); this.floor = floor; } private floor: ((p: THREE.Vector3) => number) | null = null;
