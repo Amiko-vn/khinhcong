@@ -4,52 +4,141 @@ import type { Effects } from '../core/fx';
 import type { Player } from '../player/controller';
 import { swordParts } from '../world/sword';
 import { haloTex } from '../world/orbs';
-import { clamp, mix, sstep } from '../core/noise';
+import { clamp, damp, mix, sstep } from '../core/noise';
+import { shape } from '../beast/art';
 
-const V = THREE.Vector3, N = 46, T = new V(), S = new V();
-/** Phi kiếm dưới chân lúc ngự kiếm: bay vút tới khi được gọi, để lại một dải kiếm quang, tan thành đốm sáng khi thu về. */
-export class FlySword {
-  group = new THREE.Group(); private body = new THREE.Group(); private k = 0; private out = 1; private glow: THREE.Sprite; private u = { uTime, uA: { value: 0 } };
-  private tail: THREE.Mesh; private pts: { p: THREE.Vector3; s: THREE.Vector3; a: number }[] = []; private wait = 0; private seen = false; private wake = 0;
-  constructor() {
-    // mũi kiếm hướng tới trước, mặt trên của lưỡi ở đúng cao độ bàn chân; người đứng giữa lưỡi
-    const q = swordParts(2.35, 0.135, 0.024, 0.098), M = new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, -0.024, -0.86), std = (c: number, r: number, m: number, e = 0, ei = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: e, emissiveIntensity: ei });
-    const steel = std(0xc4dcea, 0.16, 0.9, 0x2f8fb0, 0.22); steel.onBeforeCompile = s => { // hai mép lưỡi và rãnh giữa ánh lên linh quang chạy dọc thân kiếm
-      s.uniforms.uTime = uTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL; uniform float uTime;').replace('#include <emissivemap_fragment>', 'float gr = smoothstep(0.050, 0.030, abs(vL.x)), ed = smoothstep(0.085, 0.130, abs(vL.x)), run = 0.55 + 0.45 * sin(vL.z * 5.0 - uTime * 7.0); totalEmissiveRadiance += vec3(0.10, 0.75, 0.95) * gr * run * 0.95 + vec3(0.35, 0.95, 1.05) * ed * 0.5;');
-    };
-    for (const [g, m] of [[q.blade, steel], [q.guard, std(0x9a7a4a, 0.34, 0.95)], [q.grip, std(0x17343f, 0.62, 0.05)], [q.pommel, std(0x9a7a4a, 0.34, 0.95)]] as const) { const o = new THREE.Mesh(g.applyMatrix4(M), m); o.castShadow = o.receiveShadow = true; this.body.add(o); }
-    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: 0x8fe8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.glow.renderOrder = 5; this.glow.position.set(0, -0.12, 0.2); this.body.add(this.glow);
+type RGB = [number, number, number];
+/** Phi kiếm theo cảnh giới. `len`, `wide`: lưỡi dài và nửa bề ngang (mét); `hilt`: chuôi dựng từ khối 3D (`public/kiem`), cao bao nhiêu mét; `steel`: màu thép, `rune`: màu linh văn và mép lưỡi, `tail`: màu dải kiếm quang; `guard`: số kiếm hộ vệ ở từng tiểu cảnh giới; `flame`: kiếm cương bao quanh lưỡi đậm cỡ nào; `wing`: kiếm hộ vệ xoè thành cánh sau lưng; `bolt`: có tia sét chạy giữa các thanh. */
+export interface Blade { name: string; len: number; wide: number; hilt?: [string, number]; steel: number; rune: RGB; tail: RGB; guard: number[]; flame: number; wing: boolean; bolt: boolean }
+export const BLADES: Blade[] = [
+  { name: 'Thanh Phong Kiếm', len: 2.35, wide: 0.135, steel: 0xc4dcea, rune: [0.16, 0.80, 0.95], tail: [0.16, 0.62, 0.85], guard: [0], flame: 0, wing: false, bolt: false },
+  { name: 'Bích Hạc Kiếm', len: 2.65, wide: 0.165, hilt: ['ck1', 0.86], steel: 0x9fd8e0, rune: [0.12, 1.15, 1.05], tail: [0.10, 0.80, 0.78], guard: [2, 3, 4], flame: 0.55, wing: false, bolt: false },
+  { name: 'Kim Long Kiếm', len: 3.05, wide: 0.200, hilt: ['ck2', 1.05], steel: 0xe6bd6a, rune: [1.65, 0.78, 0.14], tail: [1.15, 0.58, 0.14], guard: [6, 7, 8], flame: 0.85, wing: false, bolt: false },
+  { name: 'Tử Tiêu Thần Kiếm', len: 3.55, wide: 0.235, hilt: ['ck3', 1.25], steel: 0xb9aee6, rune: [1.00, 0.50, 1.90], tail: [0.62, 0.36, 1.25], guard: [10, 12, 14], flame: 1, wing: true, bolt: true },
+];
+const V = THREE.Vector3, N = 46, MAX = 14, T = new V(), S = new V(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), W = new V(), X = new V(1, 0, 0), Z = new V(0, 0, 1);
+
+/** Linh văn khắc dọc rãnh kiếm: một dải chữ triện tự bịa. */
+let strip: THREE.CanvasTexture | null = null;
+function runes() {
+  if (strip) return strip; const c = document.createElement('canvas'); c.width = 2048; c.height = 96; const g = c.getContext('2d')!; g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round'; let seed = 29; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 30; i++) { g.save(); g.translate(34 + i * 68, 48); g.lineWidth = 6; for (const m of [-1, 1]) { g.beginPath(); let x = 0, y = -34; g.moveTo(0, y); for (let k = 0; k < 4; k++) { x = m * (6 + r() * 20) * (k % 2 ? 1 : 0.3); y += 17; if (r() < 0.45) g.quadraticCurveTo(m * 26, y - 9, x, y); else g.lineTo(x, y); } g.stroke(); } if (r() < 0.6) { g.beginPath(); g.arc(0, 0, 5 + r() * 6, 0, 7); g.stroke(); } g.restore(); }
+  strip = new THREE.CanvasTexture(c); strip.wrapS = THREE.RepeatWrapping; strip.anisotropy = 8; return strip;
+}
+/** Dải kiếm quang: điểm mới sinh ở đốc kiếm, nằm lại trong không trung rồi mờ dần. */
+class Ribbon {
+  mesh: THREE.Mesh; private pts: { p: THREE.Vector3; s: THREE.Vector3; a: number }[] = []; private wait = 0;
+  constructor(col: { value: THREE.Color }, private wide: number) {
     const g = new THREE.BufferGeometry(), idx: number[] = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); for (let i = 0; i < N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(idx);
-    this.tail = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: this.u, vertexShader: 'attribute vec3 aA; varying vec3 vA; void main(){ vA = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying vec3 vA; uniform float uTime; void main(){ float x = abs(vA.y), core = exp(-x * x * 26.0), wide = (1.0 - x) * (1.0 - x), s = 0.75 + 0.25 * sin(vA.z * 26.0 - uTime * 9.0 + x * 5.0); gl_FragColor = vec4(mix(vec3(0.16, 0.62, 0.85), vec3(0.9, 1.25, 1.3), core) * (core * 0.75 + wide * 0.34 * s), vA.x); }' }));
-    this.tail.frustumCulled = false; this.tail.renderOrder = 6; this.group.add(this.body, this.tail); this.group.visible = false;
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime, uC: col }, vertexShader: 'attribute vec3 aA; varying vec3 vA; void main(){ vA = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec3 vA; uniform float uTime; uniform vec3 uC; void main(){ float x = abs(vA.y), core = exp(-x * x * 26.0), wide = (1.0 - x) * (1.0 - x), s = 0.75 + 0.25 * sin(vA.z * 26.0 - uTime * 9.0 + x * 5.0); gl_FragColor = vec4(mix(uC, uC * 0.45 + 0.78, core) * (core * 0.75 + wide * 0.34 * s), vA.x); }' }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.mesh.visible = false;
   }
-  event(e: string) { if (e === 'mount') { this.k = 0; this.out = 0; this.seen = false; } if (e === 'unmount') this.out = Math.max(this.out, 1e-3); }
-  /** `base`: gốc của người (chỗ hai bàn chân), tính sau khi dáng người đã xong. */
-  update(dt: number, p: Player, base: THREE.Object3D, cam: THREE.Vector3, fx: Effects) {
-    const on = p.mode === 'sword'; this.k = clamp(this.k + (on ? dt / 0.24 : 0), 0, 1); if (!on) this.out = Math.min(1, this.out + dt / 0.38); else this.out = 0;
-    this.group.visible = on || this.out < 1 || this.pts.length > 0; if (!this.group.visible) return; const b = this.body;
-    if (on) { // kiếm bay từ phía sau tới, chui xuống dưới chân
-      const c = 1 - sstep(0, 1, this.k); b.quaternion.copy(base.quaternion); b.position.copy(base.position).add(new V(0, -c * 0.9, -c * 5).applyQuaternion(base.quaternion)); b.scale.setScalar(mix(1, 0.35, c)); this.seen = true;
-      if (this.k < 1 && Math.random() < dt * 60) fx.mote(b.position.clone(), new V(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(2).addScaledVector(p.vel, 0.5), 0.10, 0.7, [0.7, 1.5, 1.7]);
-    } else if (this.out < 1 && this.seen) { // thu kiếm: vút tới trước rồi tan
-      b.position.add(new V(0, 1.5, 15).applyQuaternion(b.quaternion).multiplyScalar(dt)); b.scale.setScalar(1 - this.out * 0.75); if (Math.random() < dt * 90) fx.mote(b.position.clone().add(new V(0, 0, Math.random() * 1.6 - 0.6).applyQuaternion(b.quaternion)), new V(Math.random() - 0.5, Math.random() * 1.5, Math.random() - 0.5), 0.11, 0.9, [0.7, 1.5, 1.7]);
-    }
-    b.visible = on || this.out < 1; const fast = sstep(5, 36, p.speed); this.glow.scale.set(2.6 + fast, 1.1 + fast * 0.4, 1); this.glow.material.opacity = on ? 0.26 + 0.12 * fast + 0.04 * Math.sin(uTime.value * 3) : 0.35 * (1 - this.out);
-    // là là mặt biển thì rẽ sóng
-    if (on && p.pos.y < 2.6 && p.speed > 9 && (this.wake += dt) > 0.045) { this.wake = 0; const r = new V(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); for (const s of [-1, 1]) fx.puff(p.pos.clone().setY(0.1).addScaledVector(r, s * 0.35), 2, { v: 0.6, up: 2.6 + fast * 2.5, size: 0.42, a: 0.42, c: [0.9, 0.97, 1.0], g: 9, life: 0.8, dir: r.clone().multiplyScalar(s * (1.4 + fast * 3)).addScaledVector(p.vel, 0.18) }); }
-    this.ribbon(dt, on ? 0.12 + 0.55 * fast : 0, cam);
-  }
-  /** Dải kiếm quang: điểm mới sinh ở đốc kiếm, nằm lại trong không trung rồi mờ dần. */
-  private ribbon(dt: number, a: number, cam: THREE.Vector3) {
-    const P = this.pts, at = new V(0, -0.02, -0.95).applyQuaternion(this.body.quaternion).add(this.body.position), side = new V(1, 0, 0).applyQuaternion(this.body.quaternion); if (P.length && P[0].p.distanceTo(at) > 14) P.length = 0;
-    this.wait -= dt; if (this.wait <= 0 || !P.length) { this.wait = Math.max(this.wait + 1 / 60, 0); if (a > 0 || P.length) P.unshift({ p: at, s: side, a: this.k < 1 ? a * this.k : a }); while (P.length > N) P.pop(); if (!P.some(q => q.a > 0)) P.length = 0; } else if (a > 0) { P[0].p.copy(at); P[0].s.copy(side); }
-    this.tail.visible = P.length > 1; if (!this.tail.visible) return; const pos = this.tail.geometry.getAttribute('position') as THREE.BufferAttribute, al = this.tail.geometry.getAttribute('aA') as THREE.BufferAttribute; let far = 0;
-    for (let i = 0; i < N; i++) { const j = Math.min(i, P.length - 1), q = P[j], k = i / (N - 1), w = 0.09 + 0.30 * sstep(0, 0.45, k);
+  get alive() { return this.pts.length > 0; }
+  clear() { this.pts.length = 0; this.mesh.visible = false; }
+  step(dt: number, at: THREE.Vector3, side: THREE.Vector3, a: number, cam: THREE.Vector3) {
+    const P = this.pts; if (P.length && P[0].p.distanceTo(at) > 14) P.length = 0;
+    this.wait -= dt; if (this.wait <= 0 || !P.length) { this.wait = Math.max(this.wait + 1 / 60, 0); if (a > 0 || P.length) P.unshift({ p: at.clone(), s: side.clone(), a }); while (P.length > N) P.pop(); if (!P.some(q => q.a > 0)) P.length = 0; } else if (a > 0) { P[0].p.copy(at); P[0].s.copy(side); }
+    this.mesh.visible = P.length > 1; if (!this.mesh.visible) return; const pos = this.mesh.geometry.getAttribute('position') as THREE.BufferAttribute, al = this.mesh.geometry.getAttribute('aA') as THREE.BufferAttribute; let far = 0;
+    for (let i = 0; i < N; i++) { const j = Math.min(i, P.length - 1), q = P[j], k = i / (N - 1), w = (0.09 + 0.30 * sstep(0, 0.45, k)) * this.wide;
       // dải sáng nằm ngang theo thân kiếm, nhưng ngả dần về phía mắt nhìn để từ sau lưng không mảnh thành sợi chỉ
       T.subVectors(P[Math.max(j - 1, 0)].p, P[Math.min(j + 1, P.length - 1)].p); S.subVectors(cam, q.p).cross(T); if (S.lengthSq() > 1e-6) { S.normalize(); if (S.dot(q.s) < 0) S.negate(); S.lerp(q.s, 0.35).normalize(); } else S.copy(q.s); if (i && i < P.length) far += P[i].p.distanceTo(P[i - 1].p); const f = q.a * (1 - k) ** 1.6 * Math.min(1, i / 2) * clamp((cam.distanceTo(q.p) - 1.2) / 3, 0, 1); for (const s of [0, 1]) { const e = s ? 1 : -1; pos.setXYZ(i * 2 + s, q.p.x + S.x * w * e, q.p.y + S.y * w * e, q.p.z + S.z * w * e); al.setXYZ(i * 2 + s, f, e, far * 0.12); } }
     pos.needsUpdate = al.needsUpdate = true;
   }
 }
 
+/** Một thanh phi kiếm đã đúc xong: lưỡi, chuôi, kiếm cương và bộ kiếm hộ vệ. */
+interface Forged { root: THREE.Group; small: THREE.InstancedMesh | null; aura: THREE.ShaderMaterial | null }
+async function pic(f: string, color: boolean) { const t = await new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}kiem/${f}`); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+const STAND = 0.36; /** Người đứng ở chừng này chiều dài lưỡi, tính từ chắn tay. */
+
+/** Phi kiếm dưới chân lúc ngự kiếm: bay vút tới khi được gọi, để lại dải kiếm quang, tan thành đốm sáng khi thu về. Lên cảnh giới thì đổi kiếm, thêm kiếm hộ vệ. */
+export class FlySword {
+  group = new THREE.Group(); private body = new THREE.Group(); private k = 0; private out = 1; private glow: THREE.Sprite; private rail = { value: new THREE.Color() };
+  private tails: Ribbon[]; private seen = false; private wake = 0; private tier = -1; private step = 0; private made: (Forged | null)[] = BLADES.map(() => null); private cur: Forged | null = null; private spread = 0; private at: THREE.Vector3[] = Array.from({ length: MAX }, () => new V()); private off: THREE.Vector3[] = Array.from({ length: MAX }, () => new V()); private spark = 0; private roll = 0; private yaw0 = 0; private hue: RGB = [1, 1, 1];
+  constructor() {
+    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.glow.renderOrder = 5; this.glow.position.set(0, -0.12, 0.2); this.body.add(this.glow);
+    this.tails = [1, 0.55, 0.55].map(w => new Ribbon(this.rail, w)); this.group.add(this.body, ...this.tails.map(t => t.mesh)); this.group.visible = false; this.dress(0, 0);
+  }
+  get name() { return BLADES[Math.max(0, this.tier)].name; }
+  /** Lúc mở game: tải sẵn kiếm đang có và kiếm của cảnh giới kế tiếp, để ẩn trong cảnh cho card đồ hoạ nạp trước. */
+  async ready(realm: number, step: number) { this.dress(realm, step); await Promise.all([this.tier, this.tier + 1].filter(i => BLADES[i]?.hilt).map(i => this.finish(i, BLADES[i]))); }
+  /** Đổi kiếm theo cảnh giới. Chuôi tải riêng, tải xong mới thay; kiếm kế tiếp cũng tải trước để lúc đột phá có ngay. */
+  dress(realm: number, step: number) {
+    const i = Math.min(realm, BLADES.length - 1); this.step = step; if (i === this.tier) return; this.tier = i; const B = BLADES[i]; this.hue = B.rune; this.rail.value.setRGB(...B.tail); this.glow.material.color.setRGB(B.rune[0] * 0.55, B.rune[1] * 0.7, B.rune[2] * 0.7);
+    this.swap(this.made[i] ??= this.forge(B, null)); for (const j of [i, i + 1]) if (BLADES[j]?.hilt) void this.finish(j, BLADES[j]);
+  }
+  private got: (Promise<void> | undefined)[] = [];
+  private swap(f: Forged) { if (this.cur) { this.body.remove(this.cur.root); if (this.cur.small) this.group.remove(this.cur.small); } this.cur = f; this.body.add(f.root); f.root.visible = true; if (f.small) { this.group.add(f.small); f.small.visible = true; } }
+  private finish(i: number, B: Blade) { return this.got[i] ??= this.fetch(i, B); }
+  private async fetch(i: number, B: Blade) {
+    try { const [geo, map, nor] = await Promise.all([shape(`kiem/${B.hilt![0]}.bin`), pic(`${B.hilt![0]}.jpg`, true), pic(`${B.hilt![0]}-n.jpg`, false)]); const f = this.made[i] = this.forge(B, new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.32, metalness: 0.38, envMapIntensity: 1.35, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16 }))); if (this.tier === i) this.swap(f); else { f.root.visible = false; this.body.add(f.root); if (f.small) { f.small.visible = false; this.group.add(f.small); } } } catch (e) { console.warn(`Không tải được chuôi ${B.name}`, e); }
+  }
+  private forge(B: Blade, hilt: THREE.Mesh | null): Forged {
+    // mũi kiếm hướng tới trước, mặt trên của lưỡi ở đúng cao độ bàn chân; người đứng giữa lưỡi
+    const root = new THREE.Group(), thick = B.wide * 0.18, base = -B.len * STAND, q = swordParts(B.len, B.wide, thick, B.wide * 0.72), lay = (o: number) => new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, -thick, o), std = (c: number, r: number, m: number) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, envMapIntensity: 1.2 });
+    const rich = B.hilt ? 1 : 0, steel = std(B.steel, 0.17, 0.92); steel.onBeforeCompile = s => { // linh văn khắc trong rãnh sáng dần thành từng đợt chạy ra mũi; hai mép lưỡi ánh lên
+      s.uniforms.uTime = uTime; s.uniforms.uRune = { value: runes() }; s.uniforms.uC = { value: new V(...B.rune) }; s.uniforms.uW = { value: B.wide }; s.uniforms.uL = { value: B.len }; s.uniforms.uZ = { value: base }; s.uniforms.uRich = { value: rich };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL; uniform float uTime, uW, uL, uZ, uRich; uniform vec3 uC; uniform sampler2D uRune;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor += 0.10 * sin(vL.z * 340.0 + vL.x * 90.0) * sin(vL.x * 700.0) * 0.5;')
+        .replace('#include <emissivemap_fragment>', `float x = abs(vL.x) / uW, z = (vL.z - uZ) / uL, tip = 1.0 - 0.22 * z, gr = smoothstep(0.37, 0.24, x / tip), ed = smoothstep(0.66, 0.98, x / tip), run = 0.55 + 0.45 * sin(vL.z * 5.0 - uTime * 7.0);
+          float gl = texture2D(uRune, vec2(z * uL * 0.42, clamp(0.5 + vL.x / (uW * 0.62), 0.0, 1.0))).a * step(x, 0.31) * smoothstep(0.02, 0.06, z) * smoothstep(0.90, 0.80, z), wave = pow(0.5 + 0.5 * sin(z * 6.0 - uTime * 2.4), 3.0);
+          totalEmissiveRadiance += uC * mix(gr * run * 0.85, gr * 0.10 + gl * (0.55 + 2.1 * wave), uRich) + (uC * 0.8 + 0.25) * ed * mix(0.45, 0.55 + 0.35 * wave, uRich);`);
+    }; steel.customProgramCacheKey = () => 'phi-kiem';
+    const put = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; root.add(o); return o; }; put(q.blade.clone().applyMatrix4(lay(base)), steel);
+    if (hilt) { const h = B.hilt![1]; hilt.scale.setScalar(h); hilt.rotation.x = -Math.PI / 2; hilt.position.set(0, -thick * 0.6, base + 0.02); hilt.castShadow = hilt.receiveShadow = true; root.add(hilt); }
+    else { const gold = std(0x9a7a4a, 0.34, 0.95); for (const [g, m] of [[q.guard, gold], [q.grip, std(0x17343f, 0.62, 0.05)], [q.pommel, gold]] as const) put(g.clone().applyMatrix4(lay(base)), m); }
+    // kiếm cương: một lớp lửa mỏng ôm lưỡi, cuộn ngược về sau
+    let aura: THREE.ShaderMaterial | null = null; if (B.flame) {
+      const g = new THREE.SphereGeometry(1, 28, 40).rotateX(Math.PI / 2).scale(B.wide * 2.1, B.wide * 1.5, B.len * 0.62).translate(0, -thick, base + B.len * 0.50); aura = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uTime, uA: { value: 0 }, uFast: { value: 0 }, uC: { value: new V(...B.rune) } },
+        vertexShader: 'varying vec3 vN, vE, vL; void main(){ vL = position; vec4 m = modelViewMatrix * vec4(position, 1.0); vE = -m.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * m; }',
+        fragmentShader: `varying vec3 vN, vE, vL; uniform float uTime, uA, uFast; uniform vec3 uC; float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+          void main(){ float f = abs(dot(normalize(vN), normalize(vE))), g = atan(vL.y * 2.0, vL.x) * 2.2, s = uTime * (3.0 + 5.0 * uFast), w = n(vec2(g * 1.6, vL.z * 1.3 + s)) * 0.6 + n(vec2(g * 4.0, vL.z * 3.4 + s * 1.7)) * 0.4, a = smoothstep(0.34, 0.86, w * (0.55 + 0.6 * f)) * pow(f, 1.7) * uA * smoothstep(0.7, 2.4, length(vE)); gl_FragColor = vec4(uC * a * 0.62 + vec3(0.35) * a * a, 1.0); }` }); const o = new THREE.Mesh(g, aura); o.renderOrder = 6; root.add(o);
+    }
+    // kiếm hộ vệ: bản thu nhỏ, đúc liền một khối cho nhẹ
+    let small: THREE.InstancedMesh | null = null; if (B.guard[0]) {
+      const L = 1.15, w = 0.062, p = swordParts(L, w, 0.012, 0.050), tint = (g: THREE.BufferGeometry, c: number, e: number) => { const n = g.index ? g.toNonIndexed() : g.clone(), k = n.getAttribute('position').count, a = new Float32Array(k * 4), q = new THREE.Color(c); for (let i = 0; i < k; i++) a.set([q.r, q.g, q.b, e], i * 4); const o = new THREE.BufferGeometry(); o.setAttribute('position', n.getAttribute('position')); if (!n.getAttribute('normal')) n.computeVertexNormals(); o.setAttribute('normal', n.getAttribute('normal')); o.setAttribute('aT', new THREE.BufferAttribute(a, 4)); return o; };
+      const parts = [tint(p.blade, B.steel, 1), tint(p.guard, B.wing ? 0xe8d9b0 : B.steel, 0), tint(p.grip, 0x20202c, 0), tint(p.pommel, B.wing ? 0xe8d9b0 : B.steel, 0)], tot = parts.reduce((a, g) => a + g.getAttribute('position').count, 0), g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['aT', 4]] as const) { const a = new Float32Array(tot * n); let o = 0; for (const q of parts) { a.set(q.getAttribute(k).array as Float32Array, o); o += q.getAttribute(k).array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, n)); } g.rotateX(-Math.PI / 2).translate(0, 0, -L * 0.45);
+      const m = std(0xffffff, 0.36, 0.85); m.onBeforeCompile = s => { s.uniforms.uTime = uTime; s.uniforms.uC = { value: new V(...B.rune) }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aT; varying vec4 vT; varying vec3 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = aT; vL = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vT; varying vec3 vL; uniform float uTime; uniform vec3 uC;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vT.rgb;').replace('#include <emissivemap_fragment>', 'float x = abs(vL.x) / 0.062; totalEmissiveRadiance += uC * vT.a * (0.05 + 0.60 * smoothstep(0.30, 0.12, x) * (0.55 + 0.45 * sin(vL.z * 9.0 - uTime * 6.0)) + 0.40 * smoothstep(0.62, 0.97, x));'); }; m.customProgramCacheKey = () => 'kiem-ho-ve';
+      small = new THREE.InstancedMesh(g, m, MAX); small.count = 0; small.frustumCulled = false; small.castShadow = true;
+    }
+    return { root, small, aura };
+  }
+  event(e: string) { if (e === 'mount') { this.k = 0; this.out = 0; this.seen = false; this.spread = 0; } if (e === 'unmount') this.out = Math.max(this.out, 1e-3); }
+  /** `base`: gốc của người (chỗ hai bàn chân), tính sau khi dáng người đã xong. */
+  update(dt: number, p: Player, base: THREE.Object3D, cam: THREE.Vector3, fx: Effects) {
+    const on = p.mode === 'sword', B = BLADES[this.tier], C = this.hue.map(x => 0.35 + x * 0.95) as RGB; this.k = clamp(this.k + (on ? dt / 0.24 : 0), 0, 1); if (!on) this.out = Math.min(1, this.out + dt / 0.38); else this.out = 0;
+    this.group.visible = on || this.out < 1 || this.tails.some(t => t.alive); if (!this.group.visible) return; const b = this.body, f = this.cur!;
+    if (on) { // kiếm bay từ phía sau tới, chui xuống dưới chân
+      const c = 1 - sstep(0, 1, this.k); b.quaternion.copy(base.quaternion); b.position.copy(base.position).add(W.set(0, -c * 0.9, -c * 5).applyQuaternion(base.quaternion)); b.scale.setScalar(mix(1, 0.35, c));
+      if (!this.seen && this.tier) { fx.burst.rune(p.pos.clone().setY(p.pos.y + 0.05), new V(0, 1, 0), 2.2 + this.tier * 0.8, C, 0.9, 1.2); fx.burst.flash(b.position, 2.5 + this.tier, C, 0.25); } this.seen = true;
+      if (this.k < 1 && Math.random() < dt * 60) fx.mote(b.position.clone(), new V(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(2).addScaledVector(p.vel, 0.5), 0.10, 0.7, C);
+    } else if (this.out < 1 && this.seen) { // thu kiếm: vút tới trước rồi tan
+      b.position.add(W.set(0, 1.5, 15).applyQuaternion(b.quaternion).multiplyScalar(dt)); b.scale.setScalar(1 - this.out * 0.75); if (Math.random() < dt * 90) fx.mote(b.position.clone().add(new V(0, 0, Math.random() * 1.6 - 0.6).applyQuaternion(b.quaternion)), new V(Math.random() - 0.5, Math.random() * 1.5, Math.random() - 0.5), 0.11, 0.9, C);
+    }
+    b.visible = on || this.out < 1; const fast = sstep(5, 36, p.speed); this.glow.scale.set(2.6 + fast + this.tier * 0.7, 1.1 + fast * 0.4 + this.tier * 0.2, 1); this.glow.material.opacity = on ? 0.26 + 0.12 * fast + 0.04 * Math.sin(uTime.value * 3) : 0.35 * (1 - this.out);
+    if (f.aura) { f.aura.uniforms.uA.value = B.flame * (on ? this.k * (0.55 + 0.45 * fast) : 1 - this.out); f.aura.uniforms.uFast.value = fast; }
+    // là là mặt biển thì rẽ sóng
+    if (on && p.pos.y < 2.6 && p.speed > 9 && (this.wake += dt) > 0.045) { this.wake = 0; const r = new V(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); for (const s of [-1, 1]) fx.puff(p.pos.clone().setY(0.1).addScaledVector(r, s * 0.35), 2, { v: 0.6, up: 2.6 + fast * 2.5, size: 0.42, a: 0.42, c: [0.9, 0.97, 1.0], g: 9, life: 0.8, dir: r.clone().multiplyScalar(s * (1.4 + fast * 3)).addScaledVector(p.vel, 0.18) }); }
+    // tàn sáng rơi lại phía sau
+    if (on && this.tier && Math.random() < dt * (3 + this.tier * 5) * (0.3 + fast)) fx.mote(W.set((Math.random() - 0.5) * B.wide * 3, 0, (Math.random() - STAND) * B.len).applyQuaternion(b.quaternion).add(b.position).clone(), new V(Math.random() - 0.5, Math.random() * 0.6 - 0.1, Math.random() - 0.5).addScaledVector(p.vel, 0.25), 0.07 + this.tier * 0.012, 0.9, C);
+    this.escort(dt, on, fast, B, f, fx, p);
+    const a = on ? (0.12 + 0.55 * fast) * this.k : 0, side = S.copy(X).applyQuaternion(b.quaternion).clone(), n = this.count; this.tails[0].step(dt, W.set(0, -0.02, -B.len * STAND - 0.1).applyQuaternion(b.quaternion).add(b.position).clone(), side, a, cam);
+    for (const [i, t] of [this.tails[1], this.tails[2]].entries()) { if (n < 2) { if (t.alive) t.clear(); continue; } const j = n - 1 - i; t.step(dt, this.at[j], side, a * 0.8 * this.spread, cam); }
+  }
+  private get count() { const g = BLADES[this.tier].guard; return g[Math.min(this.step, g.length - 1)]; }
+  /** Kiếm hộ vệ: đội hình chữ V hai bên, hoặc xoè thành đôi cánh; rượt theo có độ trễ nên khi rẽ gắt thì uốn thành đường cong. */
+  private escort(dt: number, on: boolean, fast: number, B: Blade, f: Forged, fx: Effects, p: Player) {
+    const m = f.small; if (!m) return; const n = this.count, b = this.body, t = uTime.value; this.spread = clamp(this.spread + (on && this.k >= 1 ? dt / 0.55 : -dt / 0.3), 0, 1); m.visible = this.spread > 0.01; if (!m.visible) return; m.count = n;
+    const turn = clamp(Math.atan2(Math.sin(p.yaw - this.yaw0), Math.cos(p.yaw - this.yaw0)) / Math.max(dt, 1e-3), -3, 3); this.yaw0 = p.yaw; this.roll += (turn - this.roll) * damp(4, dt);
+    for (let i = 0; i < n; i++) {
+      const s = i % 2 ? 1 : -1, r = i >> 1, half = Math.ceil(n / 2), e = sstep(0, 1, clamp(this.spread * 1.8 - (r / half) * 0.8, 0, 1)), sway = Math.sin(t * 1.7 + i * 1.3) * 0.05, late = this.roll * (r + 1) * 0.05;
+      if (B.wing) { // đôi cánh: gốc cánh sau vai, mũi kiếm toả ra ngoài và ngả về sau
+        const k = r / Math.max(1, half - 1), an = mix(0.34, 1.50, k) + Math.sin(t * 1.25 - r * 0.35) * 0.05 * (1 - fast * 0.6) + fast * 0.10, rad = mix(0.95, 1.16, 1 - Math.abs(k - 0.45) * 1.6); W.set(s * Math.sin(an) * rad, 1.15 + Math.cos(an) * rad, -0.75 - k * 0.28 - fast * 0.25 - Math.abs(late)); T.set(s * Math.sin(an), Math.cos(an), -0.42 - fast * 0.5).normalize(); Q2.setFromUnitVectors(Z, T); Q.setFromAxisAngle(Z, s * 0.5); Q2.multiply(Q);
+      } else { W.set(s * (0.72 + r * 0.44), 0.10 + r * 0.17 + sway, -0.35 - r * 0.62 - fast * 0.2); W.x += late * 1.4; Q2.setFromAxisAngle(X, -0.05 + sway * 0.4); Q.setFromAxisAngle(Z, s * 0.35 + late); Q2.multiply(Q); }
+      W.multiplyScalar(mix(0.25, 1, e)).applyQuaternion(b.quaternion); const a = this.at[i], o = this.off[i]; if (this.spread < 0.08) o.copy(W); else o.lerp(W, damp(13 - r * 1.1, dt)); a.copy(o).add(b.position); m.setMatrixAt(i, M4.compose(a, Q.copy(b.quaternion).multiply(Q2), S.setScalar((B.wing ? 1.05 + 0.25 * (1 - Math.abs(r / Math.max(1, half - 1) - 0.45)) : 0.9) * e)));
+    }
+    m.instanceMatrix.needsUpdate = true;
+    if (B.bolt && on && this.spread > 0.9 && (this.spark -= dt) < 0) { this.spark = 0.10 + Math.random() * 0.28; const i = Math.floor(Math.random() * (n - 2)); fx.burst.arc(() => this.at[i], () => this.at[i + 2], 0.018, [1.0, 0.7, 2.2], 0.16, 0.16, 0); }
+  }
+}

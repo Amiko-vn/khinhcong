@@ -13,7 +13,7 @@ export interface Build {
 }
 
 const HEAD = /* glsl */ `
-uniform float uTime, uSeed, uBow, uNeck, uWaist, uHem, uHair, uFar; uniform vec3 uTurn, uSleeve, uHandL, uHandR; uniform vec4 uPlay, uStiffA; uniform float uStiffZ; varying vec3 vRest, vRound; uniform vec3 uFace;
+uniform float uTime, uSeed, uBow, uNeck, uWaist, uHem, uHair, uFar; uniform vec3 uTurn, uSleeve, uHandL, uHandR; uniform vec4 uPlay, uStiffA, uWalk; uniform vec3 uPose; uniform float uStiffZ; varying vec3 vRest, vRound; uniform vec3 uFace;
 mat3 rx(float a){ float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
 mat3 ry(float a){ float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
 mat3 rz(float a){ float c = cos(a), s = sin(a); return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0); }
@@ -30,6 +30,19 @@ void live(inout vec3 p, inout vec3 n){
   // thở: ngực nở, vai nhấc
   float br = sin(t * 1.35), ch = smoothstep(uWaist, uNeck - 0.16, q.y) * smoothstep(uNeck + 0.02, uNeck - 0.10, q.y); p.z += br * 0.0035 * ch * soft * smoothstep(-0.10, 0.10, q.z); p.y += br * 0.0030 * smoothstep(uWaist, uNeck - 0.05, q.y) * soft;
   if (uPlay.x + uPlay.y + abs(uPlay.z) + abs(uPlay.w) > 0.0) { float a = exp(-dot(q - uHandL, q - uHandL) / 0.006), b = exp(-dot(q - uHandR, q - uHandR) / 0.006) ; p += vec3(uPlay.z, uPlay.x, -uPlay.x * 0.4) * a + vec3(uPlay.w, uPlay.y, -uPlay.y * 0.4) * b; }
+  // bước đi: hai chân đung đưa ngược nhau quanh hông, tà trước bị chân bước tới đẩy ra, tà sau bị chân sau kéo lại
+  float go = uWalk.y, ph = uWalk.x, hip = uWaist - 0.12, dn = max(0.0, hip - q.y);
+  if (go > 0.001 && dn > 0.0) {
+    float left = smoothstep(-0.085, 0.085, q.x), fr = smoothstep(-0.10, 0.10, q.z), sw = sin(ph), al = sw * uWalk.z, ar = -al, near = smoothstep(0.0, 0.22, dn);
+    al *= al > 0.0 ? mix(0.45, 1.0, fr) : mix(1.0, 0.45, fr); ar *= ar > 0.0 ? mix(0.45, 1.0, fr) : mix(1.0, 0.45, fr);
+    float an = mix(ar, al, left) * go * near, up = mix(max(0.0, -cos(ph)), max(0.0, cos(ph)), left) * go; vec3 h = vec3(0.0, hip, -0.01); mat3 m1 = rx(-an); p = m1 * (p - h) + h; n = m1 * n;
+    p.y += up * 0.030 * smoothstep(0.35, 0.0, q.y); float lag = smoothstep(0.45, 0.0, q.y) * go; p.z += lag * (0.020 * sin(ph * 2.0 - 1.1 + q.x * 5.0) - 0.030 * (1.0 - fr)); p.x += lag * 0.014 * sin(ph - 0.9 + q.z * 6.0);
+  }
+  { float ub = smoothstep(uWaist - 0.22, uWaist + 0.10, q.y), arm = smoothstep(uSleeve.x * 0.8, uSleeve.x + 0.10, abs(q.x)) * smoothstep(uNeck, uNeck - 0.25, q.y) * soft * step(uSleeve.x, 2.0); vec3 h = vec3(0.0, uWaist, -0.01);
+    p.z += go * arm * 0.030 * sin(ph + (q.x > 0.0 ? 3.1416 : 0.0) - 0.4); p.xz += go * tress * vec2(0.022 * sin(ph - 0.7), -0.020 + 0.008 * sin(ph * 2.0));
+    // vai xoay ngược hông, thân ngả theo dáng; đầu được giữ gần như thẳng
+    float keep = 1.0 - 0.6 * smoothstep(uNeck - 0.05, uNeck + 0.05, q.y); mat3 m2 = ry((uPose.x - go * 0.075 * sin(ph)) * ub * keep) * rz(-uPose.y * ub * keep) * rx(uPose.z * ub * keep); p = m2 * (p - h) + h; n = m2 * n;
+    float hp = smoothstep(0.05, uWaist - 0.1, q.y); p.x += (uPose.y * 0.16 + go * 0.013 * sin(ph)) * hp; p.y += go * 0.011 * cos(ph * 2.0) * hp - abs(uPose.y) * 0.03 * hp; }
   // đầu: mặt quay trọn, cổ xoắn dần, tóc dài sau lưng chỉ theo một phần
   float hd = smoothstep(uNeck - 0.035, uNeck + 0.055, q.y), k = max(hd, back * 0.30 * smoothstep(uNeck - 0.42, uNeck, q.y)); vec3 o = vec3(0.0, uNeck, -0.015);
   mat3 m = ry(uTurn.x * k) * rx(uTurn.y * hd) * rz(uTurn.z * hd); p = m * (p - o) + o; n = m * n;
@@ -58,22 +71,27 @@ const art = (f: string) => load.get(f) ?? load.set(f, Promise.all([shape(`daohuu
 
 /** Một người: khối liền, cử động tính ngay trong chương trình vẽ. */
 export class Figure {
-  mesh!: THREE.Mesh; /** Ngoái đầu: trái phải, lên xuống, nghiêng. */ turn = new THREE.Vector3(); private blink = 0; private wait = 2;
+  mesh!: THREE.Group; /** Ngoái đầu: trái phải, lên xuống, nghiêng. */ turn = new THREE.Vector3(); private blink = 0; private wait = 2;
   private u: Record<string, { value: any }>;
   constructor(readonly b: Build, seed: number) {
     const v3 = (a?: number[]) => new THREE.Vector3(...(a ?? [0, 0, 99])), s = b.stiff;
-    this.u = { uTime, uSeed: { value: seed }, uTurn: { value: this.turn }, uBow: { value: 0 }, uNeck: { value: b.neck }, uWaist: { value: b.waist }, uHem: { value: b.hem }, uHair: { value: b.hair }, uSleeve: { value: v3(b.sleeve) }, uHandL: { value: v3(b.hands?.[0]) }, uHandR: { value: v3(b.hands?.[1]) }, uPlay: { value: new THREE.Vector4(0, 0, 0, 0) }, uStiffA: { value: new THREE.Vector4(...(s ? s.slice(0, 4) : [0, 0, 0, 0])) }, uStiffZ: { value: s ? s[4] : 99 }, uEyeA: { value: new THREE.Vector4(...b.eyes[0]) }, uEyeB: { value: new THREE.Vector4(...b.eyes[1]) }, uLid: { value: new THREE.Color().setRGB(...b.lid, THREE.SRGBColorSpace) }, uBlink: { value: 0 }, uTilt: { value: b.tilt }, uFront: { value: b.front }, uFace: { value: new THREE.Vector3((b.eyes[0][0] + b.eyes[1][0]) / 2, b.eyes[0][1] - 0.02, 0.02) } };
+    this.u = { uTime, uSeed: { value: seed }, uTurn: { value: this.turn }, uBow: { value: 0 }, uNeck: { value: b.neck }, uWaist: { value: b.waist }, uHem: { value: b.hem }, uHair: { value: b.hair }, uSleeve: { value: v3(b.sleeve) }, uHandL: { value: v3(b.hands?.[0]) }, uHandR: { value: v3(b.hands?.[1]) }, uPlay: { value: new THREE.Vector4(0, 0, 0, 0) }, uWalk: { value: new THREE.Vector4(0, 0, 0.28, 0) }, uPose: { value: new THREE.Vector3() }, uStiffA: { value: new THREE.Vector4(...(s ? s.slice(0, 4) : [0, 0, 0, 0])) }, uStiffZ: { value: s ? s[4] : 99 }, uEyeA: { value: new THREE.Vector4(...b.eyes[0]) }, uEyeB: { value: new THREE.Vector4(...b.eyes[1]) }, uLid: { value: new THREE.Color().setRGB(...b.lid, THREE.SRGBColorSpace) }, uBlink: { value: 0 }, uTilt: { value: b.tilt }, uFront: { value: b.front }, uFace: { value: new THREE.Vector3((b.eyes[0][0] + b.eyes[1][0]) / 2, b.eyes[0][1] - 0.02, 0.02) } };
   }
   /** Tay gảy: độ nhấc và độ lướt ngang của hai bàn tay. */
   get play() { return this.u.uPlay.value as THREE.Vector4; }
+  /** Bước đi: `phase` góc của nhịp chân, `amount` đi được mấy phần (0 đứng yên). */
+  stride(phase: number, amount: number) { const w = this.u.uWalk.value as THREE.Vector4; w.x = phase; w.y = amount; }
+  /** Dáng thân: xoay vai, dồn trọng tâm sang bên, ngả trước (radian). */
+  get pose() { return this.u.uPose.value as THREE.Vector3; }
   set bow(k: number) { this.u.uBow.value = k * this.b.bow; }
   async build() {
-    const { geo, map, nor } = await art(this.b.file), m = new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.78, metalness: 0, envMapIntensity: 0.9 }), bend = (s: any) => {
+    const [than, dau] = await Promise.all([art(this.b.file), art(`${this.b.file}-dau`)]), bend = (s: any) => {
       Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('void main() {', `${HEAD}\nvoid main() {`);
     };
-    m.onBeforeCompile = (s: any) => {
+    const cloth = (map: THREE.Texture, nor: THREE.Texture) => {
+    const m = new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.78, metalness: 0, envMapIntensity: 0.9 }); m.onBeforeCompile = (s: any) => {
       bend(s); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, livePos = position; vRest = position; vec3 roundN = normalize((position - uFace) / vec3(1.0, 1.35, 1.12)), liveP2 = position; live(liveP2, roundN); vRound = normalMatrix * roundN; live(livePos, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = livePos;');
-      s.fragmentShader = s.fragmentShader.replace('void main() {', `${FRAG}\nvoid main() {\n{ float see = smoothstep(0.35, 0.8, length(vViewPosition)); if (see < 1.0 && see < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }`)
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `${FRAG}\nvoid main() {\n{ float see = smoothstep(0.22, 0.45, length(vViewPosition)); if (see < 1.0 && see < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }`)
         .replace('#include <map_fragment>', 'diffuseColor *= sRGBTransferEOTF(texture2D(map, vMapUv)); // ảnh sRGB đưa lên card mất 30 ms một tấm, ảnh thường mất 3 ms: giải mã màu ở đây\nif (uBlink > 0.01 && vRest.z > uFront) { lid(diffuseColor.rgb, uEyeA, -1.0); lid(diffuseColor.rgb, uEyeB, 1.0); }')
         // Phân loại theo màu: da mặt và cổ, tóc, vải trắng. Tranh đã vẽ sẵn sáng tối nên da và tóc chỉ nhận nắng rất mềm, không đổ bóng gắt thêm lần nữa
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -81,7 +99,7 @@ export class Figure {
   hairK = (1.0 - smoothstep(0.035, 0.085, hi)) * (1.0 - smoothstep(0.35, 0.6, (hi - lo) / max(hi, 0.02)) * step(0.02, hi)) * smoothstep(uHair - 0.12, uHair, vRest.y);
   skinK = up * smoothstep(0.10, 0.20, c.r) * smoothstep(1.08, 1.25, c.r / max(c.b, 1e-3)) * (1.0 - smoothstep(3.6, 5.0, c.r / max(c.b, 1e-3))) * step(abs(vRest.x), 0.095); skinK = max(skinK, up * step(uFace.z, vRest.z) * smoothstep(1.0, 0.8, length((vRest.xy - uFace.xy) / vec2(0.066, 0.075))));
   roughnessFactor = mix(roughnessFactor, 0.62, skinK); roughnessFactor = mix(roughnessFactor, 0.58, hairK); diffuseColor.rgb *= mix(1.0, 1.15, hairK); diffuseColor.rgb *= mix(1.0, 0.80, smoothstep(0.55, 0.85, lo)); }`)
-        .replace('#include <normal_fragment_maps>', 'vec3 plainN = normal;\n#include <normal_fragment_maps>\nnormal = normalize(mix(normal, normalize(mix(plainN, normalize(vRound), 0.72)), skinK)); normal = normalize(mix(normal, normalize(plainN), hairK * 0.45));')
+        .replace('#include <normal_fragment_maps>', 'vec3 plainN = normal;\n#include <normal_fragment_maps>\nnormal = normalize(mix(normal, normalize(mix(plainN, normalize(vRound), 0.38)), skinK)); normal = normalize(mix(normal, normalize(plainN), hairK * 0.45));')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 { vec3 L = directionalLights[0].direction, S = directionalLights[0].color; float nl = dot(normal, L), lit = clamp(reflectedLight.directDiffuse.g / max(diffuseColor.g * S.g * RECIPROCAL_PI * max(nl, 0.05), 1e-4), 0.0, 1.0);
   // da: nửa khuất nắng vẫn được ánh nắng tán xạ, đỏ lan xa nhất nên rìa sáng tối ửng ấm
@@ -89,9 +107,11 @@ export class Figure {
   reflectedLight.indirectSpecular *= mix(1.0, 0.45, hairK); reflectedLight.directSpecular *= mix(1.0, 0.6, hairK); }`);
       s.fragmentShader = s.fragmentShader.replace('uniform vec4 uEyeA', 'uniform float uHair; uniform vec3 uFace; float hairK = 0.0, skinK = 0.0;\nuniform vec4 uEyeA');
     };
-    m.customProgramCacheKey = () => 'dao-huu'; outdoors(m);
+    m.customProgramCacheKey = () => 'dao-huu'; return outdoors(m), m; };
     const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); d.onBeforeCompile = (s: any) => { bend(s); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 livePos = position, liveN = vec3(0.0, 1.0, 0.0); vRest = position; live(livePos, liveN); vec3 transformed = livePos;'); }; d.customProgramCacheKey = () => 'dao-huu-bong';
-    const o = this.mesh = new THREE.Mesh(geo, m); o.customDepthMaterial = d; o.castShadow = o.receiveShadow = true; geo.computeBoundingSphere(); geo.boundingSphere!.radius += 0.15; return o;
+    const o = this.mesh = new THREE.Group(); // thân một khối, đầu một khối có ảnh riêng cho mặt được nét
+    for (const p of [than, dau]) { const g = new THREE.Mesh(p.geo, cloth(p.map, p.nor)); g.customDepthMaterial = d; g.castShadow = g.receiveShadow = true; p.geo.computeBoundingSphere(); p.geo.boundingSphere!.radius += 0.15; o.add(g); }
+    return o;
   }
   /** `look`: hướng muốn nhìn, tính theo thân người (radian). */
   update(dt: number, look: { x: number; y: number; z: number }, busy: number) {

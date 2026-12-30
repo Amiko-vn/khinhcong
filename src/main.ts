@@ -197,7 +197,7 @@ function cultivate(dt: number, drowned: boolean) {
 }
 function judged(won: boolean) {
   if (!won) { toast('Độ kiếp bất thành. Tu vi vẫn còn, tĩnh toạ lại để thử tiếp', 5); return; }
-  path.rise(); keep(); player.qi = 100; glory = 4; if (save.realm > 1) core.begin(save.realm > 2); if (player.skyborne && player.mode !== 'ground') player.aloft = true; dress(); post.gold = 1; sound.ascend(true); for (const r of [4, 8, 13]) fx.ring(player.pos.clone().setY(player.pos.y + 0.9), r); follow.kick(0.8); toast(`Đột phá ${path.realm.name}. ${path.realm.gain}`, 7);
+  path.rise(); keep(); player.qi = 100; glory = 4; if (save.realm > 1) core.begin(save.realm > 2); if (player.skyborne && player.mode !== 'ground') player.aloft = true; dress(); post.gold = 1; sound.ascend(true); for (const r of [4, 8, 13]) fx.ring(player.pos.clone().setY(player.pos.y + 0.9), r); follow.kick(0.8); blade.dress(save.realm, path.step); toast(`Đột phá ${path.realm.name}. ${path.realm.gain}. Phi kiếm hoá thành ${blade.name}`, 7);
 }
 
 /** Phá đan thành anh: kim đan vỡ ra, nguyên anh hiện trong ánh vàng rồi nhập vào thân. */
@@ -252,7 +252,7 @@ function step(dt: number) {
   if (glory > 0) { glory -= dt; for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = 0.6 + Math.random() * 1.2; fx.mote(new THREE.Vector3(Math.cos(a) * r, Math.random() * 0.6, Math.sin(a) * r).add(player.pos), new THREE.Vector3(-Math.sin(a) * 3, 5 + Math.random() * 6, Math.cos(a) * 3), 0.16, 1.3, [1.7, 1.3, 0.6]); } }
   calm = Math.max(0, calm - (playing ? dt : 0)); folk.update(dt, cam.position, playing && !lesson.on && !storm.on);
   veins.update(dt, playing && sat > 1 && drinking() ? here : -1, cam.position, player.pos);
-  beasts.update(dt, cam.position); hero.update(dt, player); blade.update(dt, player, hero.base, cam.position, fx); arts.update(dt); core.update(dt, player.sitting && save.realm === 2, player.pos, player.yaw, player.vel, fx); hatch(dt);
+  beasts.update(dt, cam.position); hero.update(dt, player); blade.dress(save.realm, path.step); blade.update(dt, player, hero.base, cam.position, fx); arts.update(dt); core.update(dt, player.sitting && save.realm === 2, player.pos, player.yaw, player.vel, fx); hatch(dt);
   // hiệu ứng chưởng sinh ra sau khi tay đã vào vị trí của khung hình này
   for (const e of hits) { art.onEvent(e, player, hero); follow.kick(({ hit1: 0.22, hit2: 0.22, hit3: 0.45, hit4: 0.4, hit5: 0.9, hit6: 0.3, hit7: 0.5, hit8: 0.4 } as Record<string, number>)[e]); } hits.length = 0;
   if (playing || !ready) follow.update(dt, player, hero.side);
@@ -290,7 +290,7 @@ async function boot() {
   }); world.scene.add(beasts.group); art.touch = (id, p, r, k, d) => beasts.touch(id, p, r, k, d); arts = new Arts(world.scene, world, player, fx, sound, storm, beasts); storm.summon((await wild).giao);
   folk = new Folk(world, player, sound, gift); world.scene.add(folk.group);
   orbs.restore(save.orbs); finished = orbs.got.size === ORB_SITES.length;
-  resize(); restart(); await pace.measure();
+  resize(); restart(); await Promise.all([arts.hand.ready, blade.ready(save.realm, path.step)]); await pace.measure();
   for (let i = 0; i < 90; i++) { player.update(1 / 60, input, follow.yaw, follow.pitch); hero.update(1 / 60, player); } player.events.length = 0;
   player.sitting = true; for (let i = 0; i < 110; i++) hero.update(1 / 60, player); infant.bake(hero); player.sitting = false; for (let i = 0; i < 70; i++) hero.update(1 / 60, player); // ngồi xuống một lúc để lấy hình nguyên anh
   // vẽ thử một khung có đủ mọi thứ, kể cả vật đang ẩn, ở xa hay khuất sau lưng, để dịch sẵn chương trình vẽ, lúc chơi khỏi khựng
