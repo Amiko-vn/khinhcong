@@ -10,7 +10,7 @@ import { clamp, damp, mix, sstep } from '../core/noise';
 import { save, store } from '../play/save';
 import { Quad, loadQuad } from './quad';
 import { Eagle } from './eagle';
-import { Presence } from './aura';
+import { Cry, Presence } from './aura';
 import { image, shape, birdHead } from './art';
 import { BREED } from './thu';
 
@@ -96,7 +96,7 @@ export class Spirits {
     { const near = o.mood === 'theo' && !o.air && d < 5 ? 0.35 * (1 - sstep(2, 6, speed)) : 0; q.joy = mix(q.joy, o.mood === 'vuot' ? 1 : o.mood === 'ket' ? 0.9 : near, damp(o.mood === 'vuot' ? 4 : 1.6, dt)); if (o.mood === 'theo' && o.idle > 3 && o.idle < 9 && Math.sin(o.idle * 1.1) < 0) q.look = null; } // đứng cạnh chủ thì vẫy đuôi, được vuốt thì híp mắt; lâu lâu lại nhìn đi chỗ khác
     q.pose(dt, o.pos, o.yaw, speed, o.pos.distanceTo(p.pos) < 50 ? this.world : null, o.air ? clamp(o.vel.y * 0.03, -0.5, 0.5) : 0); (this.auras[o.k.id] ??= new Presence(this.fx, o.k.id as 'loc' | 'lan')).update(dt, q, o.pos.distanceTo(p.pos));
   }
-  private auras: Record<string, Presence> = {};
+  private auras: Record<string, Presence> = {}; private cry = new Cry(); private song = 12; private sing = 0;
   /** Mây ngũ sắc dưới móng. */
   private mist(o: One, dt: number) { o.drip -= dt; if (o.drip > 0) return; o.drip = 0.045; const c = o.k.hue, q = o.q!, b = [9, 13, 17, 21][Math.floor(Math.random() * 4)], a = q.at(b); this.fx.puff(a, 1, { v: 0.5, up: 0.3, size: 0.6, a: 0.26, life: 0.9, c: [0.45 + c[0] * 0.25, 0.45 + c[1] * 0.25, 0.45 + c[2] * 0.25] }); this.fx.mote(a, new V(rnd(-0.6, 0.6), rnd(-0.6, 0.3), rnd(-0.6, 0.6)), 0.08, 0.9, c); }
   private bird(o: One, dt: number, playing: boolean) {
@@ -106,7 +106,9 @@ export class Spirits {
     else { const c = with_ ? p.pos : o.home, r = with_ ? 7 : 9, y = with_ ? 6 : 6.5; t = new V(c.x + Math.cos(a) * r, c.y + y + Math.sin(a * 1.9) * 1.1, c.z + Math.sin(a) * r); o.vel.lerp(t.sub(o.pos).multiplyScalar(1.6).clampLength(0, 15), damp(3, dt)); cruise = 0; }
     { const v = o.vel.length(), h = v > 1 && this.world.raycast(o.pos, o.vel.clone().divideScalar(v), 4 + v * 0.22); if (h) { const k = o.vel.dot(h.normal); if (k < 0) o.vel.addScaledVector(h.normal, -k * 1.1); o.vel.y += 26 * dt; } } // gặp vách thì liệng dọc theo và vút lên
     o.pos.addScaledVector(o.vel, dt); const low = this.floor(o.pos) + 1.6; if (o.pos.y < low) o.pos.y = mix(o.pos.y, low, damp(6, dt)); const v = o.vel.length(), beat = sstep(-0.3, 0.6, Math.sin(o.t * 0.9)) * 0.45 + (o.vel.y > 1 ? 0.25 : 0.06); w.beat = mix(beat, 0.5, cruise * 0.5); w.rate = 4.6; w.fold = v > 30 ? 0.25 : 0; w.rear = 0; const dir = v > 1 ? o.vel.clone().normalize() : new V(Math.sin(o.yaw), 0, Math.cos(o.yaw)); o.yaw = Math.atan2(dir.x, dir.z); { const M = o.e!.feel, seen = o.pos.distanceTo(p.pos) < 30; M.look = seen && (with_ ? Math.sin(o.t * 0.45) > -0.2 : Math.sin(o.t * 0.6) > 0.55) ? p.pos.clone().setY(p.pos.y + 1.5) : null; M.joy = mix(M.joy, o.mood === 'ket' || o.mood === 'vuot' ? 1 : 0, damp(2.5, dt)); } // vừa lượn vừa ngoái nhìn chủ
-    o.e!.pose(dt, o.pos, dir);
+    { // lâu lâu cất tiếng gọi chủ, lúc mới kết duyên thì gọi ngay: mỏ há, vòng sóng xanh ngọc loang ra
+      const e = o.e!, near = o.pos.distanceTo(p.pos); this.song -= dt; if (o.mood === 'ket' && o.t < 0.3 && this.sing <= 0) this.song = -1; if (this.song < 0) { this.song = rnd(26, 52); if (near < 45) { this.sing = 1.3; this.sound.trill(clamp(1.2 - near / 45, 0.2, 1)); } } this.sing = Math.max(0, this.sing - dt); e.call = Math.sin(Math.PI * clamp(this.sing / 1.3, 0, 1)); e.pose(dt, o.pos, dir); this.cry.update(dt, this.fx, e.call, e.beak(new V()), dir, 1.3, o.k.hue, 34);
+    }
     o.drip -= dt; if (o.drip < 0) { o.drip = 0.06; this.fx.mote(o.pos.clone().addScaledVector(dir, -2.6).add(new V(rnd(-0.6, 0.6), rnd(-0.3, 0.3), rnd(-0.6, 0.6))), dir.clone().multiplyScalar(1), rnd(0.07, 0.14), 1.5, o.k.hue); }
   }
 }

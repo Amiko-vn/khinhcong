@@ -43,7 +43,7 @@ export interface Wing { beat: number; rate: number; fold: number; rear: number }
 
 export class Eagle {
   group = new THREE.Group(); glow = glow(); wing: Wing = { beat: 0.3, rate: 5, fold: 0, rear: 0 }; private now: Wing = { ...this.wing };
-  /** Tâm trạng báo cho gương mặt: ai nuôi con chim này thì đặt `joy`, `look`, `rest`. */ feel = mood(); private eyes: Face | null = null; private mesh: THREE.SkinnedMesh;
+  /** Tâm trạng báo cho gương mặt: ai nuôi con chim này thì đặt `joy`, `look`, `rest`. */ feel = mood(); /** Đang cất tiếng to cỡ nào (0 tới 1): mỏ há theo. */ call = 0; private eyes: Face | null = null; private mesh: THREE.SkinnedMesh;
   private uFlow = { value: new V(0.14, 5, 0.03) }; private wS: Record<keyof Wing, Pair> = { beat: [0.3, 0], rate: [5, 0], fold: [0, 0], rear: [0, 0] }; private av = 0; private born = false; private lastP = new V(); private v = 0; private t = Math.random() * 9;
   private bones: THREE.Bone[] = []; private ph = Math.random() * 6; private bank = 0; private face = new THREE.Quaternion(); private was = new V(0, 0, 1);
   constructor(art: EagleArt, private span = SPAN) {
@@ -54,6 +54,8 @@ export class Eagle {
     const m = this.mesh = new THREE.SkinnedMesh(art.geo, skin); m.add(root); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(B)); m.scale.setScalar(span); m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new V(), 1.5); this.group.add(m);
     if (art.head && this.eyes) { const h = new THREE.Mesh(art.head.geo, this.eyes.dress(enchant(art.head.mat.clone(), this.glow, 'vec3(0.5, 1.6, 1.8)'))); h.castShadow = h.receiveShadow = true; m.add(h); }
   }
+  /** Chỗ mỏ trong thế giới (theo khối gốc: `y`, `z`). */
+  beak(out: THREE.Vector3, y = 0.20, z = 0.36) { return out.set(0, y, z).multiplyScalar(this.span).applyQuaternion(this.group.quaternion).add(this.group.position); }
   /** `dir`: hướng thân; `spin`: đang rơi xoáy. */
   pose(dt: number, pos: THREE.Vector3, dir: THREE.Vector3, spin = 0) {
     const w = this.now, jump = !this.born || this.lastP.distanceToSquared(pos) > 100; for (const q of Object.keys(w) as (keyof Wing)[]) w[q] = ease(this.wS[q], this.wing[q], q === 'rate' ? 0.3 : 0.2, dt); this.ph += dt * w.rate; this.t += dt; const s = Math.sin(this.ph), B = this.bones;
@@ -72,6 +74,6 @@ export class Eagle {
       B[i + 1].rotation.set(0, e * w.fold * -0.35, e * ((-0.02 + lag(0.85) * 0.55 * w.beat) * open - 0.05), 'ZYX'); B[i + 2].rotation.set(0, e * w.fold * 0.85, e * ((0.10 + lag(1.6) * 0.62 * w.beat) * open + glide * (0.10 + e * sway)), 'ZYX');
     }
     B[7].rotation.set(0.10 + w.rear * 0.55 + lag(2) * 0.07 * w.beat, -this.bank * 0.18, this.bank * 0.25 + glide * sway * 0.8); // đuôi làm bánh lái: vặn theo khúc lượn
-    if (this.eyes) { const M = this.feel, g = this.glow; M.rage = g.uRage.value; M.roar = 0; M.hit = Math.min(1, g.uHit.value); M.dead = g.uDie.value; this.eyes.update(dt, this.mesh, M); }
+    if (this.eyes) { const M = this.feel, g = this.glow; M.rage = g.uRage.value; M.roar = this.call; M.hit = Math.min(1, g.uHit.value); M.dead = g.uDie.value; this.eyes.update(dt, this.mesh, M); }
   }
 }
