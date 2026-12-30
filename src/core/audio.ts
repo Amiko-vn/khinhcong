@@ -71,6 +71,8 @@ export class Sound {
   screech(v: number) { const k = 0.94 + Math.random() * 0.14; this.voice([1750 * k, 2750 * k, 2350 * k, 1500 * k], 0.85, v * 0.16, 'sawtooth', 0.10, [2300, 3600]); }
   /** Tiếng giao long gầm. */
   roar(v: number) { const k = 0.92 + Math.random() * 0.16; this.voice([62 * k, 118 * k, 96 * k, 48 * k], 1.9, v * 0.75, 'sawtooth', 0.55, [210, 620, 1250]); this.burst(420, 90, 1.5, v * 0.45, 0.8); }
+  /** Tiếng băng, tinh quang: chuỗi nốt trong vút chạy lên (`up`) hay vỡ xuống. */
+  shimmer(up: boolean) { if (!this.c) return; const t = this.c.currentTime; (up ? [12, 14, 16, 19, 21] : [24, 21, 22, 17, 19, 14, 12]).forEach((k, i) => this.pluck(this.hz(k), t + i * (up ? 0.07 : 0.035), up ? 0.42 : 0.6)); this.burst(up ? 3200 : 5200, up ? 6400 : 1500, up ? 0.6 : 0.4, up ? 0.10 : 0.3, 1.4); }
   whoosh(v: number) { this.burst(320, 1500, 0.55, v * 0.6, 0.9); }
   /** Tiếng va trầm: đòn trúng thân, đầu húc vào đá. */
   thud(v = 0.9) { this.burst(210, 48, 0.34, v, 2); this.burst(1500, 380, 0.12, v * 0.35, 0.8); }

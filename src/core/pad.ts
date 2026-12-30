@@ -3,8 +3,8 @@ export const PAD: Record<number, string> = {
   0: 'Space', 1: 'KeyQ', 2: 'KeyJ', 3: 'KeyE', 4: 'KeyC', 5: 'KeyF', 6: 'PadGlide', 7: 'ShiftLeft', 8: 'PadBack', 9: 'PadStart',
   10: 'KeyB', 11: 'KeyV', 12: 'Digit1', 13: 'KeyG', 14: 'Digit2', 15: 'Digit3',
 };
-/** Đang giữ nút lượn thì chữ thập đổi sang hai pháp thuật cao nhất. */
-const SHIFT: Record<string, string> = { Digit2: 'Digit4', Digit3: 'Digit5' };
+/** Đang giữ nút lượn thì chữ thập đổi sang hai pháp thuật cao nhất và gọi Pháp Tướng; nhấn cần, nút bản đồ là ba bí thuật còn lại. */
+const SHIFT: Record<string, string> = { Digit2: 'Digit4', Digit3: 'Digit5', KeyG: 'KeyX', KeyB: 'Digit7', KeyV: 'Digit8', PadBack: 'Digit9' };
 /** Tên nút in trên từng loại tay cầm, cùng thứ tự với `PAD`. */
 const REST = ['L3', 'R3', '↑', '↓', '←', '→'], NAMES = {
   xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', ...REST],

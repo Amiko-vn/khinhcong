@@ -7,7 +7,7 @@ import type { PalmKind } from '../player/palm';
 import type { Vital } from '../play/vital';
 import { save, store } from '../play/save';
 import { haloTex } from '../world/orbs';
-import { FIRE, GOLD, JADE, VIOLET } from '../core/burst';
+import { FIRE, GOLD, JADE, VIOLET, type Hue } from '../core/burst';
 import { clamp } from '../core/noise';
 import type { Art } from './art';
 import { Foe, type Arena, type Lair } from './foe';
@@ -33,9 +33,10 @@ export const LAIRS: Lair[] = [
 export const GROW = { dieu: { hp: [1, 2.8, 8, 24, 62], hit: [1, 1.5, 2.2, 3, 4] }, giao: { hp: [1, 1, 2.6, 8.5, 22], hit: [1, 1, 1.5, 2.2, 3] }, ho: { hp: [1, 2.8, 8, 24, 62], hit: [1, 1.5, 2.2, 3, 4] }, ly: { hp: [1, 2.6, 7.5, 23, 60], hit: [1, 1.5, 2.2, 3, 4] } };
 const HP = { dieu: DIEU.hp, giao: GIAO.hp, ho: HO.hp, ly: LY.hp }, TONE = { dieu: FIRE, giao: JADE, ho: [0.3, 1.5, 1.8], ly: [2.2, 0.7, 0.5] } as const;
 /** Sát thương từng thế chưởng ở Luyện Khí (6: mỗi thanh kiếm, 7: mỗi tia sét, 8: cú đè); cảnh giới sau nhân thêm `might` trong `src/play/vital.ts`. */
-export const BITE: Record<PalmKind, number> = { 1: 10, 2: 10, 3: 22, 4: 18, 5: 48, 6: 5, 7: 19, 8: 150, 9: 36, 10: 320 };
+export const BITE: Record<PalmKind, number> = { 1: 10, 2: 10, 3: 22, 4: 18, 5: 48, 6: 5, 7: 19, 8: 150, 9: 36, 10: 320, 12: 18, 13: 32, 14: 32, 15: 20 };
 /** Đòn nặng cỡ nào: chớp to, hình khựng và máy rung theo. */
-const WEIGHT: Record<PalmKind, number> = { 1: 0.9, 2: 0.9, 3: 1.5, 4: 1.2, 5: 2.2, 6: 0.6, 7: 1.4, 8: 3, 9: 1.7, 10: 3.6 };
+const WEIGHT: Record<PalmKind, number> = { 1: 0.9, 2: 0.9, 3: 1.5, 4: 1.2, 5: 2.2, 6: 0.6, 7: 1.4, 8: 3, 9: 1.7, 10: 3.6, 12: 1.3, 13: 1.4, 14: 1.6, 15: 1 };
+const HUES: Partial<Record<PalmKind, Hue>> = { 7: VIOLET, 12: GOLD, 13: [0.75, 1.55, 2.25], 14: FIRE, 15: [0.85, 1.25, 2.3] };
 /** Chưởng tự bắt mục tiêu trong tầm `far` mét, lệch hướng nhìn không quá `wide` radian. */
 export const LOCK = { far: 34, wide: 0.5, hold: 75 };
 
@@ -72,6 +73,8 @@ export class Beasts {
   prey(look: THREE.Vector3) {
     if (this.lock && !this.lock.dead) return this.lock; let b: Foe | null = null, s = 1.25; for (const f of this.foes) if (f && !f.dead) { const d = new V().subVectors(f.pos, this.chest), l = d.length(), a = d.angleTo(look) + l * 0.008; if (l < 58 && a < s) { s = a; b = f; } } if (b) return b; const q = this.focus; return q && q.pos.distanceTo(this.chest) < 40 ? q : null;
   }
+  /** Những con có phần thân nằm trong hình cầu. */
+  within(c: THREE.Vector3, r: number) { return this.foes.filter((f): f is Foe => !!f && !f.dead && f.balls().some(([p, q]) => p.distanceTo(c) < r + q)); }
   /** Khoá hoặc bỏ khoá con gần hướng nhìn nhất; trả về tên con vừa khoá. */
   toggle(look: THREE.Vector3) {
     if (this.lock) { this.lock = null; return ''; } let s = 1.2; for (const f of this.foes) if (f && !f.dead) { const d = new V().subVectors(f.pos, this.chest), l = d.length(), a = d.angleTo(look) + l * 0.006; if (l < LOCK.hold && a < s) { s = a; this.lock = f; } } this.lock ??= this.focus; /* đang bị đuổi thì khoá được cả con ở sau lưng */ return this.lock?.name ?? '';
@@ -81,7 +84,7 @@ export class Beasts {
   /** Một luồng chưởng đang bay: trúng con nào thì trả về chỗ trúng. */
   touch(id: number, p: THREE.Vector3, r: number, kind: PalmKind, dir: THREE.Vector3) {
     if (this.shots.sweep(p, r)) this.sound.thud(0.35); let at: THREE.Vector3 | null = null;
-    for (const f of this.foes) if (f && !f.dead && f.pos.distanceTo(p) < r + 36) { const q = f.touch(id, p, r, BITE[kind] * this.vital.might, kind, dir); if (!q) continue; at = q; this.last = f; const w = WEIGHT[kind], c = kind === 7 ? VIOLET : this.vital.might >= 3 || kind === 8 ? GOLD : JADE; this.sound.thud(clamp(w * 0.55, 0.35, 1)); if (kind < 7) this.fx.burst.hit(q, w, c, f.soft); for (let i = 0; i < 8 + w * 9; i++) this.fx.mote(q, new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(16).addScaledVector(dir, 7), 0.2, 0.5, c); this.cb.struck(w, f.dead); if (f.dead) this.slain(f); }
+    for (const f of this.foes) if (f && !f.dead && f.pos.distanceTo(p) < r + 36) { const q = f.touch(id, p, r, BITE[kind] * this.vital.might, kind, dir); if (!q) continue; at = q; this.last = f; const w = WEIGHT[kind], c = HUES[kind] ?? (this.vital.might >= 3 || kind === 8 ? GOLD : JADE); this.sound.thud(clamp(w * 0.55, 0.35, 1)); if (kind < 7) this.fx.burst.hit(q, w, c, f.soft); for (let i = 0; i < 8 + w * 9; i++) this.fx.mote(q, new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(16).addScaledVector(dir, 7), 0.2, 0.5, c); this.cb.struck(w, f.dead); if (f.dead) this.slain(f); }
     return at;
   }
   private slain(f: Foe) {
@@ -92,7 +95,7 @@ export class Beasts {
     this.chest.copy(this.player.pos).setY(this.player.pos.y + 1); const now = Date.now(); if (this.realm !== save.realm) { this.realm = save.realm; for (const f of this.foes) if (f && !f.dead) this.tune(f); } // vừa đột phá thì cả đám cũng mạnh lên
     this.foes.forEach((f, i) => {
       if (!f) { if ((save.slain[i] ?? 0) <= now && new V(...LAIRS[i].at).distanceTo(this.chest) > 60) this.spawn(i); return; }
-      const d = f.pos.distanceTo(this.chest); if (d < 480 || f.angry || f.dead) { f.think(dt); if (peace && f.angry && !f.dead) f.calm(); }
+      const d = f.pos.distanceTo(this.chest); if (f.dead) f.ice = 0; else if (f.ice > 0) { f.ice -= dt; f.vel.set(0, 0, 0); f.danger = false; return; } if (d < 480 || f.angry || f.dead) { f.think(dt); if (peace && f.angry && !f.dead) f.calm(); }
       if (f.gone) { this.group.remove(f.group); f.group.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; (m.material as THREE.Material).dispose(); if (f instanceof Giao && m.geometry.getAttribute('position').array instanceof Float32Array && (m === f.body.group.children[0] || m === f.body.group.children[2] || m === f.body.group.children[3])) m.geometry.dispose(); }); this.foes[i] = null; }
     });
     if (this.lock && (this.lock.dead || this.lock.pos.distanceTo(this.chest) > LOCK.hold)) this.lock = null;
@@ -103,5 +106,5 @@ export class Beasts {
     }
   }
   /** Phần nhìn; chạy cả khi đang ở bảng mở đầu. */
-  update(dt: number, cam: THREE.Vector3) { for (const f of this.foes) if (f) f.show(dt, f.pos.distanceTo(cam) < 420); }
+  update(dt: number, cam: THREE.Vector3) { for (const f of this.foes) if (f) f.show(f.ice > 0 ? dt * 0.02 : dt, f.pos.distanceTo(cam) < 420); }
 }

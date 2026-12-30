@@ -13,6 +13,7 @@ import type { Beasts } from '../beast/beasts';
 import type { Foe } from '../beast/foe';
 import { SkyHand } from './skyhand';
 import { Swarm } from './swarm';
+import { Rites } from './rites';
 import { GOLD, JADE, VIOLET, type Hue } from '../core/burst';
 import { clamp, damp, mix, sstep } from '../core/noise';
 
@@ -23,11 +24,11 @@ const V = THREE.Vector3, UP = new V(0, 1, 0);
 export const ARTS = { bolts: [5, 5, 8, 12, 17], field: 6.5, drop: 12, back: 15, fall: 0.42, press: 8, /** Pháp tướng ấn xuống: trúng trong bán kính này, sau lúc tay ấn mấy giây. */ titan: 17, late: 0.10 };
 
 export class Arts {
-  swarm: Swarm; hand = new SkyHand(); private to = new V(0, 0, 1); private ready = 0;
+  swarm: Swarm; rites: Rites; hand = new SkyHand(); private to = new V(0, 0, 1); private ready = 0;
   private foe: Foe | null = null; private spot = new V(); private id = -1; private bolts = 0; private boltT = 0; private field = 0; private slam = -1; private from = new V(); private kick = 0; private loose = false; private way = new V(); private casting: PalmKind | 0 = 0; private wyrm: Wyrm | null = null; private press = -1; private rain: { t: number; p: THREE.Vector3; r: number }[] = []; private scene: THREE.Scene; private next = () => this.id--; private floor = (p: THREE.Vector3) => this.ground(p); private bite = (id: number, p: THREE.Vector3, r: number, d: THREE.Vector3) => this.beasts.touch(id, p, r, 6, d);
   constructor(scene: THREE.Scene, private world: World, private player: Player, private fx: Effects, private sound: Sound, private storm: Storm, private beasts: Beasts, private titan: Titan) {
     this.scene = scene; this.swarm = new Swarm(world, player, fx); scene.add(this.swarm.group);
-    scene.add(this.hand.group);
+    scene.add(this.hand.group); this.rites = new Rites(scene, world, player, fx, sound, storm, beasts);
   }
   private get tier() { return clamp(this.player.gift.rank, 0, ARTS.bolts.length - 1); }
   /** Có hình giao long rồi thì mới gọi được rồng. */
@@ -48,7 +49,7 @@ export class Arts {
 
   /** Nghe các sự kiện của người chơi: `palm6..10` là bắt quyết, `hit6..10` là phát chiêu. */
   onEvent(e: string, look: THREE.Vector3) {
-    const k = kindOf(e); if (k < 6) return; const p = this.player, R = rankOf(p.gift.rank), fx = this.fx, B = fx.burst, foot = p.pos.clone().setY(p.pos.y + 0.12), au = R.tint > 0, hue: Hue = k === 6 ? (au ? R.qi : JADE) : k === 7 ? VIOLET : GOLD;
+    this.rites.onEvent(e, look); const k = kindOf(e); if (k < 6 || k > 11) return; const p = this.player, R = rankOf(p.gift.rank), fx = this.fx, B = fx.burst, foot = p.pos.clone().setY(p.pos.y + 0.12), au = R.tint > 0, hue: Hue = k === 6 ? (au ? R.qi : JADE) : k === 7 ? VIOLET : GOLD;
     if (e[0] === 'p') {
       this.casting = k as PalmKind; this.seek(look, k === 6 ? 42 : k === 9 ? 33 : k === 10 ? 34 : 26); B.rune(foot, UP, k === 10 ? 7.5 : k > 7 ? 4.6 : 3, hue, k === 10 ? 2.1 : k > 7 ? 1.5 : 1.1, 0.9, () => (this.casting === k ? this.player.pos.clone().setY(this.player.pos.y + 0.12) : null)); this.sound.charge(k === 6 ? 0.5 : k === 7 ? 0.7 : 1);
       if (k === 6) this.swarm.cast(this.tier, hue, this.next, this.goal);
@@ -68,7 +69,7 @@ export class Arts {
     if (k === 8) { this.slam = 0; this.from.copy(this.goal); this.face(); this.sound.whoosh(1); }
   }
   /** Dẹp mọi pháp thuật đang dở. */
-  clear() { this.swarm.clear(); this.bolts = 0; this.field = 0; this.slam = -1; this.ready = 0; this.hand.hide(); this.casting = 0; this.wyrm?.stop(); this.titan.fade(); this.press = -1; this.rain.length = 0; }
+  clear() { this.rites.clear(); this.swarm.clear(); this.bolts = 0; this.field = 0; this.slam = -1; this.ready = 0; this.hand.hide(); this.casting = 0; this.wyrm?.stop(); this.titan.fade(); this.press = -1; this.rain.length = 0; }
   /** Đầu ngón tay quay về phía người ra chiêu, để lúc giơ lên thì thấy trọn lòng bàn tay. */
   private face() { const p = this.player, d = p.pos.clone().sub(this.goal).setY(0); if (d.lengthSq() < 1) d.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)); this.to.copy(d.normalize()); }
 
@@ -116,8 +117,8 @@ export class Arts {
       if (this.press > ARTS.late + 0.75) { this.press = -1; this.titan.fade(); }
     }
     for (const q of this.rain) if ((q.t -= dt) <= 0) { q.p.y = this.ground(q.p.setY(q.p.y + 3)); B.flash(q.p.clone().setY(q.p.y + 1), q.r * 2.4, GOLD, 0.26); B.pillar(q.p, 26, q.r * 1.1, GOLD, 0.5); fx.ring(q.p, q.r * 1.6, undefined, true); kick = Math.max(kick, 0.3); this.sound.thud(0.5); } if (this.rain.length) this.rain = this.rain.filter(q => q.t > 0);
-    return kick;
+    return Math.max(kick, this.rites.step(dt, cam));
   }
   /** Đặt hình kiếm và vệt sáng của khung này. */
-  update(dt: number, cam: THREE.Vector3) { this.wyrm?.update(dt); this.swarm.update(dt, cam); }
+  update(dt: number, cam: THREE.Vector3) { this.wyrm?.update(dt); this.swarm.update(dt, cam); this.rites.update(dt); }
 }

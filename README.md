@@ -22,6 +22,8 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 | Q | Hồi Phong Chưởng: xoay người, khí quét quanh |
 | E | Phá Vân Chưởng: tụ khí rồi đẩy một chưởng lớn bay xa |
 | 1 · 2 · 3 · 4 · 5 | pháp thuật, mỗi cảnh giới mở thêm một: Vạn Kiếm Quyết, Cửu Thiên Lôi Quyết, Kình Thiên Chưởng, Thần Long Hàng Thế, Pháp Tướng Thiên Địa |
+| X | từ Trúc Cơ: gọi Pháp Tướng Hộ Trận ra đánh cùng 14 đến 26 giây tuỳ cảnh giới |
+| 7 · 8 · 9 | bí thuật: Băng Phách Liên Hoa (từ đầu) · Hoả Phượng Liệu Nguyên (Kim Đan) · Thất Tinh Trụy (Nguyên Anh) |
 | V | khoá mắt vào yêu thú, bấm lần nữa để bỏ |
 | Chạy vào vách | chạy tường; gặp mái hiên thì tự lộn lên nóc |
 | T | bảng chỉnh cảm giác bay (nhớ cho lần sau) |
@@ -46,6 +48,8 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 | B · Y | ○ · △ | Hồi Phong Chưởng · Phá Vân Chưởng |
 | ↑ · ← · → | ↑ · ← · → | ba pháp thuật; ở luống trống thì ← → đổi hạt giống |
 | ↓ | ↓ | tĩnh toạ |
+| LT + ↓ | L2 + ↓ | gọi Pháp Tướng Hộ Trận |
+| LT + nhấn cần trái · cần phải · View | L2 + L3 · R3 · Create | Băng Phách Liên Hoa · Hoả Phượng Liệu Nguyên · Thất Tinh Trụy |
 | Nhấn cần trái · cần phải | L3 · R3 | ngự kiếm (A lên, LB xuống, RT nhanh) · khoá yêu thú |
 | View · Menu | Create · Options | bản đồ lớn, trong đó X để về chùa (ở màn tập: bỏ qua) · tạm dừng |
 
@@ -65,6 +69,7 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Nguyên Anh đủ 2000 tu vi thì độ hóa thần đại kiếp, mười tám đạo huyết lôi. Hai lần Thiên Nhãn mở ra giữa mây, tia nhìn đỏ đuổi theo chừng năm giây: vòng gấp hoặc lướt ngang thì nó trượt qua, đứng yên hay bay thẳng thì trúng. Qua được là Hóa Thần: pháp tướng hiện ra giữa trời, một bước lướt xa gần bốn mươi mét.
 - Mỗi cảnh giới một diện mạo: áo trắng xanh của Luyện Khí, trắng ngọc của Trúc Cơ, đỏ kim tuyến của Kim Đan, tím và áo choàng của Nguyên Anh, đen vàng tóc bạc với áo choàng, dải lụa của Hóa Thần. Lên bậc thì khí đổi màu, chưởng tung ra nhiều dấu tay hơn, sen nở dưới chân (từ Kim Đan), pháp luân hiện sau đầu, lướt để lại bóng ảnh.
 - Năm pháp thuật, mỗi lần lên cảnh giới mở thêm một: Vạn Kiếm Quyết, Cửu Thiên Lôi Quyết, Kình Thiên Chưởng, Thần Long Hàng Thế (rồng vàng quấn quanh người rồi lao đi cắn xé), Pháp Tướng Thiên Địa (hoá thân khổng lồ nghìn tay ấn xuống). Cảnh giới càng cao thì kiếm và sét càng nhiều. Không có yêu thú thì phép đánh vào chỗ đang nhìn; đang bay thì chỗ ấy đi cùng người, luôn ở phía trước.
+- Bốn bí thuật ngoài hàng phím số đầu. Pháp Tướng Hộ Trận: tượng vàng của chính bạn, to gấp năm đến tám lần người, đứng tấn dưới đất, sau lưng nghìn tay và pháp luân; bạn bay thì nó bay theo; cứ một hai giây lại vung một chưởng khổng lồ vào yêu thú, bạn ra chưởng thì nó đánh theo, sắp tan thì giáng hai chưởng cuối. Băng Phách Liên Hoa: búp sen băng khép lại đóng băng yêu thú gần hai giây rồi nở bung. Hoả Phượng Liệu Nguyên: phượng hoàng lửa bổ xuống, để lại biển lửa. Thất Tinh Trụy: chòm Bắc Đẩu hiện giữa trời, bảy tia tinh quang rọi xuống lần lượt.
 - Bốn nữ đạo hữu sống trên quần đảo, tới gần rồi nhấn G để trò chuyện (chấm hồng trên bản đồ):
   - Vân Hạc ở sân chùa: chỉ linh mạch, truyền một ít tu vi
   - Thanh Nhược ở Linh Dược Cốc: chữa thương, cho hạt giống
@@ -85,6 +90,7 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Trang phục, màu khí, số dấu tay từng cảnh giới: `RANKS` trong `src/player/regalia.ts`, ảnh thêu `public/hero/ao-*.jpg`, `choang-*.jpg`, `gam.jpg`; áo choàng và dải lụa: `src/player/cloak.ts`; pháp luân, đốm khí, sen dưới chân: `AURA` trong `src/play/aura.ts`
 - Yêu thú: ổ ở đâu, cho bao nhiêu tu vi, bao lâu có con khác ở `LAIRS`, mạnh lên theo cảnh giới ở `GROW`, sát thương từng chiêu ở `BITE`, tầm tự ngắm ở `LOCK`, đều trong `src/beast/beasts.ts`; máu, tốc độ, sát thương từng loài: `DIEU` (`src/beast/dieu.ts`), `GIAO` (`src/beast/giao.ts`). Khí huyết người chơi: `src/play/vital.ts`
 - Năm pháp thuật: số kiếm, số tia sét, cỡ lôi trận, bàn tay rơi nhanh chậm ở `ARTS` trong `src/play/arts.ts`; khí tốn, hồi chiêu ở `PALMS` trong `src/player/palm.ts`; bàn tay của Kình Thiên Chưởng: `src/play/skyhand.ts` (hình ở `public/kiem/tay.*`); chỗ phép đánh xuống lúc đang bay: `lead()` trong `src/play/arts.ts`; rồng vàng: `WYRM` trong `src/play/wyrm.ts`; pháp tướng: `TITAN` trong `src/player/echo.ts`. Hiệu ứng trúng đòn, trận đồ, tia sét, cánh hoa: `src/core/burst.ts`. Khựng hình lúc trúng, chậm lại lúc kết liễu: `struck()` trong `src/main.ts`
+- Bí thuật: phím và cảnh giới mở ra ở `RITES` (`src/player/palm.ts`), phần đánh ở `src/play/rites.ts`. Pháp Tướng đứng bao lâu, to cỡ nào, mấy giây một chưởng: `DHARMA` (`src/play/dharma.ts`), thế đứng chụp lúc nạp game trong `src/main.ts`; băng liên: `FROST` (`frost.ts`), hoả phượng: `PHOENIX` (`phoenix.ts`, dùng khối Thanh Loan, lửa ở `src/core/flame.ts`), bảy sao: `STARS` (`stars.ts`)
 - Hình yêu thú trong `public/beast/`: thân giao dựng bằng code (`src/beast/dragon.ts`), đầu và chân là khối 3D; cánh điêu gập, đập ở `src/beast/eagle.ts`
 - Cho máy đánh thử: `duel(ổ, cảnh giới, { skill, arts })` trong console trả về mất mấy giây, trúng mấy đòn
 - Đạo hữu: tên, chỗ đứng, lời thoại ở `PEOPLE` trong `src/folk/people.ts`; bao lâu tặng quà một lần, lại gần bao xa mới tải ở `FOLK` trong `src/folk/folk.ts`; quà là gì ở `gift()` trong `src/main.ts`; thở, ngoái nhìn, chớp mắt, tà áo lay ở `src/folk/figure.ts`; khối và ảnh trong `public/daohuu/`

@@ -13,6 +13,8 @@ export interface Arena { world: World; player: Player; fx: Effects; sound: Sound
 /** Một chỗ yêu thú ở: tên, loài, toạ độ mặt đất, cảnh giới tối thiểu nên có, tu vi cho khi hạ, và mấy giây thì có con khác tới. */
 export interface Lair { kind: 'dieu' | 'giao' | 'ho' | 'ly'; at: [number, number, number]; realm: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number }
 
+/** Bí thuật làm yêu thú choáng như pháp thuật nào: chưởng của Pháp Tướng chỉ như kiếm khí, chứ không thì nó đứng khựng mãi. */
+const LIKE: Partial<Record<PalmKind, PalmKind>> = { 12: 6, 13: 6, 14: 9, 15: 7 };
 /** Phần chung của mọi yêu thú: máu, choáng, tan xác, bay tránh núi. */
 export abstract class Foe {
   abstract readonly name: string; abstract readonly group: THREE.Object3D; pos = new V(); vel = new V(); dir = new V(0, 0, 1);
@@ -21,7 +23,7 @@ export abstract class Foe {
   /** Đòn nặng gấp mấy, theo cảnh giới người chơi. */ fierce = 1;
   /** Đặt lại máu và sức đánh; đang đánh dở thì giữ nguyên phần máu đã mất. */
   scale(hp: number, fierce: number) { const part = this.hp / this.max; this.max = hp; this.hp = hp * part; this.fierce = fierce; }
-  /** Vừa trúng chỗ hiểm hay lúc đang lấy đà. */ soft = false;
+  /** Vừa trúng chỗ hiểm hay lúc đang lấy đà. */ soft = false; /** Còn bị đóng băng mấy giây. */ ice = 0;
   protected go(s: string, wait = 0) { this.state = s; this.t = 0; this.wait = wait; }
   /** Các hình cầu để xét trúng chưởng: tâm, bán kính, sát thương nhân mấy. */
   abstract balls(): [THREE.Vector3, number, number][];
@@ -34,7 +36,7 @@ export abstract class Foe {
     if (this.dead || this.marks.has(id)) return null; let b: [THREE.Vector3, number, number] | null = null;
     for (const q of this.balls()) if (q[0].distanceTo(p) < q[1] + r && (!b || q[2] > b[2])) b = q; if (!b) return null;
     this.marks.add(id); const k = kind > 5 ? 1 : b[2]; /* pháp thuật tự tìm tới đầu nên không được nhân chỗ hiểm */ this.soft = k > 1 || this.danger; if (this.marks.size > 40) this.marks.clear(); this.hp -= dmg * k; this.angry = true; const at = b[0].clone().lerp(p, Math.min(0.9, b[1] / Math.max(0.01, b[0].distanceTo(p))));
-    if (this.hp <= 0) { this.hp = 0; this.dead = true; this.danger = false; this.go('chet'); this.fall(); } else this.flinch(kind, dir, b[2] > 1); return at;
+    if (this.hp <= 0) { this.hp = 0; this.dead = true; this.danger = false; this.go('chet'); this.fall(); } else if (this.ice <= 0) this.flinch(LIKE[kind] ?? kind, dir, b[2] > 1); return at;
   }
   /** Bẻ dần vận tốc về phía muốn bay, tránh đất và vách. */
   protected steer(want: THREE.Vector3, turn: number, dt: number, low = 3.5) {
