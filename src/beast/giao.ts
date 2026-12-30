@@ -3,6 +3,7 @@ import { clamp, damp, mix } from '../core/noise';
 import type { PalmKind } from '../player/palm';
 import { Dragon, LONG, type DragonArt } from './dragon';
 import { Foe, type Arena, type Lair } from './foe';
+import { Cry } from './aura';
 
 const V = THREE.Vector3;
 /** Bích Thuỷ Giao. `roar`: gầm lấy đà mấy giây trước khi húc; `rush`: tốc độ húc; `horn`, `pearl`, `crush`: sát thương húc, thuỷ châu, siết vòng; `coil`: bán kính vòng siết, `tight`: siết mấy giây; `rest`: húc hụt thì khựng mấy giây. */
@@ -70,5 +71,11 @@ export class Giao extends Foe {
   }
   protected fall() { this.body.glow.uHit.value = 1.2; this.a.sound.roar(1); this.vel.multiplyScalar(0.5); }
   private skip = 0; private owed = 0;
-  show(dt: number, near: boolean, far = 0) { if (near && !this.shown && !this.angry && !this.dead) this.rest(); /* nãy giờ ở xa nên thân không trườn theo */ this.shown = near; this.body.group.visible = near; if (!near) return; this.owed += dt; if (!this.angry && !this.dead && far > 90 && ++this.skip < (far > 200 ? 4 : 2)) return; /* ở xa thì uốn mình thưa hơn, mắt không thấy khác */ this.skip = 0; this.body.pose(Math.min(0.05, this.owed), this.seen, this.vel.length()); this.owed = 0; }
+  show(dt: number, near: boolean, far = 0) { if (near && !this.shown && !this.angry && !this.dead) this.rest(); /* nãy giờ ở xa nên thân không trườn theo */ this.shown = near; this.body.group.visible = near; if (!near) return; this.owed += dt; if (!this.angry && !this.dead && far > 90 && ++this.skip < (far > 200 ? 4 : 2)) return; /* ở xa thì uốn mình thưa hơn, mắt không thấy khác */ this.skip = 0; this.body.pose(Math.min(0.05, this.owed), this.seen, this.vel.length()); this.might(this.owed); this.owed = 0; }
+  private cry = new Cry(); private due = 0;
+  /** Khí thế: gầm thì sóng khí bật khỏi miệng; thân lướt tới đâu hơi nước rơi tới đó, nổi giận thì dày hẳn lên. */
+  private might(dt: number) {
+    const b = this.body, fx = this.a.fx, r = b.glow.uRage.value, d = this.pos.distanceTo(this.a.player.pos); if (d > 90 || b.glow.uDie.value > 0) return; const f = new V(0, 0, 1).applyQuaternion(b.head.quaternion); this.cry.update(dt, fx, r > 0.8 ? r : 0, b.mouth(), f, 2.6, [0.4, 1.6, 1.35]);
+    this.due += dt * (7 + 26 * r) * clamp(1.4 - d / 65, 0.2, 1); while (this.due >= 1) { this.due -= 1; const J = b.joints, p = J[2 + Math.floor(Math.random() * (J.length - 4))].clone().add(new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(1.9)); fx.mote(p, new V((Math.random() - 0.5) * 0.8, -0.3 - Math.random() * 1.1, (Math.random() - 0.5) * 0.8), 0.06 + Math.random() * 0.09, 0.9 + Math.random() * 0.7, [0.5, 1.5, 1.4]); }
+  }
 }

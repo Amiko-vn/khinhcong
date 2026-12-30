@@ -1,0 +1,47 @@
+import type { FaceSpec } from './face';
+import type { Fur } from './quad';
+
+/** Gương mặt của từng loài thú bốn chân đã có khối đầu riêng (`public/beast/<tên>-dau.*`). Số đo lấy trên khối đầu đã đặt vào thân, bằng `~/.cache/khingcong-honthu/khoi/dau3.py` (in ra so_<tên>.json).
+ *  `light`: da đầu sáng gấp mấy ảnh gốc, cho khớp màu với thân; `mouth`: chỗ họng, để phun lửa, phả hơi; `shine`: vân sáng riêng của đầu (răng, râu ngả vàng thì đừng để sáng theo bờm). */
+export const HEADS: Record<string, { spec: FaceSpec; light: number; shine?: string; mouth?: [number, number, number]; /** Lông mịn trên đầu; sừng, gạc, răng, mũi thì chừa ra. */ fur?: Fur }> = {
+  ho: {
+    light: 1.15, fur: { k: 0.5, mask: 'smoothstep(1.35, 1.10, c.r / max(c.b, 0.02)) * (1.0 - smoothstep(0.095, 0.11, abs(vAt.x)) * smoothstep(0.69, 0.71, vAt.y))' }, mouth: [0, 0.5476, 0.4778], shine: 'vec3(0.05, 1.0, 1.25) * smoothstep(0.45, 0.80, c.g) * smoothstep(0.35, 0.62, c.g - c.r) * (0.55 + 0.25 * sin(uTime * 2.1))',
+    spec: {
+      eyes: [{ at: [0.0467, 0.6548, 0.4478], out: [0.42, 0.141, 0.891], w: 0.0138, h: 0.0081, tilt: 0.24 }, { at: [-0.0467, 0.6548, 0.4478], out: [-0.42, 0.141, 0.891], w: 0.0138, h: 0.0081, tilt: 0.24 }], nose: [0, 0.6083, 0.5157],
+      iris: [0.02, 0.40, 0.50], core: [0.40, 1.0, 0.95], lid: [0.04, 0.07, 0.13], glow: [0.12, 1.25, 1.45], pupil: 1, fill: 0.95, lit: [0.5, 1.1],
+      jaw: { at: [0.5522, 0.3758], shut: -0.50, wide: 0.06, rest: 0.06 }, ears: { at: [[0.0966, 0.6793, 0.3504], [-0.0966, 0.6793, 0.3504]], back: 0.55 }, soft: 0.013, fierce: 0.75,
+    },
+  },
+  ly: {
+    light: 1.0, fur: { k: 0.45, mask: 'smoothstep(0.02, 0.10, c.r)' }, mouth: [0.008, 0.5762, 0.3402], shine: 'vec3(2.4, 0.70, 0.08) * smoothstep(0.80, 0.95, c.r) * smoothstep(0.70, 0.86, c.r - c.b) * (0.75 + 0.35 * sin(uTime * 2.2))',
+    spec: {
+      eyes: [{ at: [0.0492, 0.6357, 0.328], out: [0.4, 0.14, 0.905], w: 0.0156, h: 0.0070, tilt: 0.16 }, { at: [-0.0332, 0.6357, 0.328], out: [-0.4, 0.14, 0.905], w: 0.0156, h: 0.0070, tilt: 0.16 }], nose: [0.008, 0.6142, 0.3782],
+      iris: [0.70, 0.34, 0.02], core: [1.0, 0.82, 0.22], lid: [0.30, 0.05, 0.01], glow: [1.5, 0.72, 0.10], pupil: 1, fill: 0.95, lit: [0.35, 1.0],
+      jaw: { at: [0.599, 0.2794], shut: -0.38, wide: 0.08, rest: 0.05 }, ears: { at: [[0.0726, 0.675, 0.287], [-0.0566, 0.675, 0.287]], back: 0.7 }, soft: 0.010, fierce: 0.5,
+    },
+  },
+  loc: {
+    light: 0.80, fur: { k: 0.6, mask: 'smoothstep(0.10, 0.35, c.r) * smoothstep(1.7, 1.3, c.r / max(c.b, 0.02)) * smoothstep(0.90, 0.84, vAt.y)' }, mouth: [0.055, 0.6468, 0.4736], shine: 'vec3(1.5, 0.95, 0.25) * smoothstep(0.55, 0.80, c.r) * smoothstep(0.24, 0.45, c.r - c.b) * (0.45 + 0.2 * sin(uTime * 1.8))',
+    spec: {
+      eyes: [{ at: [0.1127, 0.7236, 0.4016], out: [0.79, -0.04, 0.61], w: 0.0177, h: 0.0103, tilt: 0.05 }, { at: [-0.0027, 0.7236, 0.4016], out: [-0.79, -0.04, 0.61], w: 0.0177, h: 0.0103, tilt: 0.05 }], nose: [0.055, 0.6675, 0.4874],
+      iris: [0.015, 0.12, 0.42], core: [0.20, 0.62, 0.95], lid: [0.13, 0.10, 0.09], glow: [0.20, 0.75, 1.3], pupil: 0, fill: 1.22, lit: [0.16, 0.6], droop: 0.2,
+      ears: { at: [[0.124, 0.7802, 0.354], [-0.014, 0.7802, 0.354]], back: 0.5 }, soft: 0.010, fierce: 0,
+    },
+  },
+  lan: {
+    light: 1.15, mouth: [0, 0.664, 0.494], shine: 'vec3(1.7, 0.50, 0.06) * smoothstep(0.62, 0.95, c.r) * smoothstep(0.56, 0.80, c.r - c.b) * (0.26 + 0.12 * sin(uTime * 2.4))',
+    spec: {
+      eyes: [{ at: [0.0507, 0.7614, 0.4503], out: [0.6, 0.05, 0.8], w: 0.0157, h: 0.0095, tilt: 0.15 }, { at: [-0.0507, 0.7614, 0.4503], out: [-0.6, 0.05, 0.8], w: 0.0157, h: 0.0095, tilt: 0.15 }], nose: [0, 0.7368, 0.5164],
+      iris: [0.62, 0.20, 0.02], core: [1.0, 0.62, 0.12], lid: [0.03, 0.12, 0.07], glow: [1.0, 0.42, 0.05], pupil: 1, fill: 0.95, lit: [0.35, 0.95],
+      jaw: { at: [0.7088, 0.3484], shut: -0.34, wide: 0.04, rest: 0.08 }, ears: { at: [[0.0952, 0.8096, 0.3708], [-0.0952, 0.8096, 0.3708]], back: 0.6 }, soft: 0.014, fierce: 0.45,
+    },
+  },
+  loan: {
+    light: 1, mouth: [0, 0.2025, 0.3411],
+    spec: {
+      eyes: [{ at: [0.0555, 0.2583, 0.2786], out: [0.95, 0.02, 0.31], w: 0.0190, h: 0.0138, tilt: 0.16 }, { at: [-0.0555, 0.2583, 0.2786], out: [-0.95, 0.02, 0.31], w: 0.0190, h: 0.0138, tilt: 0.16 }], nose: [0, 0.239, 0.382],
+      iris: [0.80, 0.42, 0.04], core: [1.0, 0.80, 0.28], lid: [0.03, 0.14, 0.40], glow: [1.0, 0.66, 0.14], pupil: 0, fill: 0.92, lit: [0.16, 0.8],
+      jaw: { at: [0.2146, 0.2877], shut: -0.40, wide: 0.10, rest: 0.05 }, soft: 0.012, fierce: 0.35, neck: { at: [0, 0.07, 0.15], from: 0.13, to: 0.25, wide: 0.115, reach: [0.8, 0.45] },
+    },
+  },
+};

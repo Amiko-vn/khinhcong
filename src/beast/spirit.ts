@@ -10,7 +10,8 @@ import { clamp, damp, mix, sstep } from '../core/noise';
 import { save, store } from '../play/save';
 import { Quad, loadQuad } from './quad';
 import { Eagle } from './eagle';
-import { image, shape } from './art';
+import { Cry, Presence } from './aura';
+import { image, shape, birdHead } from './art';
 import { BREED } from './thu';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a), wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -24,13 +25,13 @@ export const KINS: Kin[] = [
 type Mood = 'nha' | 'chay' | 'theo' | 'danh' | 'ket' | 'vuot';
 interface One { k: Kin; q: Quad | null; e: Eagle | null; home: THREE.Vector3; pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; spot: THREE.Vector3; t: number; wait: number; mood: Mood; air: number; aloft: number; idle: number; cd: number; foe: Foe | null; side: number; drip: number; hid: number; bit: boolean }
 
-export const loadKin = () => Promise.all([loadQuad('loc'), loadQuad('lan'), shape('loan.bin'), image('loan.jpg', true), image('loan-n.jpg', false)]);
+export const loadKin = () => Promise.all([loadQuad('loc'), loadQuad('lan'), shape('loan.bin'), image('loan.webp', true), image('loan-n.jpg', false), birdHead('loan')]);
 
 /** Linh thú: sống ở chốn riêng, tới gần nhẹ nhàng thì kết duyên được, rồi chạy theo dưới đất và đạp mây theo lên trời. */
 export class Spirits {
   group = new THREE.Group(); all: One[] = []; near: One | null = null; private id = -5e6;
-  constructor(private world: World, private player: Player, private fx: Effects, private sound: Sound, [loc, lan, geo, map, nor]: Awaited<ReturnType<typeof loadKin>>, private cb: { toast(s: string, t: number): void; heal(part: number): void; touch(id: number, p: THREE.Vector3, r: number, kind: PalmKind, d: THREE.Vector3): THREE.Vector3 | null }) {
-    for (const k of KINS) { const home = new V(...k.at); home.y = this.floor(home, 40); const e = k.id === 'loan' ? new Eagle({ geo, mat: new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide }) }, 2.9) : null, q = e ? null : new Quad(k.id === 'loc' ? loc : lan, BREED[k.id as 'loc' | 'lan']); this.group.add((q ?? e)!.group);
+  constructor(private world: World, private player: Player, private fx: Effects, private sound: Sound, [loc, lan, geo, map, nor, face]: Awaited<ReturnType<typeof loadKin>>, private cb: { toast(s: string, t: number): void; heal(part: number): void; touch(id: number, p: THREE.Vector3, r: number, kind: PalmKind, d: THREE.Vector3): THREE.Vector3 | null }) {
+    for (const k of KINS) { const home = new V(...k.at); home.y = this.floor(home, 40); const e = k.id === 'loan' ? new Eagle({ geo, mat: new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.66, metalness: 0.0, alphaTest: 0.45 }), ...face }, 2.9) : null, q = e ? null : new Quad(k.id === 'loc' ? loc : lan, BREED[k.id as 'loc' | 'lan']); this.group.add((q ?? e)!.group);
       this.all.push({ k, q, e, home, pos: home.clone(), vel: new V(), yaw: Math.random() * 6, spot: home.clone(), t: 0, wait: 2, mood: save.pet === k.id ? 'theo' : 'nha', air: 0, aloft: 0, idle: 0, cd: 2, foe: null, side: k.id === 'loan' ? -1 : 1, drip: 0, hid: 0, bit: false }); if (save.pet === k.id) this.bring(this.all.at(-1)!); }
   }
   get pet() { return this.all.find(o => o.k.id === save.pet) ?? null; }
@@ -91,8 +92,11 @@ export class Spirits {
         o.cd -= dt; if (o.k.bite && o.cd < 0 && foe && !foe.dead && foe.angry && foe.heart.distanceTo(o.pos) < 34) { o.mood = 'danh'; o.t = 0; o.foe = foe; o.bit = false; this.sound.roar(0.35); this.fx.burst.flash(this.chest(o), 3.5, o.k.hue, 0.25); } break;
       }
     }
-    A.air = o.air; if (speed < 0) speed = Math.hypot(o.vel.x, o.vel.z); q.pose(dt, o.pos, o.yaw, speed, o.pos.distanceTo(p.pos) < 50 ? this.world : null, o.air ? clamp(o.vel.y * 0.03, -0.5, 0.5) : 0);
+    A.air = o.air; if (speed < 0) speed = Math.hypot(o.vel.x, o.vel.z);
+    { const near = o.mood === 'theo' && !o.air && d < 5 ? 0.35 * (1 - sstep(2, 6, speed)) : 0; q.joy = mix(q.joy, o.mood === 'vuot' ? 1 : o.mood === 'ket' ? 0.9 : near, damp(o.mood === 'vuot' ? 4 : 1.6, dt)); if (o.mood === 'theo' && o.idle > 3 && o.idle < 9 && Math.sin(o.idle * 1.1) < 0) q.look = null; } // đứng cạnh chủ thì vẫy đuôi, được vuốt thì híp mắt; lâu lâu lại nhìn đi chỗ khác
+    q.pose(dt, o.pos, o.yaw, speed, o.pos.distanceTo(p.pos) < 50 ? this.world : null, o.air ? clamp(o.vel.y * 0.03, -0.5, 0.5) : 0); (this.auras[o.k.id] ??= new Presence(this.fx, o.k.id as 'loc' | 'lan')).update(dt, q, o.pos.distanceTo(p.pos));
   }
+  private auras: Record<string, Presence> = {}; private cry = new Cry(); private song = 12; private sing = 0;
   /** Mây ngũ sắc dưới móng. */
   private mist(o: One, dt: number) { o.drip -= dt; if (o.drip > 0) return; o.drip = 0.045; const c = o.k.hue, q = o.q!, b = [9, 13, 17, 21][Math.floor(Math.random() * 4)], a = q.at(b); this.fx.puff(a, 1, { v: 0.5, up: 0.3, size: 0.6, a: 0.26, life: 0.9, c: [0.45 + c[0] * 0.25, 0.45 + c[1] * 0.25, 0.45 + c[2] * 0.25] }); this.fx.mote(a, new V(rnd(-0.6, 0.6), rnd(-0.6, 0.3), rnd(-0.6, 0.6)), 0.08, 0.9, c); }
   private bird(o: One, dt: number, playing: boolean) {
@@ -101,7 +105,10 @@ export class Spirits {
     if (with_ && fly) { t = p.pos.clone().addScaledVector(s, 4.8 * o.side).addScaledVector(f, 3.5).add(new V(0, 1.2 + Math.sin(a * 2) * 0.6, 0)); o.vel.lerp(p.vel.clone().add(t.sub(o.pos).multiplyScalar(1.9).clampLength(0, 26)), damp(4, dt)); cruise = 1; }
     else { const c = with_ ? p.pos : o.home, r = with_ ? 7 : 9, y = with_ ? 6 : 6.5; t = new V(c.x + Math.cos(a) * r, c.y + y + Math.sin(a * 1.9) * 1.1, c.z + Math.sin(a) * r); o.vel.lerp(t.sub(o.pos).multiplyScalar(1.6).clampLength(0, 15), damp(3, dt)); cruise = 0; }
     { const v = o.vel.length(), h = v > 1 && this.world.raycast(o.pos, o.vel.clone().divideScalar(v), 4 + v * 0.22); if (h) { const k = o.vel.dot(h.normal); if (k < 0) o.vel.addScaledVector(h.normal, -k * 1.1); o.vel.y += 26 * dt; } } // gặp vách thì liệng dọc theo và vút lên
-    o.pos.addScaledVector(o.vel, dt); const low = this.floor(o.pos) + 1.6; if (o.pos.y < low) o.pos.y = mix(o.pos.y, low, damp(6, dt)); const v = o.vel.length(), beat = sstep(-0.3, 0.6, Math.sin(o.t * 0.9)) * 0.45 + (o.vel.y > 1 ? 0.25 : 0.06); w.beat = mix(beat, 0.5, cruise * 0.5); w.rate = 4.6; w.fold = v > 30 ? 0.25 : 0; w.rear = 0; const dir = v > 1 ? o.vel.clone().normalize() : new V(Math.sin(o.yaw), 0, Math.cos(o.yaw)); o.yaw = Math.atan2(dir.x, dir.z); o.e!.pose(dt, o.pos, dir);
+    o.pos.addScaledVector(o.vel, dt); const low = this.floor(o.pos) + 1.6; if (o.pos.y < low) o.pos.y = mix(o.pos.y, low, damp(6, dt)); const v = o.vel.length(), beat = sstep(-0.3, 0.6, Math.sin(o.t * 0.9)) * 0.45 + (o.vel.y > 1 ? 0.25 : 0.06); w.beat = mix(beat, 0.5, cruise * 0.5); w.rate = 4.6; w.fold = v > 30 ? 0.25 : 0; w.rear = 0; const dir = v > 1 ? o.vel.clone().normalize() : new V(Math.sin(o.yaw), 0, Math.cos(o.yaw)); o.yaw = Math.atan2(dir.x, dir.z); { const M = o.e!.feel, seen = o.pos.distanceTo(p.pos) < 30; M.look = seen && (with_ ? Math.sin(o.t * 0.45) > -0.2 : Math.sin(o.t * 0.6) > 0.55) ? p.pos.clone().setY(p.pos.y + 1.5) : null; M.joy = mix(M.joy, o.mood === 'ket' || o.mood === 'vuot' ? 1 : 0, damp(2.5, dt)); } // vừa lượn vừa ngoái nhìn chủ
+    { // lâu lâu cất tiếng gọi chủ, lúc mới kết duyên thì gọi ngay: mỏ há, vòng sóng xanh ngọc loang ra
+      const e = o.e!, near = o.pos.distanceTo(p.pos); this.song -= dt; if (o.mood === 'ket' && o.t < 0.3 && this.sing <= 0) this.song = -1; if (this.song < 0) { this.song = rnd(26, 52); if (near < 45) { this.sing = 1.3; this.sound.trill(clamp(1.2 - near / 45, 0.2, 1)); } } this.sing = Math.max(0, this.sing - dt); e.call = Math.sin(Math.PI * clamp(this.sing / 1.3, 0, 1)); e.pose(dt, o.pos, dir); this.cry.update(dt, this.fx, e.call, e.beak(new V()), dir, 1.3, o.k.hue, 34);
+    }
     o.drip -= dt; if (o.drip < 0) { o.drip = 0.06; this.fx.mote(o.pos.clone().addScaledVector(dir, -2.6).add(new V(rnd(-0.6, 0.6), rnd(-0.3, 0.3), rnd(-0.6, 0.6))), dir.clone().multiplyScalar(1), rnd(0.07, 0.14), 1.5, o.k.hue); }
   }
 }

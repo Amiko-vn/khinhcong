@@ -74,6 +74,8 @@ export class Sound {
   }
   /** Tiếng điêu rít, `v` to nhỏ. */
   screech(v: number) { const k = 0.94 + Math.random() * 0.14; this.voice([1750 * k, 2750 * k, 2350 * k, 1500 * k], 0.85, v * 0.16, 'sawtooth', 0.10, [2300, 3600]); }
+  /** Thanh Loan gọi: trong, ngân, lên rồi xuống. */
+  trill(v: number) { const k = 0.96 + Math.random() * 0.08; this.voice([1180 * k, 1760 * k, 1570 * k, 2090 * k], 0.62, v * 0.11, 'sine', 0.05, [1700, 2900]); this.voice([590 * k, 880 * k, 785 * k, 1045 * k], 0.70, v * 0.07, 'sine', 0.05, [900, 1700]); }
   /** Tiếng giao long gầm. */
   roar(v: number) { const k = 0.92 + Math.random() * 0.16; this.voice([62 * k, 118 * k, 96 * k, 48 * k], 1.9, v * 0.75, 'sawtooth', 0.55, [210, 620, 1250]); this.burst(420, 90, 1.5, v * 0.45, 0.8); }
   /** Tiếng băng, tinh quang: chuỗi nốt trong vút chạy lên (`up`) hay vỡ xuống. */
