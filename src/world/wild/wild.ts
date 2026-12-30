@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { warm } from '../../core/warm';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import type { World } from '../world';
@@ -71,7 +72,7 @@ export class Wild {
       if (T === 'thien') this.steps.push(() => { const c = cloudSea(); list.push(c); g.add(c); }); if (T === 'minh') this.steps.push(() => { const c = gloomFog(); list.push(c); g.add(c); });
       if (b.solid) { const o = b.solid; this.steps.push(() => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(o.pos, 3)); s.body = { id: s.id, at: s.group.position, R: s.R, bvh: MeshBVH.deserialize(o.bvh, q, { setIndex: true }), built: o.built, ghost: o.ghost }; this.world.bodies.push(s.body); }); }
     }
-    this.steps.push(async () => { const [r, cam, rt] = this.kit!, old = r.getRenderTarget(); r.setRenderTarget(rt); const made = r.compileAsync(g, cam, this.world.scene); r.setRenderTarget(old); await made; });
+    this.steps.push(async () => { const [r, cam, rt] = this.kit!; await warm(r, g, cam, this.world.scene, rt); });
     // đưa lên card từng khối một, rồi mới thay bản thô
     if (!far && !s.isle) { g.visible = true; for (const m of list) m.visible = false; this.steps.push(() => { s.group.add(g); }); for (let i = 0; i < list.length; i += 3) this.steps.push(() => { for (const m of list.slice(i, i + 3)) m.visible = true; }); this.steps.push(() => { if (s.far) s.far.visible = false; s.near = g; s.state = 'here'; }); }
     else this.steps.push(() => { s.group.add(g); if (far) { s.far = g; if (s.near) g.visible = false; } else { s.near = g; s.state = 'here'; s.rise = 1; } });

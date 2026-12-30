@@ -5,7 +5,7 @@ import { GH, GW, GX, GZ, type Ground } from './ground';
 import { bamboo, blossom, camphor, ginkgo, maple, peach, pear, pine, shrub, vine, willow, type Cell, type TreeGeo } from './trees';
 import { Forest, type Spot } from './forest';
 import { stream } from './water';
-import { DAIS, FIELDS, FLOATS, GLADES, LANDS, LODGE, POND, STEPS, rim } from './lands';
+import { DAIS, DENS, FIELDS, FLOATS, GLADES, LANDS, LODGE, POND, STEPS, rim } from './lands';
 import { Flowers, Grass, type Clump } from './grass';
 import { clamp, fbm2, noise2, rng, sstep } from '../core/noise';
 
@@ -59,7 +59,7 @@ export function buildVegetation(g: Ground, covered: (x: number, z: number, r: nu
     if (g.slope(x, z) > (o.steep ?? (big ? 0.8 : 1.0)) || covered(x, z, o.clear ?? (big ? 2.4 * s : 1.1)) || (big && walkDist(x, z).d < 5.6)) return false;
     if (!o.free && !roomy(x, z, d.gap * (big ? s : 1))) return false;
     const i = Math.floor((x + 1500) / C), j = Math.floor((z + 1500) / C), k = key(i, j); if (!near.has(k)) near.set(k, []); near.get(k)!.push([x, z, d.gap * s]);
-    const v = first[sp] + Math.floor(rand() * d.make.length), geo = kinds[v].geo; spots.push({ kind: v, x, y: y - 0.1 - g.slope(x, z) * 0.25, z, s, yaw: rand() * 6.283, tilt: big ? 0.05 : 0.12, tint: d.tint(), up: g.normal(x, z) });
+    const v = first[sp] + Math.floor(rand() * d.make.length), geo = kinds[v].geo, spot = { kind: v, x, y: y - 0.1 - g.slope(x, z) * 0.25, z, s, yaw: rand() * 6.283, tilt: big ? 0.05 : 0.12, tint: d.tint(), up: g.normal(x, z) }; if (DENS.some(q => Math.hypot(x - q[0], z - q[1]) < q[2] * (big ? 1 : 0.75))) return true; spots.push(spot); // trảng của thú: tính như đã trồng để rừng chỗ khác không đổi
     n[sp] = (n[sp] ?? 0) + 1; g.shade(x, z, geo.R * s * (big ? 1.25 : 1), d.shade); if (d.fall) g.petals(x, z, geo.R * s * 1.45, d.fall, 0.8);
     if (big) tops.push({ x, y: y + geo.H * s * d.top, z, r: clamp(geo.R * s * 0.62, 1.6, 3.4) }); return true;
   };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { warm } from '../core/warm';
 import type { World } from '../world/world';
 import type { Player } from '../player/controller';
 import type { Effects } from '../core/fx';
@@ -53,7 +54,7 @@ export class Horde implements Band {
   // ——— nạp và dựng
   private async fetch(id: FiendId) {
     if (this.asked.has(id) || !this.kit) return; this.asked.add(id); const k = FIENDS[id], [r, cam, rt] = this.kit, tick = () => new Promise(f => requestAnimationFrame(f));
-    try { const [a, b] = await Promise.all([skin(k.build.file), k.build.arm ? skin(k.build.arm.file).catch(e => { console.warn(e); return null; }) : null]); for (const t of [a.map, a.nor, ...(b ? [b.map, b.nor] : [])]) { await tick(); r.initTexture(t); } const q = new Body(k.build, a, b, k.hue, 0); r.setRenderTarget(rt); const made = r.compileAsync(q.group, cam, this.world.scene); r.setRenderTarget(null); await made; q.dispose(); this.skins.set(id, [a, b]); } catch (e) { console.warn(`Không tải được ${k.name}`, e); }
+    try { const [a, b] = await Promise.all([skin(k.build.file), k.build.arm ? skin(k.build.arm.file).catch(e => { console.warn(e); return null; }) : null]); for (const t of [a.map, a.nor, ...(b ? [b.map, b.nor] : [])]) { await tick(); r.initTexture(t); } const q = new Body(k.build, a, b, k.hue, 0); await warm(r, q.group, cam, this.world.scene, rt); q.dispose(); this.skins.set(id, [a, b]); } catch (e) { console.warn(`Không tải được ${k.name}`, e); }
   }
   private floor(p: THREE.Vector3) { const h = this.world.raycast(new V(p.x, p.y + 6, p.z), DOWN, 60); return h && h.point.y > 0.6 ? h.point.y : null; }
   private make(k: Fiend, p: THREE.Vector3, yaw: number, chief: boolean, key: string) {

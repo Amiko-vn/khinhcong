@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { clamp, damp, mix, sstep } from '../core/noise';
 import { twist, wrap } from './limb';
 
-/** Năm thế chưởng và sáu pháp thuật (6 tới 11). Mỗi thế là vài mốc tư thế nối nhau bằng một đường cong trơn: tay vòng qua mốc chứ không dừng ở từng mốc; hông xoay trước, vai theo, tay đi sau cùng. */
+/** Năm thế chưởng, sáu pháp thuật (6 tới 11) và bốn bí thuật (12 tới 15). Mỗi thế là vài mốc tư thế nối nhau bằng một đường cong trơn: tay vòng qua mốc chứ không dừng ở từng mốc; hông xoay trước, vai theo, tay đi sau cùng. */
 const V = THREE.Vector3;
-export type PalmKind = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+export type PalmKind = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
 /** Pháp thuật theo thứ tự phím 1 tới 6. */
 export const SPELLS: PalmKind[] = [6, 7, 8, 9, 10, 11];
+/** Bí thuật: phím riêng, và từ cảnh giới nào thì dùng được. Phần đánh ở `src/play/rites.ts`. */
+export const RITES: { k: PalmKind; key: string; rank: number }[] = [{ k: 12, key: 'KeyX', rank: 1 }, { k: 13, key: 'Digit7', rank: 0 }, { k: 14, key: 'Digit8', rank: 2 }, { k: 15, key: 'Digit9', rank: 3 }];
 /** `palm10`, `hit3` là thế thứ mấy; sự kiện khác thì 0. */
 export const kindOf = (e: string) => +(/^(?:palm|hit)(\d+)$/.exec(e)?.[1] ?? 0) as PalmKind | 0;
 /** `hit`: lúc đòn đánh ra; `dur`: hết thế; `next`: từ lúc nào thì nối được thế khác; `slow`: vừa ra chiêu vừa đi thì còn bao nhiêu phần tốc độ; `cool`: hồi chiêu mấy giây. */
@@ -22,6 +24,10 @@ export const PALMS: Record<PalmKind, { name: string; hit: number; dur: number; n
   9: { name: 'Thần Long Hàng Thế', hit: 0.92, dur: 1.65, next: 1.35, qi: 46, slow: 0.45, cool: 26 },
   10: { name: 'Pháp Tướng Thiên Địa', hit: 1.46, dur: 2.45, next: 2.1, qi: 60, slow: 0.3, cool: 42 },
   11: { name: 'Hư Không Thôn Thiên', hit: 1.18, dur: 2.05, next: 1.7, qi: 70, slow: 0.35, cool: 55 },
+  12: { name: 'Pháp Tướng Hộ Trận', hit: 0.88, dur: 1.55, next: 1.25, qi: 45, slow: 0.4, cool: 48 },
+  13: { name: 'Băng Phách Liên Hoa', hit: 0.60, dur: 1.25, next: 1.0, qi: 26, slow: 0.5, cool: 15 },
+  14: { name: 'Hoả Phượng Liệu Nguyên', hit: 0.78, dur: 1.45, next: 1.15, qi: 38, slow: 0.45, cool: 20 },
+  15: { name: 'Thất Tinh Trụy', hit: 0.86, dur: 1.55, next: 1.25, qi: 44, slow: 0.45, cool: 25 },
 };
 
 type N3 = [number, number, number];
@@ -39,6 +45,7 @@ const ball = (a: number, z: number): [Hand, Hand] => {
   const c = Math.cos(a), s = Math.sin(a);
   return [H([0.15 * c, -0.24 - 0.13 * s, z + 0.05 * s], [-0.8 * s - 0.2, 0.1, 0.6], [-c, s, 0], [0.75 - 0.2 * s, -0.5 - 0.25 * s, -0.3]), H([-0.15 * c, -0.24 + 0.13 * s, z - 0.05 * s], [0.8 * s + 0.2, 0.1, 0.6], [c, -s, 0], [-0.75 - 0.2 * s, -0.5 + 0.25 * s, -0.3])];
 };
+const pray = (s: number, up = 0) => H([s * 0.048, -0.13 + up, 0.275], [-s * 0.05, 1, 0.12], [-s, 0, 0], [s * 0.75, -0.65, 0]);
 const wide = (s: number, y: number, z: number) => H([s * 0.44, y, z], [s * 0.5, 0.8, 0.2], [s * 0.3, 0, 1], [s * 0.35, -0.80, -0.50]);
 const MARKS: Record<PalmKind, Mark[]> = {
   1: [M(0, waist(1, -0.04), guard(-1), 0.34, 0.02, 0.08, 0.4), M(0.07, waist(1, -0.08), guard(-1), 0.42, 0.02, 0.11, 0.5), M(0.205, push(1, 0.02, 0.0), waist(-1), -0.50, 0.12, 0.17, 1, true), M(0.46, push(1, 0.03, -0.01, 0.50), waist(-1), -0.42, 0.10, 0.15, 1)],
@@ -58,11 +65,18 @@ const MARKS: Record<PalmKind, Mark[]> = {
   11: [...[0, 1, 2, 3].map(i => M(i * 0.11, ...ball(-1.25 * Math.cos(i * 1.047), 0.30 - i * 0.01), Math.sin(i * 1.047) * 0.2, 0, 0.10 + i * 0.015, 0.25)), M(0.56, H([0.05, 0.02, 0.36], [0, 0.75, 0.65], [1, 0, 0.1], [0.85, -0.5, 0]), H([-0.05, 0.02, 0.36], [0, 0.75, 0.65], [-1, 0, 0.1], [-0.85, -0.5, 0]), 0, 0.05, 0.12, 0.4), M(0.90, H([0.50, 0.10, 0.20], [0.35, 0.85, 0.35], [0.95, 0, 0.3], [0.4, -0.8, -0.35]), H([-0.50, 0.10, 0.20], [-0.35, 0.85, 0.35], [-0.95, 0, 0.3], [-0.4, -0.8, -0.35]), 0, -0.14, 0.06, 0.5), M(1.19, waist(1, 0.0), push(-1, 0.10, 0.02, 0.54), 0.42, 0.18, 0.22, 1, true), M(1.72, waist(1, 0.0), push(-1, 0.11, 0.0, 0.50), 0.36, 0.14, 0.20, 1)],
   // chắp tay trước ngực, dang rộng hai tay ra như ôm trời đất, vòng lên quá đầu, rồi ấn cả xuống
   10: [M(0, H([0.05, -0.14, 0.27], [-0.05, 1, 0.12], [-1, 0, 0], [0.75, -0.65, 0]), H([-0.05, -0.14, 0.27], [0.05, 1, 0.12], [1, 0, 0], [-0.75, -0.65, 0]), 0, 0, 0.04, 0.2), M(0.34, H([0.045, -0.10, 0.28], [-0.05, 1, 0.12], [-1, 0, 0], [0.75, -0.65, 0]), H([-0.045, -0.10, 0.28], [0.05, 1, 0.12], [1, 0, 0], [-0.75, -0.65, 0]), 0, -0.02, 0.07, 0.25), M(0.70, H([0.50, 0.02, 0.16], [0.75, 0.55, 0.2], [0.1, 0.3, 1], [0.3, -0.85, -0.3]), H([-0.50, 0.02, 0.16], [-0.75, 0.55, 0.2], [-0.1, 0.3, 1], [-0.3, -0.85, -0.3]), 0, -0.10, 0.02, 0.35), M(1.06, H([0.25, 0.40, 0.13], [0.2, 0.5, -0.8], [0, 1, 0.3], [0.95, -0.1, 0]), H([-0.25, 0.40, 0.13], [-0.2, 0.5, -0.8], [0, 1, 0.3], [-0.95, -0.1, 0]), 0, -0.17, 0, 0.4), M(1.26, H([0.25, 0.41, 0.11], [0.2, 0.5, -0.8], [0, 1, 0.3], [0.95, -0.1, 0]), H([-0.25, 0.41, 0.11], [-0.2, 0.5, -0.8], [0, 1, 0.3], [-0.95, -0.1, 0]), 0, -0.19, 0, 0.4), M(1.47, H([0.18, -0.20, 0.45], [-0.2, 0.4, 0.9], [0, -0.95, 0.3], [0.75, -0.55, 0]), H([-0.18, -0.20, 0.45], [0.2, 0.4, 0.9], [0, -0.95, 0.3], [-0.75, -0.55, 0]), 0, 0.27, 0.27, 1, true), M(2.1, H([0.18, -0.21, 0.43], [-0.2, 0.4, 0.9], [0, -0.95, 0.3], [0.75, -0.55, 0]), H([-0.18, -0.21, 0.43], [0.2, 0.4, 0.9], [0, -0.95, 0.3], [-0.75, -0.55, 0]), 0, 0.22, 0.24, 1)],
+  // Pháp Tướng Hộ Trận: chắp tay, mở rộng hai tay đón pháp tướng, rồi lại chắp tay
+  12: [M(0, pray(1), pray(-1), 0, 0, 0.04, 0.2), M(0.36, pray(1, 0.03), pray(-1, 0.03), 0, -0.02, 0.07, 0.25), M(0.62, H([0.46, 0.06, 0.18], [0.7, 0.6, 0.2], [0.1, 0.3, 1], [0.3, -0.85, -0.3]), H([-0.46, 0.06, 0.18], [-0.7, 0.6, 0.2], [-0.1, 0.3, 1], [-0.3, -0.85, -0.3]), 0, -0.10, 0.02, 0.35), M(0.88, H([0.40, 0.34, 0.12], [0.35, 0.9, 0.0], [-0.2, 0.2, 1], [0.8, -0.5, -0.2]), H([-0.40, 0.34, 0.12], [-0.35, 0.9, 0.0], [0.2, 0.2, 1], [-0.8, -0.5, -0.2]), 0, -0.15, 0.0, 0.4, true), M(1.25, pray(1, 0.02), pray(-1, 0.02), 0, 0, 0.05, 0.3)],
+  // Băng Phách Liên Hoa: hai tay vốc xuống rồi nâng ngửa lên như nâng đoá sen
+  13: [M(0, waist(1, 0.12), waist(-1, 0.12), 0, 0.04, 0.12, 0.3), M(0.24, H([0.20, -0.34, 0.30], [-0.5, -0.1, 0.8], [0, 1, 0.1], [0.6, -0.7, 0]), H([-0.20, -0.34, 0.30], [0.5, -0.1, 0.8], [0, 1, 0.1], [-0.6, -0.7, 0]), 0, 0.12, 0.24, 0.45), M(0.61, H([0.17, 0.05, 0.40], [-0.35, 0.35, 0.85], [0, 0.95, -0.3], [0.65, -0.7, 0]), H([-0.17, 0.05, 0.40], [0.35, 0.35, 0.85], [0, 0.95, -0.3], [-0.65, -0.7, 0]), 0, -0.08, 0.06, 0.6, true), M(1.0, H([0.24, 0.10, 0.36], [-0.1, 0.5, 0.85], [0, 0.95, -0.3], [0.65, -0.7, 0]), H([-0.24, 0.10, 0.36], [0.1, 0.5, 0.85], [0, 0.95, -0.3], [-0.65, -0.7, 0]), 0, -0.05, 0.05, 0.55)],
+  // Hoả Phượng: vần cầu khí rồi đẩy như Thần Long. Thất Tinh: chỉ lên trời rồi chỉ vào mục tiêu như Lôi Quyết. Lấy lại mốc của hai thế ấy ở dưới
+  14: [], 15: [],
 };
 /** Ba thế đầu, đứng trên đất thì cả người lao tới (m/s) ngay lúc tay bắt đầu đẩy. */
 export const LUNGE = 2.4, lungeAt = (k: PalmKind) => (k <= 3 ? PALMS[k].hit - 0.13 : 9);
+const pace = (from: PalmKind, to: PalmKind) => { const r = PALMS[to].hit / PALMS[from].hit; MARKS[to] = MARKS[from].map(m => ({ ...m, t: m.t * r })); }; pace(9, 14); pace(7, 15);
 /** Từ chỗ tay đang ở về tới đường đi của thế mới mất bao lâu (giây). */
-const JOIN: Record<PalmKind, number> = { 1: 0.18, 2: 0.18, 3: 0.24, 4: 0.20, 5: 0.34, 6: 0.22, 7: 0.26, 8: 0.24, 9: 0.30, 10: 0.28, 11: 0.28 };
+const JOIN: Record<PalmKind, number> = { 1: 0.18, 2: 0.18, 3: 0.24, 4: 0.20, 5: 0.34, 6: 0.22, 7: 0.26, 8: 0.24, 9: 0.30, 10: 0.28, 11: 0.28, 12: 0.28, 13: 0.24, 14: 0.30, 15: 0.26 };
 const UP = 0.27, FORE = 0.27;
 const basis = (x: THREE.Vector3, y: THREE.Vector3, z: THREE.Vector3) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 

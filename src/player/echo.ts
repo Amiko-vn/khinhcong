@@ -26,18 +26,20 @@ const VERT = `#include <common>
     vec4 w = modelMatrix * vec4(transformed, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * objectNormal; vE = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 type Opt = Partial<THREE.ShaderMaterialParameters>;
-const paint = (u: Record<string, { value: any }>, frag: string, o: Opt) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: VERT, fragmentShader: `varying vec3 vN, vW, vE; ${frag}`, ...o });
+export const paint = (u: Record<string, { value: any }>, frag: string, o: Opt) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: VERT, fragmentShader: `varying vec3 vN, vW, vE; ${frag}`, ...o });
+/** Mọi mảnh dùng chung một chất liệu; riêng mái tóc (gọi không kèm lưới) phải có bản của nó. */
+export const one = (f: () => THREE.ShaderMaterial) => { const a = f(); return (src?: THREE.Mesh) => (src ? a : f()); };
 /** `live`: dùng chung khung xương và mặt vải đang chạy; không thì chụp lại từng lần bằng `take`. */
 export class Echo {
   group = new THREE.Group(); private skins: THREE.SkinnedMesh[] = []; private cloth: { from: THREE.Mesh; m: THREE.Mesh }[] = []; private sk: THREE.Skeleton | null = null; private hg: THREE.DataTexture | null = null;
-  constructor(private hero: Character, u: Record<string, { value: any }>, frag: string, o: Opt, private live: boolean, order: number) {
-    const { skins, cloth, mane } = hero.likeness, a = paint(u, frag, o), b = paint(u, frag, o), I = new THREE.Matrix4(); let sk = skins[0].skeleton;
+  constructor(private hero: Character, make: (src?: THREE.Mesh) => THREE.ShaderMaterial, private live: boolean, order: number) {
+    const { skins, cloth, mane } = hero.likeness, I = new THREE.Matrix4(); let sk = skins[0].skeleton;
     if (!live) { sk = new THREE.Skeleton(sk.bones, sk.boneInverses); sk.computeBoneTexture(); sk.update = () => {}; this.sk = sk; }
     const add = (m: THREE.Mesh) => { m.frustumCulled = m.matrixAutoUpdate = false; m.renderOrder = order; this.group.add(m); };
-    for (const s of skins) { const m = new THREE.SkinnedMesh(s.geometry, a); m.bindMode = THREE.DetachedBindMode; m.bind(sk, I); add(m); this.skins.push(m); }
-    for (const c of cloth) { if (live && c.name === 'dải lụa') continue; /* to gấp hai mươi lần thì dải lụa thành cái sừng */ let g = c.geometry; if (!live) { g = new THREE.BufferGeometry(); g.setIndex(c.geometry.index); for (const k of ['position', 'normal']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(c.geometry.getAttribute(k).array.length), 3).setUsage(THREE.DynamicDrawUsage)); } const m = new THREE.Mesh(g, b); add(m); this.cloth.push({ from: c, m }); }
+    for (const s of skins) { const m = new THREE.SkinnedMesh(s.geometry, make(s)); m.bindMode = THREE.DetachedBindMode; m.bind(sk, I); add(m); this.skins.push(m); }
+    for (const c of cloth) { if (live && c.name === 'dải lụa') continue; /* to gấp hai mươi lần thì dải lụa thành cái sừng */ let g = c.geometry; if (!live) { g = new THREE.BufferGeometry(); g.setIndex(c.geometry.index); for (const k of ['position', 'normal']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(c.geometry.getAttribute(k).array.length), 3).setUsage(THREE.DynamicDrawUsage)); } const m = new THREE.Mesh(g, make(c)); add(m); this.cloth.push({ from: c, m }); }
     let H = mane.uniforms; if (!live) { const t = H.uHG.value.image, d = this.hg = new THREE.DataTexture(new Float32Array(t.data.length), t.width, t.height, THREE.RGBAFormat, THREE.FloatType); d.minFilter = d.magFilter = THREE.NearestFilter; H = { ...H, uHG: { value: d }, uHF: { value: new V().copy(H.uHF.value) } }; }
-    const h = new THREE.Mesh(mane.mesh.geometry, bend(paint(u, frag, o), H)); add(h); this.cloth.push({ from: mane.mesh, m: h }); this.group.matrixAutoUpdate = false;
+    const h = new THREE.Mesh(mane.mesh.geometry, bend(make(), H)); add(h); this.cloth.push({ from: mane.mesh, m: h }); this.group.matrixAutoUpdate = false;
   }
   /** Chép tư thế và mặt vải của khung này. */
   take() {
@@ -77,7 +79,7 @@ export class Titan {
           for (int i = 0; i < 2; i++) { vec2 g = q * (i == 0 ? 46.0 : 88.0), id = floor(g), r = fract(sin(vec2(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)))) * 43758.5453); float d = length(fract(g) - 0.2 - 0.6 * r); s += step(0.72, r.x) * smoothstep(0.16, 0.0, d) * (0.55 + 0.45 * sin(uTime * (2.0 + 4.0 * r.y) + r.x * 40.0)); }
           c = sky + vec3(1.3, 1.4, 1.9) * s * 1.6 + uC * (pow(f, 3.0) * 1.15 + vein * 0.30 + 2.2 * smoothstep(0.16, 0.0, up)) + vec3(0.55, 0.60, 0.95) * pow(l, 9.0) * 0.35; }
         gl_FragColor = vec4(c, 0.96); }`;
-    const o = { transparent: true }; this.echo = new Echo(hero, this.u, frag, o, true, 5); this.group.add(this.echo.group); this.group.matrixAutoUpdate = false; this.group.visible = false;
+    const o = { transparent: true }; this.echo = new Echo(hero, one(() => paint(this.u, frag, o)), true, 5); this.group.add(this.echo.group); this.group.matrixAutoUpdate = false; this.group.visible = false;
     const M = new THREE.Matrix4(), q = new V(), n = TITAN.hands[0] + TITAN.hands[1]; this.fan = new THREE.InstancedMesh(openHand(), paint(this.u, frag, o), n); let i = 0; // hai vành tay xoè sau lưng, lòng tay hướng ra trước
     TITAN.hands.forEach((k, r) => { for (let j = 0; j < k; j++) { const a = ((j + 0.5) / k * 2 - 1) * (r ? 2.05 : 1.85), R = r ? 1.02 : 0.70, y = new V(-Math.sin(a), -Math.cos(a), 0), x = new V(0, 0, -1), s = r ? 0.40 : 0.32; M.makeBasis(x.clone().multiplyScalar(s), y.clone().multiplyScalar(s), new V().crossVectors(x, y).multiplyScalar(s)); M.setPosition(q.set(Math.sin(a) * R, 1.30 + Math.cos(a) * R, r ? -0.42 : -0.30)); this.fan.setMatrixAt(i++, M); } });
     this.disc = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5), wheelMat(this.wu, 1.1)); for (const m of [this.fan, this.disc]) { m.frustumCulled = m.matrixAutoUpdate = false; m.renderOrder = 4; this.group.add(m); }
@@ -103,7 +105,7 @@ const GHOSTS = 4;
 export class Ghosts {
   group = new THREE.Group(); private all: { e: Echo; u: Record<string, { value: any }>; t: number }[] = []; private last = new V(1e9, 0, 0); private next = 0;
   constructor(hero: Character) {
-    for (let i = 0; i < GHOSTS; i++) { const u = { uA: { value: 0 }, uC: { value: new THREE.Color(1, 1, 1) } }; const e = new Echo(hero, u, 'uniform float uA; uniform vec3 uC; void main(){ vec3 N = normalize(vN), E = normalize(vE); float f = 1.0 - abs(dot(N, E)); gl_FragColor = vec4(uC * (0.035 + pow(f, 2.0) * 0.55) * uA * smoothstep(1.0, 3.5, length(vE)), 1.0); }', { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }, false, 6); e.group.visible = false; this.group.add(e.group); this.all.push({ e, u, t: 1 }); }
+    for (let i = 0; i < GHOSTS; i++) { const u = { uA: { value: 0 }, uC: { value: new THREE.Color(1, 1, 1) } }; const e = new Echo(hero, one(() => paint(u, 'uniform float uA; uniform vec3 uC; void main(){ vec3 N = normalize(vN), E = normalize(vE); float f = 1.0 - abs(dot(N, E)); gl_FragColor = vec4(uC * (0.035 + pow(f, 2.0) * 0.55) * uA * smoothstep(1.0, 3.5, length(vE)), 1.0); }', { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), false, 6); e.group.visible = false; this.group.add(e.group); this.all.push({ e, u, t: 1 }); }
   }
   /** `on`: đang lướt; cứ cách `gap` mét để lại một bóng. */
   update(dt: number, on: boolean, pos: THREE.Vector3, c: Hue, gap: number) {

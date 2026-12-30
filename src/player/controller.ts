@@ -4,7 +4,7 @@ import type { Input } from '../core/input';
 import { UPDRAFTS } from '../world/environment';
 import { clamp, damp, mix, sstep } from '../core/noise';
 import { cycleTime, PICK } from './motion';
-import { LUNGE, lungeAt, PALMS, SPELLS, type PalmKind } from './palm';
+import { LUNGE, lungeAt, PALMS, RITES, SPELLS, type PalmKind } from './palm';
 
 const V = THREE.Vector3;
 export type Mode = 'ground' | 'air' | 'glide' | 'dive' | 'wall' | 'sword' | 'fly';
@@ -60,7 +60,7 @@ export class Player {
   eta = 9;
   events: Ev[] = [];
   /** Cảnh giới cho thêm: `cost` hao khí bao nhiêu phần, `water` riêng lúc đạp nước, `dash` lướt dài gấp mấy, `leap` đại khinh công cao gấp mấy, `palm` chưởng mạnh gấp mấy. Đặt ở `src/play/realm.ts`. */
-  gift = { cost: 1, water: 1, dash: 1, leap: 1, palm: 1, /** Dùng được mấy pháp thuật (phím 1 tới 5). */ arts: 1, /** Cảnh giới thứ mấy, từ 0: quyết định trang phục, màu khí, số dấu tay. */ rank: 0, /** Ngự kiếm hao khí bao nhiêu phần, bay nhanh gấp mấy. */ sword: [1, 1], /** Ngự không được: bay hẳn, không rơi. */ fly: false, /** Đạp hư: cú lướt nhanh gấp mấy; ngự không nhanh gấp mấy. */ blink: 1, soar: 1 }; /** Mỗi pháp thuật còn mấy giây mới hồi chiêu. */ cool = SPELLS.map(() => 0);
+  gift = { cost: 1, water: 1, dash: 1, leap: 1, palm: 1, /** Dùng được mấy pháp thuật (phím 1 tới 5). */ arts: 1, /** Cảnh giới thứ mấy, từ 0: quyết định trang phục, màu khí, số dấu tay. */ rank: 0, /** Ngự kiếm hao khí bao nhiêu phần, bay nhanh gấp mấy. */ sword: [1, 1], /** Ngự không được: bay hẳn, không rơi. */ fly: false, /** Đạp hư: cú lướt nhanh gấp mấy; ngự không nhanh gấp mấy. */ blink: 1, soar: 1 }; /** Mỗi pháp thuật còn mấy giây mới hồi chiêu. */ cool = SPELLS.map(() => 0); /** Hồi chiêu của bốn bí thuật, theo thứ tự `RITES`. */ wane = RITES.map(() => 0);
   /** Đang tĩnh toạ (phím G). */
   sitting = false; /** Đang cúi xuống hái hoặc gieo: còn bao nhiêu giây, và hướng tới cây. */ pick = 0; private pickYaw = 0;
   /** Đang ở màn tập: học lượn như người mới, chưa ngự không. */ novice = false;
@@ -123,8 +123,7 @@ export class Player {
       if (space && this.jumps < 3 && !this.aloft) { this.dash = 0; this.airJump(wish, moving); }
     } else if (this.mode === 'ground') this.ground(dt, wish, moving, space, shift);
     else if (this.mode === 'wall') this.wall(dt, wish, moving, space, ax.r, right);
-    else if (this.mode === 'sword') this.sword(dt, ax, camYaw, camPitch, +hold - +input.held('KeyC', 'KeyX'), shift);
-    else if (this.mode === 'fly' && input.held('KeyX')) { this.aloft = false; this.mode = 'dive'; }
+    else if (this.mode === 'sword') this.sword(dt, ax, camYaw, camPitch, +hold - +input.held('KeyC'), shift);
     else if (this.mode === 'fly') this.soar(dt, ax, fwd, right, camPitch, +hold - +input.held('KeyC'), shift, dashKey || this.dashBuf > 0);
     else {
       this.airT += dt; this.coyote -= dt;
@@ -141,7 +140,7 @@ export class Player {
         else if (this.jumps < 3) this.airJump(wish, moving);
         else this.jumpBuf = 0.15; // bấm hơi sớm trước khi chạm đất vẫn được tính
       }
-      const dive = input.held('KeyC') || input.held('KeyX'); if (dive) this.aloft = false;
+      const dive = input.held('KeyC'); if (dive) this.aloft = false;
       if (!hold) this.glideReady = true;
       const canGlide = hold && !dive && this.qi > 0 && (this.vel.y < 1.5 || this.mode === 'glide') && this.spaceT > 0.14;
       if (dive) this.mode = 'dive';
@@ -189,7 +188,7 @@ export class Player {
   /** Phím G: ngồi xuống tĩnh toạ trên đất liền; đi, nhảy hay ra chưởng thì đứng dậy. */
   private rest(input: Input, moving: boolean, space: boolean) {
     const can = this.mode === 'ground' && !this.onWater && !this.arc, tap = input.hit('KeyG');
-    if (this.sitting) { if (tap || !can || moving || space || ['KeyF', 'Mouse2', 'KeyE', 'KeyQ', 'Mouse0', 'KeyJ', ...SPELLS.map((_, i) => `Digit${i + 1}`)].some(k => input.hit(k))) { this.sitting = false; this.emit('rise'); } }
+    if (this.sitting) { if (tap || !can || moving || space || ['KeyF', 'Mouse2', 'KeyE', 'KeyQ', 'Mouse0', 'KeyJ', ...SPELLS.map((_, i) => `Digit${i + 1}`), ...RITES.map(q => q.key)].some(k => input.hit(k))) { this.sitting = false; this.emit('rise'); } }
     else if (tap && can && !this.palm && !moving) { this.sitting = true; this.emit('sit'); }
   }
 
@@ -197,7 +196,8 @@ export class Player {
   private strike(dt: number, input: Input, yaw: number, pitch: number) {
     this.palmWait -= dt; if (this.palmWait < 0) this.palmBuf = 0; if (!this.palm && (this.combo > 0) && (this.palmT += dt) > 0.45) this.combo = 0;
     this.cool = this.cool.map(c => Math.max(0, c - dt)); const n = SPELLS.findIndex((_, i) => input.hit(`Digit${i + 1}`)) + 1; if (n > this.gift.arts) this.emit('sealed'); else if (n && this.cool[n - 1] > 0.45) this.emit('cooling');
-    const want: PalmKind | 0 = n && n <= this.gift.arts && this.cool[n - 1] <= 0.45 ? ((n + 5) as PalmKind) : input.hit('KeyE') ? 5 : input.hit('KeyQ') ? 4 : input.hit('Mouse0') || input.hit('KeyJ') ? 1 : 0;
+    this.wane = this.wane.map(c => Math.max(0, c - dt)); const j = RITES.findIndex(q => input.hit(q.key)), rite = j < 0 || this.novice ? null : RITES[j]; if (rite) { if (this.gift.rank < rite.rank) this.emit('sealed'); else if (this.wane[j] > 0.45) this.emit('cooling'); }
+    const want: PalmKind | 0 = rite && this.gift.rank >= rite.rank && this.wane[j] <= 0.45 ? rite.k : n && n <= this.gift.arts && this.cool[n - 1] <= 0.45 ? ((n + 5) as PalmKind) : input.hit('KeyE') ? 5 : input.hit('KeyQ') ? 4 : input.hit('Mouse0') || input.hit('KeyJ') ? 1 : 0;
     if (want) { this.palmBuf = want; this.palmWait = 0.45; }
     if (this.dash > 0 || this.mode === 'wall' || this.mode === 'dive') { this.palm = 0; return; }
     if (this.palm) {
@@ -211,7 +211,7 @@ export class Player {
     }
     if (this.palmBuf && (!this.palm || this.palmT > PALMS[this.palm].next)) {
       const k = (this.palmBuf === 1 ? (this.combo % 3) + 1 : this.palmBuf) as PalmKind; this.palmBuf = 0;
-      if (k > 5 && this.cool[k - 6] > 0) { this.palmBuf = k; return; } if (!this.spend(PALMS[k].qi)) return; if (k > 5) this.cool[k - 6] = PALMS[k].cool!;
+      const [C, c] = k > 11 ? [this.wane, RITES.findIndex(q => q.k === k)] : [this.cool, k - 6]; if (k > 5 && C[c] > 0) { this.palmBuf = k; return; } if (!this.spend(PALMS[k].qi)) return; if (k > 5) C[c] = PALMS[k].cool!;
       this.combo = k <= 3 ? k : 0; this.palm = k; this.palmT = 0; this.aimPalm(yaw, pitch); this.emit(`palm${k}`);
     }
   }

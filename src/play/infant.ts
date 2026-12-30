@@ -10,6 +10,22 @@ const V = THREE.Vector3;
 /** `birth`: từ lúc đan vỡ tới lúc nguyên anh nhập thể, mấy giây; `size`: cao mấy phần người thật lúc vừa sinh ra và lúc tĩnh toạ; `head`: đầu to gấp mấy so với thân, cho ra dáng trẻ nhỏ. */
 export const INFANT = { birth: 6, size: [0.62, 0.30], head: 1.5 };
 
+/** Chụp lại dáng hiện thời của nhân vật (cả áo và tóc) thành một khối; `head`: đầu to gấp mấy. */
+export function statue(hero: Character, head = 1) {
+  const root = hero.base, parts: THREE.BufferGeometry[] = [], q = new V(), back = new THREE.Matrix4(); hero.group.updateMatrixWorld(true); back.copy(root.matrixWorld).invert(); const neck = hero.crown.y;
+  const grow = (q: THREE.Vector3) => { const k = sstep(neck - 0.03, neck + 0.05, q.y) * (1 - sstep(0.22, 0.34, Math.hypot(q.x, q.z - 0.02))), s = mix(1, head, k); q.set(q.x * s, neck + (q.y - neck) * s, q.z * s); };
+  hero.group.traverse(o => {
+    const m = o as THREE.SkinnedMesh; if (!m.isMesh || !m.visible || ['tóc dài', 'tóc tơ', 'lông tơ', 'dải lụa'].includes(m.name)) return; /* tóc dài dựng bằng shader, không chụp được: làm riêng ở dưới */ const g = m.geometry, P = g.getAttribute('position'); if (!P || !g.index) return; const p = new Float32Array(P.count * 3), M = new THREE.Matrix4().multiplyMatrices(back, m.matrixWorld);
+    for (let i = 0; i < P.count; i++) { m.getVertexPosition(i, q).applyMatrix4(M); grow(q); p.set([q.x, q.y, q.z], i * 3); }
+    const r = g.drawRange, all = Array.from(g.index.array), n = new THREE.BufferGeometry(); n.setAttribute('position', new THREE.BufferAttribute(p, 3)); n.setIndex(r.count < Infinity ? all.slice(r.start, r.start + r.count) : all); n.computeVertexNormals(); parts.push(n);
+  });
+  // đuôi tóc: từ mão vồng ra sau rồi buông dọc lưng
+  const S = 26, A = 10, path = new THREE.CatmullRomCurve3([[0, 0.335, -0.055], [0, 0.36, -0.115], [0, 0.27, -0.175], [0, 0.05, -0.185], [0.01, -0.22, -0.20], [0.03, -0.46, -0.235]].map(([x, y, z]) => new V(x, neck + y, z))), tail = new THREE.TubeGeometry(path, S, 1, A), tp = tail.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i <= S; i++) { const k = i / S, c = path.getPointAt(k), w = 0.012 + 0.052 * sstep(0, 0.45, k) * (1 - sstep(0.62, 1, k)); for (let j = 0; j <= A; j++) { const o = i * (A + 1) + j; q.fromBufferAttribute(tp, o).sub(c); tp.setXYZ(o, c.x + q.x * w * (1 + 0.12 * Math.sin(j * 4)), c.y + q.y * w * 0.5, c.z + q.z * w * 0.5); } }
+  tail.deleteAttribute('uv'); tail.computeVertexNormals(); parts.push(tail);
+  return mergeGeometries(parts);
+}
+
 /** Nguyên anh: chính người chơi thu nhỏ, bằng ánh vàng, ngồi trên đài sen. Hiện ra lúc phá đan thành anh, và ngự trên đỉnh đầu mỗi khi tĩnh toạ. */
 export class Infant {
   group = new THREE.Group(); private body: THREE.Mesh | null = null; private seat: THREE.Mesh; private halo: THREE.Sprite; private ring: THREE.Mesh; private u = { uTime, uA: { value: 0 } }; private t = 99; private show = 0; private yaw = 0;
@@ -24,21 +40,8 @@ export class Infant {
     this.ring = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.008, 6, 72), new THREE.MeshBasicMaterial({ ...add, color: new THREE.Color(1.6, 1.15, 0.5) })); this.ring.position.set(0, 1.32, -0.16);
     this.halo.renderOrder = 5; this.halo.position.y = 0.85; this.seat.renderOrder = this.ring.renderOrder = 6; this.group.add(this.seat, this.halo, this.ring); this.group.visible = false;
   }
-  /** Chụp lại dáng đang tĩnh toạ của nhân vật (cả áo và tóc) thành một khối. Gọi một lần lúc nạp game, khi người đã ngồi yên. */
-  bake(hero: Character) {
-    const root = hero.base, parts: THREE.BufferGeometry[] = [], q = new V(), back = new THREE.Matrix4(); hero.group.updateMatrixWorld(true); back.copy(root.matrixWorld).invert(); const neck = hero.crown.y;
-    const grow = (q: THREE.Vector3) => { const k = sstep(neck - 0.03, neck + 0.05, q.y) * (1 - sstep(0.22, 0.34, Math.hypot(q.x, q.z - 0.02))), s = mix(1, INFANT.head, k); q.set(q.x * s, neck + (q.y - neck) * s, q.z * s); };
-    hero.group.traverse(o => {
-      const m = o as THREE.SkinnedMesh; if (!m.isMesh || !m.visible || ['tóc dài', 'tóc tơ', 'lông tơ'].includes(m.name)) return; /* tóc dài dựng bằng shader, không chụp được: làm riêng ở dưới */ const g = m.geometry, P = g.getAttribute('position'); if (!P || !g.index) return; const p = new Float32Array(P.count * 3), M = new THREE.Matrix4().multiplyMatrices(back, m.matrixWorld);
-      for (let i = 0; i < P.count; i++) { m.getVertexPosition(i, q).applyMatrix4(M); grow(q); p.set([q.x, q.y, q.z], i * 3); }
-      const r = g.drawRange, all = Array.from(g.index.array), n = new THREE.BufferGeometry(); n.setAttribute('position', new THREE.BufferAttribute(p, 3)); n.setIndex(r.count < Infinity ? all.slice(r.start, r.start + r.count) : all); n.computeVertexNormals(); parts.push(n);
-    });
-    // đuôi tóc: từ mão vồng ra sau rồi buông dọc lưng
-    const S = 26, A = 10, path = new THREE.CatmullRomCurve3([[0, 0.335, -0.055], [0, 0.36, -0.115], [0, 0.27, -0.175], [0, 0.05, -0.185], [0.01, -0.22, -0.20], [0.03, -0.46, -0.235]].map(([x, y, z]) => new V(x, neck + y, z))), tail = new THREE.TubeGeometry(path, S, 1, A), tp = tail.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i <= S; i++) { const k = i / S, c = path.getPointAt(k), w = 0.012 + 0.052 * sstep(0, 0.45, k) * (1 - sstep(0.62, 1, k)); for (let j = 0; j <= A; j++) { const o = i * (A + 1) + j; q.fromBufferAttribute(tp, o).sub(c); tp.setXYZ(o, c.x + q.x * w * (1 + 0.12 * Math.sin(j * 4)), c.y + q.y * w * 0.5, c.z + q.z * w * 0.5); } }
-    tail.deleteAttribute('uv'); tail.computeVertexNormals(); parts.push(tail);
-    const g = mergeGeometries(parts); this.body = new THREE.Mesh(g, this.mat); this.body.renderOrder = 6; this.group.add(this.body); g.computeBoundingBox(); const low = g.boundingBox!.min.y; this.body.position.y = 0.20 - Math.max(low, 0.0);
-  }
+  /** Lấy dáng đang tĩnh toạ của nhân vật. Gọi một lần lúc nạp game, khi người đã ngồi yên. */
+  bake(hero: Character) { const g = statue(hero, INFANT.head); this.body = new THREE.Mesh(g, this.mat); this.body.renderOrder = 6; this.group.add(this.body); g.computeBoundingBox(); const low = g.boundingBox!.min.y; this.body.position.y = 0.20 - Math.max(low, 0.0); }
   /** Đan vừa vỡ: nguyên anh sinh ra. */
   begin() { this.t = 0; this.show = 0; }
   get born() { return this.t < INFANT.birth; }

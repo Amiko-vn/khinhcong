@@ -22,7 +22,7 @@ const V = THREE.Vector3, N = 46, MAX = 30, T = new V(), S = new V(), M4 = new TH
 
 /** Linh văn khắc dọc rãnh kiếm: một dải chữ triện tự bịa. */
 let strip: THREE.CanvasTexture | null = null;
-function runes() {
+export function runes() {
   if (strip) return strip; const c = document.createElement('canvas'); c.width = 2048; c.height = 96; const g = c.getContext('2d')!; g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round'; let seed = 29; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 30; i++) { g.save(); g.translate(34 + i * 68, 48); g.lineWidth = 6; for (const m of [-1, 1]) { g.beginPath(); let x = 0, y = -34; g.moveTo(0, y); for (let k = 0; k < 4; k++) { x = m * (6 + r() * 20) * (k % 2 ? 1 : 0.3); y += 17; if (r() < 0.45) g.quadraticCurveTo(m * 26, y - 9, x, y); else g.lineTo(x, y); } g.stroke(); } if (r() < 0.6) { g.beginPath(); g.arc(0, 0, 5 + r() * 6, 0, 7); g.stroke(); } g.restore(); }
   strip = new THREE.CanvasTexture(c); strip.wrapS = THREE.RepeatWrapping; strip.anisotropy = 8; return strip;

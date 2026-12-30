@@ -4,7 +4,7 @@ import { U } from '../world/plant';
 import { clamp, damp, sstep } from '../core/noise';
 import type { Hue } from '../core/burst';
 import type { PalmKind } from '../player/palm';
-import { Echo } from '../player/echo';
+import { Echo, one, paint } from '../player/echo';
 import type { Character } from '../player/character';
 import { Foe, type Arena } from '../beast/foe';
 import type { Perils } from './perils';
@@ -24,7 +24,7 @@ export class Demon extends Foe {
   readonly name = 'Tâm Ma'; readonly group = new THREE.Group(); private shades: Shade[] = []; private yaw = 0; private act: Act | null = null; private last: Act | null = null; private n = 0; private tick = 0; private aim = new V(); private hits = false; private orbit = 1; private raged = false; private L = new V(); private R = new V(); private head: THREE.Matrix4;
   constructor(private hero: Character, a: Arena, private perils: Perils, life: () => number, might: number) {
     super({ kind: 'ma', at: [0, 0, 0], realm: 4, gain: 0, back: 0 }, new V(), a); this.life = life; const sk = hero.likeness.skins[0].skeleton; this.head = sk.boneInverses[(sk.bones as THREE.Object3D[]).indexOf(hero.skull)] ?? new THREE.Matrix4();
-    for (let i = 0; i < 3; i++) { const u = { uTime, uNoise: U.uNoise, uA: { value: 0 }, uRage: { value: 0 }, uC: { value: new THREE.Color(...DEMON.hue) }, uEyeL: { value: new V() }, uEyeR: { value: new V() } }, e = new Echo(hero, u, FRAG, {}, true, 2); e.group.visible = false; this.group.add(e.group); this.shades.push({ e, u, p: new V(), yaw: 0, a: 0, want: 0 }); }
+    for (let i = 0; i < 3; i++) { const u = { uTime, uNoise: U.uNoise, uA: { value: 0 }, uRage: { value: 0 }, uC: { value: new THREE.Color(...DEMON.hue) }, uEyeL: { value: new V() }, uEyeR: { value: new V() } }, e = new Echo(hero, one(() => paint(u, FRAG, {})), true, 2); e.group.visible = false; this.group.add(e.group); this.shades.push({ e, u, p: new V(), yaw: 0, a: 0, want: 0 }); }
     this.scale(DEMON.hp * might, 1); this.hp = this.max; this.angry = true; const P = a.player, f = P.yaw; this.pos.copy(P.pos).add(new V(Math.sin(f) * 9, 0.4, Math.cos(f) * 9)); this.yaw = f + Math.PI; this.shades[0].want = 1; this.go('hien', 2.2); const B = a.fx.burst, h = this.heart; B.flash(h, 10, DEMON.hue, 0.7); B.rune(this.pos.clone(), UP, 6, DEMON.hue, 2.4, -0.8); a.fx.puff(h, 50, { v: 6, up: 3, size: 1.5, a: 0.5, life: 1.8, c: [0.05, 0.03, 0.08] }); a.sound.roar(0.8); a.sound.thunder(0.8, 0.1);
   }
   private life: () => number;
