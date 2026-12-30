@@ -11,7 +11,7 @@ export const PIXEL = { value: 0.002 };
 export class HeroShadow {
   private rt = new THREE.WebGLRenderTarget(SIZE, SIZE, { depthBuffer: true, depthTexture: new THREE.DepthTexture(SIZE, SIZE, THREE.UnsignedIntType) });
   private cam = new THREE.OrthographicCamera(-SPAN, SPAN, SPAN, -SPAN, 0.1, 8); private vp = new THREE.Matrix4(); private depth = new Map<THREE.Material, THREE.Material>();
-  constructor(private group: THREE.Group) { const d = this.rt.depthTexture!; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; uMap.value = d; }
+  constructor(private group: THREE.Group) { const d = this.rt.depthTexture!; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; uMap.value ??= d; /* thân thứ hai (Pháp Tướng) không đổ bóng, đừng giành chỗ */ }
   render(r: THREE.WebGLRenderer, center: THREE.Vector3, view: THREE.Camera) {
     PIXEL.value = 2 / Math.max(1, VIEW.h); const c = this.cam; c.position.copy(center).addScaledVector(SUN_DIR, 4); c.lookAt(center); c.updateMatrixWorld();
     const swap: [THREE.Mesh, THREE.Material][] = [];

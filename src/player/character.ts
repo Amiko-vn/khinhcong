@@ -221,10 +221,12 @@ export class Character {
     }
   }
 
-  /** Thế tấn đặt tay cho lúc chụp tượng Pháp Tướng: hai bàn chân ở đâu, hạ hông bao nhiêu. Bình thường để trống, chân đi theo nhịp. */
-  brawn: { L: Partial<Foot>; R: Partial<Foot>; sink: number } | null = null;
+  /** Thế tấn lúc đứng yên của Pháp Tướng: hai bàn chân ở đâu, hạ hông bao nhiêu. Người chơi để trống, chân đi theo nhịp. */
+  brawn: { L: Partial<Foot>; R: Partial<Foot>; sink: number } | null = null; private firm: Character['brawn'] = null; private firmK = 0;
+  /** Bước vào, bước ra thế tấn: bàn chân nhấc lên dời qua chứ không trượt. */
+  private footfall(f: Foot, i: number): Foot { const b = this.firm?.[i ? 'R' : 'L']; if (!b || !this.firmK) return f; const u = clamp(this.firmK * 1.7 - i * 0.7, 0, 1), k = sstep(0, 1, u), o = { ...f }; for (const n in b) o[n as keyof Foot] = mix(f[n as keyof Foot], b[n as keyof Foot]!, k); o.y += Math.sin(u * Math.PI) * 0.09; o.plant = Math.min(o.plant, 1 - Math.sin(u * Math.PI) * 0.7); return o; }
   update(dt: number, p: Player) {
-    this.time += dt;
+    this.time += dt; if (this.brawn) this.firm = this.brawn; if (this.firm) this.firmK = clamp(this.firmK + (this.brawn ? 1.5 : -3.2) * dt, 0, 1);
     // gia tốc trong hệ của người: đổ người theo đà khi tăng tốc, ngả lại khi dừng, chân tay đuổi theo trên không
     const yw = p.yaw, land = p.mode === 'ground', down = land && !this.stood, snap = this.jumpPose, old = this.vis.clone(), vel = this.vis;
     // khối vật lý nhích tức thời khi lên xuống bậc, đổi vận tốc tức thời khi bật nhảy; hình vẽ nối liền cả chỗ đứng lẫn vận tốc rồi mới đuổi kịp
@@ -275,7 +277,7 @@ export class Character {
     this.dip.e -= this.foot.step(dt, land && !p.onWater ? p.world : null, this.root, vel, n, [this.gait.L, this.gait.R], down || snap, 0.91 + Math.min(0, c.hipY + this.dip.e), land ? 1 - sstep(0.3, 2, hv) : 0); this.root.position.y += this.foot.rise; this.stand.copy(p.pos).y += this.foot.rise;
     { const h = land && !p.onWater ? Math.min(0.45, Math.max(0, this.rest, ...[this.gait.L, this.gait.R].map((f, i) => (slant(n, f.x, f.z) + this.foot.spots[i].e - this.foot.rise + tight(A1.set(f.x, 0, f.z), A2.set(i ? -0.082 : 0.082, 0, 0)) - 0.25) * mix(0.25, 1, f.plant)))) : 0; this.bed = down || snap ? h : mix(this.bed, h, damp(30, dt)); } // chỗ cao nhất dưới hai bàn chân: đáp xuống sườn dốc thì ngồi thấp tới đó là cùng, thấp nữa thì chân lút vào đất
     const roll = Math.sin(this.roll.u * Math.PI), af = clamp(this.acc.z * 0.010, -0.24, 0.20) * (1 - wk), as = clamp(this.acc.x * 0.008, -0.16, 0.16) * (1 - wk), air = 1 - ik, sink = c.hipY + this.dip.e - roll * 0.42, seat = -0.4 + this.bed * (1 - roll), low = sink < seat ? seat - 0.14 * (1 - Math.exp((sink - seat) / 0.14)) : sink /* ngồi thấp hết cỡ thì ghìm lại */, lean = c.pitch + af * ik - (sword ? this.nose * 0.55 * rs : 0), bank = c.bank - as * ik;
-    this.tilt.position.set(c.hipX + G('hipX') + this.gait.over.x * ik, 0.93 + low + G('hipY') - pm.sink * pw * ik - (this.brawn?.sink ?? 0), Math.abs(c.stp + pm.stance * ik) * 0.05 + this.gait.over.z * ik);
+    this.tilt.position.set(c.hipX + G('hipX') + this.gait.over.x * ik, 0.93 + low + G('hipY') - pm.sink * pw * ik - (this.firm?.sink ?? 0) * sstep(0, 1, this.firmK), Math.abs(c.stp + pm.stance * ik) * 0.05 + this.gait.over.z * ik);
     this.tilt.rotation.set(lean - this.flip.left - this.roll.left, -this.spin.left, bank); /* ngả tới trước rồi mới nghiêng quanh đường bay, nên người nằm ngang vẫn nghiêng cánh đúng chiều */ this.hips.rotation.set(c.hpX, c.hpY * (1 - pw) + G('plY') + pm.hip * pw + this.skew * ik, c.hpZ + G('plZ'));
     const bx = c.spX * (1 - pw * 0.5) + pm.lean * pw + G('spX') - af * 0.3 * ik, by = c.spY * (1 - pw) + G('spY') + (pm.turn - pm.hip) * pw - this.skew * ik, bz = c.spZ + G('spZ'), up = 1 - WAIST;
     this.spine.rotation.set(bx * WAIST, by * WAIST, bz * WAIST); this.bend.rotation.set(bx * up, by * up, bz * up);
@@ -294,7 +296,7 @@ export class Character {
     this.fL.rotation.set(c.fL, 0, 0); this.fR.rotation.set(c.fR, 0, 0);
     if (ik > 0.002) {
       this.root.updateMatrixWorld(true); const w = ik * (1 - sstep(0, 0.3, roll)) * (1 - sstep(0.3, 1.2, Math.acos(clamp(Math.min(this.twirl ? 1 : Math.cos(this.spin.left), Math.cos(this.flip.left)), -1, 1)))), at = new V(), knee = new V(), back = new THREE.Quaternion().copy(this.root.quaternion).invert(); // đang xoay dở trên không mà chạm đất thì chân theo người, xoay xong mới bám đất
-      ([[this.brawn ? { ...this.gait.L, ...this.brawn.L } : this.gait.L, this.tL, this.kL, this.fL], [this.brawn ? { ...this.gait.R, ...this.brawn.R } : this.gait.R, this.tR, this.kR, this.fR]] as [Foot, THREE.Object3D, THREE.Object3D, THREE.Object3D][]).forEach(([f, t, k2, o], i) => {
+      ([[this.footfall(this.gait.L, 0), this.tL, this.kL, this.fL], [this.footfall(this.gait.R, 1), this.tR, this.kR, this.fR]] as [Foot, THREE.Object3D, THREE.Object3D, THREE.Object3D][]).forEach(([f, t, k2, o], i) => {
         const s = this.foot.spots[i], m = land ? A1.copy(s.n).applyQuaternion(back) : A1.copy(n); Q2.setFromUnitVectors(UP, m); const tip = 2 * Math.acos(clamp(Q2.w, -1, 1)); if (tip > 0.7) Q1.identity().slerp(Q2, 0.7 / tip); else Q1.copy(Q2);
         const turn = i ? -f.turn : f.turn, slope = slant(n, f.x, f.z) + s.e - this.foot.rise + ANKLE * (1 / Math.max(0.7, m.y) - 1) * f.plant, hi = this.tilt.position.y - 0.30 + 0.08 * f.plant * sstep(0.2, 0.45, s.e), y = hi - Math.log(1 + Math.exp((hi - f.y - slope) / 0.04)) * 0.04; this.root.localToWorld(at.set(f.x, y, f.z)); /* hạ thấp người thì chân vung cũng thấp theo, không vượt hông */ knee.set(Math.sin(turn), 0, Math.cos(turn)).applyQuaternion(this.root.quaternion);
         Q2.identity().slerp(Q1, f.plant).multiply(Q3.setFromEuler(E1.set(f.pitch, turn, 0, 'YXZ'))).premultiply(this.root.quaternion); const t0 = t.quaternion.clone(), k0 = k2.rotation.x, o0 = o.quaternion.clone(); legIK(this.hips, t, k2, o, at, knee, Q2, w);

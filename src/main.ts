@@ -13,8 +13,8 @@ import { World } from './world/world';
 import { Input } from './core/input';
 import { Player } from './player/controller';
 import { Character } from './player/character';
-import { ANKLE } from './player/motion';
-import { loadBody } from './player/body';
+import { loadBody, type Body } from './player/body';
+import { twin } from './player/puppet';
 import { Follow } from './player/camera';
 import { Post, Effects } from './core/fx';
 import { Pace } from './core/pace';
@@ -289,11 +289,11 @@ function frame(now: number) {
 
 async function boot() {
   resize(); $('all').textContent = String(ORB_SITES.length); $('guard').append(...Array.from({ length: TRIAL.guard }, () => document.createElement('i')));
-  const body = loadBody(), wild = loadBeasts(), kin = loadKin(); body.catch(() => {}); wild.catch(() => {}); kin.catch(() => {}); // tải song song với lúc dựng cảnh
+  let shade: Body; const body = loadBody(), wild = loadBeasts(), kin = loadKin(); body.catch(() => {}); wild.catch(() => {}); kin.catch(() => {}); // tải song song với lúc dựng cảnh
   const show = (p: number, l = '') => { $('bar').style.width = `${p * 100}%`; if (l) $('go').textContent = `${l}…`; return new Promise(r => setTimeout(r, 16)); };
   await world.build((p, l) => { show(p * 0.45, l); });
   let nth = 0; await world.bakeEnvironment(renderer, () => show(0.40 + 0.015 * ++nth)); world.scene.add(orbs.group);
-  player = new Player(world); hero = new Character(world.scene, await body); follow = new Follow(cam, world); fx = new Effects(world.scene); art = new QiArt(world.scene, world, fx); post = new Post(renderer, world.scene, cam);
+  player = new Player(world); shade = twin(await body); hero = new Character(world.scene, await body); follow = new Follow(cam, world); fx = new Effects(world.scene); art = new QiArt(world.scene, world, fx); post = new Post(renderer, world.scene, cam);
   veins = new Veins(world); world.scene.add(veins.group, core.group, infant.group, blade.group); atlas = new Atlas(world, veins); herbs = new Herbs(world, world.herbs, veins.at); world.scene.add(herbs.group);
   $('bag').append(...herbs.icons().map((c, i) => { const d = document.createElement('div'), k = document.createElement('kbd'), n = document.createElement('b'); k.className = 'for-keys'; k.textContent = String(i + 1); d.title = HERBS[i].name; d.append(c, k, n); return d; })); veins.restore(save.veins, save.at || Date.now()); path = new Path(player);
   vital = new Vital(player); storm = new Storm(world, player, fx, sound, judged, () => { dim = 0.35; follow.kick(1); }, s => toast(s, 5));
@@ -309,7 +309,7 @@ async function boot() {
   orbs.restore(save.orbs); finished = orbs.got.size === ORB_SITES.length;
   resize(); restart(); await Promise.all([arts.hand.ready, blade.ready(save.realm, path.step)]); await pace.measure();
   for (let i = 0; i < 90; i++) { player.update(1 / 60, input, follow.yaw, follow.pitch); hero.update(1 / 60, player); } player.events.length = 0;
-  player.sitting = true; for (let i = 0; i < 110; i++) hero.update(1 / 60, player); infant.bake(hero); player.sitting = false; for (let i = 0; i < 70; i++) hero.update(1 / 60, player); player.palm = 12; player.palmT = 0.62; hero.brawn = { L: { x: 0.27, z: 0.07, turn: 0.5, pitch: 0, plant: 1, y: ANKLE }, R: { x: -0.27, z: -0.05, turn: 0.6, pitch: 0, plant: 1, y: ANKLE }, sink: 0.07 }; for (let i = 0; i < 110; i++) hero.update(1 / 60, player); arts.rites.dharma.bake(hero); hero.brawn = null; player.palm = 0; player.palmT = 0; for (let i = 0; i < 70; i++) hero.update(1 / 60, player); // ngồi xuống một lúc để lấy hình nguyên anh
+  player.sitting = true; for (let i = 0; i < 110; i++) hero.update(1 / 60, player); infant.bake(hero); player.sitting = false; for (let i = 0; i < 70; i++) hero.update(1 / 60, player); arts.rites.dharma.embody(shade, hero); // ngồi xuống một lúc để lấy hình nguyên anh
   // vẽ thử một khung có đủ mọi thứ, kể cả vật đang ẩn, ở xa hay khuất sau lưng, để dịch sẵn chương trình vẽ, lúc chơi khỏi khựng
   await show(0.5, 'Thắp đèn'); world.update(cam, hero.stand); hero.prepare(renderer, cam);
   const hid: THREE.Object3D[] = [], cut: THREE.Object3D[] = [], into = <R>(f: () => R) => { renderer.setRenderTarget(post.rt); const x = f(); renderer.setRenderTarget(null); return x; };
