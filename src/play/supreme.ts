@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ripen } from '../core/larder';
 import { uTime } from '../core/shading';
 import { U } from '../world/plant';
 import { NOISE } from '../core/qihand';
@@ -39,7 +40,7 @@ export class Seal {
   }
   async load() {
     const got: THREE.Texture[] = []; try { const t = await picture('thuat/andau.avif'); this.pu.uMap.value = t; got.push(t); } catch (e) { console.warn('Thiếu tranh dấu ấn', e); }
-    try { const [g, a, n] = await Promise.all([shape('thuat/an.bin'), colour('thuat/an.avif'), relief('thuat/an-n.avif')]), m = new THREE.Mesh(g, this.jade(a, n)); m.castShadow = true; this.group.remove(this.body); this.body = m; this.group.add(m); got.push(a, n); } catch (e) { console.warn('Thiếu khối ấn', e); } return got;
+    try { const [g, a, n] = await Promise.all([shape('thuat/an.bin'), colour('thuat/an.avif'), relief('thuat/an-n.avif')]), m = new THREE.Mesh(g, this.jade(a, n)); m.castShadow = true; await ripen(m); /* ngọc có ảnh là chương trình vẽ khác khối tạm: không dịch trước thì lần đầu gọi ấn khựng hai phần mười giây */ this.group.remove(this.body); this.body = m; this.group.add(m); got.push(a, n); } catch (e) { console.warn('Thiếu khối ấn', e); } return got;
   }
   get live() { return this.t >= 0; } get busy() { return this.live && !this.down; }
   /** Ấn đang hiện dần trên đầu mục tiêu, chờ bắt quyết xong. */ private held = false;
