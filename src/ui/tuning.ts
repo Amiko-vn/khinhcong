@@ -31,14 +31,7 @@ export class Tuning {
       presets.append(b);
     }
     this.el.append(presets);
-    for (const [k, label, lo, hi] of ROWS) {
-      const l = document.createElement('label'), n = document.createElement('span'), r = document.createElement('input'), o = document.createElement('output');
-      n.textContent = label; r.type = 'range'; r.min = String(lo); r.max = String(hi); r.step = '0.05';
-      r.oninput = () => { FEEL[k] = +r.value; this.save(); };
-      r.onchange = () => r.blur(); // trả bàn phím lại cho nhân vật
-      this.sync.push(() => { r.value = String(FEEL[k]); o.textContent = `${Math.round(FEEL[k] * 100)}%`; });
-      l.append(n, r, o); this.el.append(l);
-    }
+    for (const [k] of ROWS) this.el.append(this.row(k));
     const c = document.createElement('button'); c.className = 'copy'; c.textContent = 'Chép thông số';
     c.onclick = async () => {
       try { await navigator.clipboard.writeText(JSON.stringify(FEEL)); c.textContent = 'Đã chép'; } catch { c.textContent = 'Không chép được'; }
@@ -46,6 +39,15 @@ export class Tuning {
     };
     this.el.append(c);
     this.sync.forEach(f => f());
+  }
+  /** Một thanh trượt; trang Cài đặt cũng lấy từ đây, kéo ở đâu thì chỗ kia đổi theo. `flying`: đang ở trong màn chơi. */
+  row(key: keyof Feel, flying = true) {
+    const [k, label, lo, hi] = ROWS.find(r => r[0] === key)!, l = document.createElement('label'), n = document.createElement('span'), r = document.createElement('input'), o = document.createElement('output');
+    n.textContent = label; r.type = 'range'; r.min = String(lo); r.max = String(hi); r.step = '0.05';
+    r.oninput = () => { FEEL[k] = +r.value; this.save(); };
+    if (flying) r.onchange = () => r.blur(); // trả bàn phím lại cho nhân vật
+    const f = () => { r.value = String(FEEL[k]); o.textContent = `${Math.round(FEEL[k] * 100)}%`; }; this.sync.push(f); f();
+    l.append(n, r, o); return l;
   }
   private save() { this.sync.forEach(f => f()); try { localStorage.setItem(KEY, JSON.stringify(FEEL)); } catch { /* bỏ qua */ } }
   show(on: boolean) { this.open = on; this.el.hidden = !on; }

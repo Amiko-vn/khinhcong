@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { DragonArt } from './dragon';
 import type { EagleArt } from './eagle';
+import type { LuanArt } from './loan';
 import type { FaceSpec } from './face';
 import { HEADS } from './faces';
 import { loadQuad, type QuadArt } from './quad';
@@ -19,10 +20,10 @@ export async function shape(f: string, face = false) {
 }
 /** Ảnh màu (`color`) hay ảnh vân nổi, giải mã sẵn ở luồng nền. */
 export async function image(f: string, color: boolean, wrap = false) { const t = await (color ? colour : relief)(at(f)); if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
-/** Đầu riêng của một loài chim (nếu đã có): đặt sẵn đúng chỗ trên thân, cổ uốn theo gương mặt chứ không có xương. */
-export async function birdHead(n: string): Promise<Pick<EagleArt, 'face' | 'head'>> {
-  const F = HEADS[n]; if (!F) return {}; const [geo, map, normalMap] = await Promise.all([shape(`${n}-dau.bin`, true), image(`${n}-dau.webp`, true), image(`${n}-dau-n.avif`, false)]);
-  const mat = new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.58, alphaTest: 0.45 }); mat.color.setScalar(F.light); return { face: F.spec, head: { geo, mat } };
+/** Thanh Loan: tấm lông để ghép từng sợi (thân, cánh, đuôi) và khối đầu riêng. */
+export async function loadLuan(): Promise<LuanArt> {
+  const F = HEADS.loan, [plume, plumeN, geo, map, nor] = await Promise.all([image('loan-long.webp', true), image('loan-long-n.avif', false), shape('loan-dau.bin', true), image('loan-dau.webp', true), image('loan-dau-n.avif', false)]);
+  return { plume, plumeN, head: { geo, map, nor }, face: F.spec, light: F.light };
 }
 /** Chỗ nào trên ảnh màu ánh cam rực thì tự phát sáng (than hồng trong lông điêu). */
 function ember<T extends THREE.MeshStandardMaterial>(m: T) {

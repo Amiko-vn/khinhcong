@@ -31,6 +31,7 @@ import { Orbs, ORB_SITES } from './world/orbs';
 import { Veins, VEINS } from './world/veins';
 import { clamp, damp } from './core/noise';
 import { Tuning } from './ui/tuning';
+import { Setup } from './ui/setup';
 import { save, store } from './play/save';
 import { Lesson, YARD, YARD_YAW } from './play/lesson';
 import { REALMS, BELL, Path } from './play/realm';
@@ -94,7 +95,11 @@ function restart() { beasts.calm(); arts.clear(); if (storm.on) { storm.stop(); 
 function shout(s: string) { const e = $('feat'); e.textContent = s; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
 function keep() { save.orbs = [...orbs.got]; save.veins = [...veins.left]; save.at = Date.now(); store(); }
 const AGAIN = 'Tu luyện lại từ đầu';
-function menu() { $('go').textContent = started ? (lesson.on ? 'Tập tiếp' : 'Bay tiếp') : 'Xuất phát'; $('m-lesson').hidden = false; $('m-orbs').hidden = !finished; const w = $('m-again'); w.hidden = !save.power && !save.realm; w.textContent = AGAIN; $('go').focus({ preventScroll: true }); }
+const setup = new Setup({ sound, tuning, state: () => ({ title: path.title, power: path.ripe ? 'Viên mãn' : `Tu vi ${Math.floor(save.power)}/${path.realm.need}`, part: path.part }), use: gain => { // tu vi chỉ đầy tới mức viên mãn của cảnh giới đang có, phần thừa bỏ đi như mọi nguồn tu vi khác
+  if (path.full) return [false, path.ripe ? `${path.realm.name} đã viên mãn. Lên đài độ kiếp trên đỉnh núi để đột phá, rồi hãy nhập tiếp` : 'Đã tới cảnh giới cao nhất của bản này'];
+  const was = save.power; path.add(gain); keep(); const n = `Tu vi thêm ${Math.round(save.power - was)}`; return [true, path.ripe ? `${n}, ${path.realm.name} viên mãn. Lên đài độ kiếp trên đỉnh núi để đột phá` : n];
+} });
+function menu() { setup.show(false); $('m-set').hidden = false; $('go').textContent = started ? (lesson.on ? 'Tập tiếp' : 'Bay tiếp') : 'Xuất phát'; $('m-lesson').hidden = false; $('m-orbs').hidden = !finished; const w = $('m-again'); w.hidden = !save.power && !save.realm; w.textContent = AGAIN; $('go').focus({ preventScroll: true }); }
 /** Bày lại màn hình chơi theo việc đang làm: bay tự do hay tập. */
 function dress() { player.novice = lesson.on; document.querySelectorAll<HTMLElement>('[data-fly]').forEach(e => { e.hidden = !player.gift.fly; }); orbs.group.visible = veins.group.visible = beasts.group.visible = horde.group.visible = folk.group.visible = life.group.visible = spirits.group.visible = sect.group.visible = !lesson.on; $('arts').hidden = $('rites').hidden = lesson.on; $('keys').hidden = lesson.on; $('path').hidden = lesson.on; }
 function teach() { storm.stop(); arts.clear(); beasts.calm(); vital.full(); lesson.start(); place(YARD, YARD_YAW); started = true; play(); }
@@ -109,9 +114,9 @@ input.onDevice = () => { document.body.classList.toggle('pad', input.pad.on); do
 input.onPadOdd = () => { $('pad-note').textContent = 'Trình duyệt chưa nhận đúng sơ đồ nút của tay cầm này. Thử Chrome hoặc Edge, hoặc chuyển tay cầm sang chế độ Xbox (XInput).'; };
 /** Bảng mở đầu bằng tay cầm: cần trái hay phím chữ thập để chọn, nút dưới cùng để bấm, Menu để vào chơi ngay. */
 input.onMenu = c => {
-  if (!ready) return; const all = [...document.querySelectorAll<HTMLButtonElement>('#menu button')].filter(b => !b.hidden && !b.disabled), i = all.indexOf(document.activeElement as HTMLButtonElement);
+  if (!ready) return; const all = [...document.querySelectorAll<HTMLButtonElement>('#menu button')].filter(b => b.getClientRects().length && !b.disabled), i = all.indexOf(document.activeElement as HTMLButtonElement);
   const by = c === 'NavDown' || c === 'KeyG' || c === 'Digit3' ? 1 : c === 'NavUp' || c === 'Digit1' || c === 'Digit2' ? -1 : 0;
-  if (by) all[clamp(i + by, 0, all.length - 1)]?.focus(); else if (c === 'Space') (all[i] ?? all[0])?.click(); else if (c === 'PadStart') $('go').click();
+  if (by) all[clamp(i + by, 0, all.length - 1)]?.focus(); else if (c === 'Space') (all[i] ?? all[0])?.click(); else if (c === 'PadStart') $('go').click(); else if (c === 'KeyQ' && setup.open) menu();
 };
 
 const proj = new THREE.Vector3(), WAY = new THREE.Vector3(), /** Các mốc đang đứng ở đâu trên màn hình, để mốc sau né mốc trước. */ spots = new Map<string, [number, number, number]>(), shift = new Map<string, number>(); let hudT = 0;
@@ -387,10 +392,11 @@ async function boot() {
   ready = true; $('bar').style.width = '100%'; $('bar').parentElement!.classList.add('done');
   $<HTMLButtonElement>('go').disabled = false; menu();
   $('go').onclick = () => { if (!started && !save.lesson) teach(); else { if (!started && !save.realm && !save.power) toast('Theo dấu vàng tới linh mạch, nhấn [G] để tĩnh toạ', 6); else if (!started && !save.gone.length && !save.aim) { const r = way.goal(player.pos); if (r) toast(`Dấu đỏ chỉ tới ${r.name}. [Tab] mở bản đồ để chọn nơi khác`, 7); } started = true; play(); } };
+  $('m-set').onclick = () => setup.show(true); $('s-back').onclick = () => { menu(); $('m-set').focus(); }; $('s-go').onclick = () => $('go').click();
   $('m-lesson').onclick = teach; $('m-orbs').onclick = () => { finished = false; orbs.reset(); keep(); restart(); play(); };
   $('m-again').onclick = () => { const b = $('m-again'); if (b.textContent === AGAIN) { b.textContent = 'Xoá hết tu vi? Nhấn lần nữa'; return; } storm.stop(); path.reset(); setWheel(0); void hero.robe.wear(0); herbs.reset(); vital.full(); save.slain = []; folk.reset(); sect.reset(); spirits.reset(); vital.edge = calm = 0; veins.left.fill(1); keep(); restart(); play(); };
   addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-  addEventListener('keydown', e => { if (e.code === 'Escape' && playing) { if (atlas.open) chart(false); else pause(); } });
+  addEventListener('keydown', e => { if (e.code !== 'Escape') return; if (playing) { if (atlas.open) chart(false); else pause(); } else if (setup.open) menu(); });
   for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => { if (playing) sound.start(); }); // vào game bằng tay cầm thì có trình duyệt còn khoá tiếng tới khi chạm phím hay chuột
   renderer.setAnimationLoop(frame);
   stage.kit = { r: renderer, cam, scene: world.scene, rt: post.rt }; void later(async () => { await arts.equip(save.realm, renderer); await arts.equip(save.realm + 1, renderer); await hero.robe.ready(save.realm + 1, renderer).catch(() => {}); }); setTimeout(begin, 1200);
