@@ -40,7 +40,7 @@ void eyePaint(inout vec3 col, vec3 c0, vec3 R, vec3 U, vec4 N, vec2 gz) {
   vec3 d = vHead - c0; vec2 q = vec2(dot(d, R), dot(d, U)); if (abs(q.x) > 1.45 || abs(q.y) > 2.4 || abs(dot(d, N.xyz)) > uEyeS.y) return;
   float lidv = uLook.x, anger = uLook.y, joy = uLook.z, wide = uLook.w, arc = max(0.0, 1.0 - q.x * q.x), sx = q.x * N.w, aa = fwidth(q.y) * 1.3 + 0.015, ax = fwidth(q.x) * 1.3 + 0.015;
   float t0 = (1.0 + 0.22 * wide) * pow(arc, 0.62), b0 = -0.92 * pow(arc, 0.8);
-  float top = mix(t0, b0 + 0.02, lidv) - anger * (0.62 * (0.5 + 0.5 * sx) - 0.10 * (0.5 - 0.5 * sx)) * pow(arc, 0.3), bot = mix(b0, t0 * 0.35, joy * 0.85) + anger * 0.16 * arc; top = max(top, bot);
+  float top = mix(t0, b0 + 0.02, lidv) - anger * (0.62 * (0.5 + 0.5 * sx) - 0.10 * (0.5 - 0.5 * sx)) * pow(arc, 0.3), bot = mix(b0, t0 * 0.35, joy * 0.56) + anger * 0.16 * arc; top = max(top, bot);
   float side = smoothstep(1.0, 1.0 - ax * 2.0, abs(q.x)), open0 = smoothstep(t0 + aa, t0 - aa, q.y) * smoothstep(b0 - aa, b0 + aa, q.y) * side, open = smoothstep(top + aa, top - aa, q.y) * smoothstep(bot - aa, bot + aa, q.y) * side;
   // nhãn cầu: tròng có thớ toả ra, viền sẫm, con ngươi co giãn, bóng mí đổ xuống
   vec2 e = (vec2(q.x * uEyeS.x, q.y) - gz * vec2(0.30 * uEyeS.x, 0.24)) / uPup.y; float r = length(e), a = atan(e.y, e.x), po = uPup.x;
