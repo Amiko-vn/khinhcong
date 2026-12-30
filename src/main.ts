@@ -238,7 +238,7 @@ const drinking = () => here >= 0 && !path.full && !storm.on && veins.open(here, 
 function cultivate(dt: number, drowned: boolean) {
   here = lesson.on ? -1 : veins.here(player.pos); sat = player.sitting ? sat + dt : 0; const chest = player.pos.clone().setY(player.pos.y + 0.95);
   if (sat > 1 && drinking()) {
-    const got = veins.drain(here, dt, path.realm.pull * (calm > 0 ? 1.5 : 1)); if (got > 0) {
+    const got = veins.drain(here, dt, path.realm.pull * (calm > 0 ? 1.5 : 1), save.realm); if (got > 0) {
       if (path.add(got)) { sound.ascend(false); fx.ring(player.pos.clone().setY(player.pos.y + 0.2), 4); keep(); toast(path.ripe ? 'Tu vi viên mãn' : path.title, 2.6); }
       if (Math.random() < dt * 42) { const a = Math.random() * 6.283, r = 1.8 + Math.random() * 2.6, p = new THREE.Vector3(Math.cos(a) * r, Math.random() * 2.2 - 0.8, Math.sin(a) * r).add(chest); fx.mote(p, new THREE.Vector3().subVectors(chest, p).multiplyScalar(1.35).add(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(1.6)), 0.12 + Math.random() * 0.10, 0.8, Math.random() < 0.6 ? [1.5, 1.2, 0.65] : [0.9, 1.4, 1.35]); }
     }
