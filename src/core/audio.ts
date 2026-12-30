@@ -77,7 +77,15 @@ export class Sound {
   /** Thanh Loan gọi: trong, ngân, lên rồi xuống. */
   trill(v: number) { const k = 0.96 + Math.random() * 0.08; this.voice([1180 * k, 1760 * k, 1570 * k, 2090 * k], 0.62, v * 0.11, 'sine', 0.05, [1700, 2900]); this.voice([590 * k, 880 * k, 785 * k, 1045 * k], 0.70, v * 0.07, 'sine', 0.05, [900, 1700]); }
   /** Tiếng giao long gầm. */
-  roar(v: number) { const k = 0.92 + Math.random() * 0.16; this.voice([62 * k, 118 * k, 96 * k, 48 * k], 1.9, v * 0.75, 'sawtooth', 0.55, [210, 620, 1250]); this.burst(420, 90, 1.5, v * 0.45, 0.8); }
+  roar(v: number, low = 1) { const k = (0.92 + Math.random() * 0.16) * low; this.voice([62 * k, 118 * k, 96 * k, 48 * k], 1.9, v * 0.75, 'sawtooth', 0.55, [210, 620, 1250]); this.burst(420, 90, 1.5, v * 0.45, 0.8); }
+  /** Sói tru: ngân dài, vút lên rồi buông xuống. */
+  howl(v: number) { const k = 0.92 + Math.random() * 0.16; this.voice([210 * k, 415 * k, 440 * k, 432 * k, 405 * k, 290 * k], 2.9, v * 0.34, 'triangle', 0.05, [430, 880]); this.voice([212 * k, 418 * k, 446 * k, 428 * k, 398 * k, 262 * k], 3.1, v * 0.16, 'sawtooth', 0.04, [460, 1300]); }
+  /** Gằn trong cổ họng. */
+  growl(v: number) { const k = 0.9 + Math.random() * 0.2; this.voice([84 * k, 96 * k, 90 * k, 78 * k], 0.95, v * 0.5, 'sawtooth', 0.8, [260, 700]); }
+  /** Bò rừng rống: đục, dồn hơi. */
+  bellow(v: number) { const k = 0.92 + Math.random() * 0.16; this.voice([98 * k, 152 * k, 138 * k, 82 * k], 1.6, v * 0.7, 'sawtooth', 0.32, [190, 470, 980]); this.burst(300, 120, 1.2, v * 0.3, 0.9); }
+  /** Rắn khè. */
+  hiss(v: number) { this.burst(5600, 3400, 1.0, v * 0.42, 0.7); this.burst(2600, 1900, 0.8, v * 0.16, 1.2); }
   /** Tiếng băng, tinh quang: chuỗi nốt trong vút chạy lên (`up`) hay vỡ xuống. */
   shimmer(up: boolean) { if (!this.c) return; const t = this.c.currentTime; (up ? [12, 14, 16, 19, 21] : [24, 21, 22, 17, 19, 14, 12]).forEach((k, i) => this.pluck(this.hz(k), t + i * (up ? 0.07 : 0.035), up ? 0.42 : 0.6)); this.burst(up ? 3200 : 5200, up ? 6400 : 1500, up ? 0.6 : 0.4, up ? 0.10 : 0.3, 1.4); }
   whoosh(v: number) { this.burst(320, 1500, 0.55, v * 0.6, 0.9); }
