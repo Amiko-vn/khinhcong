@@ -26,6 +26,7 @@ export class World {
   sun = new THREE.DirectionalLight(0xffe2b8, 3.6);
   /** Các khối đất đang có va chạm: đầu tiên luôn là quần đảo cũ, sau đó là các miền xa và đảo nhỏ. */ bodies: Body[] = []; wild!: Wild; private last!: Body; private ring!: THREE.Object3D; private ocean!: THREE.Object3D;
   sky!: THREE.Mesh;
+  /** Những khối không bao giờ dời chỗ. */ private still: THREE.Object3D[] = [];
   /** Mặt trong của đất đá. */ private hollow: THREE.Group[] = []; private rocks: (p: THREE.Vector3) => void = () => {}; ground!: Ground; /** Ảnh tiên thảo. */ herbs!: THREE.Texture;
   veg!: ReturnType<typeof buildVegetation>;
   private detail: (p: THREE.Vector3) => void = () => {};
@@ -42,16 +43,16 @@ export class World {
     const { detail, dip } = makeDetailTexture(), [art, old] = await Promise.all([loadArt(), loadStatue()]);
     U.uNoise.value = detail; U.uDip.value = dip; U.uSpray.value = art.spray; U.uFlora.value = art.flora; this.herbs = art.herbs; U.uBark.value = art.bark;
     await tick(0.18, 'Dựng núi');
-    const inner = landMaterial(art, 'inner'), terrain = buildTerrain(landMaterial(art, 'terrain'), inner); s.add(terrain.group, terrain.hollow);
+    const inner = landMaterial(art, 'inner'), terrain = buildTerrain(landMaterial(art, 'terrain'), inner); s.add(terrain.group, terrain.hollow); this.still.push(terrain.group, terrain.hollow);
     this.ring = buildFarMountains(landMaterial(art, 'far')); this.ring.scale.setScalar(2.5); s.add(this.ring); // đẩy ra xa và cao lên cùng tỉ lệ: nhìn từ quần đảo vẫn như cũ, mà chừa chỗ cho các miền mới
     this.ground = new Ground(terrain.patches, FLOATS);
     await tick(0.42, 'Xếp đá');
-    const rocks = buildRocks(landMaterial(art, 'rock'), inner); s.add(rocks.group, rocks.hollow); this.hollow = [terrain.hollow, rocks.hollow]; this.rocks = rocks.update;
+    const rocks = buildRocks(landMaterial(art, 'rock'), inner); s.add(rocks.group, rocks.hollow); this.still.push(rocks.group, rocks.hollow); this.hollow = [terrain.hollow, rocks.hollow]; this.rocks = rocks.update;
     await tick(0.52, 'Cất chùa');
     const b = buildStructures(old);
-    const mats = buildMaterials(art, outdoors); s.add(b.build(mats)); const fine = b.details(mats); s.add(fine.group); this.detail = fine.update;
+    const mats = buildMaterials(art, outdoors), house = b.build(mats); s.add(house); const fine = b.details(mats); s.add(fine.group); this.still.push(house, fine.group); this.detail = fine.update;
     await tick(0.64, 'Trồng tùng');
-    const veg = this.veg = buildVegetation(this.ground, footprint(this.ground, [...b.colliders.filter(g => !b.sow.hide.has(g)), ...b.sow.plot])); s.add(veg.group);
+    const veg = this.veg = buildVegetation(this.ground, footprint(this.ground, [...b.colliders.filter(g => !b.sow.hide.has(g)), ...b.sow.plot])); s.add(veg.group); this.still.push(veg.group);
     U.uGH.value = this.ground.hTex; U.uGM.value = this.ground.mTex; U.uGF.value = this.ground.fTex;
     for (const t of veg.tops) { const k = `${Math.floor(t.x / 8)},${Math.floor(t.z / 8)}`; (this.treeGrid.get(k) ?? this.treeGrid.set(k, []).get(k)!).push(t); }
     await tick(0.78, 'Thả thác');
@@ -78,6 +79,7 @@ export class World {
     this.scene.environmentIntensity = 0.62;
     pm.dispose(); await tick();
     this.veg.forest.bake(renderer); await tick(); this.bakeFarShadow(renderer); await tick();
+    for (const g of this.still) { g.updateMatrixWorld(true); g.updateMatrixWorld = () => {}; } // núi đá, nhà cửa, cây cối không bao giờ dời chỗ: khỏi duyệt lại mấy trăm vật ở mỗi lượt vẽ
   }
   /** Chụp bóng đổ của cả quần đảo một lần; vùng quanh người chơi vẫn dùng bóng nét tính theo từng khung hình. */
   private bakeFarShadow(r: THREE.WebGLRenderer) {

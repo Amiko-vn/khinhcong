@@ -64,10 +64,13 @@ export class Gown {
   }
   /** Mặt vải lấn quá điểm `p` (hệ hông) bao xa, đo với nút vải gần nhất; `n` nhận hướng từ trục hông ra ngoài. Âm là điểm nằm ngoài áo. */
   past(p: THREE.Vector3, n: THREE.Vector3) {
-    const P = this.drape.P; let s = 0.0144, k = -1; for (let i = 0; i < P.length; i += 3) { const x = P[i] - p.x, y = P[i + 1] - p.y, z = P[i + 2] - p.z, d = x * x + y * y + z * z; if (d < s) { s = d; k = i; } } if (k < 0) return -1;
+    const P = this.drape.P, { x: px, y: py, z: pz } = p; let s = 0.0144, k = -1; for (let i = 0; i < P.length; i += 3) { const y = P[i + 1] - py; if (y * y >= s) continue; const x = P[i] - px, z = P[i + 2] - pz, d = x * x + y * y + z * z; if (d < s) { s = d; k = i; } } if (k < 0) return -1;
     const l = Math.hypot(P[k], P[k + 2] - 0.02) || 1; n.set(P[k] / l, 0, (P[k + 2] - 0.02) / l); return l - p.x * n.x - (p.z - 0.02) * n.z;
   }
   reset() { this.drape.reset(); this.shove.set(0, 0, 0); this.fresh = true; }
+  /** Khung này không tính vải: vải đi liền với hông. */
+  ride() { for (const o of this.group.children) o.matrix.copy(this.rig.hips.matrixWorld); }
+  hold() { this.drape.moved = true; this.shove.set(0, 0, 0); this.fresh = true; }
 
   /** Thân người trong hệ hông. Các điểm đo trên chân nằm giữa bề dày ống quần, không nằm đúng trục xương. */
   private read(o: THREE.Vector3) {
