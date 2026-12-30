@@ -3,7 +3,7 @@ import { axes } from './frame';
 /** Hình viên thuốc để vải không chui qua: hai đầu và bán kính. */
 export type Pill = [number, number, number, number, number, number, number];
 export interface Feel {
-  /** Vải bị gió giữ lại mạnh cỡ nào (mỗi giây); kéo về dáng gốc mạnh cỡ nào; tắt dần so với thân. */ drag: number; keep: number; calm: number; /** Co ngang được tới mấy phần; nếp gấp mở ra thêm được mấy phần ở gấu. */ fold: number; open: number; /** Dày bao nhiêu mét. */ skin: number; /** Cứng cỡ nào: 1 là không uốn được, 0 là gập đôi được. */ stiff: number;
+  /** Vải bị gió giữ lại mạnh cỡ nào (mỗi giây); kéo về dáng gốc mạnh cỡ nào; tắt dần so với thân. */ drag: number; keep: number; calm: number; /** Co ngang được tới mấy phần; nếp gấp mở ra thêm được mấy phần ở gấu. */ fold: number; open: number; /** Dày bao nhiêu mét. */ skin: number; /** Cứng cỡ nào: 1 là không uốn được, 0 là gập đôi được. */ stiff: number; /** Hất lên cao hơn chỗ buộc được nhiều nhất mấy phần chiều dài: tóc không lật ngược qua đầu. */ lift?: number;
 }
 const T = new Float64Array(9);
 /** Một tấm vải treo: `C` cột, `R` hàng, hàng trên buộc vào người. Vị trí tính theo trục thế giới, gốc ở chân người. */
@@ -63,6 +63,7 @@ export class Sheet {
             let e = Math.sqrt(rr) - h; if (e > 0) { if (e > 0.08) e = 0.08; q[o] += ax * e; q[o + 1] += ay * e; q[o + 2] += az * e; out[o] += ax * e; out[o + 1] += ay * e; out[o + 2] += az * e; }
           } }
         else for (const s of pills) { const ex = s[3] - s[0], ey = s[4] - s[1], ez = s[5] - s[2], e2 = ex * ex + ey * ey + ez * ez || 1e-6; let u = ((q[o] - s[0]) * ex + (q[o + 1] - s[1]) * ey + (q[o + 2] - s[2]) * ez) / e2; u = u < 0 ? 0 : u > 1 ? 1 : u; const x = q[o] - s[0] - ex * u, y = q[o + 1] - s[1] - ey * u, z = q[o + 2] - s[2] - ez * u, l = Math.hypot(x, y, z) || 1e-6, w = s[6] + k.skin; if (l < w) { const e = (w - l) / l; q[o] += x * e; q[o + 1] += y * e; q[o + 2] += z * e; out[o] += x * e; out[o + 1] += y * e; out[o + 2] += z * e; } }
+        if (k.lift !== undefined) { const c = (i / R) | 0, e = q[o + 1] - tie[c * 3 + 1] - this.run[i] * k.lift; if (e > 0) { q[o + 1] -= e; out[o + 1] -= e; } }
         if (back) { const e = back[6] - ((q[o] - back[0]) * back[3] + (q[o + 1] - back[1]) * back[4] + (q[o + 2] - back[2]) * back[5]); if (e > 0) { q[o] += back[3] * e; q[o + 1] += back[4] * e; q[o + 2] += back[5] * e; out[o] += back[3] * e; out[o + 1] += back[4] * e; out[o + 2] += back[5] * e; } }
         if (bell) { const x = q[o] - ox, z = q[o + 2] - oz, l = Math.hypot(x, z) || 1e-6; let w = bell(x, q[o + 1], z); if (w > 0) w += k.skin + 0.024; if (l < w) { const e = w / l - 1; q[o] += x * e; q[o + 2] += z * e; out[o] += x * e; out[o + 2] += z * e; } }
         if (desk) { const x = q[o] * desk[1] - q[o + 2] * desk[0], z = q[o] * desk[0] + q[o + 2] * desk[1], a = z - desk[4] + 0.012, e = desk[6] - q[o + 1]; if (x > desk[2] && x < desk[3] && a > 0 && z < desk[5] && e > 0) { q[o] -= desk[0] * a; q[o + 2] -= desk[1] * a; out[o] -= desk[0] * a; out[o + 2] -= desk[1] * a; } }
