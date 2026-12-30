@@ -4,7 +4,7 @@ export class Sound {
 
   start() {
     if (this.c) { void this.c.resume(); return; }
-    const c = this.c = new AudioContext(); this.out = c.createGain(); this.out.gain.value = 0.7; this.out.connect(c.destination);
+    const c = this.c = new AudioContext(); this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : 0.7; this.out.connect(c.destination);
     this.noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const loop = (type: BiquadFilterType, f: number, q: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.out); s.start(); return [g, b] as const; };
     [this.wind, this.windF] = loop('bandpass', 420, 0.7); [this.fall] = loop('lowpass', 900, 0.3);

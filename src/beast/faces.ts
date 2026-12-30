@@ -52,12 +52,12 @@ export const HEADS: Record<string, { spec: FaceSpec; light: number; shine?: stri
       jaw: { at: [0.5512, 0.3678], shut: -0.15, wide: 0.26, rest: 0.05 }, ears: { at: [[0.1064, 0.6548, 0.3062], [-0.1064, 0.6548, 0.3062]], back: 0.5 }, soft: 0.012, fierce: 0.7,
     },
   },
-  loan: {
-    light: 1, mouth: [0, 0.2025, 0.3411],
+  loan: { // khối đầu nặn bằng `~/.cache/khingcong-loan/khoi/dau.py`: đầu hạc, mắt phượng
+    light: 1, mouth: [0, 0.2785, 0.500],
     spec: {
-      eyes: [{ at: [0.0555, 0.2583, 0.2786], out: [0.95, 0.02, 0.31], w: 0.0190, h: 0.0138, tilt: 0.16 }, { at: [-0.0555, 0.2583, 0.2786], out: [-0.95, 0.02, 0.31], w: 0.0190, h: 0.0138, tilt: 0.16 }], nose: [0, 0.239, 0.382],
-      iris: [0.80, 0.42, 0.04], core: [1.0, 0.80, 0.28], lid: [0.03, 0.14, 0.40], glow: [1.0, 0.66, 0.14], pupil: 0, fill: 0.92, lit: [0.16, 0.8],
-      jaw: { at: [0.2146, 0.2877], shut: -0.40, wide: 0.10, rest: 0.05 }, soft: 0.012, fierce: 0.35, neck: { at: [0, 0.07, 0.15], from: 0.13, to: 0.25, wide: 0.115, reach: [0.8, 0.45] },
+      eyes: [{ at: [0.0242, 0.2941, 0.4482], out: [0.95, 0.05, 0.30], w: 0.0098, h: 0.0068, tilt: 0.17 }], nose: [0, 0.2735, 0.527],
+      iris: [0.30, 0.13, 0.03], core: [0.95, 0.60, 0.16], lid: [0.05, 0.16, 0.30], glow: [1.0, 0.62, 0.20], pupil: 0, fill: 1.12, lit: [0.10, 0.5],
+      jaw: { at: [0.275, 0.439], shut: 0, wide: 0.36, rest: 0 }, fierce: 0, droop: 0.20,
     },
   },
 };
