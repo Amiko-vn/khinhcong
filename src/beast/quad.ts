@@ -11,13 +11,29 @@ import { HEADS } from './faces';
 const V = THREE.Vector3, X = new V(1, 0, 0), Z = new V(0, 0, 1), DOWN = new V(0, -1, 0);
 /** Thú bốn chân: lưới, vị trí nghỉ của 27 khớp. Thứ tự xương: hông, lưng, ngực, cổ, cổ, đầu; bốn chân (trước trái, trước phải, sau trái, sau phải) mỗi chân bốn khúc; năm khúc đuôi. */
 /** Khối đầu riêng, chi tiết hơn thân: lưới (đã có trọng số xương và mặt nạ hàm, tai), chất liệu, gương mặt. `light`: da đầu sáng gấp mấy ảnh gốc, cho khớp màu với thân; `mouth`: chỗ họng, để phun lửa, phả hơi. */
-export interface QuadHead { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; spec: FaceSpec; light: number; shine?: string; mouth?: [number, number, number] }
+export interface QuadHead { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; spec: FaceSpec; light: number; shine?: string; mouth?: [number, number, number]; fur?: Fur }
 export interface QuadArt { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; head: THREE.Vector3[]; tail: THREE.Vector3[]; face?: QuadHead }
 /** Dáng riêng của từng loài. `size`: cao gấp mấy khối gốc; `walk`, `run`: tới tốc độ nào thì đổi sang chạy nước kiệu, phi; `lift`: nhấc chân cao cỡ nào; `sway`: đuôi vẫy; `flex`: lưng cong duỗi lúc phi; `bow`: cúi đầu lúc phi; `soft`: lông đuôi, bờm phất phơ; `tone`: màu đốm tan; `shine`: chỗ nào trên da tự sáng, viết bằng GLSL (`c` là màu da), trả về vec3. */
-export interface Breed { size: number; walk: number; run: number; lift: number; sway: number; flex: number; bow: number; soft: number; tone: string; shine: string; rough: number; /** Loài có móng guốc: lúc rảnh thì cào đất thay vì vươn vai. */ hoof?: boolean; /** Da sáng gấp mấy ảnh gốc. */ light: number }
+export interface Breed { size: number; walk: number; run: number; lift: number; sway: number; flex: number; bow: number; soft: number; tone: string; shine: string; rough: number; /** Loài có móng guốc: lúc rảnh thì cào đất thay vì vươn vai. */ hoof?: boolean; /** Da sáng gấp mấy ảnh gốc. */ light: number; /** Lông mịn phủ thân; loài có vảy thì không ghi. */ fur?: Fur }
 
+/** Lông mịn dùng chung cho cả bầy: một tấm lông ngắn vẽ sẵn (`long-min.jpg`, độ cao, 0.5 là phẳng), chiếu lên da theo ba phía ở tư thế gốc nên nhìn sát vẫn thấy từng sợi, lông mượt từ mũi về đuôi, từ lưng xuống chân. `mask`: chỗ nào có lông, viết bằng GLSL (`c` là màu da, `vAt` là chỗ trên thân gốc). */
+export interface Fur { k: number; mask: string }
+const furMap = { value: null as THREE.Texture | null };
+/** Từ ảnh độ cao tính sẵn độ dốc theo hai chiều (g, b), để lông gồ ghề mượt chứ không sần như khi lấy vi phân trên màn hình. */
+async function loadFur() {
+  const img = (await image('long-min.jpg', false)).image as HTMLImageElement, n = img.width, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, n, n).data, o = new Uint8Array(n * n * 4), h = (x: number, y: number) => d[(((n - 1 - y) & (n - 1)) * n + (x & (n - 1))) * 4]; // hàng dưới cùng của ảnh là v = 0
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4; o[i] = h(x, y); o[i + 1] = clamp(128 + (h(x + 1, y) - h(x - 1, y)) * 0.5, 0, 255); o[i + 2] = clamp(128 + (h(x, y + 1) - h(x, y - 1)) * 0.5, 0, 255); o[i + 3] = 255; }
+  const t = new THREE.DataTexture(o, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+const FUR_V = 'varying vec3 vAt, vNat;', FUR_F = /* glsl */ `varying vec3 vAt, vNat; uniform sampler2D uFur; float furH = 0.0; vec3 furG = vec3(0.0);
+void furAt(float k) { vec3 w = abs(normalize(vNat)); w *= w; w *= w; w /= w.x + w.y + w.z; vec3 p = vAt * 7.0;
+  vec3 a = texture2D(uFur, vec2(p.z * 0.80 - p.y * 0.60 + sign(vNat.x) * 0.31, p.z * 0.60 + p.y * 0.80)).rgb - vec3(0.5, 0.502, 0.502), b = texture2D(uFur, p.xz).rgb - vec3(0.5, 0.502, 0.502), c = texture2D(uFur, p.xy + vec2(0.5, 0.0)).rgb - vec3(0.5, 0.502, 0.502);
+  furH = k * (w.x * a.r + w.y * b.r + w.z * c.r); furG = k * (w.x * vec3(0.0, a.b * 0.80 - a.g * 0.60, a.g * 0.80 + a.b * 0.60) + w.y * vec3(b.g, 0.0, b.b) + w.z * vec3(c.g, c.b, 0.0)); }`;
 const PAR = [-1, 0, 1, 2, 3, 4, 2, 6, 7, 8, 2, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20, 0, 22, 23, 24, 25];
+let furLoad: Promise<THREE.Texture> | null = null;
 export async function loadQuad(n: string): Promise<QuadArt> {
+  furMap.value ??= await (furLoad ??= loadFur());
   const [geo, map, nor, buf] = await Promise.all([shape(`${n}.bin`), image(`${n}.jpg`, true), image(`${n}-n.jpg`, false), fetch(`${import.meta.env.BASE_URL}beast/${n}-xuong.bin`).then(r => r.arrayBuffer())]);
   const [k, m] = new Uint32Array(buf, 0, 2), F = new Float32Array(buf, 8, k * 6), at = (o: number) => Array.from({ length: k }, (_, i) => new V(F[o + i * 3], F[o + i * 3 + 1], F[o + i * 3 + 2])), b = 8 + k * 24;
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(buf, b, m * 4), 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(buf, b + m * 4, m * 4), 4, true));
@@ -28,7 +44,7 @@ async function loadHead(n: string): Promise<QuadHead | undefined> {
   const F = HEADS[n]; if (!F) return undefined;
   const [geo, map, nor, buf] = await Promise.all([shape(`${n}-dau.bin`, true), image(`${n}-dau.jpg`, true), image(`${n}-dau-n.jpg`, false), fetch(`${import.meta.env.BASE_URL}beast/${n}-dau-xuong.bin`).then(r => r.arrayBuffer())]), m = new Uint32Array(buf, 0, 1)[0];
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(buf, 4, m * 4), 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(buf, 4 + m * 4, m * 4), 4, true));
-  return { geo, mat: new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.7, side: THREE.DoubleSide }), spec: F.spec, light: F.light, shine: F.shine, mouth: F.mouth };
+  return { geo, mat: new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.7, side: THREE.DoubleSide }), spec: F.spec, light: F.light, shine: F.shine, mouth: F.mouth, fur: F.fur };
 }
 
 /** Điều bộ muốn có, 0 tới 1 trừ khi ghi khác. */
@@ -53,17 +69,22 @@ export class Quad {
   /** Vừa chạy mệt cỡ nào, 0 tới 1: thở dốc, sườn phập phồng. */ effort = 0; /** Mừng rỡ (thú nhà ở cạnh chủ), 0 tới 1: đuôi vẫy, mắt híp. */ joy = 0;
   constructor(private art: QuadArt, private S: Breed) {
     const h = art.head, B = this.B; PAR.forEach((p, i) => { const b = new THREE.Bone(); b.position.copy(h[i]); if (p >= 0) { b.position.sub(h[p]); B[p].add(b); } B.push(b); });
-    const dress = (mat: THREE.MeshStandardMaterial, light: number, shine = S.shine) => { mat.roughness = S.rough; mat.onBeforeCompile = s => { // lông đuôi và bờm phất phơ; vân sáng trên da
+    const dress = (mat: THREE.MeshStandardMaterial, light: number, shine = S.shine, fur = S.fur) => { mat.roughness = S.rough; mat.onBeforeCompile = s => { // lông đuôi và bờm phất phơ; vân sáng trên da
       s.uniforms.uTime = uTime; s.uniforms.uSoft = this.uSoft; s.uniforms.uWind = this.uWind;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uSoft, uWind;').replace('#include <skinning_vertex>', `#include <skinning_vertex>
         { float t = 0.0; for (int i = 0; i < 4; i++) { float b = skinIndex[i]; if (b > 21.5) t += skinWeight[i] * (b - 21.0) / 5.0; } float g = atan(position.x, position.y) * 3.0 + position.z * 2.0; transformed += vec3(sin(uTime * 2.1 + g + position.z * 4.0), cos(uTime * 1.7 + g * 1.3) * 0.8, sin(uTime * 1.3 + g) * 0.4) * t * t * uSoft * (0.6 + uWind); }`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{ vec3 c = diffuseColor.rgb; totalEmissiveRadiance += ${shine}; }`);
+      if (fur) { // lông mịn: sáng tối theo sợi, và gồ ghề thật dưới nắng
+        s.uniforms.uFur = furMap; s.vertexShader = s.vertexShader.replace('void main() {', `${FUR_V}\nvoid main() {\nvAt = position; vNat = normal;`);
+        s.fragmentShader = s.fragmentShader.replace('void main() {', `${FUR_F}\nvoid main() {`).replace('#include <map_fragment>', `#include <map_fragment>\n{ vec3 c = diffuseColor.rgb; furAt(clamp(${fur.mask}, 0.0, 1.0)); diffuseColor.rgb *= 1.0 + ${fur.k.toFixed(2)} * furH; }`)
+          .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ vec3 q = -vViewPosition, sx = dFdx(q), sy = dFdy(q), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec2 dh = vec2(dot(furG, dFdx(vAt)), dot(furG, dFdy(vAt))) * ${(fur.k * 2.4).toFixed(3)}; normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2)); }`);
+      }
     };
-    mat.color.setScalar(light); enchant(mat, this.glow, S.tone, [0.7, 1.9]); mat.customProgramCacheKey = () => `quad-${S.tone}-${shine}`; return mat; };
+    mat.color.setScalar(light); enchant(mat, this.glow, S.tone, [0.7, 1.9]); mat.customProgramCacheKey = () => `quad-${S.tone}-${shine}-${fur?.k}-${fur?.mask}`; return mat; };
     const mat = dress(art.mat.clone(), S.light);
     const m = this.mesh = new THREE.SkinnedMesh(art.geo, mat); m.add(B[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(B)); m.scale.setScalar(S.size); m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new V(0, 0.5, 0), 1.6); m.frustumCulled = true; this.group.add(m); this.uSoft.value = S.soft; this.H = h[0].y;
     if (art.face) { // đầu riêng: cùng bộ xương với thân, thêm gương mặt sống
-      const F = art.face, face = this.face = new Face(F.spec); face.origin.copy(h[5]); const hm = new THREE.SkinnedMesh(F.geo, face.dress(dress(F.mat.clone(), F.light, F.shine))); m.add(hm); hm.bind(m.skeleton, m.bindMatrix); hm.castShadow = hm.receiveShadow = true; hm.boundingSphere = m.boundingSphere; this.headMesh = hm;
+      const F = art.face, face = this.face = new Face(F.spec); face.origin.copy(h[5]); const hm = new THREE.SkinnedMesh(F.geo, face.dress(dress(F.mat.clone(), F.light, F.shine, F.fur))); m.add(hm); hm.bind(m.skeleton, m.bindMatrix); hm.castShadow = hm.receiveShadow = true; hm.boundingSphere = m.boundingSphere; this.headMesh = hm;
     }
     for (let i = 0; i < 4; i++) { const b = 6 + i * 4, p = [h[b], h[b + 1], h[b + 2], h[b + 3]]; this.legs.push({ b, top: p[0], foot: p[3].clone(), l: [p[0], p[1], p[2]].map((q, j) => Math.hypot(p[j + 1].y - q.y, p[j + 1].z - q.z)) as [number, number, number], a: [ang(p[0], p[1]), ang(p[1], p[2]), ang(p[2], p[3])], bend: Math.sign(wrap(ang(p[0], p[1]) - ang(p[0], p[2]))) || 1, front: i < 2, side: Math.sign(p[0].x) || 1, y: 0, down: true }); }
     for (const i of [0, 2]) { const p = this.legs[i].foot, q = this.legs[i + 1].foot, m = (p.z + q.z) / 2; p.z = mix(m, p.z, 0.3); q.z = mix(m, q.z, 0.3); } // khối gốc đứng chân trước chân sau, đưa về gần ngang nhau
@@ -100,7 +121,7 @@ export class Quad {
     this.tilt.lerp(up, damp(8, dt)).normalize(); const slope = Math.atan2(-this.tilt.dot(f), this.tilt.y); this.group.quaternion.setFromAxisAngle(new V(0, 1, 0), yaw); this.group.updateMatrixWorld();
     const g = this.ph * 6.283, bob = go * mix(mix(0.012 * Math.sin(g * 2 + 0.6), 0.028 * Math.sin(g * 2), tr), 0.075 * Math.sin(g + 1.1), ga) * H, gp = ga * 0.13 * Math.sin(g + 2.6), flex = ga * S.flex * Math.sin(g + 0.4), shift = quiet * (1 - A.lie) * Math.sin(this.age * 0.37 + 1.3); // đứng yên thì dồn trọng tâm từ bên này sang bên kia
     const low = A.crouch * 0.24 + A.lie * 0.62, root = B[0], base = this.art.head[0]; root.position.set(shift * 0.02 * H, base.y + bob - low * H + A.leap * 0.02 - Math.max(0, F) * 0.05 * H + br * deep * 0.12 * H, base.z - A.crouch * 0.10 * H - A.rear * 0.10 - bowF * 0.05 * H);
-    const P0 = slope * 0.9 - pitch - A.rear * 0.72 + A.crouch * 0.10 + gp + A.leap * -0.16 + this.lean[0] + bowF * 0.20, roll = clamp(-this.turn * sp * 0.012, -0.28, 0.28) + (1 - ga) * go * 0.025 * Math.sin(g) + shift * 0.022 + shake * 0.03;
+    const P0 = slope * 0.9 - pitch - A.rear * 0.72 + A.crouch * 0.10 + gp + A.leap * -0.16 + this.lean[0] + bowF * 0.20 + A.graze * 0.12, roll = clamp(-this.turn * sp * 0.012, -0.28, 0.28) + (1 - ga) * go * 0.025 * Math.sin(g) + shift * 0.022 + shake * 0.03;
     root.rotation.set(P0, clamp(this.turn * -0.05, -0.12, 0.12), roll, 'YXZ'); const bendY = clamp(this.turn * 0.10, -0.32, 0.32) + A.swipe * 0.10, wave = go * (1 - ga) * 0.045 * Math.sin(g + 0.5); // đi thì sống lưng uốn theo nhịp chân
     B[1].rotation.set(flex * 0.6 - A.leap * 0.05 + br * deep * 0.3, bendY * 0.5 + wave, go * (1 - ga) * 0.03 * Math.sin(g + 1) - shift * 0.015, 'YXZ'); B[2].rotation.set(-flex * 0.5 + A.crouch * 0.10 - A.lie * 0.05 + br * deep * 0.5 + F * 0.14, bendY * 0.5 - wave, -A.swipe * 0.08 + shake * 0.05, 'YXZ');
     { const rx = 1 + deep * br, ry = 1 + deep * 0.8 * br; this.rib[0] = rx; this.rib[1] = ry; B[2].scale.set(rx, ry, 1); for (const i of [3, 6, 10]) B[i].scale.set(1 / rx, 1 / ry, 1); } // lồng ngực nở ra theo hơi thở; cổ và chân trước không nở theo
@@ -110,7 +131,7 @@ export class Quad {
     ease(this.aY, ty, 0.16, dt, 6); ease(this.aP, tp, 0.16, dt, 5); ease(this.nY, ty, 0.30, dt, 4.5); ease(this.cock, cock, 0.22, dt); this.aimY = this.aY[0]; this.aimP = this.aP[0]; const hy = this.aY[0], ny = this.nY[0];
     const hp = this.aimP * (1 - A.graze) - (P0 + B[1].rotation.x + B[2].rotation.x) * 0.75 + ga * S.bow + A.graze * 2.0 - A.roar * 0.55 + go * (1 - ga) * 0.035 * Math.sin(g * 2) + A.crouch * 0.22 - F * 0.45 + paw * 0.24 - sniff * (0.5 + 0.03 * Math.sin(this.age * 17));
     B[3].rotation.set(hp * 0.42 - ga * 0.05, ny * 0.34, shake * 0.10, 'YXZ'); B[4].rotation.set(hp * 0.36, (ny + hy) * 0.165, shake * 0.16 + this.flSide * F * 0.12, 'YXZ');
-    B[5].rotation.set(hp * 0.22 - A.graze * 0.25 - ga * S.bow * 0.7 - A.roar * 0.1 + Math.sin(this.age * 0.7) * 0.02, hy * 0.33 + (hy - ny) * 0.2, Math.sin(this.age * 0.43) * 0.05 * (1 - go) + shake * 0.22 + this.flSide * F * 0.28 + this.cock[0] - clamp((hy - ny) * 0.3, -0.2, 0.2), 'YXZ');
+    B[5].rotation.set(hp * 0.22 - A.graze * (1.12 - 0.07 * Math.sin(this.age * 5.3) * Math.max(0, Math.sin(this.age * 0.8))) /* cổ chúi xuống mà mõm vẫn hướng ra trước; thỉnh thoảng nhấm nháp */ - ga * S.bow * 0.7 - A.roar * 0.1 + Math.sin(this.age * 0.7) * 0.02, hy * 0.33 + (hy - ny) * 0.2, Math.sin(this.age * 0.43) * 0.05 * (1 - go) + shake * 0.22 + this.flSide * F * 0.28 + this.cock[0] - clamp((hy - ny) * 0.3, -0.2, 0.2), 'YXZ');
     // đuôi: sóng chạy dọc, văng theo quán tính khi thân quay và khi nhảy; giận thì chót đuôi quất, mừng thì vẫy
     this.tailPh += dt * (1.5 + ga * 5); const glad = this.joy * (1 - Math.min(1, rage * 2)), lash = Math.max(rage, A.crouch * 0.6);
     for (let i = 0; i < 5; i++) { const lag = ease(this.tw[i], this.turn, 0.09 + i * 0.08, dt), w = this.tailPh - i * 0.75, k = 0.10 + i * 0.05;

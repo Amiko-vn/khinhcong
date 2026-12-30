@@ -13,9 +13,9 @@ export const HO = { hp: 170, see: 36, leash: 120, aim: 0.8, leap: 26, claw: 24, 
 export const LY = { hp: 150, see: 40, leash: 130, fire: 8, bite: 18, blink: 2.6, rest: 1.4 };
 
 export const BREED: Record<'ho' | 'ly' | 'loc' | 'lan', Breed> = {
-  ho: { size: 3.3, light: 1.75, walk: 3.4, run: 9, lift: 0.17, sway: 1.1, flex: 0.20, bow: 0.10, soft: 0.02, tone: 'vec3(0.2, 1.3, 1.6)', rough: 0.62, shine: 'vec3(0.10, 1.05, 1.35) * smoothstep(0.20, 0.62, c.b - c.r) * (0.75 + 0.45 * sin(uTime * 2.6))' },
-  ly: { size: 3.0, light: 0.92, walk: 3.0, run: 8, lift: 0.18, sway: 0.7, flex: 0.18, bow: 0.10, soft: 0.10, tone: 'vec3(2.0, 0.55, 0.16)', rough: 0.92, shine: 'vec3(1.6, 0.42, 0.06) * smoothstep(0.62, 0.95, c.r) * smoothstep(0.35, 0.75, c.r - c.b) * (0.16 + 0.10 * sin(uTime * 2.2))' },
-  loc: { hoof: true, size: 1.95, light: 0.84, walk: 2.8, run: 8, lift: 0.20, sway: 0.5, flex: 0.10, bow: 0.02, soft: 0.06, tone: 'vec3(0.7, 1.5, 1.4)', rough: 0.55, shine: 'vec3(1.3, 0.85, 0.25) * smoothstep(0.42, 0.75, c.r) * smoothstep(0.22, 0.45, c.r - c.b) * (0.30 + 0.12 * sin(uTime * 1.8))' },
+  ho: { fur: { k: 0.5, mask: '1.0' }, size: 3.3, light: 1.75, walk: 3.4, run: 9, lift: 0.17, sway: 1.1, flex: 0.20, bow: 0.10, soft: 0.02, tone: 'vec3(0.2, 1.3, 1.6)', rough: 0.62, shine: 'vec3(0.10, 1.05, 1.35) * smoothstep(0.20, 0.62, c.b - c.r) * (0.75 + 0.45 * sin(uTime * 2.6))' },
+  ly: { fur: { k: 0.45, mask: '1.0' }, size: 3.0, light: 0.92, walk: 3.0, run: 8, lift: 0.18, sway: 0.7, flex: 0.18, bow: 0.10, soft: 0.10, tone: 'vec3(2.0, 0.55, 0.16)', rough: 0.92, shine: 'vec3(1.6, 0.42, 0.06) * smoothstep(0.62, 0.95, c.r) * smoothstep(0.35, 0.75, c.r - c.b) * (0.16 + 0.10 * sin(uTime * 2.2))' },
+  loc: { fur: { k: 0.6, mask: 'smoothstep(0.05, 0.12, vAt.y)' }, hoof: true, size: 1.95, light: 0.84, walk: 2.8, run: 8, lift: 0.20, sway: 0.5, flex: 0.10, bow: 0.02, soft: 0.06, tone: 'vec3(0.7, 1.5, 1.4)', rough: 0.55, shine: 'vec3(1.3, 0.85, 0.25) * smoothstep(0.42, 0.75, c.r) * smoothstep(0.22, 0.45, c.r - c.b) * (0.30 + 0.12 * sin(uTime * 1.8))' },
   lan: { hoof: true, size: 2.15, light: 1.05, walk: 3.0, run: 8.5, lift: 0.19, sway: 0.6, flex: 0.12, bow: 0.04, soft: 0.07, tone: 'vec3(1.9, 1.0, 0.25)', rough: 0.42, shine: 'vec3(1.7, 0.62, 0.10) * smoothstep(0.50, 0.85, c.r) * smoothstep(0.38, 0.70, c.r - c.b) * (0.45 + 0.20 * sin(uTime * 2.4))' },
 };
 

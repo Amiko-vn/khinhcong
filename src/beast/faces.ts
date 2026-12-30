@@ -1,10 +1,11 @@
 import type { FaceSpec } from './face';
+import type { Fur } from './quad';
 
 /** Gương mặt của từng loài thú bốn chân đã có khối đầu riêng (`public/beast/<tên>-dau.*`). Số đo lấy trên khối đầu đã đặt vào thân, bằng `~/.cache/khingcong-honthu/khoi/dau3.py` (in ra so_<tên>.json).
  *  `light`: da đầu sáng gấp mấy ảnh gốc, cho khớp màu với thân; `mouth`: chỗ họng, để phun lửa, phả hơi; `shine`: vân sáng riêng của đầu (răng, râu ngả vàng thì đừng để sáng theo bờm). */
-export const HEADS: Record<string, { spec: FaceSpec; light: number; shine?: string; mouth?: [number, number, number] }> = {
+export const HEADS: Record<string, { spec: FaceSpec; light: number; shine?: string; mouth?: [number, number, number]; /** Lông mịn trên đầu; sừng, gạc, răng, mũi thì chừa ra. */ fur?: Fur }> = {
   ho: {
-    light: 1.15, mouth: [0, 0.5476, 0.4778], shine: 'vec3(0.05, 1.0, 1.25) * smoothstep(0.45, 0.80, c.g) * smoothstep(0.35, 0.62, c.g - c.r) * (0.55 + 0.25 * sin(uTime * 2.1))',
+    light: 1.15, fur: { k: 0.5, mask: 'smoothstep(1.35, 1.10, c.r / max(c.b, 0.02)) * (1.0 - smoothstep(0.095, 0.11, abs(vAt.x)) * smoothstep(0.69, 0.71, vAt.y))' }, mouth: [0, 0.5476, 0.4778], shine: 'vec3(0.05, 1.0, 1.25) * smoothstep(0.45, 0.80, c.g) * smoothstep(0.35, 0.62, c.g - c.r) * (0.55 + 0.25 * sin(uTime * 2.1))',
     spec: {
       eyes: [{ at: [0.0467, 0.6548, 0.4478], out: [0.42, 0.141, 0.891], w: 0.0138, h: 0.0081, tilt: 0.24 }, { at: [-0.0467, 0.6548, 0.4478], out: [-0.42, 0.141, 0.891], w: 0.0138, h: 0.0081, tilt: 0.24 }], nose: [0, 0.6083, 0.5157],
       iris: [0.02, 0.40, 0.50], core: [0.40, 1.0, 0.95], lid: [0.04, 0.07, 0.13], glow: [0.12, 1.25, 1.45], pupil: 1, fill: 0.95, lit: [0.5, 1.1],
@@ -12,7 +13,7 @@ export const HEADS: Record<string, { spec: FaceSpec; light: number; shine?: stri
     },
   },
   ly: {
-    light: 1.0, mouth: [0.008, 0.5762, 0.3402], shine: 'vec3(2.4, 0.70, 0.08) * smoothstep(0.80, 0.95, c.r) * smoothstep(0.70, 0.86, c.r - c.b) * (0.75 + 0.35 * sin(uTime * 2.2))',
+    light: 1.0, fur: { k: 0.45, mask: 'smoothstep(0.02, 0.10, c.r)' }, mouth: [0.008, 0.5762, 0.3402], shine: 'vec3(2.4, 0.70, 0.08) * smoothstep(0.80, 0.95, c.r) * smoothstep(0.70, 0.86, c.r - c.b) * (0.75 + 0.35 * sin(uTime * 2.2))',
     spec: {
       eyes: [{ at: [0.0492, 0.6357, 0.328], out: [0.4, 0.14, 0.905], w: 0.0156, h: 0.0070, tilt: 0.16 }, { at: [-0.0332, 0.6357, 0.328], out: [-0.4, 0.14, 0.905], w: 0.0156, h: 0.0070, tilt: 0.16 }], nose: [0.008, 0.6142, 0.3782],
       iris: [0.70, 0.34, 0.02], core: [1.0, 0.82, 0.22], lid: [0.30, 0.05, 0.01], glow: [1.5, 0.72, 0.10], pupil: 1, fill: 0.95, lit: [0.35, 1.0],
@@ -20,7 +21,7 @@ export const HEADS: Record<string, { spec: FaceSpec; light: number; shine?: stri
     },
   },
   loc: {
-    light: 0.92, mouth: [0.055, 0.6468, 0.4736], shine: 'vec3(1.5, 0.95, 0.25) * smoothstep(0.55, 0.80, c.r) * smoothstep(0.24, 0.45, c.r - c.b) * (0.45 + 0.2 * sin(uTime * 1.8))',
+    light: 0.80, fur: { k: 0.6, mask: 'smoothstep(0.10, 0.35, c.r) * smoothstep(1.7, 1.3, c.r / max(c.b, 0.02)) * smoothstep(0.90, 0.84, vAt.y)' }, mouth: [0.055, 0.6468, 0.4736], shine: 'vec3(1.5, 0.95, 0.25) * smoothstep(0.55, 0.80, c.r) * smoothstep(0.24, 0.45, c.r - c.b) * (0.45 + 0.2 * sin(uTime * 1.8))',
     spec: {
       eyes: [{ at: [0.1136, 0.7236, 0.4039], out: [0.8, -0.05, 0.6], w: 0.0156, h: 0.0097, tilt: 0.05 }, { at: [-0.0037, 0.7236, 0.4039], out: [-0.8, -0.05, 0.6], w: 0.0156, h: 0.0097, tilt: 0.05 }], nose: [0.055, 0.6675, 0.4874],
       iris: [0.02, 0.16, 0.55], core: [0.25, 0.70, 1.0], lid: [0.62, 0.60, 0.58], glow: [0.20, 0.75, 1.3], pupil: 0, fill: 1, lit: [0.18, 0.6],
