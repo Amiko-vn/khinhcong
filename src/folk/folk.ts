@@ -26,7 +26,7 @@ export class Folk {
   /** Tải một người, mỗi lúc một người thôi. Hỏng thì bỏ qua, game vẫn chơi được. */
   private async fetch(o: One) {
     const [r, cam, scene, rt] = this.kit!; o.asked = this.busy = true;
-    try { const m = await o.f.build(); m.position.copy(o.at); m.rotation.y = o.yaw; await warm(r, m, cam, scene, rt); /* chương trình vẽ vào khung HDR khác chương trình vẽ thẳng ra màn hình, phải dựng đúng loại */ for (const g of m.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]) for (const t of [g.material.map, g.material.normalMap]) if (t) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(t); } /* đẩy ảnh lên card trước, mỗi khung hình một tấm, kẻo khựng lúc hiện ra */ this.group.add(m); o.ready = true; } catch (e) { console.warn(`Không tải được ${o.p.name}`, e); }
+    try { const m = await o.f.build(); m.position.copy(o.at); m.rotation.y = o.yaw; for (const g of m.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]) for (const t of [g.material.map, g.material.normalMap]) if (t) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(t); } /* đẩy ảnh lên card trước, mỗi khung hình một tấm, kẻo khựng lúc hiện ra */ await warm(r, m, cam, scene, rt); /* chương trình vẽ vào khung HDR khác chương trình vẽ thẳng ra màn hình, phải dựng đúng loại */ this.group.add(m); o.ready = true; } catch (e) { console.warn(`Không tải được ${o.p.name}`, e); }
     this.busy = false;
   }
   /** Tải hết cả bốn người, để thử nhanh. */

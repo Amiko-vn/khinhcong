@@ -36,6 +36,8 @@ export class Wild {
   private props = new Map<PropName, Promise<{ g: THREE.BufferGeometry; m: THREE.Texture; n: THREE.Texture } | null>>(); private slots: string[] = Array(SLOT).fill(''); private cell = ''; private base = new URL(`${import.meta.env.BASE_URL}mien/`, document.baseURI).href;
   /** Miền đang đứng trong. */ here: Theme | null = null;
   constructor(private world: World, private art: Art) {
+    // nhà ở bốn vùng ma đổ bóng bằng hai chương trình mà quần đảo không dùng: hai mảnh bé xíu này có mặt lúc nạp game để dịch sẵn, sau đó ẩn luôn
+    for (const side of [THREE.DoubleSide, THREE.FrontSide]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.001, 0.001), new THREE.MeshBasicMaterial({ side, alphaToCoverage: true })); m.castShadow = true; m.visible = m.frustumCulled = false; this.group.add(m); }
     const t = new THREE.DataArrayTexture(new Uint8Array(CN * CN * SLOT), CN, CN, SLOT); t.format = THREE.RedFormat; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; SHOAL.tex.value = t; this.green = { land: landMaterial(art, 'terrain'), rock: landMaterial(art, 'rock') };
     for (const r of REGIONS) this.sites.push(this.site(r.id, r.x, r.z, r.R * 1.24, r.id, null)); this.group.add(this.motes.mesh);
   }

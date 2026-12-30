@@ -23,7 +23,7 @@ export abstract class Foe {
   /** Đòn nặng gấp mấy, theo cảnh giới người chơi. */ fierce = 1;
   /** Đặt lại máu và sức đánh; đang đánh dở thì giữ nguyên phần máu đã mất. */
   scale(hp: number, fierce: number) { const part = this.hp / this.max; this.max = hp; this.hp = hp * part; this.fierce = fierce; }
-  /** Vừa trúng chỗ hiểm hay lúc đang lấy đà. */ soft = false; /** Còn bị đóng băng mấy giây. */ ice = 0;
+  /** Thế đã lung lay mấy phần; đầy thì vỡ thế, đứng choáng. Âm là loài này không có thế. */ strain = -1; /** Vừa trúng chỗ hiểm hay lúc đang lấy đà. */ soft = false; /** Còn bị đóng băng mấy giây. */ ice = 0;
   protected go(s: string, wait = 0) { this.state = s; this.t = 0; this.wait = wait; }
   /** Các hình cầu để xét trúng chưởng: tâm, bán kính, sát thương nhân mấy. */
   abstract balls(): [THREE.Vector3, number, number][];

@@ -83,6 +83,8 @@ export class Sound {
   whoosh(v: number) { this.burst(320, 1500, 0.55, v * 0.6, 0.9); }
   /** Tiếng va trầm: đòn trúng thân, đầu húc vào đá. */
   thud(v = 0.9) { this.burst(210, 48, 0.34, v, 2); this.burst(1500, 380, 0.12, v * 0.35, 0.8); }
+  /** Binh khí va nhau: một tiếng keng lanh lảnh, ngân ngắn. */
+  clang(v: number) { const c = this.c; if (c?.state !== 'running') return; const t = c.currentTime, k = 0.92 + Math.random() * 0.2; [2093, 3176, 4710, 6240].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = i ? 'sine' : 'triangle'; o.frequency.value = f * k; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * 0.11 / (i + 1), t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42 / (1 + i * 0.5)); o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.5); }); this.burst(2600, 900, 0.10, v * 0.5, 0.8); }
   /** Lên tầng: vài nốt đi lên; `big`: đột phá cảnh giới. */
   ascend(big: boolean) { if (this.c) (big ? [0, 2, 4, 5, 7, 9, 10, 12, 15] : [7, 9, 12]).forEach((k, i) => this.pluck(this.hz(k), this.c!.currentTime + i * (big ? 0.13 : 0.09), 0.85)); }
   update(speed: number, alt: number, fall: number) {

@@ -19,7 +19,8 @@
     <div class="guide threat" id="threat" hidden><i></i><span></span></div>
     <div class="wound" id="wound"></div>
     <div class="herald" id="card"><b id="card-name"></b><i id="card-title"></i><p id="card-say"></p></div>
-    <div class="foe" id="foe" hidden><b id="foe-name"></b><div class="hp"><i id="foe-was"></i><i id="foe-hp"></i></div></div>
+    <div class="foe" id="foe" hidden><b id="foe-name"></b><div class="hp"><i id="foe-was"></i><i id="foe-hp"></i></div><div class="poise"><i id="foe-poise"></i></div></div>
+    <div class="feat" id="feat"></div>
     <div class="arts" id="arts">
       <div class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5l3 6v17h-6V11zM16 28h16v3H16zM22.5 31h3v9h-3z"/><path d="M10 14l2 4v11h-4V18zM38 14l2 4v11h-4V18z" opacity=".6"/></svg><i></i><kbd class="for-keys">1</kbd><kbd class="for-pad" data-pad="Digit1"></kbd><span>Vạn Kiếm</span></div>
       <div class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M28 5L13 26h9l-3 17 16-23h-9z"/></svg><i></i><kbd class="for-keys">2</kbd><kbd class="for-pad" data-pad="Digit2"></kbd><span>Thiên Lôi</span></div>
@@ -70,7 +71,7 @@
       <p><kbd>Space</kbd> nhảy, trên không nhảy thêm 3 đoạn</p>
       <p><kbd>Giữ Space</kbd> lượn theo hướng nhìn, <kbd>A D</kbd> vòng trái phải</p>
       <p data-fly hidden>Ngự không: thả tay vẫn bay, <kbd>Space</kbd> lên <kbd>C</kbd> xuống</p>
-      <p><kbd>Shift</kbd> trên không: lướt</p>
+      <p><kbd>Shift</kbd> trên không: lướt; giao chiến: né</p>
       <p><kbd>F</kbd> / chuột phải: đại khinh công</p>
       <p><kbd>B</kbd> ngự kiếm, <kbd>Space</kbd> lên <kbd>C</kbd> xuống</p>
       <p><kbd>G</kbd> tĩnh toạ, trò chuyện, hái và gieo tiên thảo</p>
@@ -88,7 +89,7 @@
       <p><kbd data-pad="Space"></kbd> nhảy, trên không nhảy thêm 3 đoạn</p>
       <p><kbd>Giữ <span data-pad="PadGlide"></span></kbd> lượn theo hướng nhìn</p>
       <p data-fly hidden>Ngự không: thả tay vẫn bay, <kbd data-pad="Space"></kbd> lên <kbd data-pad="KeyC"></kbd> xuống</p>
-      <p><kbd data-pad="ShiftLeft"></kbd> chạy nhanh, trên không: lướt</p>
+      <p><kbd data-pad="ShiftLeft"></kbd> chạy nhanh, trên không: lướt; giao chiến: né</p>
       <p><kbd data-pad="KeyF"></kbd> đại khinh công <kbd data-pad="KeyC"></kbd> lao xuống</p>
       <p><kbd data-pad="KeyB"></kbd> ngự kiếm <kbd data-pad="PadBack"></kbd> bản đồ</p>
       <p><kbd data-pad="KeyG"></kbd> tĩnh toạ, trò chuyện</p>
@@ -106,13 +107,13 @@
         <div><dt>W A S D</dt><dd>chạy, đẩy vào vách để chạy lên tường</dd></div>
         <div><dt>Space</dt><dd>nhảy, thêm 3 đoạn trên không; chạm ngọn cây thì đạp lá bật tiếp</dd></div>
         <div><dt>Giữ Space</dt><dd>lượn: nhìn xuống để lấy tốc độ, ngửa lên để vọt cao, A D để vòng trái phải</dd></div>
-        <div><dt>Shift</dt><dd>dưới đất chạy nhanh, trên không lướt</dd></div>
+        <div><dt>Shift</dt><dd>dưới đất chạy nhanh, trên không lướt, giao chiến thì lướt né</dd></div>
         <div><dt>Chuột trái / J</dt><dd>liên hoàn ba chưởng, đánh được cả trên không</dd></div>
         <div><dt>Q · E</dt><dd>Hồi Phong Chưởng quét quanh người · Phá Vân Chưởng tụ khí đẩy xa</dd></div>
         <div><dt>1 · 2 · 3 · 4 · 5</dt><dd>pháp thuật: Vạn Kiếm Quyết, rồi mỗi lần lên cảnh giới mở thêm một chiêu</dd></div>
         <div><dt>X</dt><dd>từ Trúc Cơ: gọi Pháp Tướng ra đánh cùng, cảnh giới càng cao đứng càng lâu</dd></div>
         <div><dt>7 · 8 · 9</dt><dd>bí thuật: Băng Phách Liên Hoa · Hoả Phượng Liệu Nguyên (Kim Đan) · Thất Tinh Trụy (Nguyên Anh)</dd></div>
-        <div><dt>V</dt><dd>khoá mắt vào yêu thú; Shift lướt đúng lúc thì né được đòn</dd></div>
+        <div><dt>V</dt><dd>khoá mắt vào kẻ địch; Shift lướt đúng lúc thì né được đòn, tung chưởng đúng lúc địch vung thì phá chiêu</dd></div>
         <div><dt>F / chuột phải</dt><dd>đại khinh công, tốn nhiều khí</dd></div>
         <div><dt>B</dt><dd>ngự kiếm: bay theo hướng nhìn, Shift bay nhanh, Space lên, C xuống; tới kề đội Quy Nhạn thì bay cùng hàng</dd></div>
         <div><dt>G</dt><dd>tĩnh toạ: ngồi ở linh mạch để tăng tu vi</dd></div>
@@ -128,7 +129,7 @@
         <div><dt>Cần phải</dt><dd>nhìn quanh, đổi hướng lúc lượn</dd></div>
         <div><dt><span data-pad="Space"></span></dt><dd>nhảy, thêm 3 đoạn trên không; chạm ngọn cây thì đạp lá bật tiếp</dd></div>
         <div><dt>Giữ <span data-pad="PadGlide"></span></dt><dd>lượn: nhìn xuống để lấy tốc độ, ngửa lên để vọt cao</dd></div>
-        <div><dt><span data-pad="ShiftLeft"></span></dt><dd>dưới đất giữ để chạy nhanh, trên không lướt</dd></div>
+        <div><dt><span data-pad="ShiftLeft"></span></dt><dd>dưới đất giữ để chạy nhanh, trên không lướt, giao chiến thì lướt né</dd></div>
         <div><dt><span data-pad="KeyF"></span> · <span data-pad="KeyC"></span></dt><dd>đại khinh công, tốn nhiều khí · lao xuống</dd></div>
         <div><dt><span data-pad="KeyJ"></span></dt><dd>liên hoàn ba chưởng, đánh được cả trên không</dd></div>
         <div><dt><span data-pad="KeyQ"></span> · <span data-pad="KeyE"></span></dt><dd>Hồi Phong Chưởng quét quanh người · Phá Vân Chưởng tụ khí đẩy xa</dd></div>

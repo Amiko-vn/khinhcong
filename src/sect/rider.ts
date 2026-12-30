@@ -73,7 +73,7 @@ export class Troop {
     try {
       const [geo, map, nor] = await Promise.all([blocks(`monphai/${k.s.file}.bin`), image(`monphai/${k.s.file}.jpg`), image(`monphai/${k.s.file}-n.jpg`)]), [m, d] = this.dress(k.s, map, nor), tmp = new THREE.Group();
       k.lod = geo.map((g, j) => { const o = new THREE.InstancedMesh(g, m, MAX); for (const n of ['iMove', 'iPose', 'iSelf']) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('iHead', new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2).setUsage(THREE.DynamicDrawUsage)); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.castShadow = j < 2; o.receiveShadow = j < 2; o.customDepthMaterial = d; o.count = 1; o.setMatrixAt(0, M.makeTranslation(0, -900, 0)); tmp.add(o); return o; });
-      await warm(r, tmp, cam, scene, rt); for (const t of [map, nor]) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(t); } for (const o of k.lod) { o.count = 0; k.group.add(o); await new Promise(f => requestAnimationFrame(f)); } k.ready = true;
+      for (const t of [map, nor]) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(t); } /* đẩy ảnh lên card trước rồi mới vẽ nháp, kẻo dồn cả vào một khung hình */ await warm(r, tmp, cam, scene, rt); for (const o of k.lod) { o.count = 0; k.group.add(o); await new Promise(f => requestAnimationFrame(f)); } k.ready = true;
     } catch (e) { console.warn(`Không tải được hình môn sinh ${k.s.file}`, e); } this.busy = false;
   }
   private dress(s: Stance, map: THREE.Texture, nor: THREE.Texture): [THREE.Material, THREE.Material] {
