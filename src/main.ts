@@ -14,7 +14,7 @@ import { Input } from './core/input';
 import { Player } from './player/controller';
 import { Character } from './player/character';
 import { loadBody, type Body } from './player/body';
-import { begin, later, settled } from './core/files';
+import { begin, later, paint, settled } from './core/files';
 import { stage } from './core/larder';
 import { twin } from './player/puppet';
 import { Follow } from './player/camera';
@@ -336,7 +336,7 @@ function frame(now: number) {
 async function boot() {
   resize(); $('all').textContent = String(ORB_SITES.length); $('guard').append(...Array.from({ length: TRIAL.guard }, () => document.createElement('i')));
   let shade: Body; const body = loadBody(); body.catch(() => {}); // tải song song với lúc dựng cảnh; thú và linh thú thì vào chơi rồi mới tải dần
-  const show = (p: number, l = '') => { $('bar').style.width = `${p * 100}%`; if (l) $('go').textContent = `${l}…`; return new Promise(r => setTimeout(r, 16)); };
+  const show = (p: number, l = '') => { $('bar').style.width = `${p * 100}%`; if (l) $('go').textContent = `${l}…`; return paint(); };
   await world.build((p, l) => { show(p * 0.45, l); });
   let nth = 0; await world.bakeEnvironment(renderer, () => show(0.40 + 0.015 * ++nth)); world.scene.add(orbs.group);
   player = new Player(world); shade = twin(await body); hero = new Character(world.scene, await body); follow = new Follow(cam, world); fx = new Effects(world.scene); art = new QiArt(world.scene, world, fx); post = new Post(renderer, world.scene, cam);
