@@ -16,7 +16,7 @@ import { Body, chip, DUSK, skin, type Skin } from './body';
 import { Ma, type Band } from './fiend';
 import { Perils } from './perils';
 import { Brush } from './brush';
-import { Demon } from './demon';
+import { Demon, GUISES } from './demon';
 import type { Character } from '../player/character';
 import { FIENDS, POSTS, type Fiend, type FiendId } from './roster';
 import { lay, REGION, wrap, YARDS } from '../world/wild/regions';
@@ -35,7 +35,7 @@ export class Horde implements Band {
     for (const p of POSTS) { const y = YARDS[p.land][p.yard], q = lay(p.land, y.t + p.t, y.s + p.s), r = REGION[p.land]; this.camps.push({ key: `${p.land}${p.yard}${p.who}`, who: p.who, n: p.n, at: new V(r.x + q.x, y.h + 3, r.z + q.z), yaw: Math.atan2(-r.x, -r.z), spread: Math.min(9, y.r * 0.4), land: p.land, back: FIENDS[p.who].back, men: [], out: false, left: p.n }); }
   }
   /** Tâm Ma của thiên kiếp lên Luyện Hư; còn nó thì mọi kẻ khác đứng ngoài. */ demon: Demon | null = null;
-  haunt(hero: Character) { this.banish(); this.demon = new Demon(hero, this.arena, this.perils, () => this.life(), BODY[Math.min(save.realm, BODY.length - 1)].might); this.group.add(this.demon.group); this.beasts.lock = this.demon; this.cb.card('Tâm Ma', 'Bóng tối của chính đạo hữu', 'Ta là mọi nỗi sợ ngươi từng nuốt xuống. Bước qua ta, hoặc ở lại đây mãi mãi.'); }
+  haunt(hero: Character) { this.banish(); const q = GUISES[save.realm > 4 ? 'thiendao' : 'tamma']; this.demon = new Demon(hero, this.arena, this.perils, () => this.life(), BODY[Math.min(save.realm, BODY.length - 1)].might, q); this.group.add(this.demon.group); this.beasts.lock = this.demon; this.cb.card(q.name, q.title, q.say); }
   banish() { if (!this.demon) return; this.group.remove(this.demon.group); if (this.beasts.lock === this.demon) this.beasts.lock = null; this.demon = null; this.perils.clear(); this.arena.shots.clear(); }
   start(r: THREE.WebGLRenderer, cam: THREE.Camera, rt: THREE.WebGLRenderTarget) { this.kit = [r, cam, rt]; void this.brush.load('chung', r); /* Tâm Ma lúc độ kiếp cũng dùng mấy nét chung này */ }
   // ——— trả lời từng tên
