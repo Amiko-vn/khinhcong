@@ -10,11 +10,13 @@ import { landMaterial } from '../land';
 import { rockGeo } from '../terrain';
 import { billboards } from '../environment';
 import { outdoors } from '../plant';
-import { image, shape } from '../../beast/art';
+import { shape } from '../../beast/art';
+import { image } from '../../folk/figure';
 import { VIEW } from '../../core/shading';
 import { clamp, rng } from '../../core/noise';
 import { CELL, CLOUDS, HEAVEN, LOOP, REGION, REGIONS, isleAt, wildAt, wildHeight, wrap, type Isle, type Theme } from './regions';
 import { TONE, wildLand } from './look';
+import { dig, type Level } from './soil';
 import { Motes } from './air';
 import { CN, SHOAL, SLOT } from './shoal';
 import type { Built, Geo, Job } from './forge';
@@ -29,6 +31,8 @@ export const WILD = { near: 1500, isle: 2700, drop: 3300, tree: 900 };
 /** Hai đốm lửa trong hốc mắt đầu lâu trên cổng quỷ, theo toạ độ khối cao 1. */
 const EYES = () => mergeGeometries([-1, 1].map(k => new THREE.SphereGeometry(0.0125, 12, 8).scale(1.25, 0.8, 0.7).translate(k * 0.066, 0.678, 0.128)))!;
 const PROP: Record<PropName, { rough: number }> = { quymon: { rough: 0.85 }, matuong_da: { rough: 0.9 }, longcot: { rough: 0.8 }, khocthu: { rough: 0.95 }, bangtinh: { rough: 0.22 }, mobia: { rough: 0.9 } };
+/** Ảnh màu nằm trên card ở dạng còn mã sRGB, vẽ mới giải mã: gửi lên kiểu có sẵn giải mã thì một tấm 2048 giữ khung hình 46 mili giây. */
+const raw = (m: THREE.MeshStandardMaterial) => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= sRGBTransferEOTF(texture2D(map, vMapUv));').replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\ntotalEmissiveRadiance *= sRGBTransferEOTF(texture2D(emissiveMap, vEmissiveMapUv)).rgb;\n#endif'); }; m.customProgramCacheKey = () => 'mien-vat'; return m; };
 /** Thế giới ngoài quần đảo cũ: năm miền lớn và biển vô tận đầy đảo nhỏ, dựng dần ở luồng nền khi người chơi bay tới. */
 export class Wild {
   group = new THREE.Group(); sites: Site[] = []; motes = new Motes(); private isles = new Map<string, Site>(); private worker: Worker | null = null; private kit: [THREE.WebGLRenderer, THREE.Camera, THREE.WebGLRenderTarget] | null = null;
@@ -54,23 +58,22 @@ export class Wild {
     const out: THREE.Mesh[] = []; for (const [s, n, x, y, z, r, k = 0] of b.tiles) { const L = b.land[k], g = new THREE.BufferGeometry(), whole = this.shared.get(L) ?? this.shared.set(L, this.geo(L)).get(L)!; for (const a of ['position', 'normal', 'aLit']) if (whole.getAttribute(a)) g.setAttribute(a, whole.getAttribute(a)); g.setIndex(new THREE.BufferAttribute(L.idx.subarray(s, s + n), 1)); g.boundingSphere = new THREE.Sphere(new V(x, y, z), r); g.boundingBox = new THREE.Box3(new V(x - r, y - r, z - r), new V(x + r, y + r, z + r)); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = cast; out.push(m); } return out;
   }
   private shared = new WeakMap<Geo, THREE.BufferGeometry>();
+  /** Màu gửi lên card như ảnh thường, `look.ts` giải mã sRGB khi vẽ: để card tự giải mã thì riêng lần gửi đã mất 50 mili giây. */
   private soil() {
-    return this.tex ??= (async () => { const px = async (f: string) => { const b = await createImageBitmap(await (await fetch(this.base + f)).blob(), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(b, 0, 0); b.close(); return x.getImageData(0, 0, c.width, c.height); };
-      const [c, h, n] = await Promise.all([px('dat.jpg'), px('dat-h.jpg'), px('dat-n.jpg')]); for (let i = 0; i < c.data.length; i += 4) c.data[i + 3] = h.data[i];
-      const set = (p: ImageData, srgb: boolean) => { const t = new THREE.DataArrayTexture(new Uint8Array(p.data.buffer), p.width, p.width, p.height / p.width); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }; return { land: set(c, true), landN: set(n, false) }; })();
+    return this.tex ??= dig(this.base).then(({ land, landN, layers }) => { const set = (l: Level[]) => { const t = new THREE.CompressedArrayTexture(l as never, l[0].width, l[0].height, layers, THREE.RGBAFormat as never, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = false; t.anisotropy = 8; t.needsUpdate = true; return t; }; return { land: set(land), landN: set(landN) }; });
   }
-  private prop(p: PropName) { return this.props.get(p) ?? this.props.set(p, (async () => { try { const [g, m, n] = await Promise.all([shape(`mien/${p}.bin`), image(`mien/${p}.jpg`, true), image(`mien/${p}-n.jpg`, false)]); return { g, m, n }; } catch { return null; } })()).get(p)!; }
+  private prop(p: PropName) { return this.props.get(p) ?? this.props.set(p, (async () => { try { const [g, m, n] = await Promise.all([shape(`mien/${p}.bin`), image(`mien/${p}.jpg`), image(`mien/${p}-n.jpg`)]); return { g, m, n }; } catch { return null; } })()).get(p)!; }
 
   /** Hàng từ luồng nền về: chia thành từng việc nhỏ, mỗi khung hình làm một việc. */
   private take(b: Built) {
     const far = b.id.endsWith(':xa'), id = far ? b.id.slice(0, -3) : b.id, s = this.sites.find(q => q.id === id) ?? this.isles.get(id); if (!s) return; if (!far) s.state = 'raising';
     const g = new THREE.Group(), T = s.theme, list: THREE.Mesh[] = [], r = this.kit![0]; let mats: Record<MatName, THREE.Material>, soil: THREE.Material, stone: THREE.Material; const add = (m: THREE.Mesh) => { list.push(m); g.add(m); };
-    this.steps.push(async () => { if (T && T !== 'thien') { const t = await this.soil(); for (const x of [t.land, t.landN]) r.initTexture(x); soil = wildLand(t, T); stone = wildLand(t, T, true); } else { soil = this.green.land; stone = this.green.rock; } s.chart = b.chart; });
+    this.steps.push(async () => { if (T && T !== 'thien') { const t = await this.soil(); for (const x of [t.land, t.landN]) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(x); } soil = wildLand(t, T); stone = wildLand(t, T, true); } else { soil = this.green.land; stone = this.green.rock; } s.chart = b.chart; });
     this.steps.push(() => { for (const m of this.ground(b, soil, !far)) add(m); });
     if (!far) {
       if (b.build.length) this.steps.push(() => { mats = buildMaterials(this.art, outdoors, TONE[T!], T!); for (const [k, q] of b.build) { const m = new THREE.Mesh(this.geo(q), mats[k as MatName]); m.castShadow = m.receiveShadow = true; add(m); } for (const [k, q] of b.fine) { const m = new THREE.Mesh(this.geo(q), mats[k as MatName]); m.receiveShadow = true; m.geometry.computeBoundingSphere(); s.fine.push({ m, s: m.geometry.boundingSphere! }); add(m); } });
       this.steps.push(() => b.rocks.forEach((a, i) => { if (!a.length) return; const m = new THREE.InstancedMesh(this.rocks[i], stone, a.length / 16); (m.instanceMatrix.array as Float32Array).set(a); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); add(m); }));
-      for (const p of new Set(b.props.map(q => q.p))) this.steps.push(async () => { const a = await this.prop(p); if (!a) return; r.initTexture(a.m); r.initTexture(a.n); this.stand(p, a, b.props.filter(q => q.p === p), T!).forEach(add); });
+      for (const p of new Set(b.props.map(q => q.p))) this.steps.push(async () => { const a = await this.prop(p); if (!a) return; for (const x of [a.m, a.n]) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(x); } this.stand(p, a, b.props.filter(q => q.p === p), T!).forEach(add); });
       if (T === 'thien') this.steps.push(() => { const c = cloudSea(); list.push(c); g.add(c); }); if (T === 'minh') this.steps.push(() => { const c = gloomFog(); list.push(c); g.add(c); });
       if (b.solid) { const o = b.solid; this.steps.push(() => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(o.pos, 3)); s.body = { id: s.id, at: s.group.position, R: s.R, bvh: MeshBVH.deserialize(o.bvh, q, { setIndex: true }), built: o.built, ghost: o.ghost }; this.world.bodies.push(s.body); }); }
     }
@@ -81,7 +84,7 @@ export class Wild {
     if (b.trees.length) { s.trees = s.id; this.steps.push(() => this.world.veg.forest.plant(s.id, b.trees.map(t => ({ kind: this.world.veg.first[t.sp === 'pine' ? 'pine' : 'wild'] + (t.yaw > 3.14 ? 1 : 0), x: t.x + s.group.position.x, y: t.y, z: t.z + s.group.position.z, s: t.s, yaw: t.yaw, tilt: 0.05, tint: new THREE.Color(...t.tint) })))); }
   }
   private stand(p: PropName, a: { g: THREE.BufferGeometry; m: THREE.Texture; n: THREE.Texture }, l: PropSpot[], T: Theme) {
-    const tint = { huyet: [0.80, 0.66, 0.64], minh: [0.72, 0.82, 0.74], bang: [1, 1, 1], chien: [1.05, 0.95, 0.80], thien: [1, 1, 1] }[T], mat = outdoors(new THREE.MeshStandardMaterial({ map: a.m, normalMap: a.n, roughness: PROP[p].rough, color: new THREE.Color(...(p === 'khocthu' || p === 'quymon' || p === 'matuong_da' ? tint : [1, 1, 1]) as [number, number, number]) })); if (p === 'bangtinh') { mat.emissive = new THREE.Color(0.05, 0.13, 0.22); mat.emissiveMap = a.m; }
+    const tint = { huyet: [0.80, 0.66, 0.64], minh: [0.72, 0.82, 0.74], bang: [1, 1, 1], chien: [1.05, 0.95, 0.80], thien: [1, 1, 1] }[T], mat = outdoors(raw(new THREE.MeshStandardMaterial({ map: a.m, normalMap: a.n, roughness: PROP[p].rough, color: new THREE.Color(...(p === 'khocthu' || p === 'quymon' || p === 'matuong_da' ? tint : [1, 1, 1]) as [number, number, number]) }))); if (p === 'bangtinh') { mat.emissive = new THREE.Color(0.05, 0.13, 0.22); mat.emissiveMap = a.m; }
     const fill = ({ huyet: [0.60, 0.25, 0.18], minh: [0.10, 0.26, 0.20] } as Partial<Record<Theme, [number, number, number]>>)[T]; if (fill) { mat.emissive = new THREE.Color(...fill); mat.emissiveMap = a.m; }
     const cells = new Map<string, PropSpot[]>(); for (const q of l) { const k = `${Math.floor(q.x / 230)},${Math.floor(q.z / 230)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(q); }
     const lay_ = (g: THREE.BufferGeometry, mt: THREE.Material, c: PropSpot[], sh: boolean) => { const m = new THREE.InstancedMesh(g, mt, c.length), M = new THREE.Matrix4(); c.forEach((q, i) => m.setMatrixAt(i, M.compose(new V(q.x, q.y, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q.tilt ?? 0, q.yaw, (q.tilt ?? 0) * 0.6, 'YXZ')), new V(q.s, q.s, q.s)))); m.castShadow = m.receiveShadow = sh; m.computeBoundingSphere(); return m; };
