@@ -51,8 +51,9 @@ import { Arts } from './play/arts';
 import { DHARMA } from './play/dharma';
 import { Spirits } from './beast/spirit';
 import { afoot, huge } from './beast/far';
-import { isTu } from './beast/tuhung';
-import { Beasts } from './beast/beasts';
+import type { Tu } from './beast/foe';
+import { FIEND, isTu } from './beast/tuhung';
+import { Beasts, LAIRS } from './beast/beasts';
 import { Folk } from './folk/folk';
 import { Sect } from './sect/sect';
 import type { Person } from './folk/people';
@@ -135,7 +136,7 @@ function hud(dt: number) {
   const say = lesson.on || storm.on || folk.talk || sect.talk ? '' : hint(); $('near').hidden = !say; if (say) { const g = say[0] === 'G'; $('near-key').hidden = !g; $('near-key').textContent = keyed('[G]'); $('near-say').textContent = g ? say.slice(2) : say; }
   fight(dt); $('storm').hidden = !storm.on || !!horde.demon; if (storm.on) { $('bolts').textContent = `${storm.fired}/${storm.total}`; document.querySelectorAll('#guard i').forEach((e, i) => e.classList.toggle('lost', i >= TRIAL.guard - storm.hits)); }
 }
-let goal: { p: THREE.Vector3; name: string } | null = null;
+let goal: { p: THREE.Vector3; name: string; far?: boolean } | null = null;
 /** Khung lời thoại, tên trên đầu người ở gần, và phúc duyên đang có. */
 function chat() {
   const t = folk.talk, q = sect.talk, ask = q ? sect.choices : null; $('talk').hidden = !t && !q; if (t) { $('talk-name').textContent = t.p.name; $('talk-role').textContent = t.p.role; $('talk-line').textContent = folk.text; $('talk-next').textContent = folk.last ? 'từ biệt' : 'nghe tiếp'; }
@@ -144,18 +145,27 @@ function chat() {
   const f = lesson.on || storm.on || beasts.focus ? null : folk.label(cam.position), o = f ? { at: f.at, up: f.p.build.neck + 0.52, name: f.p.name, role: f.p.role } : lesson.on || storm.on || beasts.focus ? null : sect.label(cam.position), w = $('who'); let on = !!o;
   if (o) { proj.copy(o.at).setY(o.at.y + o.up).project(cam); on = proj.z < 1 && Math.abs(proj.x) < 1 && Math.abs(proj.y) < 1; if (on) { w.style.transform = `translate(${((proj.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-proj.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`; w.firstElementChild!.textContent = o.name; w.lastElementChild!.textContent = o.role; } } w.hidden = !on;
   const u = lesson.on || storm.on || t || q ? null : sect.murmur, e = $('murmur'); e.hidden = !u; if (u) { e.firstElementChild!.textContent = u.name; e.lastElementChild!.textContent = u.text; }
-  const n = lesson.on ? '' : sect.note; $('duty').hidden = !n; $('duty').textContent = n; point('errand', lesson.on || storm.on || player.sitting ? null : (goal = sect.goal(i => ({ p: folk.all[i].at, name: folk.all[i].p.name })))?.p ?? null, goal?.name ?? '', (r => (r ? far(reachOf(r, player.pos)) : ''))(REGIONS.find(r => r.name === goal?.name)));
-  const m = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`, b = [vital.edge > 0 ? `Kiếm ý ${m(vital.edge)}` : '', calm > 0 ? `Thanh Tâm ${m(calm)}` : ''].filter(Boolean).join(' · '); $('boon').hidden = !b; $('boon').textContent = b;
+  const n = lesson.on ? '' : sect.note; $('duty').hidden = !n; $('duty').textContent = n; point('errand', lesson.on || storm.on || player.sitting ? null : (goal = sect.goal(i => ({ p: folk.all[i].at, name: folk.all[i].p.name })) ?? quest())?.p ?? null, goal?.name ?? '', (r => (r ? far(reachOf(r, player.pos)) : goal?.far ? far(goal.p.distanceTo(player.pos)) : ''))(REGIONS.find(r => r.name === goal?.name)));
+  const m = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`, b = [vital.edge > 0 ? `Kiếm ý ${m(vital.edge)}` : '', calm > 0 ? `Thanh Tâm ${m(calm)}` : '', vital.swift > 0 ? `Thiên Cơ ${m(vital.swift)}` : '', vital.ward > 0 ? `Lạc Thủy ${m(vital.ward)}` : '', vital.bolt > 0 ? `Lôi Ấn ${m(vital.bolt)}` : ''].filter(Boolean).join(' · '); $('boon').hidden = !b; $('boon').textContent = b;
+}
+/** Từ Hợp Thể trở lên, ngoài việc tông môn còn có người đợi gặp, gặp rồi thì có hung thú của cảnh giới ấy phải hạ. */
+function quest(): { p: THREE.Vector3; name: string; far: true } | null {
+  const s = folk.stranger; if (s) return { p: s.at, name: s.p.name, far: true }; if (beasts.lock || beasts.threat) return null;
+  const i = LAIRS.findIndex(l => isTu(l.kind) && l.realm === save.realm); if (i < 0 || save.slain[i]) return null; const l = LAIRS[i], p = new THREE.Vector3(...l.at); return p.distanceTo(player.pos) < 90 ? null : { p, name: FIEND[l.kind as Tu].name, far: true };
 }
 /** Quà của từng đạo hữu, trao ở cuối cuộc trò chuyện. */
 function gift(id: Person['id']) {
-  const chest = player.pos.clone().setY(player.pos.y + 1), hue: number[] = { hac: [0.7, 1.1, 1.7], nhuoc: [0.5, 1.5, 0.8], lang: [1.8, 0.7, 0.35], huyen: [1.2, 0.8, 1.8] }[id]; let up = false;
+  const chest = player.pos.clone().setY(player.pos.y + 1), hue: number[] = { hac: [0.7, 1.1, 1.7], nhuoc: [0.5, 1.5, 0.8], lang: [1.8, 0.7, 0.35], huyen: [1.2, 0.8, 1.8], coco: [0.5, 1.4, 1.2], lacthan: [1.0, 1.3, 1.6], loitrach: [0.5, 1.4, 2.4], nude: [2.2, 1.4, 0.5] }[id]; let up = false;
   for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, r = 0.9 + Math.random() * 1.3, p = new THREE.Vector3(Math.cos(a) * r, Math.random() * 1.8 - 0.9, Math.sin(a) * r).add(chest); fx.mote(p, new THREE.Vector3().subVectors(chest, p).add(new THREE.Vector3(-Math.sin(a), 0.5, Math.cos(a)).multiplyScalar(1.2)), 0.06 + Math.random() * 0.07, 1, hue); }
   fx.ring(player.pos.clone().setY(player.pos.y + 0.15), 3); player.qi = 100;
   if (id === 'hac') { const n = path.full ? 0 : Math.ceil(path.realm.need * 0.04); up = path.add(n); toast(!n ? 'Vân Hạc truyền chân khí, khí đầy trở lại' : up ? `Vân Hạc truyền công, ${path.ripe ? 'tu vi viên mãn' : path.title}` : `Vân Hạc truyền công, tu vi thêm ${n}`, 3.2); }
   if (id === 'nhuoc') { const k = Math.min(HERBS.length - 1, save.realm + Math.floor(Math.random() * 3)); save.seeds[k] += 2; vital.full(); toast(`Khí huyết hồi đầy, thêm 2 hạt ${HERBS[k].name}`, 3.2); }
   if (id === 'lang') { vital.edge = 240; toast('Kiếm ý nhập tâm: bốn phút tới, chưởng và pháp thuật mạnh thêm một phần tư', 4); }
   if (id === 'huyen') { calm = 300; toast('Thanh Tâm Khúc: năm phút tới, tĩnh toạ hút linh khí nhanh gấp rưỡi', 4); }
+  if (id === 'coco') { vital.swift = 300; player.cool.fill(0); player.wane.fill(0); toast('Thiên Cơ Bàn xoay lại: năm phút tới, mọi pháp thuật hồi nhanh gấp rưỡi', 4); }
+  if (id === 'lacthan') { vital.ward = 300; vital.full(); toast('Lạc Thủy hộ thân: năm phút tới, đòn trúng người nhẹ đi một phần ba, vết thương tự lành', 4); }
+  if (id === 'loitrach') { vital.bolt = 300; toast('Lôi ấn đã đóng: năm phút tới, chưởng trúng đâu thì sét giáng xuống đó', 4); }
+  if (id === 'nude') { vital.swift = vital.ward = vital.bolt = vital.edge = 240; vital.full(); toast('Đế uy gia thân: bốn phút tới, mọi phúc duyên cùng lúc', 4); }
   sound.ascend(up); keep();
 }
 /** Trò chuyện: G khi đứng cạnh một đạo hữu. Gọi trước vườn thuốc, phím đã dùng ở đây thì không thành tĩnh toạ nữa. */
@@ -388,7 +398,7 @@ async function boot() {
   $('go').onclick = () => { if (!started && !save.lesson) teach(); else { if (!started && !save.realm && !save.power) toast('Theo dấu vàng tới linh mạch, nhấn [G] để tĩnh toạ', 6); else if (!started && !save.gone.length && !save.aim) { const r = way.goal(player.pos); if (r) toast(`Dấu đỏ chỉ tới ${r.name}. [Tab] mở bản đồ để chọn nơi khác`, 7); } started = true; play(); } };
   $('m-set').onclick = () => setup.show(true); $('s-back').onclick = () => { menu(); $('m-set').focus(); }; $('s-go').onclick = () => $('go').click();
   $('m-lesson').onclick = teach; $('m-orbs').onclick = () => { finished = false; orbs.reset(); keep(); restart(); play(); };
-  $('m-again').onclick = () => { const b = $('m-again'); if (b.textContent === AGAIN) { b.textContent = 'Xoá hết tu vi? Nhấn lần nữa'; return; } storm.stop(); path.reset(); setWheel(0); void hero.robe.wear(0); herbs.reset(); vital.full(); save.slain = []; folk.reset(); sect.reset(); spirits.reset(); vital.edge = calm = 0; veins.left.fill(1); keep(); restart(); play(); };
+  $('m-again').onclick = () => { const b = $('m-again'); if (b.textContent === AGAIN) { b.textContent = 'Xoá hết tu vi? Nhấn lần nữa'; return; } storm.stop(); path.reset(); setWheel(0); void hero.robe.wear(0); herbs.reset(); vital.full(); save.slain = []; folk.reset(); sect.reset(); spirits.reset(); vital.edge = vital.swift = vital.ward = vital.bolt = calm = 0; veins.left.fill(1); keep(); restart(); play(); };
   addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   addEventListener('keydown', e => { if (e.code !== 'Escape') return; if (playing) { if (atlas.open) chart(false); else pause(); } else if (setup.open) menu(); });
   for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => { if (playing) sound.start(); }); // vào game bằng tay cầm thì có trình duyệt còn khoá tiếng tới khi chạm phím hay chuột

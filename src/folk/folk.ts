@@ -56,6 +56,7 @@ export class Folk {
   update(dt: number, cam: THREE.Vector3, on: boolean) {
     const P = this.player; this.near = null; let best = 1e9; if (this.talk) this.age += dt, this.shown = Math.min(this.line.length, this.shown + dt * 46);
     for (const o of this.all) {
+      if (o.p.rank && save.realm < o.p.rank) { if (o.ready) o.f.mesh.visible = false; if (this.talk === o) this.talk = null; continue; } // chưa tới cảnh giới thì người ấy chưa hiện thân
       if (!o.ready) { if (this.kit && !this.busy && !o.asked && cam.distanceTo(o.at) < FOLK.load) void this.fetch(o); continue; } const m = o.f.mesh, d = this.to.subVectors(P.pos, o.at), flat = Math.hypot(d.x, d.z), far = cam.distanceTo(o.at);
       m.visible = far < FOLK.see; for (const g of m.children) g.castShadow = far < FOLK.shade; if (!m.visible) continue;
       const talking = this.talk === o, close = on && flat < FOLK.greet && Math.abs(d.y) < 5;
@@ -104,7 +105,9 @@ export class Folk {
     const w = o.f.play, k = Math.exp(-dt * 7); w.x *= k; w.y *= k; w.z += (Math.sin(uT() * 0.9) * 0.016 - w.z) * dt * 3; w.w += (Math.sin(uT() * 0.7 + 1) * 0.034 - w.w) * dt * 3;
     if ((o.note -= dt) > 0) return; o.note = [0.42, 0.42, 0.84, 0.84, 1.26, 2.6][Math.floor(Math.random() * 6)] * (hush ? 1.8 : 1); o.hand ^= 1; if (o.hand) w.x = 0.028; else w.y = 0.022; if (loud > 0.02) this.sound.qin(loud * loud * (hush ? 0.35 : 1));
   }
+  /** Vị cao nhân đã hiện thân mà người chơi chưa gặp lần nào. */
+  get stranger() { return this.all.find((o, i) => o.p.rank && save.realm >= o.p.rank && !save.folk[i]?.[0]) ?? null; }
   /** Tên người ở gần nhất trong khoảng nhìn rõ, để ghi trên đầu. */
-  label(cam: THREE.Vector3) { let b: One | null = null, d = 26; for (const o of this.all) { const q = cam.distanceTo(o.at); if (o.ready && q < d && this.talk !== o) { d = q; b = o; } } return b; }
+  label(cam: THREE.Vector3) { let b: One | null = null, d = 26; for (const o of this.all) { const q = cam.distanceTo(o.at); if (o.ready && save.realm >= (o.p.rank ?? 0) && q < d && this.talk !== o) { d = q; b = o; } } return b; }
 }
 const uT = () => performance.now() * 0.001;

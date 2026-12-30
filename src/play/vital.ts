@@ -11,18 +11,18 @@ export class Vital {
   hp = BODY[0].hp; private quiet = 9; private safe = 0;
   constructor(private player: Player) { this.hp = this.max; }
   get max() { return BODY[Math.min(save.realm, BODY.length - 1)].hp; }
-  /** Hồng Lăng chỉ điểm: còn mấy giây kiếm ý, trong lúc ấy đòn nào cũng nặng thêm một phần tư. */ edge = 0;
+  /** Hồng Lăng chỉ điểm: còn mấy giây kiếm ý, trong lúc ấy đòn nào cũng nặng thêm một phần tư. */ edge = 0; /** Phúc duyên của bốn cao nhân, còn mấy giây: pháp thuật hồi nhanh, đỡ bớt đòn và tự lành, sét theo chưởng. */ swift = 0; ward = 0; bolt = 0;
   get might() { return BODY[Math.min(save.realm, BODY.length - 1)].might * (this.edge > 0 ? 1.25 : 1); }
   get part() { return Math.max(0, this.hp / this.max); }
   get dodging() { return this.player.dash > 0; }
   /** Trúng một đòn; trả về 'miss' khi né được, 'down' khi gục. */
   hurt(n: number): 'miss' | 'hit' | 'down' {
     if (this.dodging || this.safe > 0 || this.hp <= 0) return 'miss';
-    this.hp -= n; this.quiet = 0; this.safe = VITAL.safe; return this.hp <= 0 ? 'down' : 'hit';
+    this.hp -= n * (this.ward > 0 ? 0.67 : 1); this.quiet = 0; this.safe = VITAL.safe; return this.hp <= 0 ? 'down' : 'hit';
   }
   revive() { this.hp = this.max * VITAL.stay; this.safe = 3; this.quiet = 9; }
   full() { this.hp = this.max; }
   /** Hồi thêm `k` phần máu. */
   heal(k: number) { if (this.hp > 0) this.hp = Math.min(this.max, this.hp + this.max * k); }
-  step(dt: number) { this.safe -= dt; this.edge = Math.max(0, this.edge - dt); if ((this.quiet += dt) > VITAL.calm && this.hp > 0) this.hp = Math.min(this.max, this.hp + this.max * (this.player.sitting ? VITAL.sit : VITAL.heal) * dt); if (this.hp > this.max) this.hp = this.max; }
+  step(dt: number) { this.safe -= dt; this.edge = Math.max(0, this.edge - dt); this.swift = Math.max(0, this.swift - dt); this.bolt = Math.max(0, this.bolt - dt); if (this.ward > 0) { this.ward = Math.max(0, this.ward - dt); if (this.hp > 0) this.hp += this.max * 0.012 * dt; } this.player.gift.haste = this.swift > 0 ? 1.5 : 1; if ((this.quiet += dt) > VITAL.calm && this.hp > 0) this.hp = Math.min(this.max, this.hp + this.max * (this.player.sitting ? VITAL.sit : VITAL.heal) * dt); if (this.hp > this.max) this.hp = this.max; }
 }

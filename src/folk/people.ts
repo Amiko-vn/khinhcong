@@ -4,11 +4,16 @@ import { DAIS, FLOATS, LODGE } from '../world/lands';
 /** Điều các đạo hữu biết về người đang nói chuyện với mình. */
 export interface Ctx { realm: number; title: string; ripe: boolean; full: boolean; talks: number; vein: string; herbs: number; slain: boolean }
 export interface Person {
-  id: 'hac' | 'lang' | 'nhuoc' | 'huyen'; name: string; role: string; build: Build;
+  id: 'hac' | 'lang' | 'nhuoc' | 'huyen' | 'coco' | 'lacthan' | 'loitrach' | 'nude'; name: string; /** Chỉ hiện thân khi người chơi đã tới cảnh giới này. */ rank?: number; role: string; build: Build;
   /** Chỗ đứng, hướng quay mặt; `turns`: khi trò chuyện có xoay cả người lại không; `wide`: khoảng người khác không đi xuyên qua được. */
   at: [number, number, number]; yaw: number; turns: boolean; wide: number; reach: number;
   first: string[]; again: (c: Ctx) => string[]; /** Câu nói kèm quà. */ gift: string; idle: string[];
 }
+
+/** Số đo tạm của bốn cao nhân; đo lại khi có khối của từng người. */
+type Size = Omit<Build, 'file'>;
+const EYES: Build['eyes'] = [[-0.0335, 1.5474, 0.0150, 0.0080], [0.0279, 1.5474, 0.0150, 0.0080]];
+const ELDER: Size = { neck: 1.47, waist: 1.05, bow: 0.14, eyes: EYES, tilt: 0, front: 0.08, lid: [0.78, 0.58, 0.48], hem: 0.5, sleeve: [0.28, 0.7, 1.3], hair: 1.0 }, LADY: Size = { neck: 1.47, waist: 1.08, bow: 0.10, eyes: EYES, tilt: 0.2, front: 0.07, lid: [0.82, 0.62, 0.55], hem: 0.6, sleeve: [0.28, 0.7, 1.3], hair: 0.95 }, LORD: Size = { neck: 1.55, waist: 1.12, bow: 0.10, eyes: EYES, tilt: 0.1, front: 0.08, lid: [0.70, 0.50, 0.40], hem: 0.6, sleeve: [0.3, 0.8, 1.3], hair: 1.05 };
 
 export const PEOPLE: Person[] = [
   {
@@ -38,5 +43,30 @@ export const PEOPLE: Person[] = [
     first: ['Đạo hữu lên được tới tận tiên cung này, hẳn gió đã đưa đi rất xa.', 'Ta là Tử Huyền. Ở đây chỉ có mây và tiếng đàn, ai mệt thì ngồi lại nghe một khúc.', 'Đàn cho lòng lặng xuống, lòng lặng thì linh khí tự tìm tới.'],
     again: c => c.realm >= 4 ? ['Đạo hữu vừa tới, dây đàn đã tự rung. Khúc này không phải ta gảy.', 'Thần đã hoá thì nghe đàn hay nghe gió cũng như nhau. Nhưng cứ ngồi lại, ta thích có người nghe.'] : c.realm >= 3 ? ['Đạo hữu tới mà mây không động, gió cũng không hay. Đó là ngự không thật rồi.', 'Nguyên anh mới sinh còn hiếu động, nghe đàn một lúc sẽ yên.'] : c.realm >= 2 ? ['Linh lực của đạo hữu ngân lên cùng một điệu với dây đàn, có nghe thấy không?'] : c.realm >= 1 ? ['Nghe nhịp thở đã khác lần trước. Trúc Cơ rồi, chúc mừng đạo hữu.'] : ['Gió hôm nay đổi hướng, tiếng đàn cũng khác đi một chút.'],
     gift: 'Khúc này là Thanh Tâm. Nghe xong hãy đi tĩnh toạ.', idle: ['Để ta so lại dây đã. Đạo hữu cứ ngồi nghe, không cần vội.', 'Có hôm đàn hạc bay ngang, dừng lại nghe hết một khúc mới đi.', 'Mây dưới kia trông như biển, mà biển lại trông như trời.'],
+  },
+  // Bốn vị cao nhân, mỗi người chỉ hiện thân khi người chơi tới đúng cảnh giới. Thứ tự trong danh sách này được lưu theo số, thêm người thì viết vào cuối.
+  {
+    id: 'coco', name: 'Thiên Cơ Lão Nhân', role: 'Các chủ Quan Tinh Các', rank: 6, at: [13.2, 42.2, 81.6], yaw: -0.9, turns: true, wide: 0.55, reach: 4.4, build: { file: 'coco', ...ELDER },
+    first: ['Đêm qua bàn cờ của lão tự xoay nửa vòng. Lão biết có người hợp thể thành công, nên xuống đây chờ.', 'Lão là Thiên Cơ, ngồi xem sao đã tám trăm năm. Chuyện trên trời lão biết một ít, chuyện dưới đất thì đạo hữu phải tự tay làm.', 'Tứ Đại Hung Thú bị phong ấn từ thời thượng cổ. Đạo hữu vừa đột phá thì phong ấn thứ nhất cũng nứt. Cùng Kỳ đang nằm ở bờ đông U Minh Cốc.', 'Nó cưỡi gió mà đánh. Khi vòng sáng đuổi theo chân đạo hữu thì đừng đứng lại, chờ nó bổ xuống rồi hãy lướt.'],
+    again: c => c.ripe ? ['Sao của đạo hữu đã sáng tới đỉnh. Lên đài đi, nhưng nhớ lời lão: kiếp sau nặng hơn kiếp trước.'] : c.realm >= 9 ? ['Từ ngày đạo hữu chứng đế, bàn cờ của lão không còn quân nào nằm yên. Lão đành cất nó đi rồi.', 'Hỗn Độn ngủ ở mép đông Huyết Ma Uyên. Trước khi có trời đất đã có nó, lão không tính được trận ấy.'] : c.realm >= 8 ? ['Thao Thiết đã tỉnh trên cánh đồng tuyết Huyền Băng. Nó há miệng hút cả trời đất, đứng yên là bị nuốt.', 'Nhưng lúc nó há miệng cũng là lúc nó yếu nhất. Một đòn thật nặng vào đó, nó sẽ sặc.'] : c.realm >= 7 ? ['Phong ấn thứ hai vỡ rồi. Đào Ngột đang cày nát bãi cát phía bắc Cổ Chiến Trường.', 'Con ấy chỉ biết húc tới. Đứng trước vách đá mà đợi, nó sẽ tự đâm đầu vào.'] : ['Cùng Kỳ vẫn ở U Minh Cốc. Lão xem quẻ thấy đạo hữu thắng, nhưng quẻ không nói thắng dễ hay khó.', `${c.title}. Từ đây trở lên, mỗi bước đều là chưa ai đi.`],
+    gift: 'Đưa tay ra. Lão vặn lại vòng thiên cơ cho đạo hữu, trong chốc lát pháp thuật sẽ về tay nhanh hơn.', idle: ['Thiên cơ hé một lần là đủ. Hé nữa thì lão tổn thọ.', 'Lão đang tính nước cờ của một trăm năm sau. Đừng làm lão quên.', 'Trong chùa có trà ngon. Vân Hạc bảo lão muốn ở bao lâu cũng được.'],
+  },
+  {
+    id: 'lacthan', name: 'Lạc Thần', role: 'Thần nữ sông Lạc', rank: 7, at: [-303, 2.54, 102], yaw: 0.65, turns: false, wide: 0.5, reach: 5.2, build: { file: 'lacthan', ...LADY },
+    first: ['Sóng nói với ta rằng có người toả ánh mặt trời đi ngang biển này. Thì ra là đạo hữu.', 'Ta là thần của sông Lạc. Sông đổ về biển, nên biển này ta cũng xem là nhà.', 'Đại Thừa là chở được người khác qua sông. Đạo hữu đã mạnh rồi, giờ hãy học cách không gục trước.', 'Đào Ngột đã phá phong ấn ở Cổ Chiến Trường. Trước khi đi hãy ghé ta, nước sông Lạc che được cho đạo hữu một đoạn đường.'],
+    again: c => c.ripe ? ['Mặt nước lặng như gương. Lôi kiếp sắp tới, đạo hữu nên lên đài khi lòng còn yên.'] : c.realm >= 9 ? ['Nay ta phải gọi một tiếng Đế quân. Nhưng ở đây vẫn chỉ có sóng và ta, đạo hữu cứ như cũ mà ngồi.'] : c.realm >= 8 ? ['Lôi vân theo đạo hữu cả ngày lẫn đêm, cá dưới biển đều lặn sâu. Ta không trách đâu.', 'Thao Thiết nuốt cả sông băng. Đừng để nó nuốt luôn đạo hữu.'] : ['Đào Ngột càng bị thương càng điên. Nó dừng thở thì mới là lúc đánh.', 'Mặt trời của đạo hữu soi xuống tới đáy, ta thấy cả những thứ chìm từ nghìn năm trước.'],
+    gift: 'Nhận lấy một giọt Lạc Thủy. Nó sẽ đỡ bớt đòn, và chậm rãi khép vết thương lại.', idle: ['Nước cần thời gian để đầy trở lại. Người cũng vậy.', 'Nghe kìa, thuỷ triều đang đổi hướng.', 'Tảng đá này nhỏ, nhưng nhìn được cả biển.'],
+  },
+  {
+    id: 'loitrach', name: 'Lôi Trạch Chân Quân', role: 'Chúa tể Lôi Trạch', rank: 8, at: [-40, 182.6, -178], yaw: 0, turns: false, wide: 0.6, reach: 4.6, build: { file: 'loitrach', ...LORD },
+    first: ['Hai trăm năm nay ta giữ sấm sét của trời. Đạo hữu lấy đi một nửa trong một đêm, ta phải tới xem mặt.', 'Ta là Lôi Trạch. Kiếp vân tụ trên đỉnh núi này đều do ta dẫn tới. Đừng nhìn ta như thế, đó là việc của ta.', 'Lần tới lên đài, đạo hữu sẽ không gặp sấm nữa mà gặp chính Thiên Đạo. Nó mang hình của một người, và nó không biết mệt.', 'Đi hạ Thao Thiết ở Huyền Băng Hải Vực trước đã. Thắng được cái miệng ấy rồi hãy nói chuyện chứng đế.'],
+    again: c => c.ripe ? ['Đủ rồi. Bước lên đài đi, ta sẽ tự tay gọi mây.', 'Nhớ kỹ: Thiên Đạo ra đòn theo nhịp. Đỡ được ba đòn liền thì nó hở.'] : c.realm >= 9 ? ['Đế quân. Từ nay sấm trên núi này đợi lệnh của người.', 'Ta chưa từng nghĩ sẽ có ngày nói câu đó.'] : ['Thao Thiết còn nằm trên cánh đồng tuyết. Tiếng nó nuốt gió, ở đây ta vẫn nghe.', 'Lôi Trì của đạo hữu còn thô lắm. Sét không phải để ném, mà để gọi.'],
+    gift: 'Chìa bàn tay ra. Ta đóng cho một đạo lôi ấn, chưởng của đạo hữu tới đâu thì sét theo tới đó.', idle: ['Ấn cần hấp thụ thêm lôi khí. Đợi đi.', 'Trời quang như thế này làm ta khó chịu.', 'Kẻ bị sét đánh trúng mà còn cười, tới giờ ta mới gặp một người.'],
+  },
+  {
+    id: 'nude', name: 'Dao Quang Nữ Đế', role: 'Đế quân đời trước', rank: 9, at: [-1898.1, 930.2, -649.35], yaw: 1.2412, turns: false, wide: 0.6, reach: 5, build: { file: 'nude', ...LADY },
+    first: ['Cửa cung này đóng ba vạn năm. Hôm nay nó tự mở, trẫm liền biết người kế vị đã tới.', 'Trẫm là Dao Quang, đế quân đời trước. Vạn cổ trường hà đã cuốn trẫm đi, chỉ để lại một luồng thần niệm giữ cung.', 'Chứng đế không phải là hết đường. Hết đường là khi không còn ai để che chở nữa.', 'Còn một việc trẫm chưa làm xong. Hỗn Độn đang ngủ ở mép đông Huyết Ma Uyên. Ngày trước trẫm chỉ phong ấn được nó. Đế quân hãy làm tốt hơn trẫm.'],
+    again: c => c.full ? ['Chí Tôn rồi. Trẫm không còn gì để dạy, chỉ còn cung điện này để tặng.', 'Đứng đây nhìn xuống, chùa cũ của Đế quân chỉ bằng hạt cát. Vậy mà người vẫn hay về đó. Tốt lắm.'] : ['Hỗn Độn tan vào sương rồi hiện ra sau lưng. Đừng tin mắt, hãy nghe tiếng gió đổi chiều.', 'Khi nó thu cả trời đất về một điểm, hãy chạy. Đến trẫm ngày ấy cũng phải chạy.'],
+    gift: 'Trẫm cho Đế quân mượn uy thế ngày trước. Dùng cho đáng.', idle: ['Thần niệm mỏng lắm rồi, để trẫm nghỉ một lát.', 'Ba vạn năm, hoa trong cung vẫn nở đúng mùa.', 'Đừng quỳ. Ở đây chỉ có hai đế quân nói chuyện với nhau.'],
   },
 ];
