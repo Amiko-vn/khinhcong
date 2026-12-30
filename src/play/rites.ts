@@ -14,15 +14,17 @@ import { Dharma } from './dharma';
 import { Frost, ICE } from './frost';
 import { Phoenix } from './phoenix';
 import { STAR, Stars } from './stars';
+import { picture } from './relic';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0);
 /** Tám bí thuật ngoài hàng phím 1 tới 6; phím và cảnh giới mở ra ở `RITES` (`src/player/palm.ts`). Thế 12: Pháp Tướng Hộ Trận, 13: Băng Phách Liên Hoa, 14: Hoả Phượng Liệu Nguyên, 15: Thất Tinh Trụy; 16 tới 19 là bốn chiêu của bốn cảnh giới cao nhất (`supreme.ts`). */
 export class Rites {
   seal: Seal; sun: Sunfall; pool: ThunderPool; river: TimeRiver; /** Trường Hà đảo dòng thời gian: người gọi lấy lại chừng này phần khí huyết. */ mend: (k: number) => void = () => {}; dharma: Dharma; private frost: Frost; private phoenix: Phoenix; private stars: Stars; private foe: Foe | null = null; private spot = new V(); private casting: PalmKind | 0 = 0; private id = -500000; private ahead = new V(0, 0, 1); private dark = 0; private grip: Foe | null = null; private kick = 0;
   constructor(private scene: THREE.Scene, private world: World, private player: Player, private fx: Effects, private sound: Sound, private storm: Storm, private beasts: Beasts) { this.dharma = new Dharma(world, fx, sound); this.frost = new Frost(fx, sound); this.stars = new Stars(fx, sound); this.phoenix = new Phoenix(fx, sound); this.seal = new Seal(fx, sound); this.sun = new Sunfall(fx, sound); this.pool = new ThunderPool(fx, sound); this.river = new TimeRiver(fx, sound); scene.add(this.phoenix.group, this.dharma.group, this.dharma.pool, this.frost.group, this.stars.group, this.seal.group, this.sun.group, this.pool.group, this.river.group); }
-  private got = new Set<PalmKind>();
+  private got = new Set<PalmKind>(); private drawn = false;
   /** Nạp tranh của những bí thuật dùng được ở cảnh giới `rank` và đẩy sẵn lên card, để lúc thi triển không khựng. */
   async load(rank: number, gl: THREE.WebGLRenderer) {
+    if (!this.drawn) { this.drawn = true; try { const t = await picture('thuat/tran.avif'); await send(gl, [t]); this.fx.burst.paint(t); } catch (e) { this.drawn = false; console.warn('Không tải được trận đồ', e); } }
     for (const { k, rank: from } of RITES) { const a = k === 13 ? this.frost : k === 14 ? this.phoenix : k === 15 ? this.stars : k === 16 ? this.seal : k === 17 ? this.sun : k === 18 ? this.pool : k === 19 ? this.river : null; if (!a || from > rank || this.got.has(k)) continue; this.got.add(k); try { await send(gl, await a.load()); } catch (e) { this.got.delete(k); console.warn('Không tải được tranh bí thuật', e); } }
   }
   private floor = (p: THREE.Vector3) => { const h = this.world.raycast(new V(p.x, p.y + 1, p.z), DOWN, 45); return h ? Math.max(0.1, h.point.y) : p.y > 6 ? p.y - 6 : 0.1; };
