@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { DragonArt } from './dragon';
 import type { EagleArt } from './eagle';
 import type { FaceSpec } from './face';
+import { HEADS } from './faces';
 import { loadQuad, type QuadArt } from './quad';
 
 const at = (f: string) => `${import.meta.env.BASE_URL}${f.includes('/') ? f : `beast/${f}`}`;
@@ -16,6 +17,11 @@ export async function shape(f: string, face = false) {
   let arm = false; for (let i = 0; i < n && !arm; i++) arm = P[i * 4 + 3] > 0; if (arm) { const A = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { A[i * 4] = P[i * 4 + 3] & 255; A[i * 4 + 1] = P[i * 4 + 3] >> 8; } g.setAttribute('aArm', new THREE.BufferAttribute(A, 4, true)); } return g;
 }
 export async function image(f: string, color: boolean, wrap = false) { const t = await new THREE.TextureLoader().loadAsync(at(f)); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+/** Đầu riêng của một loài chim (nếu đã có): đặt sẵn đúng chỗ trên thân, cổ uốn theo gương mặt chứ không có xương. */
+export async function birdHead(n: string): Promise<Pick<EagleArt, 'face' | 'head'>> {
+  const F = HEADS[n]; if (!F) return {}; const [geo, map, normalMap] = await Promise.all([shape(`${n}-dau.bin`, true), image(`${n}-dau.webp`, true), image(`${n}-dau-n.jpg`, false)]);
+  const mat = new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.58, alphaTest: 0.45 }); mat.color.setScalar(F.light); return { face: F.spec, head: { geo, mat } };
+}
 /** Chỗ nào trên ảnh màu ánh cam rực thì tự phát sáng (than hồng trong lông điêu). */
 function ember<T extends THREE.MeshStandardMaterial>(m: T) {
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 c = diffuseColor.rgb; float e = smoothstep(0.30, 0.75, c.r) * smoothstep(0.55, 0.85, 1.0 - c.b / max(c.r, 1e-3)) * smoothstep(0.10, 0.25, c.g); totalEmissiveRadiance += vec3(2.4, 0.75, 0.12) * e; }'); };
