@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { later } from '../core/files';
 import { uTime } from '../core/shading';
 import { bitmap } from '../player/regalia';
 import type { Effects } from '../core/fx';
@@ -13,7 +14,7 @@ export const VOID: Hue = [0.85, 0.62, 2.30];
 export class Hole {
   group = new THREE.Group(); at = new V(); state: 'off' | 'grow' | 'suck' | 'fall' = 'off'; t = 0; /** To hơn cỡ thường mấy lần. */ grow = 1; private k = 0; private halo: THREE.Mesh; private disc: THREE.Mesh; private front: THREE.Mesh; private u: Record<string, { value: any }>; private next = 0; private debt = 0;
   constructor(private fx: Effects) {
-    const u = this.u = { uTime, uK: { value: 0 }, uHot: { value: 0 }, uBack: { value: 0 }, uMid: { value: 1 }, uMap: { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) as THREE.Texture } }; u.uMap.value.needsUpdate = true; bitmap('hacdong.jpg').then(t => { u.uMap.value = t; }).catch(e => console.warn(e));
+    const u = this.u = { uTime, uK: { value: 0 }, uHot: { value: 0 }, uBack: { value: 0 }, uMid: { value: 1 }, uMap: { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) as THREE.Texture } }; u.uMap.value.needsUpdate = true; later(() => bitmap('hacdong.avif')).then(t => { u.uMap.value = t; }).catch(e => console.warn(e));
     const mat = (frag: string, side: THREE.Side = THREE.DoubleSide) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: u, vertexShader: 'varying vec2 vU; varying float vD; void main(){ vU = uv * 2.0 - 1.0; vec4 v = modelViewMatrix * vec4(position, 1.0); vD = -v.z; gl_Position = projectionMatrix * v; }', fragmentShader: `varying vec2 vU; varying float vD; uniform sampler2D uMap; uniform float uTime, uK, uHot, uMid, uBack; vec3 pic(vec2 q){ return sRGBTransferEOTF(texture2D(uMap, q * 0.5 + 0.5)).rgb; } mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); } ${frag}` });
     // đĩa khí: vòng trong quay nhanh hơn vòng ngoài, hai lớp xoáy lệch pha đắp lên nhau để không bao giờ xoắn nát
     const DISC = (front: boolean) => `void main(){ ${front ? 'if (vD > uMid || uBack > 0.5) discard; ' : 'if (uBack > 0.5 && vD < uMid) discard; '}float r = length(vU); if (r > 1.0 || uK < 0.01) discard; float w = 0.55 / (0.12 + r * r), p = fract(uTime * 0.16), q = fract(p + 0.5); vec3 a = pic(rot(-w * p * 2.2) * vU), b = pic(rot(-w * q * 2.2 + 2.1) * vU), c = mix(a, b, abs(p * 2.0 - 1.0)); float hole = smoothstep(0.17, 0.25, r), out_ = smoothstep(1.0, 0.72, r) * smoothstep(0.6, 4.0, vD), l = dot(c, vec3(0.3, 0.4, 0.3)); c *= vec3(1.25, 1.05, 1.75) * (1.5 + uHot * 1.6 + 1.2 * exp(-(r - 0.2) * 7.0)); gl_FragColor = vec4(c * hole * out_, min(1.0, l * 2.6) * hole * out_ * 0.85); }`;

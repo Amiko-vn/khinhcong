@@ -3,6 +3,7 @@ import { uTime } from '../core/shading';
 import { clamp, damp } from '../core/noise';
 import { outdoors } from '../world/plant';
 import { shape } from '../beast/art';
+import { relief } from '../core/files';
 import type { Hue } from '../core/burst';
 
 import { Gait } from './gait';
@@ -59,14 +60,9 @@ float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); 
 float burnAt(){ return n3(vRest * 7.0 + uSeed) * 0.65 + n3(vRest * 19.0) * 0.35 - uDie * 1.12; }
 `;
 
-/** Đọc ảnh ở luồng nền rồi mới đưa lên card, kẻo khựng. */
-async function image(f: string) {
-  const r = await fetch(`${import.meta.env.BASE_URL}${f}`); if (!r.ok) throw new Error(`${f}: ${r.status}`);
-  const t = new THREE.Texture(await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.anisotropy = 8; t.needsUpdate = true; return t;
-}
 export interface Skin { geo: THREE.BufferGeometry; map: THREE.Texture; nor: THREE.Texture }
 const got = new Map<string, Promise<Skin>>();
-export const skin = (f: string) => got.get(f) ?? got.set(f, Promise.all([shape(`ma/${f}.bin`), image(`ma/${f}.jpg`), image(`ma/${f}-n.jpg`)]).then(([geo, map, nor]) => {
+export const skin = (f: string) => got.get(f) ?? got.set(f, Promise.all([shape(`ma/${f}.bin`), relief(`ma/${f}.avif`), relief(`ma/${f}-n.avif`)]).then(([geo, map, nor]) => {
   if (!geo.getAttribute('aArm')) geo.setAttribute('aArm', new THREE.BufferAttribute(new Uint8Array(geo.getAttribute('position').count * 4), 4, true)); geo.computeBoundingSphere(); geo.boundingSphere!.radius *= 1.5; return { geo, map, nor }; })).get(f)!;
 
 const E3 = new THREE.Euler(), X = new V(1, 0, 0), Z = new V(0, 0, 1), quat = () => new THREE.Quaternion(), A = new V(), B = new V(), Q = quat(), M = new THREE.Matrix4(), N = new THREE.Matrix4();

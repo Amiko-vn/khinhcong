@@ -11,7 +11,7 @@ const V = THREE.Vector3, DOWN = new V(0, -1, 0);
 /** Những thứ yêu thú cần để đánh nhau. `hit`: đánh vào người chơi, trả về true nếu trúng. */
 export interface Arena { world: World; player: Player; fx: Effects; sound: Sound; shots: Shots; chest: THREE.Vector3; hit(dmg: number, from: THREE.Vector3, push: number): boolean }
 /** Một chỗ yêu thú ở: tên, loài, toạ độ mặt đất, cảnh giới tối thiểu nên có, tu vi cho khi hạ, và mấy giây thì có con khác tới. */
-export interface Lair { kind: 'dieu' | 'giao' | 'ma' | 'ho' | 'ly'; at: [number, number, number]; realm: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number }
+export interface Lair { kind: 'dieu' | 'giao' | 'ma' | 'ho' | 'ly'; at: [number, number, number]; realm: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number; /** Ổ nằm ở miền xa nào (`REGIONS`): đất miền ấy dựng xong thì mới có thú. */ land?: string }
 
 /** Bí thuật làm yêu thú choáng như pháp thuật nào: chưởng của Pháp Tướng chỉ như kiếm khí, chứ không thì nó đứng khựng mãi. */
 const LIKE: Partial<Record<PalmKind, PalmKind>> = { 12: 6, 13: 6, 14: 9, 15: 7 };
@@ -19,6 +19,7 @@ const LIKE: Partial<Record<PalmKind, PalmKind>> = { 12: 6, 13: 6, 14: 9, 15: 7 }
 export abstract class Foe {
   abstract readonly name: string; abstract readonly group: THREE.Object3D; pos = new V(); vel = new V(); dir = new V(0, 0, 1);
   hp = 1; max = 1; state = 'nghi'; t = 0; wait = 0; /** Đã phát hiện người chơi. */ angry = false; /** Đang lấy đà hoặc đang ra đòn: màn hình báo hướng. */ danger = false; dead = false; gone = false; private marks = new Set<number>();
+  /** Người nhà đang tỉ thí với mình: linh thú và đồng môn không xen vào. */ readonly friendly: boolean = false;
   constructor(readonly lair: Lair, readonly home: THREE.Vector3, protected a: Arena) {}
   /** Đòn nặng gấp mấy, theo cảnh giới người chơi. */ fierce = 1;
   /** Đặt lại máu và sức đánh; đang đánh dở thì giữ nguyên phần máu đã mất. */

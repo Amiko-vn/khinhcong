@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { later } from '../core/files';
 import { uTime } from '../core/shading';
 import { U } from '../world/plant';
 import type { Character } from './character';
@@ -55,7 +56,7 @@ export const openHand = () => { const g = mergeGeometries(handGeometry(1, [0.10,
 export const wheel: { value: THREE.Texture } = { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) }; wheel.value.needsUpdate = true;
 const wheels = new Map<string, Promise<THREE.Texture>>(); let turnOf = '';
 /** Pháp luân theo cảnh giới: từ Luyện Hư là vành trăng sao bạch kim. */
-export function setWheel(rank: number) { const n = rank > 4 ? 'phapluan5.jpg' : 'phapluan.jpg'; if (n === turnOf) return; turnOf = n; if (!wheels.has(n)) wheels.set(n, bitmap(n)); wheels.get(n)!.then(t => { if (turnOf === n) wheel.value = t; }).catch(e => console.warn(e)); }
+export function setWheel(rank: number) { const n = rank > 4 ? 'phapluan5.avif' : 'phapluan.avif'; if (n === turnOf) return; turnOf = n; if (!wheels.has(n)) wheels.set(n, later(() => bitmap(n))); wheels.get(n)!.then(t => { if (turnOf === n) wheel.value = t; }).catch(e => console.warn(e)); }
 setWheel(0);
 export const wheelMat = (u: Record<string, { value: any }>, dim = 1) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uWheel: wheel, uTime, ...u }, vertexShader: 'varying vec2 vU; void main(){ vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `varying vec2 vU; uniform sampler2D uWheel; uniform float uTime, uA; uniform vec3 uC; vec3 at(float a){ float c = cos(a), s = sin(a); return sRGBTransferEOTF(texture2D(uWheel, mat2(c, -s, s, c) * vU * 0.5 + 0.5)).rgb; }

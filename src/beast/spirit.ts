@@ -8,8 +8,9 @@ import type { PalmKind } from '../player/palm';
 import type { Foe } from './foe';
 import { clamp, damp, mix, sstep } from '../core/noise';
 import { save, store } from '../play/save';
-import { Quad, loadQuad } from './quad';
-import { Luan } from './loan';
+import { Quad, loadQuad, type QuadArt } from './quad';
+import { Luan, type LuanArt } from './loan';
+import { Larder } from '../core/larder';
 import { Cry, Presence } from './aura';
 import { ease, type Pair } from './spring';
 import { loadLuan } from './art';
@@ -26,15 +27,22 @@ export const KINS: Kin[] = [
 type Mood = 'nha' | 'chay' | 'theo' | 'danh' | 'ket' | 'vuot';
 interface One { k: Kin; q: Quad | null; e: Luan | null; home: THREE.Vector3; pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; spot: THREE.Vector3; t: number; wait: number; mood: Mood; air: number; aloft: number; idle: number; cd: number; foe: Foe | null; side: number; drip: number; hid: number; bit: boolean }
 
-export const loadKin = () => Promise.all([loadQuad('loc'), loadQuad('lan'), loadLuan()]);
+interface KinArt { loc: QuadArt; lan: QuadArt; loan: LuanArt }
+const LOAD: { [K in keyof KinArt]: () => Promise<KinArt[K]> } = { loc: () => loadQuad('loc'), lan: () => loadQuad('lan'), loan: loadLuan };
+/** Còn cách chừng này mét thì bắt đầu tải hình linh thú ở đó. */
+const REACH = 600;
 
 /** Linh thú: sống ở chốn riêng, tới gần nhẹ nhàng thì kết duyên được, rồi chạy theo dưới đất và đạp mây theo lên trời. */
 export class Spirits {
   group = new THREE.Group(); all: One[] = []; near: One | null = null; private id = -5e6;
-  constructor(private world: World, private player: Player, private fx: Effects, private sound: Sound, [loc, lan, luan]: Awaited<ReturnType<typeof loadKin>>, private cb: { toast(s: string, t: number): void; heal(part: number): void; touch(id: number, p: THREE.Vector3, r: number, kind: PalmKind, d: THREE.Vector3): THREE.Vector3 | null }) {
-    for (const k of KINS) { const home = new V(...k.at); home.y = this.floor(home, 40); const e = k.id === 'loan' ? new Luan(luan, 2.9) : null, q = e ? null : new Quad(k.id === 'loc' ? loc : lan, BREED[k.id as 'loc' | 'lan']); this.group.add((q ?? e)!.group);
-      this.all.push({ k, q, e, home, pos: home.clone(), vel: new V(), yaw: Math.random() * 6, spot: home.clone(), t: 0, wait: 2, mood: save.pet === k.id ? 'theo' : 'nha', air: 0, aloft: 0, idle: 0, cd: 2, foe: null, side: k.id === 'loan' ? -1 : 1, drip: 0, hid: 0, bit: false }); if (save.pet === k.id) this.bring(this.all.at(-1)!); }
+  constructor(private world: World, private player: Player, private fx: Effects, private sound: Sound, private cb: { toast(s: string, t: number): void; heal(part: number): void; touch(id: number, p: THREE.Vector3, r: number, kind: PalmKind, d: THREE.Vector3): THREE.Vector3 | null }) {
+    for (const k of KINS) { const home = new V(...k.at); home.y = this.floor(home, 40);
+      this.all.push({ k, q: null, e: null, home, pos: home.clone(), vel: new V(), yaw: Math.random() * 6, spot: home.clone(), t: 0, wait: 2, mood: save.pet === k.id ? 'theo' : 'nha', air: 0, aloft: 0, idle: 0, cd: 2, foe: null, side: k.id === 'loan' ? -1 : 1, drip: 0, hid: 0, bit: false }); if (save.pet === k.id) this.bring(this.all.at(-1)!); }
   }
+  /** Dựng thân linh thú từ hình vừa tải; con mẫu cũng chính là con thật vì mỗi loài chỉ có một. */
+  private stock = new Larder<KinArt>(LOAD, (id, a) => { const b = this.body[id] = id === 'loan' ? new Luan(a as LuanArt, 2.9) : new Quad(a as QuadArt, BREED[id as 'loc' | 'lan']); return [b.group]; }, id => { const o = this.all.find(q => q.k.id === id)!, b = this.body[id]!; if (b instanceof Quad) o.q = b; else o.e = b; b.group.visible = false; this.group.add(b.group); if (o === this.pet) { this.bring(o); this.bloom(o, 30); } });
+  private body: Partial<Record<Kin['id'], Quad | Luan>> = {}; private look = 0;
+  start(r: THREE.WebGLRenderer, cam: THREE.Camera, scene: THREE.Scene, rt: THREE.WebGLRenderTarget) { this.stock.start({ r, cam, scene, rt }); }
   get pet() { return this.all.find(o => o.k.id === save.pet) ?? null; }
   private floor(p: THREE.Vector3, up = 3) { const h = this.world.raycast(new V(p.x, p.y + up, p.z), DOWN, 160); return h ? Math.max(0.2, h.point.y) : 0.2; }
   private chest(o: One) { return o.q ? o.q.at(2) : o.pos.clone(); }
@@ -56,8 +64,9 @@ export class Spirits {
   reset() { if (this.pet) this.follow(null); save.kin = []; save.pet = ''; store(); }
 
   update(dt: number, cam: THREE.Vector3, playing: boolean, foe: Foe | null) {
-    const p = this.player; this.near = null; let best = 4.2;
+    const p = this.player; this.near = null; let best = 4.2; if ((this.look -= dt) < 0) { this.look = 0.5; this.stock.want(this.all.filter(o => o === this.pet || o.home.distanceTo(p.pos) < REACH).sort((a, b) => +(b === this.pet) - +(a === this.pet) || a.home.distanceTo(p.pos) - b.home.distanceTo(p.pos)).map(o => o.k.id)); }
     for (const o of this.all) {
+      if (!o.q && !o.e) { if (o === this.pet && playing) p.qi = Math.min(100, p.qi + o.k.qi * dt); continue; } // hình chưa tải xong
       const d = o.pos.distanceTo(p.pos); o.t += dt; if (o.mood !== 'theo' && o.mood !== 'danh' && o !== this.pet && d > 300) { (o.q ?? o.e)!.group.visible = false; continue; }
       if (o.e) this.bird(o, dt, playing); else this.beast(o, dt, playing, foe); (o.q ?? o.e)!.group.visible = o.pos.distanceTo(cam) < 260 && o.hid < 1;
       const flat = Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z), reach = o.e ? 9 : 3.8; if (playing && p.mode === 'ground' && p.speed < 5 && !p.sitting && flat < reach && Math.abs(o.pos.y - p.pos.y) < (o.e ? 9 : 3) && flat < best * (o.e ? 2.2 : 1) && o.mood !== 'ket' && o.mood !== 'vuot' && !(o === this.pet && (o.idle < 1.5 || !!o.e))) { best = flat; this.near = o; }

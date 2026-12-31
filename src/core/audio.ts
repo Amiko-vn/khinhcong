@@ -47,6 +47,13 @@ export class Sound {
   /** Một nốt cổ cầm trầm, `v` to nhỏ theo khoảng cách. */
   qin(v: number) { if (!this.c) return; this.tone = Math.max(-3, Math.min(9, this.tone + [-3, -2, -1, 1, 1, 2, 3][Math.floor(Math.random() * 7)])); const t = this.c.currentTime; this.pluck(this.hz(this.tone), t, 0.9 * v); if (Math.random() < 0.22) this.pluck(this.hz(this.tone - 5), t + 0.02, 0.6 * v); }
   private tone = 3;
+  /** Một hơi sáo trúc dài `len` giây: tiếng trong, có hơi thở và rung nhẹ về cuối. */
+  flute(v: number, len: number) {
+    const c = this.c; if (c?.state !== 'running' || v < 0.01) return; this.air = Math.max(4, Math.min(14, this.air + [-2, -1, -1, 1, 1, 2][Math.floor(Math.random() * 6)])); const t = c.currentTime + 0.01, f = this.hz(this.air), g = c.createGain(), lfo = c.createOscillator(), dep = c.createGain(), br = c.createBufferSource(), bf = c.createBiquadFilter(), bg = c.createGain(), T = len * 0.96;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.30 * v, t + 0.09); g.gain.setTargetAtTime(0.20 * v, t + 0.12, 0.25); g.gain.setTargetAtTime(0.0001, t + T, 0.10); lfo.frequency.value = 5.1; dep.gain.setValueAtTime(0, t); dep.gain.linearRampToValueAtTime(f * 0.007, t + Math.max(0.3, T * 0.8)); lfo.connect(dep); for (const [k, a] of [[1, 1], [2, 0.20], [3, 0.07]]) { const o = c.createOscillator(), h = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f * k * 0.985, t); o.frequency.exponentialRampToValueAtTime(f * k, t + 0.07); dep.connect(o.frequency); h.gain.value = a; o.connect(h).connect(g); o.start(t); o.stop(t + T + 0.6); }
+    br.buffer = this.noise; br.loop = true; bf.type = 'bandpass'; bf.frequency.value = f * 2; bf.Q.value = 2.5; bg.gain.value = 0.16; br.connect(bf).connect(bg).connect(g); br.start(t, Math.random() * 2); br.stop(t + T + 0.6); g.connect(this.music); lfo.start(t); lfo.stop(t + T + 0.6);
+  }
+  private air = 9;
   /** Tiếng chuông đồng lớn của tông môn: ngân rất lâu, các bồi âm lệch nhau nên tiếng cứ lượn sóng. */
   toll(v: number) {
     const c = this.c; if (c?.state !== 'running' || v < 0.01) return; const t = c.currentTime + 0.02; this.burst(420, 130, 0.12, 0.35 * v, 1.5);

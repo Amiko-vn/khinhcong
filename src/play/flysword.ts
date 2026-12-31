@@ -6,6 +6,8 @@ import { swordParts } from '../world/sword';
 import { haloTex } from '../world/orbs';
 import { clamp, damp, mix, sstep } from '../core/noise';
 import { shape } from '../beast/art';
+import { colour, later, relief } from '../core/files';
+import { ripen } from '../core/larder';
 
 type RGB = [number, number, number];
 /** Phi kiếm theo cảnh giới. `len`, `wide`: lưỡi dài và nửa bề ngang (mét); `hilt`: chuôi dựng từ khối 3D (`public/kiem`), cao bao nhiêu mét; `steel`: màu thép, `rune`: màu linh văn và mép lưỡi, `tail`: màu dải kiếm quang; `guard`: số kiếm hộ vệ ở từng tiểu cảnh giới; `flame`: kiếm cương bao quanh lưỡi đậm cỡ nào; `wing`: kiếm hộ vệ xoè thành cánh sau lưng; `wheel`: kiếm hộ vệ kết thành kiếm luân xoay sau lưng; `bolt`: màu tia sét chạy giữa các thanh; `edge`: màu mép lưỡi nếu khác linh văn; `star`: lưỡi có tinh tú lấp lánh; `mini`: màu thép của kiếm hộ vệ. */
@@ -51,7 +53,6 @@ class Ribbon {
 
 /** Một thanh phi kiếm đã đúc xong: lưỡi, chuôi, kiếm cương và bộ kiếm hộ vệ. */
 interface Forged { root: THREE.Group; small: THREE.InstancedMesh | null; aura: THREE.ShaderMaterial | null }
-async function pic(f: string, color: boolean) { const t = await new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}kiem/${f}`); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 const STAND = 0.36; /** Người đứng ở chừng này chiều dài lưỡi, tính từ chắn tay. */
 
 /** Phi kiếm dưới chân lúc ngự kiếm: bay vút tới khi được gọi, để lại dải kiếm quang, tan thành đốm sáng khi thu về. Lên cảnh giới thì đổi kiếm, thêm kiếm hộ vệ. */
@@ -63,18 +64,18 @@ export class FlySword {
     this.tails = [1, 0.55, 0.55].map(w => new Ribbon(this.rail, w)); this.group.add(this.body, ...this.tails.map(t => t.mesh)); this.group.visible = false; this.dress(0, 0);
   }
   get name() { return BLADES[Math.max(0, this.tier)].name; }
-  /** Lúc mở game: tải sẵn kiếm đang có và kiếm của cảnh giới kế tiếp, để ẩn trong cảnh cho card đồ hoạ nạp trước. */
-  async ready(realm: number, step: number) { this.dress(realm, step); await Promise.all([this.tier, this.tier + 1].filter(i => BLADES[i]?.hilt).map(i => this.finish(i, BLADES[i]))); }
+  /** Lúc mở game: đợi có kiếm đang dùng. Kiếm của cảnh giới kế tiếp vào chơi rồi mới tải. */
+  async ready(realm: number, step: number) { this.dress(realm, step); if (BLADES[this.tier].hilt) await this.finish(this.tier, BLADES[this.tier]); }
   /** Đổi kiếm theo cảnh giới. Chuôi tải riêng, tải xong mới thay; kiếm kế tiếp cũng tải trước để lúc đột phá có ngay. */
   dress(realm: number, step: number) {
     const i = Math.min(realm, BLADES.length - 1); this.step = step; if (i === this.tier) return; this.tier = i; const B = BLADES[i]; this.hue = B.rune; this.rail.value.setRGB(...B.tail); this.glow.material.color.setRGB(B.rune[0] * 0.55, B.rune[1] * 0.7, B.rune[2] * 0.7);
-    this.swap(this.made[i] ??= this.forge(B, null)); for (const j of [i, i + 1]) if (BLADES[j]?.hilt) void this.finish(j, BLADES[j]);
+    this.swap(this.made[i] ??= this.forge(B, null)); if (B.hilt) void this.finish(i, B); if (BLADES[i + 1]?.hilt) void later(() => this.finish(i + 1, BLADES[i + 1]));
   }
   private got: (Promise<void> | undefined)[] = [];
   private swap(f: Forged) { if (this.cur) { this.body.remove(this.cur.root); if (this.cur.small) this.group.remove(this.cur.small); } this.cur = f; this.body.add(f.root); f.root.visible = true; if (f.small) { this.group.add(f.small); f.small.visible = true; } }
   private finish(i: number, B: Blade) { return this.got[i] ??= this.fetch(i, B); }
   private async fetch(i: number, B: Blade) {
-    try { const [geo, map, nor] = await Promise.all([shape(`kiem/${B.hilt![0]}.bin`), pic(`${B.hilt![0]}.jpg`, true), pic(`${B.hilt![0]}-n.jpg`, false)]); const f = this.made[i] = this.forge(B, new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.32, metalness: 0.38, envMapIntensity: 1.35, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16 }))); if (this.tier === i) this.swap(f); else { f.root.visible = false; this.body.add(f.root); if (f.small) { f.small.visible = false; this.group.add(f.small); } } } catch (e) { console.warn(`Không tải được chuôi ${B.name}`, e); }
+    try { const [geo, map, nor] = await Promise.all([shape(`kiem/${B.hilt![0]}.bin`), colour(`kiem/${B.hilt![0]}.avif`), relief(`kiem/${B.hilt![0]}-n.avif`)]); const f = this.made[i] = this.forge(B, new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.32, metalness: 0.38, envMapIntensity: 1.35, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16 }))); await ripen(f.root); if (f.small) await ripen(f.small); if (this.tier === i) this.swap(f); else { f.root.visible = false; this.body.add(f.root); if (f.small) { f.small.visible = false; this.group.add(f.small); } } } catch (e) { console.warn(`Không tải được chuôi ${B.name}`, e); }
   }
   private forge(B: Blade, hilt: THREE.Mesh | null): Forged {
     // mũi kiếm hướng tới trước, mặt trên của lưỡi ở đúng cao độ bàn chân; người đứng giữa lưỡi

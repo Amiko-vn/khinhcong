@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { send } from '../core/files';
 import type { World } from '../world/world';
 import type { Player } from '../player/controller';
 import type { Effects } from '../core/fx';
@@ -118,7 +119,7 @@ export class Swarm {
     return kick;
   }
   /** Nạp sẵn thần kiếm của cảnh giới này và đẩy lên card. */
-  async forge(rank: number, gl?: THREE.WebGLRenderer) { const i = Math.min(rank, KINGS.length - 1); const q = KINGS[i]; if (!q) return; const r = await relic(q.art ?? i); if (gl) for (const t of [r.map, r.nor, r.mask]) gl.initTexture(t); }
+  async forge(rank: number, gl?: THREE.WebGLRenderer) { const i = Math.min(rank, KINGS.length - 1); const q = KINGS[i]; if (!q) return; const r = await relic(q.art ?? i); if (gl) await send(gl, [r.map, r.nor, r.mask]); }
   update(dt: number, cam: THREE.Vector3) {
     this.forge(this.player.gift.rank).catch(() => {});
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), S = new V(), Z = new V(0, 0, 1), aA = this.blades.geometry.getAttribute('aA') as THREE.InstancedBufferAttribute, G = this.tails.geometry as THREE.InstancedBufferGeometry, aP = G.getAttribute('aP') as THREE.InstancedBufferAttribute, aM = G.getAttribute('aM') as THREE.InstancedBufferAttribute, aQ = G.getAttribute('aQ') as THREE.InstancedBufferAttribute, gA = this.gates.geometry.getAttribute('aA') as THREE.InstancedBufferAttribute; let n = 0, g = 0; void cam; for (const k of this.kings) k.update(dt);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { paint } from '../core/files';
 import { MeshBVH } from 'three-mesh-bvh';
 import { makeDetailTexture, SUN_DIR } from '../core/shading';
 import { buildTerrain, buildFarMountains, buildRocks } from './terrain';
@@ -36,7 +37,7 @@ export class World {
   private treads!: MeshBVH;
 
   async build(progress: (p: number, label: string) => void) {
-    const tick = (p: number, l: string) => { progress(p, l); return new Promise<void>(r => setTimeout(r, 16)); };
+    const tick = (p: number, l: string) => { progress(p, l); return paint(); };
     const s = this.scene;
     s.fog = new THREE.FogExp2(0xffffff, 0.001);
     await tick(0.05, 'Mài mực');

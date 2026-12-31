@@ -4,7 +4,7 @@ import { GROUND_GLSL } from './ground';
 import { MEADOW_GLSL } from './grass';
 import type { Art } from './art';
 
-/** Lớp ảnh trong `land.jpg`. */
+/** Lớp ảnh trong `land.avif`. */
 const LAYER = '\n#define GRASS 0.0\n#define FOREST 1.0\n#define DIRT 2.0\n#define CLIFF 3.0\n#define MOSS 4.0\n';
 export const COMMON = /* glsl */ `
 uniform highp sampler2DArray uLand, uLandN; uniform sampler2D uNoise; varying vec3 vWP; varying vec3 vWN; ${LAYER}
