@@ -7,7 +7,7 @@ import type { Hue } from '../core/burst';
 import type { PalmKind } from '../player/palm';
 import type { Foe } from './foe';
 import { clamp, damp, mix, sstep } from '../core/noise';
-import { save, store } from '../play/save';
+import { save, store, truth } from '../play/save';
 import { Quad, loadQuad, type QuadArt } from './quad';
 import { Luan, type LuanArt } from './loan';
 import { Larder } from '../core/larder';
@@ -49,10 +49,10 @@ export class Spirits {
   private bring(o: One) { const p = this.player, s = new V(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); o.pos.copy(p.pos).addScaledVector(s, 2.6 * o.side).addScaledVector(new V(Math.sin(p.yaw), 0, Math.cos(p.yaw)), -2.5); o.pos.y = o.e ? p.pos.y + 4 : p.mode === 'ground' ? this.floor(o.pos) : p.pos.y; o.vel.copy(p.vel); o.yaw = p.yaw; }
   private bloom(o: One, n = 40) { const c = this.chest(o); this.fx.burst.flash(c, 4, o.k.hue, 0.35); this.fx.burst.petals(c, n >> 1, o.k.hue, 6, 0.16); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; this.fx.mote(c, new V(Math.cos(a) * 3, rnd(0.5, 5), Math.sin(a) * 3).multiplyScalar(rnd(0.4, 1.2)), rnd(0.07, 0.16), 1.2, o.k.hue); } }
   /** Dòng nhắc khi đứng cạnh. */
-  say() { const o = this.near; if (!o) return ''; const has = save.kin.includes(o.k.id); if (o === this.pet) return `G Vuốt ve ${o.k.name}`; if (has) return `G Gọi ${o.k.name} đi cùng`; return save.realm < o.k.realm ? `${o.k.name}: ${['', 'Trúc Cơ', 'Kim Đan'][o.k.realm]} mới chịu theo` : `G Kết duyên cùng ${o.k.name}`; }
+  say() { const o = this.near; if (!o) return ''; const has = save.kin.includes(o.k.id); if (o === this.pet) return `G Vuốt ve ${o.k.name}`; if (has) return `G Gọi ${o.k.name} đi cùng`; return truth() < o.k.realm ? `${o.k.name}: ${['', 'Trúc Cơ', 'Kim Đan'][o.k.realm]} mới chịu theo` : `G Kết duyên cùng ${o.k.name}`; }
   /** G khi đứng cạnh. Trả về true nếu đã dùng phím. */
   press() {
-    const o = this.near; if (!o) return false; const has = save.kin.includes(o.k.id); if (o === this.pet) { o.mood = 'vuot'; o.t = 0; this.sound.chime(3); this.cb.heal(0.12); return true; } if (!has && save.realm < o.k.realm) return true;
+    const o = this.near; if (!o) return false; const has = save.kin.includes(o.k.id); if (o === this.pet) { o.mood = 'vuot'; o.t = 0; this.sound.chime(3); this.cb.heal(0.12); return true; } if (!has && truth() < o.k.realm) return true;
     if (!has) save.kin.push(o.k.id); this.follow(o); o.mood = 'ket'; o.t = 0; this.bloom(o, 70); this.fx.burst.rune(o.pos.clone().setY(o.pos.y + 0.12), UP, 3.2, o.k.hue, 1.8, 1); this.sound.ascend(true); this.cb.toast(has ? `${o.k.name} đi cùng bạn` : `Kết duyên cùng ${o.k.name}: ${o.k.boon}. [N] đổi hoặc cho nghỉ`, has ? 2.2 : 5); return true;
   }
   private follow(o: One | null) { const was = this.pet; if (was && was !== o) { this.bloom(was, 30); was.mood = 'nha'; was.pos.copy(was.home); was.spot.copy(was.home); was.vel.set(0, 0, 0); was.air = 0; } save.pet = o?.k.id ?? ''; if (o) { o.mood = 'theo'; o.idle = 0; } store(); }

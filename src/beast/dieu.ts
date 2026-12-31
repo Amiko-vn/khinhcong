@@ -23,7 +23,7 @@ export class Dieu extends Foe {
       case 'tuan': { // lượn vòng trên ổ
         this.a0 += dt * 0.55 * this.way; const q = this.home.clone().add(new V(Math.cos(this.a0) * 18, 17 + Math.sin(this.a0 * 1.7) * 3, Math.sin(this.a0) * 18)); this.steer(q.sub(this.pos).multiplyScalar(1.4).clampLength(0, 13), 2, dt); this.dir.copy(this.vel);
         const f = Math.sin(this.a0 * 2.3) > 0.35; w.beat = f ? 0.55 : 0.08; w.rate = f ? 6.5 : 2; w.fold = w.rear = 0;
-        if (this.angry || d < DIEU.see) { this.angry = true; this.a.sound.screech(clamp(1 - d / 90, 0.2, 1)); this.go('rinh', 1.4); } break;
+        if (this.angry || this.sees(d, DIEU.see)) { this.angry = true; this.a.sound.screech(clamp(1 - d / 90, 0.2, 1)); this.go('rinh', 1.4); } break;
       }
       case 'rinh': { // bay vòng quanh người, canh lúc ra đòn
         this.a0 += dt * 0.95 * this.way; const q = p.clone().add(new V(Math.cos(this.a0) * 15, 8.5 + Math.sin(this.t * 2) * 1.2, Math.sin(this.a0) * 15)); this.steer(q.sub(this.pos).multiplyScalar(1.8).clampLength(0, 19).addScaledVector(this.a.player.vel, 0.55), 2.6, dt); this.dir.copy(this.vel); w.beat = 0.62; w.rate = 8; w.fold = 0; w.rear = 0;

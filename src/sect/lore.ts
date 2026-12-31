@@ -11,9 +11,12 @@ export const MEMBERS: Record<Who, Member> = {
   yen: { id: 'yen', name: 'Lục Thanh Yến', role: 'Đại sư tỷ, dẫn đội tuần sơn', reach: 15 }, chu: { id: 'chu', name: 'Tống Hành Chu', role: 'Nhị sư huynh, giữ sơn môn', reach: 6.5 },
   man: { id: 'man', name: 'Diệp Tiểu Mãn', role: 'Môn sinh mới nhập môn', reach: 6.5 }, quy: { id: 'quy', name: 'Vọng Quy chân nhân', role: 'Tông chủ', reach: 8.5 },
 };
+/** Tu vi của người trong tông môn, cách viết ở `src/play/rank.ts`: người có tên thì ghi thẳng, môn sinh thì theo việc đang làm, mỗi người một chỗ trong khoảng ấy. Muốn vào nội môn phải Trúc Cơ, chân truyền phải kết đan. */
+export const TU: Record<Who, number> = { yen: 2.9, chu: 2.4, man: 0.15, quy: 3.85 };
+export const TIER: Record<string, [number, number]> = { 'Môn sinh, đội tuần sơn': [1.3, 1.95], 'Sư huynh dạy bay': [2.1, 2.2], 'Môn sinh lớp mới': [0.6, 0.95], 'Môn sinh, đang luyện kiếm': [0.4, 1.2], 'Môn sinh': [0.5, 1.5], 'Môn sinh Quy Nhạn, sang luận kiếm': [1.5, 1.9] };
 export const RANKS = ['Khách', 'Ngoại môn đệ tử', 'Nội môn đệ tử', 'Chân truyền đệ tử'];
 /** Tên môn sinh trong hàng: đội tuần sơn rồi tới lớp tập bay. */
-export const NAMES = ['Bạch Tiểu Vũ', 'Hứa Thanh Sơn', 'Đỗ Minh Hà', 'Kỷ Vô Ưu', 'Lâm Bán Hạ', 'Trình An', 'Tạ Tri Thu', 'Phương Đại Lực', 'Ôn Như Ngọc', 'Hà Cát Tường', 'Nguyễn Tiểu Đậu', 'Mạc Vấn Tình', 'Chu Thất Thất', 'Triệu Bất Phàm', 'Vân Khởi', 'Tô Hoài', 'Liễu Khinh Yên', 'Cố Tiểu Tam', 'Dương Quá Vãng', 'Lý Thập Nhất', 'Diêu Diêu', 'Thẩm Mặc'];
+export const NAMES = ['Bạch Tiểu Vũ', 'Hứa Thanh Sơn', 'Đỗ Minh Hà', 'Kỷ Vô Ưu', 'Lâm Bán Hạ', 'Trình An', 'Tạ Tri Thu', 'Phương Đại Lực', 'Ôn Như Ngọc', 'Hà Cát Tường', 'Nguyễn Tiểu Đậu', 'Mạc Vấn Tình', 'Chu Thất Thất', 'Triệu Bất Phàm', 'Vân Khởi', 'Tô Hoài', 'Liễu Khinh Yên', 'Cố Tiểu Tam', 'Dương Quá Vãng', 'Lý Thập Nhất', 'Diêu Diêu', 'Thẩm Mặc', 'Hàn Sơ Tuyết', 'Lạc Tiểu Mạch', 'Đường Bất Vong', 'Giang Nguyệt Bạch', 'Từ Lai', 'Nhan Tịch', 'Mục Dã'];
 export const RULES = ['Đi một hàng, về một hàng.', 'Một người rơi, hai người xuống.', 'Chỗ của ai, để nguyên cho người ấy.'];
 
 /** Vấn Tâm Thạch hỏi ba câu, câu nào đáp thật lòng cũng qua. */

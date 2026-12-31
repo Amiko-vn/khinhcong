@@ -13,7 +13,7 @@ import type { Horde } from '../ma/horde';
 import type { PoseName as MaPose, SwingName } from '../ma/poses';
 import type { Fiend } from '../ma/roster';
 import { BODY, type Vital } from '../play/vital';
-import { save } from '../play/save';
+import { save, truth } from '../play/save';
 import { flight } from './acts';
 import { pick, type Act, type Being } from './being';
 import type { Life } from './life';
@@ -54,7 +54,7 @@ class Fighter {
 export class Friend extends Ma {
   readonly friendly = true; /** Đã vào trận; lúc còn đang chào thì chưa đánh, và chưởng cũng không trúng. */ on = false; private art: Brush; private tell: { yield(): void; half(): void; quit(): void }; private mid: THREE.Vector3; private body_: Fighter;
   constructor(k: Fiend, f: Fighter, mid: THREE.Vector3, a: Arena, band: Band, tell: { yield(): void; half(): void; quit(): void }) {
-    const p = f.man.m.pos; super(k, f as unknown as Shell, { kind: 'ma', at: [p.x, p.y, p.z], realm: 0, gain: 0, back: 0 }, p.clone(), f.man.m.yaw, a, band); this.tell = tell; this.mid = mid; this.body_ = f; this.home.copy(mid);
+    const p = f.man.m.pos; super(k, f as unknown as Shell, { kind: 'ma', at: [p.x, p.y, p.z], gain: 0, back: 0 }, p.clone(), f.man.m.yaw, a, band); this.tell = tell; this.mid = mid; this.body_ = f; this.home.copy(mid);
     this.art = Object.create(band.brush) as Brush; this.art.shade = () => a.fx.burst.petals(this.heart, 12, k.hue, 4, 0.13); // né xong thì rơi lại vài cánh hoa, không phải bóng ma
   }
   get brush() { return this.art ?? super.brush; }
@@ -93,7 +93,7 @@ export class Spar implements Band {
   start(r: THREE.WebGLRenderer) { this.r = r; }
   // ——— trả lời đối thủ
   get perils() { return this.horde.perils; } get brush() { return this.horde.brush; }
-  life() { return this.horde.life(); }
+  life() { return this.horde.life(); /* tỉ thí thì đạo hữu áp chế tu vi cho ngang với mình */ }
   may() { return true; } mates() { return []; } call() {} wake() {} rage() {} order() {}
   /** Chạm chiêu liên tiếp thì chỉ lâu lâu mới chậm cảnh một lần, kẻo khựng hoài. */
   feat(kind: 'pha' | 'ne' | 'vo' | 'do') { if (kind === 'pha' && this.t - this.clash < 5) kind = 'do'; if (kind === 'pha') this.clash = this.t; this.on.feat(kind); }
@@ -120,7 +120,7 @@ export class Spar implements Band {
 
   private say(s: string) { if (!s || !this.who) return 0; this.murmur = { name: this.who.name, text: s }; this.sound.word(this.who.id); return (this.wait = 1.7 + s.length * 0.052); }
   private *speak(l: string[]): Act { for (const s of l) { let t = this.say(s); while (t > 0) t -= yield; } }
-  private kit(h: Host, r: Rival): Fiend { return { id: h.id as Fiend['id'], name: h.name, title: r.style, build: { file: '' } as Fiend['build'], tall: 1.74 * h.b.grow, hue: r.hue, sect: 'chinh', wit: r.wit, reach: r.reach, hp: r.hp, bite: r.bite, speed: r.speed, poise: 0.2, see: 99, leash: SPAR.leash, moves: r.moves, rage: r.rage, realm: 0, gain: 0, boss: true, back: 0 }; }
+  private kit(h: Host, r: Rival): Fiend { return { id: h.id as Fiend['id'], name: h.name, title: r.style, build: { file: '' } as Fiend['build'], tall: 1.74 * h.b.grow, hue: r.hue, sect: 'chinh', wit: r.wit, reach: r.reach, hp: r.hp, bite: r.bite, speed: r.speed, poise: 0.2, see: 99, leash: SPAR.leash, moves: r.moves, rage: r.rage, gain: 0, boss: true, back: 0 }; }
   /** Đợi người `b` làm xong việc vừa giao. */
   private *done(b: Being, a: Act): Act { b.begin(a); yield; while (b.doing) yield; }
 
@@ -158,7 +158,7 @@ export class Spar implements Band {
   private *won(h: Host, r: Rival): Act {
     const { b } = h, m = b.m, P = this.player; this.on.cheer('Thắng nửa chiêu', 0.9); this.sound.clang(0.8); this.fx.burst.flash(m.pos.clone().setY(m.pos.y + 1.2), 6, GOLD, 0.35); const low = m.pos.y - (this.crowd.ground(m.pos.x, m.pos.z, m.pos.y + 1, 90) ?? m.pos.y) < 0.5;
     if (low) { b.b.hold('thua', 8); b.b.play([{ t: 0, p: 'chan' }, { t: 0.34, p: 'chan' }, { t: 0.72, p: 'thua' }], 1, 13); this.crowd.air.dust(m.pos, 0.6); let t = 0; while (t < 1.5) { const dt = yield; t += dt; if (t < 0.45) b.glide(-3.4 * (1 - t / 0.45), dt); } } else { yield* this.ground(b); this.crowd.air.dust(m.pos, 0.4); b.b.hold('thua', 7); b.b.pose('thua', 7); let t = 0; while (t < 1) t += yield; }
-    const d = (save.duel[h.id] ??= [0, 0, 0]), now = Date.now(), first = d[1] < save.realm + 1, part = first ? SPAR.first : now - d[2] > SPAR.rest * 1000 ? SPAR.again : 0; d[0]++; if (part) { d[1] = save.realm + 1; d[2] = now; } const s = part ? this.on.gain(part) : ''; this.sound.ascend(false); this.on.toast(`Thắng ${h.name}${s ? `, ${s}` : ''}`, 4); this.vital.heal(0.4); this.on.keep();
+    const d = (save.duel[h.id] ??= [0, 0, 0]), now = Date.now(), first = d[1] < truth() + 1, part = first ? SPAR.first : now - d[2] > SPAR.rest * 1000 ? SPAR.again : 0; d[0]++; if (part) { d[1] = truth() + 1; d[2] = now; } const s = part ? this.on.gain(part) : ''; this.sound.ascend(false); this.on.toast(`Thắng ${h.name}${s ? `, ${s}` : ''}`, 4); this.vital.heal(0.4); this.on.keep();
     yield* this.part(h, r.lost[this.next(`w${h.id}`, r.lost.length)], P);
   }
   private *lost(h: Host, r: Rival): Act {

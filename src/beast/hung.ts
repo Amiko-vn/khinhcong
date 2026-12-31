@@ -21,8 +21,8 @@ export class Hung extends Thu {
     const p = this.a.chest, pl = this.a.player, to = p.clone().sub(this.pos), d = Math.hypot(to.x, to.z), dist = to.length(), q = this.q, A = q.act, z = this.z, fx = this.a.fx; this.t += dt; this.danger = false; let rage = this.wild && this.angry ? 0.25 : 0; const g = this.floor(this.pos), up = p.y - g > 6.5, low = Math.min(p.y - 1, g + 1); // truyền độ cao thấp để nó nhún qua vách chứ không bay
     if (!this.dead && this.angry && p.distanceTo(this.home) > HUNG.leash) this.calm();
     switch (this.state) {
-      case 'ngu': this.quiet(); q.look = null; A.lie = 1; this.run(new V(), 4, dt); if (this.t > this.wait) this.go('tuan', 1); if (this.angry || dist < HUNG.see * 0.7) { this.angry = true; this.go('day', 0.7); } break;
-      case 'tuan': this.quiet(); this.roam(dt, 2.0, 16); if (Math.random() < dt * 0.03) this.go('ngu', rnd(14, 30)); if (this.angry || dist < HUNG.see) { this.angry = true; this.go('day', 0.35); } break;
+      case 'ngu': this.quiet(); q.look = null; A.lie = 1; this.run(new V(), 4, dt); if (this.t > this.wait) this.go('tuan', 1); if (this.angry || this.sees(dist, HUNG.see * 0.7)) { this.angry = true; this.go('day', 0.7); } break;
+      case 'tuan': this.quiet(); this.roam(dt, 2.0, 16); if (Math.random() < dt * 0.03) this.go('ngu', rnd(14, 30)); if (this.angry || this.sees(dist, HUNG.see)) { this.angry = true; this.go('day', 0.35); } break;
       case 'day': this.quiet(); q.look = p; this.run(new V(), 5, dt, null, this.yawTo(p)); if (this.t > this.wait) { this.a.sound.roar(1, 0.82); this.go('gam', 1.7); } break;
       case 'gam': // chồm đứng hai chân sau, gầm rung cả băng
         this.quiet(); q.look = p; A.rear = this.t < 1.35 ? 1 : 0; A.roar = this.t > 0.2 && this.t < 1.4 ? 1 : 0; rage = 0.7; this.run(new V(), 6, dt, null, this.yawTo(p)); if (Math.random() < dt * 40) fx.mote(this.pos.clone().add(new V(rnd(-1, 1) * z, rnd(0.2, 1.4) * z, rnd(-1, 1) * z)), new V(rnd(-0.4, 0.4), -0.8, rnd(-0.4, 0.4)), 0.1, 1.2, ICE); if (this.t > this.wait) this.go('ap', 0.3); break;

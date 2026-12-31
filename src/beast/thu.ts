@@ -64,7 +64,7 @@ export class Ho extends Thu {
     const p = this.a.chest, pl = this.a.player, to = p.clone().sub(this.pos), d = Math.hypot(to.x, to.z), dist = to.length(), q = this.q, A = q.act; this.t += dt; this.danger = false; let rage = 0; const chase = p.y - 1.1;
     if (!this.dead && this.angry && p.distanceTo(this.home) > HO.leash) this.calm();
     switch (this.state) {
-      case 'tuan': this.quiet(); this.roam(dt, 1.9, 15); if (this.angry || dist < HO.see) { this.angry = true; this.a.sound.roar(clamp(0.8 - dist / 80, 0.2, 0.7)); this.go('gam', 1.15); } break;
+      case 'tuan': this.quiet(); this.roam(dt, 1.9, 15); if (this.angry || this.sees(dist, HO.see)) { this.angry = true; this.a.sound.roar(clamp(0.8 - dist / 80, 0.2, 0.7)); this.go('gam', 1.15); } break;
       case 'gam': this.quiet(); q.look = p; A.roar = this.t < 0.9 ? 1 : 0; A.crouch = 0.25; this.run(new V(), 6, dt, chase, this.yawTo(p)); rage = 0.6; if (this.t > this.wait) this.go('rinh', 0.5); break;
       case 'rinh': { // vờn quanh, áp sát dần
         this.quiet(); q.look = p; const r = 9.5, a = Math.atan2(this.pos.x - p.x, this.pos.z - p.z) + this.way * 0.55, g = new V(p.x + Math.sin(a) * r, 0, p.z + Math.cos(a) * r).sub(this.pos).setY(0), far = d > 18; if (far) g.copy(to).setY(0); this.run(g.normalize().multiplyScalar(far ? 15 : 7.5).addScaledVector(pl.vel, far ? 0.5 : 0.35), 4, dt, chase); A.crouch = far ? 0 : 0.22;
@@ -107,7 +107,7 @@ export class Ly extends Thu {
     const p = this.a.chest, pl = this.a.player, to = p.clone().sub(this.pos), d = Math.hypot(to.x, to.z), dist = to.length(), q = this.q, A = q.act, g = q.glow; this.t += dt; this.cool = Math.max(0, this.cool - dt); this.danger = false; let rage = 0; const chase = p.y - 0.6;
     if (!this.dead && this.angry && p.distanceTo(this.home) > LY.leash) this.calm(); if (this.state !== 'don' && !this.dead) g.uDie.value = this.hide = Math.max(0, this.hide - dt * 4);
     switch (this.state) {
-      case 'tuan': this.quiet(); if (this.t < this.wait && this.spd < 0.3 && this.wait > 3) A.lie = 0.55; this.roam(dt, 1.7, 11); if (this.angry || dist < LY.see) { this.angry = true; this.a.sound.screech(0.35); this.go('gam', 0.9); } break;
+      case 'tuan': this.quiet(); if (this.t < this.wait && this.spd < 0.3 && this.wait > 3) A.lie = 0.55; this.roam(dt, 1.7, 11); if (this.angry || this.sees(dist, LY.see)) { this.angry = true; this.a.sound.screech(0.35); this.go('gam', 0.9); } break;
       case 'gam': this.quiet(); q.look = p; A.roar = 0.5; this.run(new V(), 6, dt, chase, this.yawTo(p)); rage = 0.5; if (this.t > this.wait) this.go('rinh', 0.4); break;
       case 'rinh': { // giữ khoảng cách, lượn ngang trước mặt
         this.quiet(); q.look = p; const r = 14, a = Math.atan2(this.pos.x - p.x, this.pos.z - p.z) + this.way * 0.5, w = new V(p.x + Math.sin(a) * r, 0, p.z + Math.cos(a) * r).sub(this.pos).setY(0); this.run(w.normalize().multiplyScalar(d > 24 ? 15 : 8.5).addScaledVector(pl.vel, 0.45), 4, dt, chase);

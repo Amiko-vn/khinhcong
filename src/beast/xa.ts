@@ -50,7 +50,7 @@ export class Xa extends Foe {
     if (!this.dead && this.angry && p.distanceTo(this.home) > XA.leash) this.calm(); this.soak(dt);
     switch (this.state) {
       case 'cuon': { // nằm cuộn, đầu lắc lư canh ổ
-        const s = this.drift; this.pos.x += Math.cos(s * 0.7) * 0.25 * dt; this.pos.z += Math.sin(s * 0.5) * 0.25 * dt; this.pos.y = mix(this.pos.y, this.ground(this.pos.x, this.pos.z) + 2.7 + Math.sin(s * 0.9) * 0.35, damp(3, dt)); this.vel.set(0, 0, 0); if (d < 90) this.stare(p, 0.8, dt); if (this.angry || d < XA.see) { this.angry = true; A.sound.hiss(clamp(1.1 - d / 90, 0.3, 1)); this.go('doa', 1.3); } break;
+        const s = this.drift; this.pos.x += Math.cos(s * 0.7) * 0.25 * dt; this.pos.z += Math.sin(s * 0.5) * 0.25 * dt; this.pos.y = mix(this.pos.y, this.ground(this.pos.x, this.pos.z) + 2.7 + Math.sin(s * 0.9) * 0.35, damp(3, dt)); this.vel.set(0, 0, 0); if (d < 90) this.stare(p, 0.8, dt); if (this.angry || this.sees(d, XA.see)) { this.angry = true; A.sound.hiss(clamp(1.1 - d / 90, 0.3, 1)); this.go('doa', 1.3); } break;
       }
       case 've': { const h = new V().subVectors(this.home, this.pos).setY(0), l = h.length(); if (l > 5) { this.slide(h.multiplyScalar(11 / l), 1.7, 3, dt); this.seen.lerp(this.vel.clone().normalize(), damp(5, dt)).normalize(); } else this.orbit(this.home, 3.2, 1.6, 5, 3, dt); if (l <= 5 && this.t > 4) this.go('cuon'); if (this.angry) this.go('truon', 0.6); break; }
       case 'doa': rage = 0.7; gape = this.t < 1 ? 0.95 : 0; this.slide(new V(), 4.6, 5, dt); this.stare(p, 9, dt); if (this.t > this.wait) this.go('truon', 0.9); break;

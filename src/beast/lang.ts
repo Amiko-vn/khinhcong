@@ -49,7 +49,7 @@ export class Lang extends Thu {
     const K = this.pack, p = this.a.chest, pl = this.a.player, to = p.clone().sub(this.pos), d = Math.hypot(to.x, to.z), dist = to.length(), q = this.q, A = q.act, moon = K.moon > 0; this.t += dt; this.danger = false; let rage = moon && this.angry ? 0.42 : 0; const chase = p.y - 1.0 + this.rise, hot = moon ? 1.22 : 1;
     if (K.live[0] === this) K.step(dt, this.a); if (!this.dead && this.angry && p.distanceTo(this.home) > LANG.leash) this.calm();
     switch (this.state) {
-      case 'tuan': this.quiet(); if (this.t < this.wait && this.spd < 0.3 && this.wait > 4.5) A.lie = 1; this.roam(dt, 2.0, 17); if (this.angry || dist < LANG.see) { K.wake(); if (this.state === 'tuan') this.rouse(); } break;
+      case 'tuan': this.quiet(); if (this.t < this.wait && this.spd < 0.3 && this.wait > 4.5) A.lie = 1; this.roam(dt, 2.0, 17); if (this.angry || this.sees(dist, LANG.see)) { K.wake(); if (this.state === 'tuan') this.rouse(); } break;
       case 'gam': // xù lông, nhe nanh; con đầu đàn ngửa cổ tru gọi trăng
         this.quiet(); q.look = p; A.crouch = 0.35; A.roar = this.t < 0.6 ? 0.45 : 0; rage = Math.max(rage, 0.6); this.run(new V(), 6, dt, chase, this.yawTo(p)); if (this.t < dt * 1.5 && dist < 60) this.a.sound.growl(0.4); if (this.t > this.wait) { if (this.lord && !this.sung) this.howl(); else this.go('vay', rnd(0.4, 1.2)); } break;
       case 'tru': { // tru: lúc này đánh trúng là trăng không lên

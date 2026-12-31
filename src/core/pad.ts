@@ -3,8 +3,8 @@ export const PAD: Record<number, string> = {
   0: 'Space', 1: 'KeyQ', 2: 'KeyJ', 3: 'KeyE', 4: 'KeyC', 5: 'KeyF', 6: 'PadGlide', 7: 'ShiftLeft', 8: 'PadBack', 9: 'PadStart',
   10: 'KeyB', 11: 'KeyV', 12: 'Digit1', 13: 'KeyG', 14: 'Digit2', 15: 'Digit3',
 };
-/** Đang giữ nút lượn thì chữ thập đổi sang ba pháp thuật cao nhất và gọi Pháp Tướng; nhấn cần, nút bản đồ là ba bí thuật còn lại. */
-const SHIFT: Record<string, string> = { Digit1: 'Digit6', Digit2: 'Digit4', Digit3: 'Digit5', KeyG: 'KeyX', KeyB: 'Digit7', KeyV: 'Digit8', PadBack: 'Digit9' };
+/** Đang giữ nút lượn thì chữ thập đổi sang ba pháp thuật cao nhất và gọi Pháp Tướng; nhấn cần, nút bản đồ là ba bí thuật còn lại, nút tạm dừng là giấu tu vi. */
+const SHIFT: Record<string, string> = { Digit1: 'Digit6', Digit2: 'Digit4', Digit3: 'Digit5', KeyG: 'KeyX', KeyB: 'Digit7', KeyV: 'Digit8', PadBack: 'Digit9', PadStart: 'KeyL' };
 /** Bốn bí thuật của bốn cảnh giới cao nhất: giữ nút lượn rồi nhấn nút này; chưa tới cảnh giới ấy thì nút vẫn làm việc cũ. */
 const LATE: Record<string, [string, number]> = { KeyC: ['Digit0', 6], KeyF: ['Minus', 7], KeyQ: ['Equal', 8], KeyE: ['Backquote', 9] };
 /** Tên nút in trên từng loại tay cầm, cùng thứ tự với `PAD`. */

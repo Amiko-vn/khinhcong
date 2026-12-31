@@ -8,7 +8,7 @@ import { KINS } from '../beast/spirit';
 import { PEOPLE } from '../folk/people';
 import { clamp, mix, noise2, sstep } from '../core/noise';
 import { REALMS } from '../play/realm';
-import { save } from '../play/save';
+import { save, truth } from '../play/save';
 import { far, reachOf, way } from './way';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -37,7 +37,7 @@ export class Atlas {
   turn(by: number) { const L = [...REGIONS.map(r => r.id as string), 'khong'], g = way.goal(this.p!.pos)?.id ?? 'khong'; save.aim = L[(L.indexOf(g) + by + L.length) % L.length]; this.view(this.last = true); this.list(); }
   /** Bảng năm miền: xa bao nhiêu, vừa sức cảnh giới nào, đã tới chưa. */
   private list() {
-    const p = this.p!.pos, g = way.goal(p); REGIONS.forEach((r, i) => { const e = this.rows[i], d = reachOf(r, p); e.className = `${r === g ? 'goal' : ''}${save.gone.includes(r.id) ? ' gone' : ''}`; e.lastElementChild!.textContent = `${d ? far(d) : 'đang ở đây'} · ${r.level === null ? 'trên tầng mây, không có phe ác' : r.level ? `từ ${REALMS[r.level].name}` : 'ai cũng tới được'}${save.gone.includes(r.id) && d ? ' · đã tới' : ''}`; });
+    const p = this.p!.pos, g = way.goal(p); REGIONS.forEach((r, i) => { const e = this.rows[i], d = reachOf(r, p); e.className = `${r === g ? 'goal' : ''}${save.gone.includes(r.id) ? ' gone' : ''}`; e.lastElementChild!.textContent = `${d ? far(d) : 'đang ở đây'} · ${r.level === null ? 'trên tầng mây, không có phe ác' : `${REALMS[r.level].name} tới ${REALMS[r.upto!].name}`}${save.gone.includes(r.id) && d ? ' · đã tới' : ''}`; });
     for (const l of this.lands) l.e.classList.toggle('goal', !!g && l.id === g.id);
   }
   /** Đổi giữa bản đồ quần đảo và bản đồ bốn bể. */
@@ -46,7 +46,7 @@ export class Atlas {
     if (wide) { const out = Math.max(Math.abs(p.pos.x), Math.abs(p.pos.z)) > FAR * 0.86, x = out ? p.pos.x : 0, z = out ? p.pos.z : 0; if (Math.hypot(wrap(x - this.c.x), wrap(z - this.c.z)) > 60 || !this.full) { this.c = { x, z }; this.chart(); } }
     const to = (e: HTMLElement, x: number, z: number) => { if (!wide) { e.style.left = at(x); e.style.top = at(z); return; } e.style.left = `${50 + (wrap(x - this.c.x) / FAR) * 50}%`; e.style.top = `${50 + (wrap(z - this.c.z) / FAR) * 50}%`; };
     to(m, p.pos.x, p.pos.z); a.hidden = !this.altar; if (this.altar) to(a, this.altar.x, this.altar.z); for (const l of this.lands) to(l.e, l.x, l.z);
-    const l = this.marks(); this.folk.forEach((e, i) => { e.hidden = save.realm < (PEOPLE[i].rank ?? 0) || Math.abs(PEOPLE[i].at[0]) > SPAN; }); for (const e of this.folk) e.classList.toggle('goal', l.some(q => q.goal && q.name === e.textContent)); for (const e of this.live) e.remove();
+    const l = this.marks(); this.folk.forEach((e, i) => { e.hidden = truth() < (PEOPLE[i].rank ?? 0) || Math.abs(PEOPLE[i].at[0]) > SPAN; }); for (const e of this.folk) e.classList.toggle('goal', l.some(q => q.goal && q.name === e.textContent)); for (const e of this.live) e.remove();
     this.live = l.filter(q => (wide ? q.goal : !this.folk.some(e => e.textContent === q.name))).map(q => { const e = document.createElement('span'); e.className = q.goal ? 'sect goal' : 'sect'; e.textContent = q.name; to(e, q.x, q.z); $('map-pins').append(e); return e; });
     // đội đang bay ngang tên người khác thì nhãn dạt lên hay xuống một dòng cho cả hai đều đọc được
     const box = (e: Element) => e.getBoundingClientRect(), all = [...$('map-pins').children].filter(e => e.textContent && !this.live.includes(e as HTMLElement)).map(box), free = (e: HTMLElement, y: number) => { e.style.margin = `${y}px 0 0 0`; const b = box(e); return !all.some(o => o.left < b.right + 4 && b.left < o.right + 4 && o.top < b.bottom - 4 && b.top < o.bottom - 4); };
