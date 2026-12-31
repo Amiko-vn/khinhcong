@@ -416,7 +416,7 @@ async function boot() {
   hide = new Hide(player, hero, fx, sound, path, vital, beasts, {
     toast, busy: () => (spar.busy ? 'Đang tỉ thí, không giấu được tu vi' : beasts.focus ? 'Đang bị để mắt tới, không giấu được tu vi' : arts.rites.dharma.left > 0 ? 'Pháp Tướng còn đứng đó, không giấu được tu vi' : folk.talk || sect.talk ? 'Đang trò chuyện, không giấu được tu vi' : ''),
     ready: r => Promise.all([arts.equip(r, renderer), hero.robe.ready(r, renderer)]).catch(() => {}),
-    changed: () => { setWheel(save.realm); if (veil.on) arts.clear(); dress(); keep(); },
+    changed: () => { setWheel(save.realm); if (veil.on) { arts.clear(); glory = 0; if ($('card').classList.contains('gold')) { cardT = 0; $('card').classList.remove('on'); setTimeout(() => cardT > 0 || $('card').classList.remove('gold'), 900); } } /* vừa bộc phát xong đã giấu lại thì cất thẻ xưng danh */ dress(); keep(); },
     reveal: (name, forced) => { const f = beasts.focus ?? beasts.near(60).find(f => f.lair.kind === 'ma'), n = f && f.lair.rank !== undefined && f.lair.kind === 'ma' && gapOf(f.lair.rank) > 0 ? f.name : ''; toastT = 0; $('toast').classList.remove('on'); card(name, forced ? 'Chân thân hộ thể' : 'Tu vi bộc phát', '', 2.6); $('card').classList.add('gold'); glory = 2; post.gold = Math.max(post.gold, 0.6); storm.flash = Math.max(storm.flash, 0.35); slow = Math.max(slow, 0.9); follow.kick(1.2); if (f?.friendly) spar.startle(); else if (n) say(n, `Ngươi... ngươi là ${path.realm.name}?!`, 4); },
   });
   setWheel(save.realm); await hero.robe.wear(save.realm); await hero.robe.ready(save.realm, renderer).catch(() => {});
