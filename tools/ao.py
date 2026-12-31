@@ -1,4 +1,4 @@
-"""Đóng gói tranh thêu thành ảnh cho game: tà áo ao-1..5.jpg (bốn thân xếp ngang: trước, sau, trái, phải), áo choàng choang-3|4|5.jpg, gấm, pháp luân, sen, thiên nhãn, hắc động.
+"""Đóng gói tranh thêu thành ảnh cho game: tà áo ao-1..9.jpg (bốn thân xếp ngang: trước, sau, trái, phải), áo choàng choang-3..9.jpg, gấm, pháp luân, sen, thiên nhãn, hắc động.
 Tranh vẽ ra là tấm lụa hơi hình thang trên nền sáng: dò hai mép từng hàng, nắn lại thành chữ nhật rồi mới xếp.
 Dùng (máy mac, cần numpy và sips): python3 tools/ao.py <thư mục tranh .png> [tên tranh thay thế, ví dụ kd_truoc=kd_truoc_2 ...]"""
 import os, struct, subprocess, sys, tempfile, zlib
@@ -39,7 +39,8 @@ def flat(a, W, H, inset=0.02):
     s = max(1, round((b - t) / H)); return sum(grid(a, x0[:, None] + g[:, None] * u, np.repeat((v + k - (s - 1) / 2)[:, None], W, 1)) for k in range(s)) / s
 
 # lụa trắng trên nền trắng thì không dò mép được: ghi sẵn bốn góc. Trên trái, trên phải, dưới trái, dưới phải (phần bề rộng), hàng trên, hàng dưới (phần bề cao)
-QUAD = {'lh_truoc': (.150, .845, .030, .975, .012, .992), 'lh_sau': (.085, .920, .050, .950, .014, .990), 'lh_ben': (.150, .850, .045, .960, .046, .853), 'lh_choang': (.060, .945, .062, .950, .050, .945)}
+QUAD = {'lh_truoc': (.150, .845, .030, .975, .012, .992), 'lh_sau': (.085, .920, .050, .950, .014, .990), 'lh_ben': (.150, .850, .045, .960, .046, .853), 'lh_choang': (.060, .945, .062, .950, .050, .945),
+        'hop_ben': (.020, .982, .022, .984, .014, .952)}
 def quad(a, k, W, H):
     h, w = a.shape[:2]; l0, r0, l1, r1, t, b = k; v = (np.arange(H) + .5) / H; u = (np.arange(W) + .5) / W; l, r = l0 + (l1 - l0) * v, r0 + (r1 - r0) * v
     return grid(a, (l[:, None] + (r - l)[:, None] * u) * w, np.repeat((t + (b - t) * v)[:, None] * h, W, 1))
@@ -52,8 +53,8 @@ def body(a, k, W, H):
 
 if __name__ == '__main__':
     has = lambda n: os.path.exists(os.path.join(SRC, ALT.get(n, n) + '.png'))
-    for r, k in ((1, 'tc'), (2, 'kd'), (3, 'na'), (4, 'ht'), (5, 'lh')):
+    for r, k in ((1, 'tc'), (2, 'kd'), (3, 'na'), (4, 'ht'), (5, 'lh'), (6, 'hop'), (7, 'dai'), (8, 'kiep'), (9, 'de')):
         if all(has(f'{k}_{s}') for s in ('truoc', 'sau', 'ben')): b = cut(k + '_ben', 512, 2048); save(f'ao-{r}.jpg', np.concatenate([cut(k + '_truoc', 512, 2048), cut(k + '_sau', 512, 2048), b, b[:, ::-1]], 1), 86)
         if has(k + '_choang'): save(f'choang-{r}.jpg', body(load(k + '_choang'), BODY[k + '_choang'], 1024, 1536) if k + '_choang' in BODY and k + '_choang' not in ALT else cut(k + '_choang', 1024, 1536), 87)
-    for n in ('gam', 'phapluan', 'sen', 'thiennhan', 'phapluan5', 'hacdong'):
+    for n in ('gam', 'phapluan', 'sen', 'thiennhan', 'phapluan5', 'phapluan6', 'phapluan7', 'phapluan8', 'phapluan9', 'hacdong'):
         if has(n): save(n + '.jpg', load(n), 86)

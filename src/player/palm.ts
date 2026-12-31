@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { clamp, damp, mix, sstep } from '../core/noise';
 import { twist, wrap } from './limb';
 
-/** Năm thế chưởng, sáu pháp thuật (6 tới 11) và bốn bí thuật (12 tới 15). Mỗi thế là vài mốc tư thế nối nhau bằng một đường cong trơn: tay vòng qua mốc chứ không dừng ở từng mốc; hông xoay trước, vai theo, tay đi sau cùng. */
+/** Năm thế chưởng, sáu pháp thuật (6 tới 11) và tám bí thuật (12 tới 19). Mỗi thế là vài mốc tư thế nối nhau bằng một đường cong trơn: tay vòng qua mốc chứ không dừng ở từng mốc; hông xoay trước, vai theo, tay đi sau cùng. */
 const V = THREE.Vector3;
-export type PalmKind = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+export type PalmKind = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19;
 /** Pháp thuật theo thứ tự phím 1 tới 6. */
 export const SPELLS: PalmKind[] = [6, 7, 8, 9, 10, 11];
 /** Bí thuật: phím riêng, và từ cảnh giới nào thì dùng được. Phần đánh ở `src/play/rites.ts`. */
-export const RITES: { k: PalmKind; key: string; rank: number }[] = [{ k: 12, key: 'KeyX', rank: 1 }, { k: 13, key: 'Digit7', rank: 0 }, { k: 14, key: 'Digit8', rank: 2 }, { k: 15, key: 'Digit9', rank: 3 }];
+export const RITES: { k: PalmKind; key: string; rank: number }[] = [{ k: 12, key: 'KeyX', rank: 1 }, { k: 13, key: 'Digit7', rank: 0 }, { k: 14, key: 'Digit8', rank: 2 }, { k: 15, key: 'Digit9', rank: 3 }, { k: 16, key: 'Digit0', rank: 6 }, { k: 17, key: 'Minus', rank: 7 }, { k: 18, key: 'Equal', rank: 8 }, { k: 19, key: 'Backquote', rank: 9 }];
 /** `palm10`, `hit3` là thế thứ mấy; sự kiện khác thì 0. */
 export const kindOf = (e: string) => +(/^(?:palm|hit)(\d+)$/.exec(e)?.[1] ?? 0) as PalmKind | 0;
 /** `hit`: lúc đòn đánh ra; `dur`: hết thế; `next`: từ lúc nào thì nối được thế khác; `slow`: vừa ra chiêu vừa đi thì còn bao nhiêu phần tốc độ; `cool`: hồi chiêu mấy giây. */
@@ -28,6 +28,10 @@ export const PALMS: Record<PalmKind, { name: string; hit: number; dur: number; n
   13: { name: 'Băng Phách Liên Hoa', hit: 0.60, dur: 1.25, next: 1.0, qi: 26, slow: 0.5, cool: 15 },
   14: { name: 'Hoả Phượng Liệu Nguyên', hit: 0.78, dur: 1.45, next: 1.15, qi: 38, slow: 0.45, cool: 20 },
   15: { name: 'Thất Tinh Trụy', hit: 0.86, dur: 1.55, next: 1.25, qi: 44, slow: 0.45, cool: 25 },
+  16: { name: 'Phiên Thiên Ấn', hit: 1.02, dur: 1.80, next: 1.5, qi: 54, slow: 0.4, cool: 34 },
+  17: { name: 'Đại Nhật Lăng Thiên', hit: 1.34, dur: 2.25, next: 1.9, qi: 62, slow: 0.35, cool: 44 },
+  18: { name: 'Vạn Kiếp Lôi Trì', hit: 0.90, dur: 1.65, next: 1.35, qi: 66, slow: 0.4, cool: 46 },
+  19: { name: 'Vạn Cổ Trường Hà', hit: 1.12, dur: 1.95, next: 1.6, qi: 78, slow: 0.35, cool: 70 },
 };
 
 type N3 = [number, number, number];
@@ -71,12 +75,14 @@ const MARKS: Record<PalmKind, Mark[]> = {
   13: [M(0, waist(1, 0.12), waist(-1, 0.12), 0, 0.04, 0.12, 0.3), M(0.24, H([0.20, -0.34, 0.30], [-0.5, -0.1, 0.8], [0, 1, 0.1], [0.6, -0.7, 0]), H([-0.20, -0.34, 0.30], [0.5, -0.1, 0.8], [0, 1, 0.1], [-0.6, -0.7, 0]), 0, 0.12, 0.24, 0.45), M(0.61, H([0.17, 0.05, 0.40], [-0.35, 0.35, 0.85], [0, 0.95, -0.3], [0.65, -0.7, 0]), H([-0.17, 0.05, 0.40], [0.35, 0.35, 0.85], [0, 0.95, -0.3], [-0.65, -0.7, 0]), 0, -0.08, 0.06, 0.6, true), M(1.0, H([0.24, 0.10, 0.36], [-0.1, 0.5, 0.85], [0, 0.95, -0.3], [0.65, -0.7, 0]), H([-0.24, 0.10, 0.36], [0.1, 0.5, 0.85], [0, 0.95, -0.3], [-0.65, -0.7, 0]), 0, -0.05, 0.05, 0.55)],
   // Hoả Phượng: vần cầu khí rồi đẩy như Thần Long. Thất Tinh: chỉ lên trời rồi chỉ vào mục tiêu như Lôi Quyết. Lấy lại mốc của hai thế ấy ở dưới
   14: [], 15: [],
+  // Phiên Thiên Ấn: nâng trời rồi ấn xuống như Kình Thiên. Đại Nhật: chắp tay, dang rộng, giơ quá đầu rồi ấn xuống như gọi pháp tướng. Lôi Trì: dẫn sét như Lôi Quyết. Trường Hà: dang tay đón dòng sông như lúc mời pháp tướng ra
+  16: [], 17: [], 18: [], 19: [],
 };
 /** Ba thế đầu, đứng trên đất thì cả người lao tới (m/s) ngay lúc tay bắt đầu đẩy. */
 export const LUNGE = 2.4, lungeAt = (k: PalmKind) => (k <= 3 ? PALMS[k].hit - 0.13 : 9);
-const pace = (from: PalmKind, to: PalmKind) => { const r = PALMS[to].hit / PALMS[from].hit; MARKS[to] = MARKS[from].map(m => ({ ...m, t: m.t * r })); }; pace(9, 14); pace(7, 15);
+const pace = (from: PalmKind, to: PalmKind) => { const r = PALMS[to].hit / PALMS[from].hit; MARKS[to] = MARKS[from].map(m => ({ ...m, t: m.t * r })); }; pace(9, 14); pace(7, 15); pace(8, 16); pace(10, 17); pace(7, 18); pace(12, 19);
 /** Từ chỗ tay đang ở về tới đường đi của thế mới mất bao lâu (giây). */
-const JOIN: Record<PalmKind, number> = { 1: 0.18, 2: 0.18, 3: 0.24, 4: 0.20, 5: 0.34, 6: 0.22, 7: 0.26, 8: 0.24, 9: 0.30, 10: 0.28, 11: 0.28, 12: 0.28, 13: 0.24, 14: 0.30, 15: 0.26 };
+const JOIN: Record<PalmKind, number> = { 1: 0.18, 2: 0.18, 3: 0.24, 4: 0.20, 5: 0.34, 6: 0.22, 7: 0.26, 8: 0.24, 9: 0.30, 10: 0.28, 11: 0.28, 12: 0.28, 13: 0.24, 14: 0.30, 15: 0.26, 16: 0.26, 17: 0.28, 18: 0.26, 19: 0.28 };
 const UP = 0.27, FORE = 0.27;
 const basis = (x: THREE.Vector3, y: THREE.Vector3, z: THREE.Vector3) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 

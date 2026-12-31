@@ -22,7 +22,7 @@ import { clamp, damp, mix, sstep } from '../core/noise';
 const TILT = 1.32;
 const V = THREE.Vector3, UP = new V(0, 1, 0);
 /** Sáu pháp thuật. Hao khí và hồi chiêu ở `PALMS` (`src/player/palm.ts`), sát thương mỗi nhát ở `BITE` (`src/beast/beasts.ts`). Trận kiếm của Vạn Kiếm Quyết ở `ARRAYS` (`swarm.ts`). `bolts`: bao nhiêu tia sét theo cảnh giới; `field`: bán kính lôi trận; `drop`: bàn tay dựng lên ở cao bao nhiêu, `back`: lùi ra sau mục tiêu bao nhiêu để người chơi thấy trọn lòng bàn tay, `fall`: mất mấy giây, `press`: bán kính trúng đòn. */
-export const ARTS = { bolts: [5, 5, 8, 12, 17, 24], /** Sau cú đè và cú ấn: thêm mấy chưởng ấn rơi quanh đó. */ after: [0, 0, 0, 0, 5, 12], rain: 9, field: 6.5, drop: 12, back: 15, fall: 0.42, press: 8, /** Pháp tướng ấn xuống: trúng trong bán kính này, sau lúc tay ấn mấy giây. */ titan: 17, late: 0.10 };
+export const ARTS = { bolts: [5, 5, 8, 12, 17, 24, 26, 28, 32, 34], /** Sau cú đè và cú ấn: thêm mấy chưởng ấn rơi quanh đó. */ after: [0, 0, 0, 0, 5, 12, 13, 14, 15, 18], rain: 9, field: 6.5, drop: 12, back: 15, fall: 0.42, press: 8, /** Pháp tướng ấn xuống: trúng trong bán kính này, sau lúc tay ấn mấy giây. */ titan: 17, late: 0.10 };
 
 export class Arts {
   swarm: Swarm; rites: Rites; hand = new SkyHand(); private to = new V(0, 0, 1); private ready = 0;

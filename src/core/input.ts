@@ -1,7 +1,7 @@
 import { Pad } from './pad';
 
 /** Phím theo vị trí trên bàn phím; bộ gõ nào không báo vị trí thì suy từ chữ. */
-const name = (e: KeyboardEvent) => e.code || (e.key === ' ' ? 'Space' : /^[a-z]$/i.test(e.key) ? `Key${e.key.toUpperCase()}` : e.key);
+const name = (e: KeyboardEvent) => (e.code === 'IntlBackslash' ? 'Backquote' /* bàn phím châu Âu trên máy Mac */ : e.code) || (e.key === ' ' ? 'Space' : /^[a-z]$/i.test(e.key) ? `Key${e.key.toUpperCase()}` : e.key);
 /** Bàn phím + chuột + tay cầm. Khoá chuột nếu trình duyệt cho phép, nếu không thì giữ chuột trái để xoay. */
 export class Input {
   down = new Set<string>();
@@ -28,7 +28,7 @@ export class Input {
       const c = name(e); if (e.metaKey || e.ctrlKey) { this.down.clear(); return; } // giữ Cmd thì máy Mac không báo lúc nhả các phím khác
       if (c.startsWith('Arrow') && e.target instanceof HTMLInputElement) return; // đang chỉnh thanh trượt bằng phím mũi tên
       if (!e.repeat && this.active) this.pressed.add(c); this.down.add(c);
-      if (this.active && /^(Key.|Digit[1-9]|Arrow.*|Space|Tab)$/.test(c)) e.preventDefault(); // ô tìm nhanh hay thanh cuộn của trình duyệt đừng giành phím của game
+      if (this.active && /^(Key.|Digit[0-9]|Minus|Equal|Backquote|Arrow.*|Space|Tab)$/.test(c)) e.preventDefault(); // ô tìm nhanh hay thanh cuộn của trình duyệt đừng giành phím của game
     }, true);
     addEventListener('mousedown', () => this.desk(), true); addEventListener('mousemove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 3 && performance.now() - this.pad.usedAt > 500) this.desk(); }, true); // bàn rung làm chuột nhích thì chưa tính
     addEventListener('keyup', e => this.down.delete(name(e)), true);

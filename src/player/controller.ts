@@ -60,7 +60,7 @@ export class Player {
   eta = 9;
   events: Ev[] = [];
   /** Cảnh giới cho thêm: `cost` hao khí bao nhiêu phần, `water` riêng lúc đạp nước, `dash` lướt dài gấp mấy, `leap` đại khinh công cao gấp mấy, `palm` chưởng mạnh gấp mấy. Đặt ở `src/play/realm.ts`. */
-  gift = { cost: 1, water: 1, dash: 1, leap: 1, palm: 1, /** Dùng được mấy pháp thuật (phím 1 tới 5). */ arts: 1, /** Cảnh giới thứ mấy, từ 0: quyết định trang phục, màu khí, số dấu tay. */ rank: 0, /** Ngự kiếm hao khí bao nhiêu phần, bay nhanh gấp mấy. */ sword: [1, 1], /** Ngự không được: bay hẳn, không rơi. */ fly: false, /** Đạp hư: cú lướt nhanh gấp mấy; ngự không nhanh gấp mấy. */ blink: 1, soar: 1 }; /** Mỗi pháp thuật còn mấy giây mới hồi chiêu. */ cool = SPELLS.map(() => 0); /** Hồi chiêu của bốn bí thuật, theo thứ tự `RITES`. */ wane = RITES.map(() => 0);
+  gift = { cost: 1, water: 1, dash: 1, leap: 1, palm: 1, /** Dùng được mấy pháp thuật (phím 1 tới 5). */ arts: 1, /** Cảnh giới thứ mấy, từ 0: quyết định trang phục, màu khí, số dấu tay. */ rank: 0, /** Ngự kiếm hao khí bao nhiêu phần, bay nhanh gấp mấy. */ sword: [1, 1], /** Ngự không được: bay hẳn, không rơi. */ fly: false, /** Đạp hư: cú lướt nhanh gấp mấy; ngự không nhanh gấp mấy. */ blink: 1, soar: 1, /** Pháp thuật hồi nhanh gấp mấy. */ haste: 1 }; /** Mỗi pháp thuật còn mấy giây mới hồi chiêu. */ cool = SPELLS.map(() => 0); /** Hồi chiêu của bốn bí thuật, theo thứ tự `RITES`. */ wane = RITES.map(() => 0);
   /** Đang tĩnh toạ (phím G). */
   sitting = false; /** Đang cúi xuống hái hoặc gieo: còn bao nhiêu giây, và hướng tới cây. */ pick = 0; private pickYaw = 0;
   /** Đang ở màn tập: học lượn như người mới, chưa ngự không. */ novice = false;
@@ -201,8 +201,8 @@ export class Player {
   /** Chuột trái hoặc J: liên hoàn ba chưởng. Q: xoay người quét quanh. E: tụ khí rồi đẩy một chưởng lớn. 1 tới 5: pháp thuật. */
   private strike(dt: number, input: Input, yaw: number, pitch: number) {
     this.palmWait -= dt; if (this.palmWait < 0) this.palmBuf = 0; if (!this.palm && (this.combo > 0) && (this.palmT += dt) > 0.45) this.combo = 0;
-    this.cool = this.cool.map(c => Math.max(0, c - dt)); const n = SPELLS.findIndex((_, i) => input.hit(`Digit${i + 1}`)) + 1; if (n > this.gift.arts) this.emit('sealed'); else if (n && this.cool[n - 1] > 0.45) this.emit('cooling');
-    this.wane = this.wane.map(c => Math.max(0, c - dt)); const j = RITES.findIndex(q => input.hit(q.key)), rite = j < 0 || this.novice ? null : RITES[j]; if (rite) { if (this.gift.rank < rite.rank) this.emit('sealed'); else if (this.wane[j] > 0.45) this.emit('cooling'); }
+    this.cool = this.cool.map(c => Math.max(0, c - dt * this.gift.haste)); const n = SPELLS.findIndex((_, i) => input.hit(`Digit${i + 1}`)) + 1; if (n > this.gift.arts) this.emit('sealed'); else if (n && this.cool[n - 1] > 0.45) this.emit('cooling');
+    this.wane = this.wane.map(c => Math.max(0, c - dt * this.gift.haste)); const j = RITES.findIndex(q => input.hit(q.key)), rite = j < 0 || this.novice ? null : RITES[j]; if (rite) { if (this.gift.rank < rite.rank) this.emit('sealed'); else if (this.wane[j] > 0.45) this.emit('cooling'); }
     const want: PalmKind | 0 = rite && this.gift.rank >= rite.rank && this.wane[j] <= 0.45 ? rite.k : n && n <= this.gift.arts && this.cool[n - 1] <= 0.45 ? ((n + 5) as PalmKind) : input.hit('KeyE') ? 5 : input.hit('KeyQ') ? 4 : input.hit('Mouse0') || input.hit('KeyJ') ? 1 : 0;
     if (want) { this.palmBuf = want; this.palmWait = 0.45; }
     if (this.dash > 0 || this.mode === 'wall' || this.mode === 'dive') { this.palm = 0; return; }

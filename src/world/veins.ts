@@ -16,9 +16,13 @@ export const VEINS: Spot[] = [
   ['Linh nhãn trụ đá tây', -409, 103.7, 20, 40, 1], ['Linh nhãn trụ đá nam', 228, 102.6, 236, 40, 1], ['Linh nhãn cột đá giữa biển', 130, 69.9, 332, 40, 1], ['Linh nhãn đảo tây nam', -246, 40.9, 335, 40, 1],
   ['Linh Dược Cốc', LODGE.x - 24, landHeight(LODGE.x - 24, LODGE.z + 26), LODGE.z + 26, 26], ['Vạn Thú Lâm', GLADES[0].x + 15, gladeY(0), GLADES[0].z + 12, 30], ['Tiên cung trên mây', FLOATS[0].x, FLOATS[0].top + 0.2, FLOATS[0].z + 18, 34], ['Kiếm đài', DAIS.x + 11, DAIS.h + 0.8, DAIS.z, 60, 1], ['Đình đón gió', FLOATS[6].x, FLOATS[6].top, FLOATS[6].z, 60, 1],
   deep('Địa tâm hoả mạch', 'huyet', 0, 34, 30, 260), deep('Cửu U âm mạch', 'minh', 0, 8, -30, 260), deep('Vạn niên băng mạch', 'bang', 1, 10, 48, 320), deep('Sát khí chiến mạch', 'chien', 0, 22, -52, 340), sky('Cửu Thiên thần mạch', 1, 420), sky('Tinh hà linh nhãn', 5, 520),
+  // Thần mạch cạnh hang của Tứ Đại Hung Thú, mỗi cảnh giới từ Hợp Thể mở một chỗ
+  ['U Minh thần mạch', -1330.2, 7.9, 1243, 1500, 6, 'minh'], ['Cổ Chiến thần mạch', 2146.8, 16.9, -641.3, 1800, 7, 'chien'], ['Huyền Băng thần mạch', -173.4, 58, -1879.8, 2200, 8, 'bang'], ['Huyết Uyên thần mạch', 1997.4, 30.9, 1307.8, 2600, 9, 'huyet'],
 ];
 /** Bán kính vòng linh khí, số giây để linh mạch cạn đầy lại. Hút nhanh hay chậm là theo cảnh giới: `REALMS` trong `src/play/realm.ts`. */
 export const VEIN = { r: 4.2, refill: 420 };
+/** Cảnh giới từ Hợp Thể trở lên hút được sâu hơn: cùng một linh mạch cho nhiều tu vi gấp mấy. */
+const DEPTH = [1, 1, 1, 1, 1, 1, 1.5, 2.2, 3.2, 4.5];
 
 const GOLD = 'mix(vec3(1.35, 0.92, 0.36), vec3(1.02, 0.62, 1.55), uEye)', PALE = 'vec3(0.45, 1.15, 1.10)';
 const add = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending } as const;
@@ -76,7 +80,7 @@ export class Veins {
   /** `past`: bỏ qua linh mạch gần hơn chừng này mét, khi muốn chỉ sang chỗ khác. */
   nearest(p: THREE.Vector3, realm: number, past = 0) { let b = -1, d = 1e9; this.at.forEach((a, i) => { const q = a.distanceTo(p); if (this.left[i] > 0.3 && q < d && q >= past && this.open(i, realm)) { d = q; b = i; } }); return b < 0 ? null : { i: b, d, p: this.at[b] }; }
   /** Hút linh khí ở linh mạch `i`, mỗi giây `pull`; trả về tu vi nhận được. */
-  drain(i: number, dt: number, pull: number) { const cap = VEINS[i][4], q = Math.min(this.left[i] * cap, pull * dt); this.left[i] = Math.max(0, this.left[i] - q / cap); return q; }
+  drain(i: number, dt: number, pull: number, realm = 0) { const cap = VEINS[i][4] * (DEPTH[realm] ?? 1), q = Math.min(this.left[i] * cap, pull * dt); this.left[i] = Math.max(0, this.left[i] - q / cap); return q; }
   update(dt: number, on: number, cam: THREE.Vector3, hero: THREE.Vector3) {
     for (const f of this.far) { const up = this.world.bodies.some(b => b.id === f.id); if (up && !f.done) f.lay(); f.done = up; this.items[f.i].g.visible = up; }
     this.lit += ((on >= 0 ? 1 : 0) - this.lit) * Math.min(1, dt * 1.5); this.aura.position.copy(hero).add(new THREE.Vector3().subVectors(hero, cam).setY(0).normalize().multiplyScalar(0.7)); this.aura.position.y += 1; // nằm sau lưng người, viền sáng quanh vai

@@ -66,6 +66,10 @@ const HAIR = `{ vec3 L = directionalLights[0].direction, Vv = normalize(vViewPos
     float nl = dot(normal, L), sf = hx.g - 0.5, lum = (0.55 + 0.9 * hx.r) * hTone; vec3 T1 = normalize(T + normal * (0.08 + sf * 0.24)), T2 = normalize(T + normal * (-0.14 + sf * 0.32)); float d1 = dot(T1, H), d2 = dot(T2, H), d3 = dot(T1, normalize(Up + Vv));
     float a1 = pow(max(0.0, 1.0 - d1 * d1), 60.0), a2 = pow(max(0.0, 1.0 - d2 * d2), 12.0), a3 = pow(max(0.0, 1.0 - d3 * d3), 30.0);
     outgoingLight = diffuseColor.rgb * (mix(vec3(1.14, 1.09, 1.04), vec3(1.34, 1.31, 1.28), 0.5 + 0.5 * dot(normal, Up)) + sun * RECIPROCAL_PI * 0.20 * clamp((nl + 0.45) / 1.45, 0.0, 1.0) * mix(0.25 * wSh, 1.0, sunSh));
+    // tóc bạc: cách bắt sáng ở trên chỉnh cho tóc đen, đem dùng cho tóc trắng thì cháy thành một khối. Nền ánh trời hạ xuống, nắng có bên sáng bên tối, khe giữa các sợi ngả xám lam
+    float pale = smoothstep(0.10, 0.45, dot(diffuse, vec3(0.30, 0.59, 0.11)));
+    if (pale > 0.0) { float st = (0.50 + hx.r) * hTone, up = 0.5 + 0.5 * dot(normal, Up), wr = clamp((nl + 0.30) / 1.30, 0.0, 1.0); vec3 k = diffuse / max(max(diffuse.r, diffuse.g), max(diffuse.b, 1e-3)), body = mix(vec3(0.150, 0.158, 0.180), vec3(0.80), smoothstep(0.42, 1.30, st)) * mix(vec3(1.0), k, 0.8) * hIn;
+      outgoingLight = mix(outgoingLight, body * (mix(vec3(0.38, 0.385, 0.41), vec3(0.70, 0.705, 0.72), up) + sun * RECIPROCAL_PI * 0.34 * wr * wr * mix(0.12 * wSh, 1.0, sunSh)), pale); }
     outgoingLight += sun * sunSh * smoothstep(-0.25, 0.55, nl) * (a1 * vec3(0.0270, 0.0260, 0.0250) + a2 * vec3(0.0110, 0.0103, 0.0096)) * lum + vec3(0.030, 0.0300, 0.0300) * a3 * smoothstep(-0.35, 0.8, dot(normal, Up)) * lum; }\n`;
 
 /** Gắn bóng riêng và cách bắt sáng theo loại chất liệu. */
