@@ -118,7 +118,7 @@ export class Spar implements Band {
   halt() { const s = this.scene; this.scene = null; s?.return(); this.murmur = null; }
 
   /** Phần nghĩ và đánh, cùng nhịp với yêu thú. */
-  step(dt: number, peace: boolean) { this.t += dt; this.look(); if (this.realm !== save.realm) { this.realm = save.realm; if (this.foe && this.who) this.foe.match(RIVALS[this.who.id].hp, 1, true); } // bộc phát giữa trận thì mức chênh đổi ngay
+  step(dt: number, peace: boolean) { this.t += dt; this.look(); if (this.realm !== save.realm) { this.realm = save.realm; if (this.foe && this.who) this.weigh(this.foe, this.who); } // bộc phát giữa trận thì mức chênh đổi ngay
     if (peace) { if (this.scene) this.halt(); return; } this.eye.copy(this.player.pos).setY(this.player.pos.y + 1.45); if (this.scene?.next(dt).done) this.scene = null; if (this.murmur && (this.wait -= dt) <= 0) this.murmur = null; }
   /** Phần cử động; gọi ngay trước lúc mọi người cùng cử động. */
   show(dt: number) { if (this.foe?.on) this.foe.show(this.foe.ice > 0 ? dt * 0.02 : dt, true); }
@@ -126,6 +126,8 @@ export class Spar implements Band {
   private say(s: string) { if (!s || !this.who) return 0; this.murmur = { name: this.who.name, text: s }; this.sound.word(this.who.id); return (this.wait = 1.7 + s.length * 0.052); }
   private *speak(l: string[]): Act { for (const s of l) { let t = this.say(s); while (t > 0) t -= yield; } }
   private kit(h: Host, r: Rival): Fiend { return { id: h.id as Fiend['id'], name: h.name, title: r.style, build: { file: '' } as Fiend['build'], tall: 1.74 * h.b.grow, hue: r.hue, sect: 'chinh', wit: r.wit, reach: r.reach, hp: r.hp, bite: r.bite, speed: r.speed, poise: 0.2, see: 99, leash: SPAR.leash, moves: r.moves, rage: r.rage, gain: 0, boss: true, back: 0 }; }
+  /** Cân sức đối thủ theo mức chênh cảnh giới lúc này; ngang nhau thì người ấy dốc hết sức. */
+  private weigh(f: Friend, h: Host) { const r = RIVALS[h.id], e = gapOf(h.tu) === 0 ? r.even : undefined; f.match(r.hp * (e?.hp ?? 1), e?.bite ?? 1, true); f.k.wit = e?.wit ?? r.wit; }
   /** Đợi người `b` làm xong việc vừa giao. */
   private *done(b: Being, a: Act): Act { b.begin(a); yield; while (b.doing) yield; }
 
@@ -139,7 +141,7 @@ export class Spar implements Band {
       for (t = 0; P.pos.distanceTo(m.pos) > 11 || P.sitting; ) { if (!t) this.say('Mời đạo hữu qua bên này.'); t += yield; b.face = me(); if (t > 30) { this.out = 'bo'; break; } }
       if (!this.out) { // chào nhau rồi vào thế
         yield* this.done(b, b.turn(me())); const f = new Fighter(b, GUARD[h.id], this.eye), foe = (this.foe = new Friend(this.kit(h, r), h.tu, f, c, this.arena, this, { yield: () => { this.out ??= 'thang'; }, quit: () => { this.out ??= 'bo'; }, half: () => this.half(r, f) }));
-        foe.match(r.hp, 1, true); foe.hp = foe.max; foe.angry = true; this.beasts.lock = foe; // khoá luôn từ lúc chào để máy quay nhìn về phía người ấy
+        this.weigh(foe, h); foe.hp = foe.max; foe.angry = true; this.beasts.lock = foe; // khoá luôn từ lúc chào để máy quay nhìn về phía người ấy
         this.on.card(h.name, r.style, r.open); this.sound.word(h.id); yield* this.done(b, b.salute(6)); this.vital.full(); this.vital.mercy = SPAR.mercy; b.begin(null); b.on = 'dau'; b.to = b.eye = b.peek = null; f.pose('the', 7); foe.on = true; { const g = gapOf(h.tu); this.say(g < 0 ? r.over : g > 1 ? r.under : ''); }
         while (!this.out) { const dt = yield; if (foe.ice > 0) { foe.ice = Math.min(foe.ice, 1.2) - dt; foe.vel.set(0, 0, 0); foe.danger = false; } else foe.think(dt); if (!this.out && this.vital.hp <= this.vital.max * (SPAR.mercy + 0.004)) this.out = 'thua'; }
         this.close(); b.free(); b.take('kiem'); b.set = true; b.eye = this.eye;

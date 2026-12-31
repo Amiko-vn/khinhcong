@@ -2,13 +2,17 @@ import type { Hue } from '../core/burst';
 import type { MoveName } from '../ma/moves';
 import type { Wit } from '../ma/roster';
 
+/** Chỉ dùng khi ngang cảnh giới với người chơi, để trận ngang sức ai cũng có thể thua: khí huyết và sức một nhát gấp mấy lúc thường, và tài đọc đòn lúc dốc sức. Kém hay hơn một cảnh giới trở lên thì chênh lệch tu vi đã quyết định, không tính phần này. */
+export interface Even { hp: number; bite: number; wit: Wit }
+
 /** Người nhận lời tỉ thí với người chơi. `hp`: khí huyết gốc, nhân với độ mạnh của cảnh giới; `bite`: một nhát lấy mấy phần khí huyết người chơi; `reach`: thích đứng cách mấy mét; `wit`: tài đọc đòn như của phe ác; `rage`: chiêu để dành tới lúc còn nửa khí huyết.
  *  Lời nói: `ask` rủ đấu ở cuối chuyện, `yes` lúc người chơi nhận lời, `no` lúc từ chối, `open` xướng tên kiếm pháp, `half` lúc bắt đầu đánh thật, `lost` khi người chơi thắng, `won` khi người chơi thua, `quit` khi người chơi bỏ đi giữa chừng; `over` vào trận mà mình cao cảnh giới hơn, `under` khi kém người chơi từ hai cảnh giới, `burst` khi người chơi đang giấu tu vi bỗng bộc phát. */
-export interface Rival { style: string; hue: Hue; wit: Wit; hp: number; bite: number; reach: number; speed: number; moves: MoveName[]; rage: MoveName[]; ask: string[]; yes: string; no: string; open: string; half: string; lost: string[][]; won: string[][]; quit: string; over: string; under: string; burst: string }
+export interface Rival { style: string; hue: Hue; wit: Wit; hp: number; bite: number; reach: number; speed: number; moves: MoveName[]; rage: MoveName[]; even?: Even; ask: string[]; yes: string; no: string; open: string; half: string; lost: string[][]; won: string[][]; quit: string; over: string; under: string; burst: string }
 
 export const RIVALS: Record<string, Rival> = {
   hac: {
     style: 'Hạc Vũ kiếm', hue: [0.55, 1.05, 1.55], wit: { react: 0.27, guard: 0.32, dodge: 0.36, counter: 0.28, sharp: 0.6 }, hp: 680, bite: 0.056, reach: 3.5, speed: 16, moves: ['chem', 'chemlien', 'dam', 'xoay', 'nhaychem'], rage: ['chemba', 'thapkiem'],
+    even: { hp: 1.5, bite: 2, wit: { react: 0.22, guard: 0.38, dodge: 0.40, counter: 0.45, sharp: 0.8 } },
     ask: ['Sân đang vắng, đạo hữu thử vài chiêu với ta không?', 'Quét sân mãi cũng mỏi tay. Đạo hữu bồi ta một trận cho giãn gân cốt nhé?', 'Để ta xem chưởng pháp của đạo hữu tiến tới đâu rồi.'],
     yes: 'Vậy mời đạo hữu. Điểm tới là dừng thôi nhé.', no: '', open: 'Hạc Vũ kiếm, xin đạo hữu chỉ giáo.', half: 'Khá lắm! Vậy ta không nương tay nữa đâu.',
     lost: [['Ta thua rồi. Chưởng của đạo hữu ra sau mà lại tới trước, lạ thật đấy.', 'Lần sau ta sẽ để ý khoảng hở bên vai trái.'], ['Lại thua nữa. Chắc ta phải bớt quét sân, tập kiếm nhiều lên.'], ['Đạo hữu nương tay cho ta đúng không? Ta thấy cả đấy.']],
