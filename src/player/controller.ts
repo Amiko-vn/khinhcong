@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { World } from '../world/world';
+import type { Hit, World } from '../world/world';
 import type { Input } from '../core/input';
 import { UPDRAFTS } from '../world/environment';
 import { clamp, damp, mix, sstep } from '../core/noise';
@@ -342,6 +342,8 @@ export class Player {
     const h = Math.hypot(this.vel.x, this.vel.z), low = this.mode === 'ground' || this.mode === 'wall'; this.leave(); this.mode = 'sword'; this.dash = 0; this.sink = false; this.noSnap = 0.3;
     if (h > 3) this.yaw = Math.atan2(this.vel.x, this.vel.z); this.gs = h; this.lifting = low ? 6 : clamp(this.vel.y, -14, 12); this.glidePitch = 0; this.turnV = clamp(this.yawRate, -1.5, 1.5); this.emit('mount');
   }
+  /** Đáp xuống được: đất nổi trên biển, hay mép nước cạn đủ thoải. Dưới là đáy biển, là sườn đá dốc sát sóng thì là là trên mặt nước chứ không đáp. */
+  private shore(h: Hit) { return h.point.y > 1.2 || (h.point.y > -0.3 && h.normal.y > 0.6); }
   /** Tốc độ lên xuống riêng của phím, và đang chủ ý hạ xuống đất. */
   private lifting = 0; private sink = false;
   /** Ngự kiếm: tới thì bay theo hướng nhìn, thả phím thì kiếm trôi chậm lại rồi đứng lơ lửng; A D bẻ lái, Space lên, C xuống tới đất là thu kiếm. */
@@ -355,13 +357,15 @@ export class Player {
     // đạp ga thì vọt đi ngay, thả ra thì trôi theo đà rồi mới dừng, kéo lui là ghìm kiếm
     this.gs = mix(this.gs, top, damp(ax.f < 0 && this.gs > 0 ? 3.6 : go && top > this.gs ? 1.9 : 1.15, dt));
     let climb = lift * S.climb; const under = this.world.raycast(this.a.copy(this.pos).setY(this.pos.y + 0.6), this.b.set(0, -1, 0), 4.6), room = Math.min(under ? under.distance - 0.6 : 9, this.pos.y);
-    this.sink = lift < 0 && !!under && this.pos.y > 1.2;
-    let want = clamp((camPitch + 0.10) * 1.1, -1.1, 0.95) * sstep(1, 9, this.gs); if (!this.sink && room < 3 && want < 0) want *= sstep(0.9, 3, room); // sát đất thì tự nâng mũi kiếm
-    if (!this.sink && room < 1.0) climb = Math.max(climb, (1.0 - room) * 9); if (this.sink) climb = Math.max(climb, -2.5 - room * 4);
+    this.sink = lift < 0 && !!under && this.shore(under);
+    let want = clamp((camPitch + 0.10) * 1.1, -1.1, 0.95) * sstep(1, 9, this.gs); if (!this.sink && want < 0) want *= Math.min(sstep(0.9, 3, room), sstep(0.9, 3 + this.gs * 0.12, this.pos.y)); // sát đất thì tự nâng mũi kiếm, xuống biển càng nhanh càng nâng sớm
+    // càng gần càng hãm, tới cách mặt nước một mét thì đứng yên ở đó: hãm kiểu bật tắt là người nảy lên nảy xuống
+    if (!this.sink) climb = Math.max(climb, (1.0 - room) * (room < 1 ? 6 : 3.5)); if (this.sink) climb = Math.max(climb, -2.5 - room * 4);
     if (this.pos.y > S.top - 40) { want = Math.min(want, 0.9 * clamp((S.top - this.pos.y) / 40, -0.3, 1)); climb = Math.min(climb, S.climb * clamp((S.top - this.pos.y) / 40, -0.5, 1)); }
-    this.tiltV = mix(this.tiltV, (want - this.glidePitch) * 5, damp(13, dt)); this.glidePitch += this.tiltV * dt; this.lifting = mix(this.lifting, climb, damp(lift ? 7 : 4, dt));
+    this.tiltV = mix(this.tiltV, (want - this.glidePitch) * 5, damp(13, dt)); this.glidePitch += this.tiltV * dt; this.lifting = mix(this.lifting, climb, damp(!this.sink && room < 3 && lift <= 0 ? 12 : lift ? 7 : 4, dt));
     const c = Math.cos(this.glidePitch) * this.gs, k = damp(11, dt);
     this.vel.set(mix(this.vel.x, Math.sin(this.yaw) * c, k), mix(this.vel.y, Math.sin(this.glidePitch) * this.gs + this.lifting, k), mix(this.vel.z, Math.cos(this.yaw) * c, k));
+    if (!this.sink) this.vel.y = Math.max(this.vel.y, -6 * Math.max(0, this.pos.y - 0.8)); // lao thẳng xuống biển cũng hãm êm, không dập vào mặt nước
   }
   /** Giữ chỗ trong hàng: trôi êm vào chỗ của mình rồi rẽ, lên, xuống cùng cả đội. */
   private inFile(dt: number, ax: { f: number; r: number }, lift: number, fast: boolean) {
@@ -382,7 +386,7 @@ export class Player {
     }
     const want = go.clone().multiplyScalar((fast ? S.fast * this.gift.soar : S.cruise * Math.min(1.35, this.gift.soar)) * m * FEEL.glide); want.y += lift * S.climb * (fast ? 1.9 : 1);
     const h = this.world.raycast(this.a.copy(this.pos).setY(this.pos.y + 0.6), this.b.set(0, -1, 0), 5.6), floor = h ? h.distance - 0.6 : 9, room = Math.min(floor, this.pos.y), rest = m === 0 && lift === 0 && floor < 1.9;
-    this.sink = (lift < 0 || rest) && !!h && this.pos.y > 1.2;
+    this.sink = (lift < 0 || rest) && !!h && this.shore(h);
     if (this.sink) want.y = rest ? -1.6 - floor * 1.8 : Math.max(want.y, -2.5 - floor * 4); // chạm đất êm
     else { if (want.y < 0) want.y *= sstep(1.2, 5, room); if (room < 1.4) want.y = Math.max(want.y, (1.4 - room) * 7); }
     if (this.pos.y > S.top - 40) want.y = Math.min(want.y, S.climb * clamp((S.top - this.pos.y) / 40, -0.5, 1));
@@ -641,7 +645,7 @@ export class Player {
       if (this.qi <= 0 || Math.hypot(this.vel.x, this.vel.z) < 3.2) this.drown();
       return;
     }
-    if (this.mode === 'sword' || this.aloft) { if (this.pos.y < w + 0.75) { this.pos.y = mix(this.pos.y, w + 0.75, damp(18, dt)); this.vel.y = Math.max(this.vel.y, 0); this.lifting = Math.max(this.lifting, 0); } return; } // là là mặt biển
+    if (this.mode === 'sword' || this.aloft) { if (this.pos.y < w + 0.75 && !(this.sink && this.mode !== 'air')) { this.pos.y = mix(this.pos.y, w + 0.75, damp(18, dt)); this.vel.y = Math.max(this.vel.y, 0); this.lifting = Math.max(this.lifting, 0); } return; } // là là mặt biển
     if (this.pos.y > w + 0.02 || this.mode === 'ground' || this.mode === 'wall') { if (this.pos.y < w - 0.6) this.drown(); return; }
     if (this.vel.y > 0) return;
     if (this.qi > 5 && Math.hypot(this.vel.x, this.vel.z) > 4 && this.vel.y > -45) {

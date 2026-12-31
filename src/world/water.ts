@@ -49,11 +49,23 @@ function peaks(g: Ground) {
   const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat, THREE.HalfFloatType); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 
+/** Năm lớp sóng chồng lên nhau: tỉ lệ, góc xoay, tốc độ trôi mỗi giây theo hai trục ảnh. */
+const WAVES = [[0.0098, 0.4, 0.0040, 0.0021], [0.031, 1.9, -0.0085, 0.006], [0.093, 3.1, 0.020, -0.013], [0.27, 4.4, -0.045, -0.034], [0.71, 5.3, 0.09, 0.05]];
+/** Mặt biển ghép từ các vành vuông lồng nhau, ô giữa rộng 160 m luôn ở quanh máy: một tấm 24 km thì toạ độ nội suy lệch vài mm mỗi khung, sát mặt nước thấy sóng rung. */
+function rings() {
+  const pos: number[] = [0, 0, 0], idx: number[] = []; [80, 400, 2000, 12000].forEach((r, k) => { const o = 1 + k * 4; pos.push(-r, 0, -r, -r, 0, r, r, 0, r, r, 0, -r); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; if (!k) idx.push(0, o + i, o + j); else idx.push(o - 4 + i, o + i, o + j, o - 4 + i, o + j, o - 4 + j); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+}
+
 export function buildSea(g: Ground) {
   const depth = new THREE.DataTexture(g.depth as Uint8Array<ArrayBuffer>, GW / 2, GH / 2, THREE.RedFormat); depth.magFilter = depth.minFilter = THREE.LinearFilter; depth.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...shared(), uPeak: { value: peaks(g) }, uDepth: { value: depth }, uSunk: U.uSunk, uRip: U.uRip, uShoal: SHOAL.tex, uShoalAt: SHOAL.at }, vertexShader: VERT,
-    fragmentShader: `${WATER} uniform highp sampler2DArray uShoal; uniform vec4 uShoalAt[4]; uniform sampler2D uDepth, uPeak; uniform float uSunk; uniform vec4 uRip[8]; ${DEEP_GLSL}
+    uniforms: { ...shared(), uPeak: { value: peaks(g) }, uDepth: { value: depth }, uSunk: U.uSunk, uRip: U.uRip, uShoal: SHOAL.tex, uShoalAt: SHOAL.at, uEye: { value: new V() }, uRun: { value: WAVES.map(() => new THREE.Vector2()) } },
+    vertexShader: 'varying vec2 vU; varying vec3 vW; void main(){ vU = position.xz; vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `${WATER} uniform highp sampler2DArray uShoal; uniform vec4 uShoalAt[4]; uniform sampler2D uDepth, uPeak; uniform float uSunk; uniform vec4 uRip[8]; uniform vec3 uEye; uniform vec2 uRun[5]; ${DEEP_GLSL}
+      /** Sóng lượn đều nhịp nhàng, tính thẳng bằng số thực, một vòng dài 1. */
+      float roll(float x){ float s = fract(x) - 0.5; return s * (0.5 - abs(s)) * 16.0; }
+      vec2 wave(vec2 q, float s, float a, vec2 run){ mat2 m = mat2(cos(a), sin(a), -sin(a), cos(a)); return texture2D(uDip, m * q * s + run).rg * s * m; }
       /** Trời và núi soi trên biển. Tia càng xa càng đọc tầng mờ hơn của bản đồ núi, như một chùm tia toả dần: mép bóng mềm cả trên đỉnh lẫn hai bên sườn. */
       vec3 loom(vec3 p, vec3 r, float amt){
         vec3 s = textureLod(uSky, vec3(r.x, max(r.y, 0.015), r.z), 7.0).rgb, c = vec3(0.0); if (amt < 0.02) return s; float t = 2.0, left = 1.0, far = 0.0;
@@ -64,10 +76,14 @@ export function buildSea(g: Ground) {
       float still = 0.0; // nước đọng trong khe núi kín gió: không sóng bọt, xanh thẫm
       float shoal(vec2 p, out float on){ on = 0.0; for (int i = 0; i < 4; i++) { vec4 a = uShoalAt[i]; vec2 q = (p - a.xy) / a.z; if (a.w > 0.5 && max(abs(q.x), abs(q.y)) < 0.99) { on = 1.0; if (a.w > 1.5) still = smoothstep(0.80, 0.62, length(q)); return texture(uShoal, vec3(q * 0.5 + 0.5, float(i))).r * 30.0 - 28.0; } } return -28.0; }
       void main(){
-        vec3 ray = vW - cameraPosition; float dist = length(ray), T = uTime; vec3 v = ray / dist; vec2 p = vW.xz;
-        // từng vạt gió làm mặt biển chỗ nhám chỗ lặng, đẩy sóng con lệch đi để nhìn từ cao không thấy hoa văn lặp lại
-        vec2 gust = vec2(texture2D(uDetail, p * 0.00115 + T * 0.0007).b, texture2D(uDetail, p * 0.0041 - T * 0.0012).b), wp = p + (gust - 0.5) * vec2(50.0, 24.0); float paw = gust.x * 0.65 + gust.y * 0.35, rough = smoothstep(0.34, 0.66, paw);
-        vec2 g = slope(p, 0.0098, 0.4, vec2(T * 0.0040, T * 0.0021)) * 5.4 + slope(wp, 0.031, 1.9, vec2(-T * 0.0085, T * 0.006)) * 2.1 + slope(wp, 0.093, 3.1, vec2(T * 0.020, -T * 0.013)) * 0.80 + slope(wp, 0.27, 4.4, vec2(-T * 0.045, -T * 0.034)) * 0.26 + slope(wp, 0.71, 5.3, vec2(T * 0.09, T * 0.05)) * 0.085;
+        // vU tính từ giữa tấm biển, tấm ấy luôn ở gần máy nên số nhỏ và chính xác dù đang cách gốc bản đồ mấy cây số
+        vec3 ray = vec3(vU.x, 0.0, vU.y) - uEye; float dist = length(ray), T = uTime; vec3 v = ray / dist; vec2 p = vW.xz;
+        // từng vạt gió làm mặt biển chỗ nhám chỗ lặng
+        vec2 gust = vec2(texture2D(uDetail, p * 0.00115 + T * 0.0007).b, texture2D(uDetail, p * 0.0041 - T * 0.0012).b); float paw = gust.x * 0.65 + gust.y * 0.35, rough = smoothstep(0.34, 0.66, paw);
+        // đẩy sóng con lệch đi để nhìn từ cao không thấy hoa văn lặp lại. Độ lệch không đọc từ ảnh: card chỉ lọc ảnh tới chừng 12 bit, nhân lên mấy chục mét là sóng đứng im rồi nhảy từng nấc cả phân
+        vec2 q0 = vec2(dot(p, vec2(0.0031, 0.0013)) + T * 0.0019, dot(p, vec2(-0.0017, 0.0034)) - T * 0.0016), q1 = vec2(dot(p, vec2(0.0049, -0.0067)) - T * 0.0023, dot(p, vec2(0.0078, 0.0041)) + T * 0.0027);
+        vec2 at = vU + vec2(roll(q0.x + 0.16 * roll(q1.y)) * 9.0 + roll(q1.x + 0.13 * roll(q0.y)) * 3.6, roll(q0.y + 0.15 * roll(q1.x)) * 5.5 + roll(q1.y + 0.14 * roll(q0.x)) * 3.4);
+        vec2 g = ${WAVES.map(([s, a], i) => `wave(${i ? 'at' : 'vU'}, ${s}, ${a}, uRun[${i}]) * ${['5.4', '2.1', '0.80', '0.26', '0.085'][i]}`).join(' + ')};
         g *= mix(0.55, 1.25, rough) / (1.0 + dist * 0.0011);
         // sóng loang quanh chỗ chân đạp xuống nước, giữa vòng còn đọng ít bọt
         float wake = 0.0; if (dist < 70.0) for (int i = 0; i < 8; i++) { vec4 q = uRip[i]; if (q.w < 0.005) continue; vec2 e = p - q.xy; float l = length(e), R = 0.22 + q.z * 2.2, w = 0.20 + q.z * 0.34, b = (l - R) / w; wake = max(wake, max(smoothstep(R, R * 0.1, l) * 0.9, exp(-b * b * 7.0) * 0.8) * min(q.w, 0.85)); if (b < 2.6) g += e / max(l, 0.05) * sin((l - R) * 13.0) * exp(-b * b) * q.w * 0.95; }
@@ -88,7 +104,10 @@ export function buildSea(g: Ground) {
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000).rotateX(-Math.PI / 2), mat); m.frustumCulled = false; return m;
+  const m = new THREE.Mesh(rings(), mat); m.frustumCulled = false;
+  // chỗ bắt đầu của từng lớp sóng tính sẵn ở đây bằng số chính xác gấp đôi, card chỉ việc cộng thêm quãng ngắn quanh máy
+  m.onBeforeRender = (_r, _s, cam) => { const { x, z } = m.position, T = U.uTime.value, u = mat.uniforms; u.uEye.value.setFromMatrixPosition(cam.matrixWorld).sub(m.position); WAVES.forEach(([s, a, dx, dy], i) => { const c = Math.cos(a), n = Math.sin(a), f = (v: number) => v - Math.floor(v); u.uRun.value[i].set(f((c * x - n * z) * s + dx * T), f((n * x + c * z) * s + dy * T)); }); };
+  return m;
 }
 
 /** Thác nước, hồ dưới chân thác, lá súng và màn hơi nước. */
