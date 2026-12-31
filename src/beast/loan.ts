@@ -11,15 +11,17 @@ const V = THREE.Vector3, v3 = (x: number, y: number, z: number) => new V(x, y, z
 /** Sống thân từ gốc đuôi tới chẩm: z, y, nửa bề ngang, nửa bề cao phía lưng, phía bụng. Đơn vị là nửa sải cánh. Cổ vừa tầm, uốn chữ S nhẹ, gốc dày hoà vào ức rồi thon dần lên gáy; thân thon như thoi. */
 const SPINE = [
   [-0.360, 0.022, 0.010, 0.008, 0.008], [-0.300, 0.019, 0.022, 0.017, 0.017], [-0.220, 0.012, 0.035, 0.030, 0.030], [-0.130, 0.004, 0.047, 0.043, 0.045], [-0.040, -0.001, 0.055, 0.050, 0.056], [0.050, 0.000, 0.056, 0.050, 0.060],
-  [0.110, 0.010, 0.0505, 0.046, 0.057], [0.157, 0.023, 0.0445, 0.042, 0.052], [0.193, 0.045, 0.0380, 0.037, 0.0445], [0.217, 0.074, 0.0322, 0.0322, 0.0365], [0.233, 0.104, 0.0274, 0.0276, 0.0300], [0.246, 0.133, 0.0236, 0.0238, 0.0246], [0.260, 0.159, 0.0212, 0.0212, 0.0212],
+  [0.106, 0.010, 0.0500, 0.046, 0.057], [0.145, 0.017, 0.0450, 0.0425, 0.0525], [0.175, 0.034, 0.0390, 0.038, 0.0455], [0.194, 0.058, 0.0335, 0.0335, 0.0380], [0.2045, 0.084, 0.0290, 0.0292, 0.0318], [0.2135, 0.1085, 0.0256, 0.0258, 0.0268], [0.2255, 0.1315, 0.0233, 0.0233, 0.0233],
 ];
 const TOP = SPINE.length - 1;
-/** Khối đầu (`loan-dau.bin`) và các số đo gương mặt nặn quanh một chẩm ở y 0,258, z 0,409. Đổi dáng cổ thì đầu dời theo đúng quãng này. */
-const SEAT = v3(0, SPINE[TOP][1] - 0.258, SPINE[TOP][0] - 0.409), EYE = v3(0, 0.2915, 0.433).add(SEAT);
+/** Khối đầu (`loan-dau.bin`) và các số đo gương mặt nặn quanh một chẩm ở `NAPE`. Đổi dáng cổ thì đầu dời theo nút cuối của sống thân và lớn lên `GROW` lần. */
+const NAPE = v3(0, 0.258, 0.409), GROW = SPINE[TOP][2] / 0.0212, TOPPED = v3(0, SPINE[TOP][1], SPINE[TOP][0]);
+/** Từ chỗ nặn sang chỗ trên thân, và ngược lại. */
+const place = (p: THREE.Vector3) => p.clone().sub(NAPE).multiplyScalar(GROW).add(TOPPED), own = (p: THREE.Vector3) => p.clone().sub(TOPPED).divideScalar(GROW).add(NAPE);
 /** Đặt khối đầu và gương mặt lên đúng chẩm; gọi một lần lúc vừa tải. */
 export function seat(a: LuanArt): LuanArt {
-  const { y, z } = SEAT, f = a.face, up = (p: [number, number, number]): [number, number, number] => [p[0], p[1] + y, p[2] + z]; a.head.geo.translate(0, y, z);
-  return { ...a, face: { ...f, eyes: f.eyes.map(e => ({ ...e, at: up(e.at) })), nose: up(f.nose), jaw: f.jaw && { ...f.jaw, at: [f.jaw.at[0] + y, f.jaw.at[1] + z] } } };
+  const f = a.face, to = (p: [number, number, number]) => place(v3(...p)).toArray() as [number, number, number], jaw = f.jaw && to([0, ...f.jaw.at]); a.head.geo.translate(0, -NAPE.y, -NAPE.z).scale(GROW, GROW, GROW).translate(0, TOPPED.y, TOPPED.z);
+  return { ...a, face: { ...f, eyes: f.eyes.map(e => ({ ...e, at: to(e.at), w: e.w * GROW, h: e.h * GROW })), nose: to(f.nose), jaw: jaw && { ...f.jaw!, at: [jaw[1], jaw[2]] } } };
 }
 /** Xương trên sống thân, theo số thứ tự nút: gốc đuôi, hông, ngực, năm đốt cổ, đầu. */
 const JOINT = [1.4, 3.2, 5, 6.6, 7.7, 8.7, 9.7, 10.7, 11.7], NECK = 3, HEAD = 8;
@@ -72,7 +74,7 @@ function coat(head: THREE.BufferGeometry) {
     let go = len * 0.29; while (go > 0 && u > 0.5) { const a = spine(Math.min(TOP, u)), b = spine(Math.max(0, Math.min(TOP, u) - 0.02)); go -= Math.max(1e-4, Math.hypot(a.z - b.z, a.y - b.y)); u -= 0.02; } row++;
   }
   for (const side of [1, -1]) wing(c, side, R);
-  crown(c, head, R);
+  crown(c, head, R); mane(c, R);
   return c.build();
 }
 const ramp1 = (s: [number, number][], u: number) => { for (let i = 1; i < s.length; i++) if (u <= s[i][0]) return mix(s[i - 1][1], s[i][1], (u - s[i - 1][0]) / (s[i][0] - s[i - 1][0])); return s.at(-1)![1]; };
@@ -81,16 +83,23 @@ const near = (p: THREE.Vector3, u: number) => { let b = u, d = 1e9; for (let q =
 
 /** Màu da đầu tại `p`, khớp với ảnh đầu do `dau.py` tô. */
 function hue(p: THREE.Vector3): RGB {
-  const x = Math.abs(p.x), y = p.y - EYE.y, z = p.z - EYE.z, top = sstep(0.002, 0.020, y + 0.10 * (z - 0.01)), cheek = sstep(0.0175, 0.0060, Math.hypot((z - 0.004) * 0.62, y + 0.0155)) * 0.92, throat = sstep(-0.011, -0.024, y) * sstep(-0.03, 0.012, z) * 0.75 * (1 - cheek); void x;
+  const o = own(p), y = o.y - 0.2915, z = o.z - 0.433, top = sstep(0.002, 0.020, y + 0.10 * (z - 0.01)), cheek = sstep(0.0175, 0.0060, Math.hypot((z - 0.004) * 0.62, y + 0.0155)) * 0.92, throat = sstep(-0.011, -0.024, y) * sstep(-0.03, 0.012, z) * 0.75 * (1 - cheek);
   return blend(blend(blend([0.0116, 0.163, 0.318], [0.006, 0.045, 0.187], top), [0.71, 0.89, 0.79], cheek), [0.133, 0.539, 0.491], throat).map(q => q * 1.75) as RGB;
 }
 /** Lông tơ trên đầu: phủ từ sau trán, quanh má ra gáy, chừa mặt và mắt; mọc xuôi từ mỏ về gáy. */
 function crown(c: Coat, g: THREE.BufferGeometry, R: () => number) {
   const P = g.getAttribute('position'), N = g.getAttribute('normal'), kept: THREE.Vector3[] = [], order = Array.from({ length: P.count }, (_, i) => i); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   for (const i of order) {
-    const p = new V().fromBufferAttribute(P, i), y = p.y - EYE.y, z = p.z - EYE.z, x = Math.abs(p.x); if ((z > 0.021 - 0.4 * Math.max(0, -y - 0.008) && y > -0.024) || y < -0.066 || (z > 0.012 && y > 0.012) || z > 0.026) continue; if (Math.hypot((z - 0.010) / 0.0235, (y - 0.003) / 0.0145) < 1 && x > 0.010) continue; // chừa quanh mắt và vệt kẻ đuôi mắt
-    const gap = 0.0062; if (kept.some(k => k.distanceToSquared(p) < gap * gap)) continue; kept.push(p); const n = new V().fromBufferAttribute(N, i).normalize(), d = v3(0, y < 0.004 ? -0.55 - 12 * Math.max(0, -y - 0.012) : 0.05, -1); d.addScaledVector(n, -d.dot(n)); if (d.lengthSq() < 0.02) d.set(0, -1, 0); d.normalize();
-    const t = hue(p), r = 0.90 + 0.2 * R(), rim = sstep(0.022, -0.004, z), L = (0.017 + 0.006 * R()) * mix(0.62, 1, rim); c.quill({ o: p.clone().addScaledVector(n, -0.0008), d: d.addScaledVector(n, mix(0.02, 0.09, rim)), n, len: L, wide: L * 0.62, cell: CELLS.to[Math.floor(R() * CELLS.to.length)], seg: 3, droop: 0.22, cup: 0.25, tint: [t[0] * r * 0.85, t[1] * r * 0.85, t[2] * r * 0.9], tip: [t[0] * r * 1.1, t[1] * r * 1.08, t[2] * r * 1.05], flex: 0.30, side: 0, phase: R(), hide: 0.35, skin: n, pull: q => q.y < 0.268 + SEAT.y && q.z < 0.42 + SEAT.z ? spinePull(near(q, TOP - 0.6)) : [[HEAD, 1]] });
+    const p = new V().fromBufferAttribute(P, i), w = own(p), y = w.y - 0.2915, z = w.z - 0.433, x = Math.abs(w.x); if ((z > 0.021 - 0.4 * Math.max(0, -y - 0.008) && y > -0.024) || y < -0.066 || (z > 0.012 && y > 0.012) || z > 0.026) continue; if (Math.hypot((z - 0.010) / 0.0235, (y - 0.003) / 0.0145) < 1 && x > 0.010) continue; // chừa quanh mắt và vệt kẻ đuôi mắt
+    const gap = 0.0062 * GROW; if (kept.some(k => k.distanceToSquared(p) < gap * gap)) continue; kept.push(p); const n = new V().fromBufferAttribute(N, i).normalize(), d = v3(0, y < 0.004 ? -0.55 - 12 * Math.max(0, -y - 0.012) : 0.05, -1); d.addScaledVector(n, -d.dot(n)); if (d.lengthSq() < 0.02) d.set(0, -1, 0); d.normalize();
+    const t = hue(p), r = 0.90 + 0.2 * R(), rim = sstep(0.022, -0.004, z), L = (0.017 + 0.006 * R()) * GROW * mix(0.62, 1, rim); c.quill({ o: p.clone().addScaledVector(n, -0.0008), d: d.addScaledVector(n, mix(0.02, 0.09, rim)), n, len: L, wide: L * 0.62, cell: CELLS.to[Math.floor(R() * CELLS.to.length)], seg: 3, droop: 0.22, cup: 0.25, tint: [t[0] * r * 0.85, t[1] * r * 0.85, t[2] * r * 0.9], tip: [t[0] * r * 1.1, t[1] * r * 1.08, t[2] * r * 1.05], flex: 0.30, side: 0, phase: R(), hide: 0.35, skin: n, pull: q => { const k = own(q); return k.y < 0.268 && k.z < 0.42 ? spinePull(near(q, TOP - 0.6)) : [[HEAD, 1]]; } });
+  }
+}
+/** Lông gáy: dài và mềm hơn lông cổ, xoã từ chẩm xuống lưng cổ thành một dải bờm, để cổ không ra hình ống. */
+function mane(c: Coat, R: () => number) {
+  for (let j = 0; j < 9; j++) for (let i = -3; i <= 3; i++) {
+    const u = TOP - 0.25 - j * 0.42, a = (i + (j % 2) * 0.5) * 0.23 + (R() - 0.5) * 0.12, k = skin(clamp(u + (R() - 0.5) * 0.2, 0.3, TOP), a), edge = Math.abs(a) / 0.9, r = 0.92 + 0.16 * R(), L = (0.082 - 0.030 * edge) * (0.85 + 0.35 * R()) * mix(0.8, 1.1, sstep(0, 4, j)), t = blend(DEEP, AZURE, clamp(edge * 0.7 + 0.15 * R(), 0, 1)), e = blend(blend(DEEP, AZURE, 0.55), TEAL, clamp(edge * 0.75 + j * 0.05 + 0.2 * R(), 0, 1));
+    c.quill({ o: k.p.clone().addScaledVector(k.n, 0.001), d: k.back.clone().addScaledVector(k.n, 0.30 - 0.12 * edge + 0.08 * R()).add(v3(Math.sin(a) * 0.35, 0, 0)), n: k.n, len: L, wide: L * 0.34, cell: CELLS.to[Math.floor(R() * CELLS.to.length)], seg: 5, droop: 0.42, cup: 0.25, tint: [t[0] * r, t[1] * r, t[2] * r], tip: [e[0] * r * 1.1, e[1] * r * 1.1, e[2] * r * 1.1], flex: 0.85, side: 0, phase: R(), hide: 0.4, skin: k.n, pull: spinePull(u) });
   }
 }
 
@@ -124,17 +133,17 @@ function wing(c: Coat, side: number, R: () => number) {
   for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const z = 0.105 - i * 0.022, x = 0.016 + j * 0.016, r = R(), t = dye(5, 0.3, r), e = blend(t, TEAL, j / 5); c.quill({ o: v3(x, 0.052 - j * 0.0035, z).multiply(S), d: dir(118 - j * 9 - i * 1.5, -0.03), n: v3(side * 0.25, 1, 0), len: 0.085 + 0.012 * i, wide: 0.046, cell: CELLS.than[Math.floor(R() * CELLS.than.length)], seg: 3, droop: 0.16, cup: 0.25, tint: [e[0] * 0.8, e[1] * 0.8, e[2] * 0.85], tip: [e[0] * 1.15, e[1] * 1.12, e[2] * 1.08], flex: 0.3, side: 0, phase: R(), hide: 0.5, pull: [[B_CHEST, 0.75 - j * 0.12], [side > 0 ? 9 : 12, 0.25 + j * 0.12]] }); }
 }
 
-/** Các dải lông dài: đuôi mười một sợi, hai sợi giữa dài nhất; mào năm sợi. */
+/** Các dải lông dài: đuôi mười một sợi, hai sợi giữa dài nhất; mào chín sợi, năm sợi giữa là lông đuôi thu nhỏ. */
 function strands(B: THREE.Bone[], k: number): Strand[] {
   const out: Strand[] = [], tail = v3(0, spine(0.6).y, spine(0.6).z).sub(JP[B_TAIL]);
   for (let i = -5; i <= 5; i++) { const a = Math.abs(i), len = [1.95, 1.72, 1.48, 1.18, 0.88, 0.60][a], x = i * 0.0065; out.push({ bone: B[B_TAIL], at: tail.clone().add(v3(x, 0.004 - a * 0.0022, 0.012 * (a % 2))), dir: v3(i * 0.075, 0.05 - a * 0.012, -1).normalize(), up: v3(i * 0.05, 1, 0.05).normalize(), len: len * k, wide: (0.135 - a * 0.007) * k, cell: CELLS.duoi[a % CELLS.duoi.length], hold: [0.30, 0.006], arc: 0.30 - a * 0.12, wave: 1.05 + 0.12 * (a % 3) }); }
-  for (let i = -2; i <= 2; i++) { const a = Math.abs(i); out.push({ bone: B[HEAD], at: CREST.clone().add(v3(i * 0.0045, -a * 0.002, 0)), dir: v3(i * 0.16, 0.95 - a * 0.10, -0.62 - a * 0.10).normalize(), up: v3(i * 0.1, 0.62, 0.95).normalize(), len: [0.30, 0.25, 0.20][a] * k, wide: 0.030 * k, cell: CELLS.mao[a % CELLS.mao.length], hold: [0.50, 0.05], arc: -1.5, wave: 0.55 }); }
+  for (let i = -4; i <= 4; i++) { const a = Math.abs(i), eyed = a < 3; out.push({ bone: B[HEAD], at: CREST.clone().add(v3(i * 0.0030, -a * 0.0012, -a * 0.0015).multiplyScalar(GROW)), dir: v3(i * 0.135, 0.80 - a * 0.05, -0.80 - a * 0.03).normalize(), up: v3(i * 0.12, 0.80, 0.80).normalize(), len: [0.33, 0.29, 0.235, 0.18, 0.13][a] * GROW * k, wide: (eyed ? 0.046 - a * 0.004 : 0.034) * GROW * k, cell: eyed ? CELLS.duoi[a === 1 ? 1 : a] : CELLS.mao[a % CELLS.mao.length], hold: [0.55, 0.06], arc: -0.95 - a * 0.10, wave: 0.55 }); }
   return out;
 }
-/** Gốc mào, tính từ khớp đầu; đặt theo khối đầu. */
-export const CREST = v3(0, 0.0735, 0.0225);
 /** Chỗ khớp của các xương sống lúc nghỉ. */
 const JP = JOINT.map(u => { const s = spine(Math.min(u, TOP)); return v3(0, s.y, s.z); });
+/** Gốc mào, tính từ khớp đầu; đặt theo khối đầu. */
+export const CREST = place(v3(0, 0.3165, 0.4240)).sub(JP[HEAD]);
 export const HEAD_AT = JP[HEAD];
 
 /** Thanh Loan: thân thon, cổ hạc, cánh lông mềm, đuôi lụa. Cánh đập thì thân nhún, cổ bù lại cho đầu lặng; đầu quay tìm chủ trước, thân liệng theo sau. */
