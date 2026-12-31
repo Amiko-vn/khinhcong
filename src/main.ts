@@ -145,7 +145,7 @@ function hud(dt: number) {
   // dấu đỏ: miền ngoài khơi đang nhờ chỉ đường; đang đánh nhau thì cất đi cho đỡ rối
   { const to = busy || beasts.lock || beasts.threat ? null : way.goal(player.pos), r = to && goal?.name === to.name ? null : to /* việc tông môn cũng đang chỉ tới đó thì một dấu là đủ */, d = r ? reachOf(r, player.pos) : 0; if (r) WAY.set(player.pos.x + wrap(r.x - player.pos.x), r.id === 'thien' ? CLOUDS + 60 : Math.max(70, player.pos.y * 0.5), player.pos.z + wrap(r.z - player.pos.z)); point('way', r && d > 0 ? WAY : null, r?.name ?? '', far(d)); }
   chat();
-  const say = lesson.on || storm.on || folk.talk || sect.talk ? '' : hint(); $('near').hidden = !say; if (say) { const g = say[0] === 'G'; $('near-key').hidden = !g; $('near-key').textContent = keyed('[G]'); $('near-say').textContent = g ? say.slice(2) : say; }
+  const say = lesson.on || storm.on || folk.talk || sect.talk || hide?.open ? '' : hint(); $('near').hidden = !say; if (say) { const g = say[0] === 'G'; $('near-key').hidden = !g; $('near-key').textContent = keyed('[G]'); $('near-say').textContent = g ? say.slice(2) : say; }
   fight(dt); $('storm').hidden = !storm.on || !!horde.demon; if (storm.on) { $('bolts').textContent = `${storm.fired}/${storm.total}`; document.querySelectorAll('#guard i').forEach((e, i) => e.classList.toggle('lost', i >= TRIAL.guard - storm.hits)); }
 }
 let goal: { p: THREE.Vector3; name: string; far?: boolean } | null = null;
