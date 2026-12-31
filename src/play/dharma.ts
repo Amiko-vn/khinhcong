@@ -17,7 +17,7 @@ import { runes } from './flysword';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0);
 /** Pháp Tướng Hộ Trận, mỗi mục theo cảnh giới (từ Luyện Khí). `stay`: đứng ra bao nhiêu giây; `size`: to gấp mấy người thật; `gap`: mấy giây tự đánh một chưởng; `palm`: bàn tay đánh ra dài bao nhiêu phần `size`; `form`, `fly`: bàn tay tụ rồi bay mất mấy giây; `fan`: mỗi vành mấy cánh tay. */
-export const DHARMA = { stay: [12, 14, 17, 20, 26, 32], size: [4.6, 5.2, 6.1, 7.2, 8.5, 10], gap: [2, 1.8, 1.55, 1.35, 1.1, 0.95], palm: 0.74, form: 0.30, fly: 0.34, fan: [11, 15] };
+export const DHARMA = { stay: [12, 14, 17, 20, 26, 32, 36, 40, 44, 50], size: [4.6, 5.2, 6.1, 7.2, 8.5, 10, 11, 12, 13, 14.5], gap: [2, 1.8, 1.55, 1.35, 1.1, 0.95, 0.88, 0.82, 0.76, 0.68], palm: 0.74, form: 0.30, fly: 0.34, fan: [11, 15] };
 /** Thân người to gấp mấy lần `size`; người càng to cử động càng thong thả (từ Luyện Khí tới Luyện Hư); lúc đứng yên khớp ngực cách đất bao nhiêu, tính theo `size`. */
 const BODY = 1.35, RATE = [0.88, 0.70], CHEST = 1.29;
 
@@ -111,7 +111,7 @@ export class Dharma {
     const h = this.hands.find(h => !h.on); if (!h || this.show < 0.6) return; if (this.hands.every(h => !h.on || h.t > 0)) { this.turn = -this.turn; this.body?.cast(big > 1.6 ? 5 : big > 1.2 ? 3 : this.turn > 0 ? 1 : 2, DHARMA.form * this.rate); } else this.turn = -this.turn; /* hai chưởng cùng lúc thì vẫn một thế, hai tay cùng đẩy */ h.on = true; h.t = 0; h.big = big; h.side = this.turn; h.goal = goal; h.u.uGone.value = 0; h.u.uT.value = Math.random() * 9; const s = this.size, r = new V(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), f = new V(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     if (this.body) this.body.hand(h.side, h.from); else h.from.copy(this.pos).addScaledVector(r, h.side * s * 0.8).addScaledVector(f, s * 0.45).setY(this.pos.y + s * 1.8); h.at.copy(h.from); h.d.copy(goal()).sub(h.from).normalize(); this.u.uHot.value = 1; this.sound.whoosh(0.5);
   }
-  private get rate() { return mix(RATE[0], RATE[1], this.rank / 5); }
+  private get rate() { return mix(RATE[0], RATE[1], Math.min(1, this.rank / 5)); }
   /** Người chơi vừa ra chưởng: pháp tướng đánh theo. */
   follow(goal: () => THREE.Vector3, big: number) { if (this.echo > 0 || !this.on || this.last) return; this.echo = 0.55; this.wait = Math.max(this.wait, 0.7); this.strike(goal, big); }
   /** `hit`: bàn tay vừa tới nơi, bán kính trúng. Trả về độ rung. */

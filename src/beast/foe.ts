@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Hole } from '../play/hole';
 import type { World } from '../world/world';
 import type { Player } from '../player/controller';
 import type { Effects } from '../core/fx';
@@ -12,14 +13,16 @@ import { damp } from '../core/noise';
 
 const V = THREE.Vector3, DOWN = new V(0, -1, 0);
 /** Những thứ yêu thú cần để đánh nhau. `hit`: đánh vào người chơi, trả về true nếu trúng. */
-export interface Arena { world: World; player: Player; fx: Effects; sound: Sound; shots: Shots; chest: THREE.Vector3; /** Cọ vẽ chiêu thức và đồ nghề của phe ác, yêu thú miền xa mượn dùng; chưa dựng xong thì chưa có. */ brush?: Brush; perils?: Perils; hit(dmg: number, from: THREE.Vector3, push: number): boolean }
+export interface Arena { world: World; player: Player; fx: Effects; sound: Sound; shots: Shots; chest: THREE.Vector3; /** Cọ vẽ chiêu thức và đồ nghề của phe ác, yêu thú miền xa mượn dùng; chưa dựng xong thì chưa có. */ brush?: Brush; perils?: Perils; /** Hố đen của Hỗn Độn. */ abyss?(): Hole; /** Chiêu lớn đang làm trời tối cỡ nào, tự sáng lại. */ gloom: number; hit(dmg: number, from: THREE.Vector3, push: number): boolean }
 /** Một chỗ yêu thú ở: tên, loài, toạ độ mặt đất, cảnh giới tối thiểu nên có, tu vi cho khi hạ, và mấy giây thì có con khác tới. */
 /** Bốn loài của bốn miền ngoài khơi: hình chỉ tải khi người chơi tới gần. */
 export type Far = 'lang' | 'hung' | 'nguu' | 'xa';
-export interface Lair { kind: 'dieu' | 'giao' | 'ma' | 'ho' | 'ly' | Far; at: [number, number, number]; realm: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number; /** Ở miền nào ngoài khơi: phải đợi miền ấy dựng xong mới có đất mà đứng. */ land?: Theme; /** To gấp mấy đồng loại: con đầu đàn. */ big?: number; /** Cùng số thì cùng một bầy. */ pack?: number }
+/** Tứ Đại Hung Thú (`tuhung.ts`): chưa tới cảnh giới của chúng thì chúng còn bị phong ấn, không thấy đâu. */
+export type Tu = 'cungky' | 'daongot' | 'thaothiet' | 'hondon';
+export interface Lair { kind: 'dieu' | 'giao' | 'ma' | 'ho' | 'ly' | Far | Tu; at: [number, number, number]; realm: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number; /** Ở miền nào ngoài khơi: phải đợi miền ấy dựng xong mới có đất mà đứng. */ land?: Theme; /** To gấp mấy đồng loại: con đầu đàn. */ big?: number; /** Cùng số thì cùng một bầy. */ pack?: number }
 
 /** Bí thuật làm yêu thú choáng như pháp thuật nào: chưởng của Pháp Tướng chỉ như kiếm khí, chứ không thì nó đứng khựng mãi. */
-const LIKE: Partial<Record<PalmKind, PalmKind>> = { 12: 6, 13: 6, 14: 9, 15: 7 };
+const LIKE: Partial<Record<PalmKind, PalmKind>> = { 12: 6, 13: 6, 14: 9, 15: 7, 17: 6, 18: 7 };
 /** Phần chung của mọi yêu thú: máu, choáng, tan xác, bay tránh núi. */
 export abstract class Foe {
   abstract readonly name: string; abstract readonly group: THREE.Object3D; pos = new V(); vel = new V(); dir = new V(0, 0, 1);
