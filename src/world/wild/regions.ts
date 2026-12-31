@@ -5,12 +5,12 @@ import { floatTop, type Float } from '../lands';
  *  Cả thế giới lặp lại sau `LOOP` mét mỗi chiều: bay mãi một hướng thì vòng về chỗ cũ, không có rìa. */
 export const LOOP = 16000;
 export type Theme = 'huyet' | 'minh' | 'bang' | 'chien' | 'thien';
-export interface Region { id: Theme; name: string; /** Câu hiện dưới tên khi vừa tới. */ say: string; x: number; z: number; R: number; cell: number; /** Đỉnh cao nhất, để biết khi nào người chơi còn ở trong miền. */ top: number; /** Từ cảnh giới nào thì vừa sức; `null` là không có phe ác. */ level: number | null }
+export interface Region { id: Theme; name: string; /** Câu hiện dưới tên khi vừa tới. */ say: string; x: number; z: number; R: number; cell: number; /** Đỉnh cao nhất, để biết khi nào người chơi còn ở trong miền. */ top: number; /** Từ cảnh giới nào thì vừa sức; `null` là không có phe ác. */ level: number | null; /** Kẻ mạnh nhất ở đấy cảnh giới nào (không kể hung thú). */ upto?: number }
 export const REGIONS: Region[] = [
-  { id: 'huyet', name: 'Huyết Ma Uyên', say: 'Hang ổ của Huyết Ma Giáo, dung nham đỏ cả trời', x: 1650, z: 1150, R: 520, cell: 2.5, top: 420, level: 0 },
-  { id: 'minh', name: 'U Minh Cốc', say: 'Nơi âm hồn không tan, ngày cũng như đêm', x: -1500, z: 1500, R: 500, cell: 2.5, top: 380, level: 1 },
-  { id: 'bang', name: 'Huyền Băng Hải Vực', say: 'Băng tuyết vạn năm, hàn khí thấu xương', x: -150, z: -2150, R: 530, cell: 2.5, top: 560, level: 2 },
-  { id: 'chien', name: 'Cổ Chiến Trường', say: 'Vạn thanh cổ kiếm còn cắm giữa cát vàng', x: 2100, z: -700, R: 540, cell: 2.6, top: 330, level: 2 },
+  { id: 'huyet', name: 'Huyết Ma Uyên', say: 'Hang ổ của Huyết Ma Giáo, dung nham đỏ cả trời', x: 1650, z: 1150, R: 520, cell: 2.5, top: 420, level: 1, upto: 3 },
+  { id: 'minh', name: 'U Minh Cốc', say: 'Nơi âm hồn không tan, ngày cũng như đêm', x: -1500, z: 1500, R: 500, cell: 2.5, top: 380, level: 2, upto: 4 },
+  { id: 'bang', name: 'Huyền Băng Hải Vực', say: 'Băng tuyết vạn năm, hàn khí thấu xương', x: -150, z: -2150, R: 530, cell: 2.5, top: 560, level: 4, upto: 5 },
+  { id: 'chien', name: 'Cổ Chiến Trường', say: 'Vạn thanh cổ kiếm còn cắm giữa cát vàng', x: 2100, z: -700, R: 540, cell: 2.6, top: 330, level: 5, upto: 7 },
   { id: 'thien', name: 'Cửu Thiên Thiên Cung', say: 'Cung khuyết của người xưa, trên chín tầng mây', x: -1900, z: -650, R: 430, cell: 3, top: 1300, level: null },
 ];
 export const REGION = Object.fromEntries(REGIONS.map(r => [r.id, r])) as Record<Theme, Region>;

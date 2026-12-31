@@ -35,7 +35,7 @@ export class Giao extends Foe {
     const A = this.a, p = A.chest, P = A.player, to = new V().subVectors(p, this.pos), d = to.length(), g = this.body.glow; this.t += dt; this.danger = false; let rage = 0; const hot = this.wild ? 1.25 : 1;
     if (!this.dead && this.angry && p.distanceTo(this.home) > GIAO.leash) this.calm();
     switch (this.state) {
-      case 'canh': this.orbit(this.home, 15, 8 + Math.sin(this.t * 0.6) * 3, 9, dt, 1.8); if (this.angry || d < GIAO.see) { this.angry = true; A.sound.roar(clamp(1 - d / 130, 0.3, 1)); this.go('luon', 2.6); } break;
+      case 'canh': this.orbit(this.home, 15, 8 + Math.sin(this.t * 0.6) * 3, 9, dt, 1.8); if (this.angry || this.sees(d, GIAO.see)) { this.angry = true; A.sound.roar(clamp(1 - d / 130, 0.3, 1)); this.go('luon', 2.6); } break;
       case 'luon': // trườn quanh người, đổi chiều, canh thời cơ
         this.orbit(p.clone().addScaledVector(P.vel, 0.4), 17, 4 + Math.sin(this.t * 1.3) * 5, clamp(15 + P.speed * 0.5, 15, 30) * hot, dt, 2.4);
         if (this.t > this.wait && d < 45) { const k = this.next(); this.n = 0; if (Math.random() < 0.4) this.way *= -1; if (k === 'huc') { A.sound.roar(1); this.go('gam'); } else if (k === 'phun') this.go('phun'); else { this.mid.copy(p); A.sound.roar(0.6); this.go('quan'); } } break;

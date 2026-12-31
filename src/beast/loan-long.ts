@@ -1,8 +1,8 @@
 import type { Cell } from './plume';
 
-/** Các ô trên tấm lông Thanh Loan (`public/beast/loan-long.webp`), do `~/.cache/khingcong-loan/khoi/ghep.py` ghi ra. `da`: mảng kín; `to`, `than`: lông tơ và lông thân; `phu`, `kim`: lông phủ cánh, trơn và viền kim tuyến; `canh`, `trong`: lông bay ngoài và trong; `duoi`, `mao`: lông đuôi và mào. */
+/** Các ô trên tấm lông Thanh Loan (`public/beast/loan-long.webp`), do `~/.cache/khingcong-loan/khoi/ghep2.py` ghi ra. `da`: mảng kín; `to`, `than`: lông tơ và lông thân; `phu`, `kim`: lông phủ cánh, trơn và viền kim tuyến; `canh`, `trong`: lông bay ngoài và trong; `duoi`, `choi`, `lua`, `mao`: lông đuôi có mắt, lông đuôi lam, dải lụa mảnh và mào; `la`: lông cổ hình lá. */
 export const SHEET = 2048;
-export const CELLS: Record<'da' | 'to' | 'than' | 'phu' | 'kim' | 'canh' | 'trong' | 'duoi' | 'mao', Cell[]> = {
+export const CELLS: Record<'da' | 'to' | 'than' | 'phu' | 'kim' | 'canh' | 'trong' | 'duoi' | 'mao' | 'la' | 'choi' | 'lua', Cell[]> = {
   duoi: [
     [0.00488, 0.00488, 0.10059, 0.70801],
     [0.1084, 0.00488, 0.2041, 0.70801],
@@ -47,6 +47,21 @@ export const CELLS: Record<'da' | 'to' | 'than' | 'phu' | 'kim' | 'canh' | 'tron
     [0.3418, 0.68359, 0.38281, 0.95703],
     [0.38965, 0.68359, 0.43066, 0.95703],
     [0.4375, 0.68359, 0.47852, 0.95703]
+  ],
+  la: [
+    [0.00488, 0.8252, 0.05371, 0.94727],
+    [0.06152, 0.8252, 0.11035, 0.94727],
+    [0.11816, 0.8252, 0.16699, 0.94727],
+    [0.1748, 0.8252, 0.22363, 0.94727],
+    [0.23145, 0.8252, 0.28027, 0.94727]
+  ],
+  choi: [
+    [0.7373, 0.67871, 0.80078, 0.99121],
+    [0.80859, 0.67871, 0.87207, 0.99121]
+  ],
+  lua: [
+    [0.88379, 0.67871, 0.91309, 0.97168],
+    [0.9209, 0.67871, 0.9502, 0.97168]
   ],
   da: [
     [0.984375, 0.984375, 0.99609375, 0.99609375]

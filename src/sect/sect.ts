@@ -7,7 +7,7 @@ import type { Beasts } from '../beast/beasts';
 import { uTime } from '../core/shading';
 import { outdoors } from '../world/plant';
 import { swordParts } from '../world/sword';
-import { outsider, save } from '../play/save';
+import { outsider, save, truth } from '../play/save';
 import { LANDS, NEST, slot } from '../world/lands';
 import { clamp, damp } from '../core/noise';
 import { Course, Flyer, Skein, wrap, type Mate } from './flight';
@@ -25,12 +25,12 @@ import { Swarm } from './swarm';
 import { CELL, isleAt, isleTop, REGION, REGIONS, wildGround, wrap as lap } from '../world/wild/regions';
 import { PEOPLE } from '../folk/people';
 import { RIVALS } from '../life/rivals';
-import { CATCH, DUTIES, FOUND, GOSSIP, HEART, INNER, JOIN, LETTERS, LINES, MEMBERS, NAMES, OMEN, PASSED, RANKS, RETURN, SECT, STANCES, type Duty, type Gossip, type Know, type Member, type Who } from './lore';
+import { CATCH, DUTIES, FOUND, GOSSIP, HEART, INNER, JOIN, LETTERS, LINES, MEMBERS, NAMES, OMEN, PASSED, RANKS, RETURN, SECT, STANCES, TIER, TU, type Duty, type Gossip, type Know, type Member, type Who } from './lore';
 
 const V = THREE.Vector3, A = new V(), B = new V(), C = new V();
 type Step = string | { q: string; a: string[]; pick: (i: number) => string; /** Câu này do Vấn Tâm Thạch hỏi. */ heart?: boolean };
 /** Người có tên có mặt: đứng một chỗ, hay lượn quanh chỗ ấy. */
-interface Soul { r: Rider; name: string; role: string; id?: Who }
+interface Soul { r: Rider; name: string; role: string; id?: Who; /** Tu vi, cách viết ở `src/play/rank.ts`. */ tu: number }
 interface Talk { name: string; role: string; id: Who | 'kiem'; at: () => THREE.Vector3; steps: Step[]; i: number; shown: number; end: (() => void) | null; age: number }
 /** Việc bên ngoài mà tông môn cần gọi tới. */
 export interface Hooks { toast: (s: string, t?: number) => void; /** Thêm tu vi, tính theo phần của cảnh giới hiện tại; trả về lời báo. */ gain: (part: number) => string; keep: () => void; kick: (k: number) => void; near: () => THREE.Vector3 | null }
@@ -44,7 +44,7 @@ export class Sect {
   private gossip: { g: Gossip; i: number } | null = null; private hush = 6; private used: number[] = []; private seat = new V(); private seatV = new V(); private rung = 0; private help: { m: Mate[]; t: number; got: boolean } | null = null; private feast = 0; private shoot = 0; private id = -7e6; private lost = { p: new V(), v: new V(), f: new Flyer(), t: 0, held: 0 }; private began = false; private relic: THREE.Group; private hop = 0;
   constructor(private world: World, private player: Player, private sound: Sound, private fx: Effects, private beasts: Beasts, private life: Life, friends: Folk, private on: Hooks) {
     for (const o of friends.all) this.all.push(rider(-1, o.b.f, o.b.seed, o.b.grow, o.b)); this.early = [...this.all]; // kiếm của các đạo hữu ngoài tông môn cũng vẽ chung ở đây
-    const folk = (n: 'nu' | 'nam' | Who, seed: number, name: string, role: string, id?: Who) => { const f = new Flyer(), k = id ? 1 : 0.97 + ((seed * 13) % 1) * 0.06, r = n === 'quy' ? rider(0, f, seed, k) : rider(-1, f, seed, k, life.add(n, seed, k, f)); this.all.push(r); this.souls.push({ r, name, role, id }); if (id) this.who[id] = r; return r; };
+    const folk = (n: 'nu' | 'nam' | Who, seed: number, name: string, role: string, id?: Who) => { const f = new Flyer(), k = id ? 1 : 0.97 + ((seed * 13) % 1) * 0.06, r = n === 'quy' ? rider(0, f, seed, k) : rider(-1, f, seed, k, life.add(n, seed, k, f)); this.all.push(r); const [lo, hi] = TIER[role] ?? [1, 1]; this.souls.push({ r, name, role, id, tu: id ? TU[id] : lo + ((seed * 7.31) % 1) * (hi - lo) }); if (id) this.who[id] = r; return r; };
     const mate = (r: Rider, s: number, k: number): Mate => ({ f: r.f, s, k, seed: r.seed, off: 0, to: new V(), tv: new V(), w: 2.3 }), M = MEMBERS; let n = 0; const next = () => NAMES[n++ % NAMES.length], look = (i: number) => (i % 2 ? 'nam' : 'nu');
     // đội tuần sơn: Thanh Yến dẫn đầu, chỗ thứ hai bên cánh trái bỏ trống
     const yen = folk('yen', 0.13, M.yen.name, M.yen.role, 'yen'), left = [1, 3, 4], right = [1, 2, 3, 4]; const a: Mate[] = []; for (const k of left) a.push(mate(folk(look(k), 0.21 + k * 0.17, next(), 'Môn sinh, đội tuần sơn'), 1, k)); for (const k of right) a.push(mate(folk(look(k + 1), 0.34 + k * 0.19, next(), 'Môn sinh, đội tuần sơn'), -1, k)); this.patrol = new Skein(new Course(world, PATROL, 26, 44, 18), mate(yen, 0, 0), a);
@@ -231,7 +231,7 @@ export class Sect {
   goal(folk: (i: number) => { p: THREE.Vector3; name: string }): { p: THREE.Vector3; name: string } | null {
     const q = save.sect, d = this.duty, to = (w: Who) => ({ p: this.who[w].f.p, name: MEMBERS[w].name }); if (this.talk) return null; if (q.sword === 1) return this.player.pos.distanceTo(LANDS_KIEM) < 260 ? { p: OATH, name: 'Nhạn lệnh rung lên' } : { p: LANDS_KIEM, name: LANDS.kiem.name }; if (q.sword === 2) return to('quy'); if (d && this.done) return to('chu');
     if (d) { if (d.id === 'tuan') return this.file ? null : { p: this.patrol.lead.f.p, name: 'Đội tuần sơn' }; if (d.id === 'kiem') return { p: this.lost.f.p, name: 'Kiếm sổng' }; if (d.id === 'thu') return folk(q.data); if (d.id === 'yeu') { const p = this.on.near(); return p ? { p, name: 'Yêu thú' } : null; } if (d.id === 'ma') { const r = REGION.huyet, P = this.player.pos, x = lap(r.x - P.x), z = lap(r.z - P.z); return Math.hypot(x, z) < r.R ? null : { p: this.far.set(P.x + x, 60, P.z + z), name: r.name }; } return null; }
-    if (q.rank === 1 && q.done >= 3 && save.realm > 0) return to('quy'); if (q.rank === 2 && q.done >= 3 && !q.sword && save.realm > 1) return to('yen'); return null;
+    if (q.rank === 1 && q.done >= 3 && save.realm > 0) return to('quy'); if (q.rank === 2 && q.done >= 3 && !q.sword && save.realm > 1) return to('yen'); return null; // người trong tông môn chỉ thấy mức đang tỏ ra
   }
   private far = new V();
   /** Thanh kiếm sổng của Tiểu Mãn: chạy loạn quanh núi, bay kèm nó một lúc thì nó chịu theo về. */
@@ -250,8 +250,6 @@ export class Sect {
   }
   private flutter(cam: THREE.Vector3) { const g = this.relic; g.visible = save.sect.sword < 2 && cam.distanceTo(OATH) < 160; if (g.visible && save.sect.sword === 1 && Math.random() < 0.12) this.fx.mote(OATH.clone().add(A.set(Math.random() - 0.5, 0.3 + Math.random(), Math.random() - 0.5)), new V(0, 0.8, 0), 0.07, 1.4, [1.5, 0.5, 0.42]); }
 
-  /** Người ở gần nhất trong khoảng nhìn rõ, để ghi tên trên đầu. */
-  label(cam: THREE.Vector3): { at: THREE.Vector3; up: number; name: string; role: string } | null { let b: Soul | null = null, d = 24; for (const s of this.souls) { const q = cam.distanceTo(s.r.f.p); if (q < d && q > 1.5 && !(this.talk && s.id === this.talk.id) && (s.r.b ? !s.r.b.a.hide && this.life.ready(s.r.b) : this.troop.kinds[0].ready)) { d = q; b = s; } } return b ? { at: b.r.f.p, up: b.r.b ? b.r.b.crown + 0.12 : 1.6, name: b.name, role: b.role } : null; }
   get rankName() { return save.sect.rank ? `${SECT}, ${RANKS[save.sect.rank].toLowerCase()}` : ''; }
   reset() { save.sect = outsider(); this.talk = null; this.leading = false; this.feast = 0; this.began = false; this.quit(); }
 }

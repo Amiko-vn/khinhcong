@@ -16,10 +16,11 @@ export class Vital {
   get part() { return Math.max(0, this.hp / this.max); }
   get dodging() { return this.player.dash > 0; }
   /** Đang tỉ thí điểm tới là dừng: trúng đòn gì cũng còn lại từng này phần khí huyết. */ mercy = 0;
-  /** Trúng một đòn; trả về 'miss' khi né được, 'down' khi gục. */
-  hurt(n: number): 'miss' | 'hit' | 'down' {
+  /** Gọi khi một đòn sắp đánh gục người chơi. Đang giấu tu vi thì chân thân đỡ thay rồi trả về true, xem `src/play/hide.ts`. */ guard: (() => boolean) | null = null;
+  /** Trúng một đòn; trả về 'miss' khi né được, 'ward' khi chân thân đỡ thay, 'down' khi gục. */
+  hurt(n: number): 'miss' | 'hit' | 'ward' | 'down' {
     if (this.dodging || this.safe > 0 || this.hp <= 0) return 'miss'; if (this.mercy > 0) n = Math.min(n, Math.max(0, this.hp - this.max * this.mercy));
-    this.hp -= n * (this.ward > 0 ? 0.67 : 1); this.quiet = 0; this.safe = VITAL.safe; return this.hp <= 0 ? 'down' : 'hit';
+    n *= this.ward > 0 ? 0.67 : 1; if (n >= this.hp && this.guard?.()) { this.safe = VITAL.safe * 2; return 'ward'; } this.hp -= n; this.quiet = 0; this.safe = VITAL.safe; return this.hp <= 0 ? 'down' : 'hit';
   }
   revive() { this.hp = this.max * VITAL.stay; this.safe = 3; this.quiet = 9; }
   full() { this.hp = this.max; }

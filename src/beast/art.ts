@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { DragonArt, SerpentArt } from './dragon';
 import type { EagleArt } from './eagle';
-import type { LuanArt } from './loan';
+import { seat, type LuanArt } from './loan';
 import type { FaceSpec } from './face';
 import { HEADS } from './faces';
 import { loadQuad, type QuadArt } from './quad';
@@ -23,7 +23,7 @@ export async function image(f: string, color: boolean, wrap = false) { const t =
 /** Thanh Loan: tấm lông để ghép từng sợi (thân, cánh, đuôi) và khối đầu riêng. */
 export async function loadLuan(): Promise<LuanArt> {
   const F = HEADS.loan, [plume, plumeN, geo, map, nor] = await Promise.all([image('loan-long.webp', true), image('loan-long-n.avif', false), shape('loan-dau.bin', true), image('loan-dau.webp', true), image('loan-dau-n.avif', false)]);
-  return { plume, plumeN, head: { geo, map, nor }, face: F.spec, light: F.light };
+  return seat({ plume, plumeN, head: { geo, map, nor }, face: F.spec, light: F.light });
 }
 /** Chỗ nào trên ảnh màu ánh cam rực thì tự phát sáng (than hồng trong lông điêu). */
 function ember<T extends THREE.MeshStandardMaterial>(m: T) {

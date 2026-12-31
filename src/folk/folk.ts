@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Player } from '../player/controller';
 import type { Sound } from '../core/audio';
 import { BEDS } from '../play/herbs';
-import { save } from '../play/save';
+import { save, truth } from '../play/save';
 import { blade, bye, flight, flute, greet, herbs, idle, palms, read, stroll, sweep, swords, talk } from '../life/acts';
 import { pick, some, type Act, type Being } from '../life/being';
 import type { Life } from '../life/life';
@@ -56,7 +56,7 @@ export class Folk {
   update(dt: number, cam: THREE.Vector3, on: boolean) {
     const P = this.player; this.near = null; this.on = on; this.ear.copy(cam); let best = 1e9; if (this.talk) this.age += dt, this.shown = Math.min(this.line.length, this.shown + dt * 46); this.head.copy(P.pos).setY(P.pos.y + 1.5);
     for (const o of this.all) {
-      const b = o.b; if (o.p.rank && (b.a.hide = save.realm < o.p.rank)) { if (this.talk === o) this.talk = null; continue; } /* chưa tới cảnh giới thì người ấy chưa hiện thân */ o.qin?.update(dt); o.guest = Math.max(0, o.guest - dt); if (!this.life.ready(b)) continue; if (!b.doing && !o.busy && b.on !== 'dau') b.begin(this.day(o));
+      const b = o.b; if (o.p.rank && (b.a.hide = truth() < o.p.rank)) { if (this.talk === o) this.talk = null; continue; } /* chưa tới cảnh giới thì người ấy chưa hiện thân */ o.qin?.update(dt); o.guest = Math.max(0, o.guest - dt); if (!this.life.ready(b)) continue; if (!b.doing && !o.busy && b.on !== 'dau') b.begin(this.day(o));
       const d = this.to.subVectors(P.pos, o.at), flat = Math.hypot(d.x, d.z), free = !o.busy && (b.on === 'dat' || b.on === 'ngoi'), close = on && flat < FOLK.greet && Math.abs(d.y) < 5; if (on && free && flat < o.p.reach && Math.abs(d.y) < 1.8 && P.mode === 'ground' && flat < best) { best = flat; this.near = o; }
       if (this.talk === o && (flat > o.p.reach + 2.2 || !on)) this.leave(); if (close && free && !o.met && this.talk !== o) { o.met = true; if (o.qin?.want) o.guest = 4.5; else this.call(o, greet(b, () => this.head)); } if (!close && flat > 40) o.met = false;
     }
@@ -96,9 +96,7 @@ export class Folk {
     yield* flight(b, go); yield* herbs(b, beds, some(26, 44)); const back = L.route(b.m.pos, o.home); if (back) yield* flight(b, back, o.p.yaw);
   }
   /** Vị cao nhân đã hiện thân mà người chơi chưa gặp lần nào. */
-  get stranger() { return this.all.find((o, i) => o.p.rank && save.realm >= o.p.rank && !save.folk[i]?.[0]) ?? null; }
+  get stranger() { return this.all.find((o, i) => o.p.rank && truth() >= o.p.rank && !save.folk[i]?.[0]) ?? null; }
   /** Ai đang rảnh để tiếp khách từ tông môn sang tỉ thí. */
   host(ids: Person['id'][]) { const P = this.player.pos; return this.all.find(o => ids.includes(o.p.id) && !o.b.a.hide && this.life.ready(o.b) && !o.busy && this.talk !== o && o.b.on === 'dat' && o.at.distanceTo(P) < 120 && Math.hypot(o.at.x - o.home.x, o.at.z - o.home.z) < 12) ?? null; }
-  /** Tên người ở gần nhất trong khoảng nhìn rõ, để ghi trên đầu. */
-  label(cam: THREE.Vector3) { let b: One | null = null, d = 26; for (const o of this.all) { const q = cam.distanceTo(o.at); if (this.life.ready(o.b) && !o.b.a.hide && q < d && this.talk !== o) { d = q; b = o; } } return b; }
 }

@@ -13,7 +13,7 @@ export const TU: Tu[] = ['cungky', 'daongot', 'thaothiet', 'hondon'];
 export const isTu = (k: string): k is Tu => (TU as string[]).includes(k);
 interface Fiend { name: string; /** Danh hiệu và lời hiện ra lúc tỉnh giấc. */ title: string; say: string; hp: number; hue: Hue; alt: Hue; sect: Sect; /** Chiêu lúc còn hơn nửa khí huyết, và chiêu có thêm lúc nổi điên. */ moves: Move[]; wild: Move[]; /** Đi rình nhanh cỡ nào, giữ cách người bao xa. */ pace: number; keep: number; rest: number }
 type Move = 'vo' | 'phong' | 'bonhao' | 'huc' | 'dam' | 'quat' | 'nuot' | 'phun' | 'an' | 'an_hien' | 'tinh' | 'sup';
-/** Sát thương ở Luyện Khí; cảnh giới sau tự nhân lên (`FAR_GROW`). */
+/** Sát thương ở Luyện Khí; cảnh giới của nó nhân thêm bao nhiêu thì ở `RANK.hard`, `src/play/rank.ts`. */
 export const BLOW = { vo: 30, phong: 20, bonhao: 40, huc: 34, vet: 20, dam: 24, quat: 26, nuot: 52, phun: 13, an: 26, vuot: 30, tinh: 13, sup: 60 };
 export const FIEND: Record<Tu, Fiend> = {
   cungky: { name: 'Cùng Kỳ', title: 'Phong Trung Hung Thú', say: 'Hổ dữ cưỡi gió, chuyên nuốt người ngay thẳng', hp: 620, hue: [0.35, 1.95, 0.95], alt: [1.7, 2.0, 1.2], sect: 'quy', moves: ['vo', 'phong', 'quat', 'bonhao'], wild: ['bonhao', 'phong', 'vo'], pace: 13, keep: 23, rest: 1.35 },
@@ -44,8 +44,8 @@ export class TuHung extends Thu {
     const near = p.distanceTo(this.home) < LEASH - 50; if (!this.dead && this.angry && p.distanceTo(this.home) > LEASH) this.calm(); if ((this.state === 've' || this.state === 'ngu') && this.t > 5) this.hp = Math.min(this.max, this.hp + this.max * 0.02 * dt); this.veil = Math.max(0, this.veil - dt);
     if (!this.mad && !this.dead && this.angry && this.hp < this.max * 0.5 && ['nghi', 'ap', 'choang'].includes(this.state)) { this.mad = true; this.n = 0; this.quiet(); this.go('dien', 2.1); }
     switch (this.state) {
-      case 'ngu': this.quiet(); q.look = null; A.lie = 1; this.run(new V(), 4, dt); if (Math.random() < dt * 3 && dist < 120) fx.mote(q.mouth, new V(rnd(-0.4, 0.4), 0.7, rnd(-0.4, 0.4)), 0.3, 1.8, this.hue); if (near && (this.angry || dist < SEE)) { this.angry = true; this.go('day', 1.1); } else this.angry = false; break;
-      case 've': { this.quiet(); q.look = null; const h = this.home.clone().sub(this.pos).setY(0), m = h.length(); if (m < 12) { this.go('ngu', 1e9); break; } if (this.t > 30 && dist > 90) { this.pos.copy(this.home); break; } if (near && (this.angry || dist < SEE)) { this.angry = true; this.go('gam', 2.3); break; } this.angry = false; h.divideScalar(m); this.run(h.multiplyScalar(7), 3, dt, null, Math.atan2(h.x, h.z)); break; }
+      case 'ngu': this.quiet(); q.look = null; A.lie = 1; this.run(new V(), 4, dt); if (Math.random() < dt * 3 && dist < 120) fx.mote(q.mouth, new V(rnd(-0.4, 0.4), 0.7, rnd(-0.4, 0.4)), 0.3, 1.8, this.hue); if (near && (this.angry || this.sees(dist, SEE))) { this.angry = true; this.go('day', 1.1); } else this.angry = false; break;
+      case 've': { this.quiet(); q.look = null; const h = this.home.clone().sub(this.pos).setY(0), m = h.length(); if (m < 12) { this.go('ngu', 1e9); break; } if (this.t > 30 && dist > 90) { this.pos.copy(this.home); break; } if (near && (this.angry || this.sees(dist, SEE))) { this.angry = true; this.go('gam', 2.3); break; } this.angry = false; h.divideScalar(m); this.run(h.multiplyScalar(7), 3, dt, null, Math.atan2(h.x, h.z)); break; }
       case 'day': this.quiet(); q.look = p; this.run(new V(), 4, dt, null, this.yawTo(p)); if (once(0.05)) S.growl(1); if (this.t > this.wait) this.go('gam', 2.3); break;
       case 'gam': case 'dien': { // tỉnh giấc hoặc nổi điên: gầm tới đâu đất trời đổi sắc tới đó
         this.quiet(); q.look = p; const mad = this.state === 'dien'; A.rear = this.t < 0.5 ? 0.6 : 0; A.roar = this.t > 0.4 && this.t < this.wait - 0.4 ? 1 : 0; rage = 1; this.run(new V(), 6, dt, this.fly ? chase : null, this.yawTo(p));

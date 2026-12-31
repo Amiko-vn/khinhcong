@@ -27,4 +27,8 @@ try {
   if (Array.isArray(s.slain)) save.slain = s.slain.map((x: unknown) => { const t = num(x, 0, 1e15); return t > Date.now() + 36e5 ? 0 : t; }); // đồng hồ máy bị vặn thì thôi, coi như đã về
   indexedDB.deleteDatabase('dapvan'); // bóng mờ của bản có đường bay (29-12-2026), nay không dùng nữa
 } catch { /* dữ liệu cũ hỏng: chơi lại từ đầu */ }
-export function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* trình duyệt chặn lưu trữ */ } }
+/** Đang giấu tu vi: `save.realm`, `save.power` lúc này là mức đang tỏ ra, còn tu vi thật cất ở đây. Lưu xuống máy thì luôn lưu tu vi thật, nên lỡ tắt giữa chừng cũng không mất gì. */
+export const veil = { on: false, realm: 0, power: 0 };
+/** Cảnh giới thật. */
+export const truth = () => (veil.on ? veil.realm : save.realm);
+export function store() { try { localStorage.setItem(KEY, JSON.stringify(veil.on ? { ...save, realm: veil.realm, power: veil.power } : save)); } catch { /* trình duyệt chặn lưu trữ */ } }

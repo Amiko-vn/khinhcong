@@ -1,4 +1,4 @@
-import { save, store } from './save';
+import { save, store, truth, veil } from './save';
 import type { Player } from '../player/controller';
 import { clamp } from '../core/noise';
 
@@ -22,19 +22,27 @@ export const BELL = 3;
 
 export class Path {
   constructor(private player: Player) { save.realm = Math.min(save.realm, REALMS.length - 1); this.apply(); }
-  get realm() { return REALMS[save.realm]; }
-  get step() { const r = this.realm; return Math.min(r.steps.length - 1, Math.floor((save.power / r.need) * r.steps.length)); }
+  /** Cảnh giới và tu vi thật, kể cả lúc đang giấu. */
+  get realm() { return REALMS[truth()]; }
+  get power() { return veil.on ? veil.power : save.power; }
+  get step() { const r = this.realm; return Math.min(r.steps.length - 1, Math.floor((this.power / r.need) * r.steps.length)); }
   get title() { return `${this.realm.name} ${this.realm.steps[this.step]}`; }
-  get part() { return clamp(save.power / this.realm.need, 0, 1); }
-  get full() { return save.power >= this.realm.need; }
+  get part() { return clamp(this.power / this.realm.need, 0, 1); }
+  get full() { return this.power >= this.realm.need; }
   /** Đã viên mãn và còn cảnh giới phía trên: lên đỉnh núi độ kiếp được. */
-  get ripe() { return this.full && save.realm < REALMS.length - 1; }
+  get ripe() { return this.full && truth() < REALMS.length - 1; }
   /** Thêm tu vi; trả về true khi vừa lên một tầng nhỏ hoặc vừa viên mãn. */
   add(n: number) {
-    const s = this.step, f = this.full; save.power = Math.min(this.realm.need, save.power + n); this.apply();
+    const s = this.step, f = this.full; const p = Math.min(this.realm.need, this.power + n); if (veil.on) veil.power = p; else save.power = p; this.apply();
     const up = this.step > s || this.full !== f; if (up) store(); return up;
   }
-  rise() { if (!this.ripe) return; save.realm++; save.power = 0; this.apply(); store(); }
-  reset() { save.realm = save.power = 0; save.veins = []; this.apply(); store(); }
-  private apply() { const r = this.realm, g = this.player.gift; g.cost = r.cost[0] + (r.cost[1] - r.cost[0]) * (this.step / (r.steps.length - 1)); g.water = r.water; g.dash = r.dash; g.leap = r.leap; g.palm = r.palm; g.sword = r.sword; g.arts = Math.min(6, save.realm + 1); g.rank = save.realm; g.fly = !!r.fly; g.blink = r.blink ?? 1; g.soar = r.soar ?? 1; }
+  /** Giấu tu vi xuống cảnh giới `r`: từ lúc này sức đánh, khí huyết, chiêu thức đều chỉ còn chừng ấy. */
+  hide(r: number) { if (veil.on || r >= save.realm || r < 0) return false; veil.on = true; veil.realm = save.realm; veil.power = save.power; save.realm = r; save.power = REALMS[r].need * 0.5; this.apply(); store(); return true; }
+  /** Bộc phát: trở về tu vi thật. */
+  show() { if (!veil.on) return false; veil.on = false; save.realm = veil.realm; save.power = veil.power; this.apply(); store(); return true; }
+  /** Mức người ngoài nhìn thấy. */
+  get face() { const r = REALMS[save.realm]; return `${r.name} ${r.steps[Math.min(r.steps.length - 1, Math.floor((save.power / r.need) * r.steps.length))]}`; }
+  rise() { if (!this.ripe) return; this.show(); save.realm++; save.power = 0; this.apply(); store(); }
+  reset() { veil.on = false; save.realm = save.power = 0; save.veins = []; this.apply(); store(); }
+  private apply() { const r = REALMS[save.realm], g = this.player.gift; g.cost = r.cost[0] + (r.cost[1] - r.cost[0]) * Math.min(1, save.power / r.need); g.water = r.water; g.dash = r.dash; g.leap = r.leap; g.palm = r.palm; g.sword = r.sword; g.arts = Math.min(6, save.realm + 1); g.rank = save.realm; g.fly = !!r.fly; g.blink = r.blink ?? 1; g.soar = r.soar ?? 1; }
 }

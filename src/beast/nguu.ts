@@ -26,7 +26,7 @@ export class Nguu extends Thu {
     const p = this.a.chest, pl = this.a.player, to = p.clone().sub(this.pos), d = Math.hypot(to.x, to.z), dist = to.length(), q = this.q, A = q.act, z = this.z, fx = this.a.fx; this.t += dt; this.danger = false; let rage = this.wild && this.angry ? 0.3 : 0; const chase = p.y - 1.1; this.storm(dt);
     if (!this.dead && this.angry && p.distanceTo(this.home) > NGUU.leash) this.calm();
     switch (this.state) {
-      case 'tuan': this.quiet(); if (this.spd < 0.3 && this.wait > 3 && this.t > 0.6 && this.t < this.wait - 0.8) A.graze = 1; this.roam(dt, 2.2, 20); if (this.angry || dist < NGUU.see) { this.angry = true; this.a.sound.bellow(clamp(1.1 - dist / 90, 0.3, 1)); this.go('gam', 1.4); } break;
+      case 'tuan': this.quiet(); if (this.spd < 0.3 && this.wait > 3 && this.t > 0.6 && this.t < this.wait - 0.8) A.graze = 1; this.roam(dt, 2.2, 20); if (this.angry || this.sees(dist, NGUU.see)) { this.angry = true; this.a.sound.bellow(clamp(1.1 - dist / 90, 0.3, 1)); this.go('gam', 1.4); } break;
       case 'gam': this.quiet(); q.look = p; A.roar = this.t < 0.9 ? 1 : 0; A.butt = this.t > 0.9 ? 0.6 : 0; rage = 0.7; this.run(new V(), 6, dt, chase, this.yawTo(p)); if (this.t > this.wait) this.go('vong', 0.5); break;
       case 'vong': { // chạy vòng giữ khoảng cách, canh đường húc
         this.quiet(); q.look = p; const r = 21, a = Math.atan2(this.pos.x - p.x, this.pos.z - p.z) + this.way * 0.5, w = new V(p.x + Math.sin(a) * r, 0, p.z + Math.cos(a) * r).sub(this.pos).setY(0); this.run(w.normalize().multiplyScalar(d > 34 ? 17 : 9.5).addScaledVector(pl.vel, 0.4), 2.8, dt, chase);

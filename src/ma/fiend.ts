@@ -16,7 +16,7 @@ const SOUL: Record<Sect, string> = { huyet: 'huyet', quy: 'quy', bang: 'han', ch
 const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0), RED: Hue = [1.7, 0.16, 0.10];
 /** Những thứ một ma đầu cần hỏi cả đám: chiêu thức chung, khí huyết người chơi, xin lượt đánh, gọi thêm quân, báo đổi giai đoạn.
  *  `feat`: người chơi vừa làm được gì: 'pha' phá chiêu, 'ne' né sát nút, 'vo' đánh vỡ thế, 'do' bị đỡ. */
-export interface Band { perils: Perils; brush: Brush; /** Khí huyết tối đa của người chơi, để sát thương tính theo phần. */ life(): number; may(m: Ma): boolean; call(m: Ma, n: number): void; wake(m: Ma): void; rage(m: Ma): void; mates(m: Ma): Ma[]; order(m: Ma): void; feat(kind: 'pha' | 'ne' | 'vo' | 'do', m: Ma): void }
+export interface Band { perils: Perils; brush: Brush; /** Khí huyết của một người tu cùng cảnh giới với tên này, để sát thương tính theo phần. */ life(m: Ma): number; may(m: Ma): boolean; call(m: Ma, n: number): void; wake(m: Ma): void; rage(m: Ma): void; mates(m: Ma): Ma[]; order(m: Ma): void; feat(kind: 'pha' | 'ne' | 'vo' | 'do', m: Ma): void }
 /** `air`: người chơi ở cao hơn mặt đất chừng này thì bay lên theo; `elite`: đầu mục to hơn mấy phần; `run`, `walk`: chạy và bước quanh nhanh cỡ nào (m/s); `open`: đang hở sườn thì ăn đòn nặng gấp mấy; `ward`: đỡ được thì đòn còn mấy phần. */
 export const MA = { air: 3.2, elite: 1.28, run: 6.8, walk: 2.1, open: 1.5, ward: 0.25, late: 2.4 };
 type Mode = 'giu' | 'dan' | 'lui' | 'vong' | 'doa';
@@ -28,7 +28,7 @@ export class Ma extends Foe {
   private yaw = 0; private done = new Set<string>(); private move: MoveName | null = null; private cool = new Map<MoveName, number>(); private dartT = 0; private drop = false; private poise = 0; private orbit = Math.random() < 0.5 ? 1 : -1; private last: MoveName | null = null; private ghost = 0; private bob = Math.random() * 9; private floor = 0; private had = 0; private puff = 0; private prev = 1e9;
   private mode: Mode = 'giu'; private modeT = 0; private links = 0; /** Còn hở sườn mấy giây. */ private bare = 0; private armed = false; private plan: { act: 'do' | 'ne' | 'chen' | 'ho'; at: number } | null = null; private seen = 0; private seenT = 0; private neCool = 0; private wardT = 0; private soar = 0; private tip = new V(); private roll: { axis: 'x' | 'y' | 'z'; t: number; span: number; by: number } | null = null; private lying = 0; private pant = 0; private slip = new V(); private spot = new V(); private hitBy = new V(0, 0, 1); private touchdown = 0; private hand_ = true;
   constructor(readonly k: Fiend, readonly body: Body, lair: Lair, home: THREE.Vector3, yaw: number, a: Arena, private band: Band, readonly chief = false) {
-    super(lair, home, a); this.name = chief ? `${k.name} đầu mục` : k.name; this.group = body.group; this.yaw = yaw; this.big = (k.tall / 1.8) * (chief ? MA.elite : 1); this.hue = k.hue; this.boss = !!k.boss; this.pos.copy(home); this.floor = home.y; this.go('canh', 1 + Math.random() * 4); this.body.pose(this.idle, 6); this.dir.set(Math.sin(yaw), 0, Math.cos(yaw)); this.spot.copy(home);
+    super(lair, home, a); this.name = chief ? `${k.name} đầu mục` : k.name; this.group = body.group; this.yaw = yaw; this.big = (k.tall / 1.8) * (chief ? MA.elite : 1); this.hue = k.hue; this.boss = this.grand = !!k.boss; this.pos.copy(home); this.floor = home.y; this.go('canh', 1 + Math.random() * 4); this.body.pose(this.idle, 6); this.dir.set(Math.sin(yaw), 0, Math.cos(yaw)); this.spot.copy(home);
   }
   private get idle(): PoseName { return this.k.float ? 'uy' : this.bob % 3 < 1.2 && !this.boss ? 'vac' : 'nghi'; }
   /** Thế thủ của riêng loại này. */
@@ -42,7 +42,7 @@ export class Ma extends Foe {
   get palm() { return this.body.hand.clone(); }
   get gap() { return this.heart.distanceTo(this.a.chest); }
   /** Sát thương: phần khí huyết của người chơi mà một đòn cỡ `k` lấy đi. */
-  dmg(k: number) { return this.k.bite * k * this.fierce * this.band.life(); }
+  dmg(k: number) { return this.k.bite * k * this.fierce * this.band.life(this); }
   once(s: string) { if (this.done.has(s)) return false; this.done.add(s); return true; }
   pose(p: PoseName, quick = 10) { this.body.pose(p, quick); }
   swing(s: SwingName, rate = 1) { this.body.swing(s, rate); }
@@ -114,6 +114,7 @@ export class Ma extends Foe {
   call(n: number) { this.band.call(this, n); }
 
   // ——— vòng đời
+  get top() { return this.pos.clone().setY(this.pos.y + 2.08 * this.big); }
   balls(): [THREE.Vector3, number, number][] { const b = this.big, h = this.heart; if (this.ghost > 0.5) return [[h.setY(-999), 0.01, 0]]; const k = this.state === 'ne' ? 0.55 : 1, low = this.lying > 0.5 ? 0.75 * b : 0; h.y -= low; return [[h, 0.62 * b * k, 1], [new V(h.x, this.pos.y + 1.68 * b - low * 1.4, h.z), 0.27 * b * k, 1.4], [new V(h.x, this.pos.y + 0.45 * b, h.z), 0.45 * b * k, 1]]; }
   carry(d: THREE.Vector3) { this.pos.add(d); this.home.add(d); this.spot.add(d); this.keep?.add(d); this.body.gait.carry(d); }
   calm() { if (this.dead) return; this.angry = this.danger = false; this.hp = this.prev = this.max; this.raged = false; this.ghost = 0; this.dartT = 0; this.drop = false; this.plan = null; this.bare = this.poise = 0; this.after.length = 0; this.lying = 0; this.tip.set(0, 0, 0); this.roll = null; this.go('ve'); }
@@ -166,11 +167,11 @@ export class Ma extends Foe {
     switch (this.state) {
       case 'canh': { // đứng gác, thỉnh thoảng đi lại quanh trại
         if (this.k.float) { const y = this.floor + 0.45 + Math.sin(this.age * 0.9 + this.bob) * 0.12; this.vel.set(0, 0, 0); this.pos.y += (y - this.pos.y) * damp(4, dt); } else { want.subVectors(this.spot, this.pos).setY(0); const l = want.length(); if (l > 0.5) { want.multiplyScalar(1.15 / l); this.turnTo(want, damp(3, dt)); this.pose(this.idle, 5); } else { want.set(0, 0, 0); if (this.t > this.wait && !this.boss) { this.go('canh', 3 + Math.random() * 6); if (Math.random() < 0.6) { const a = Math.random() * 6.283, r = Math.random() * 3.6; this.spot.set(this.home.x + Math.cos(a) * r, this.home.y, this.home.z + Math.sin(a) * r); } else this.pose(Math.random() < 0.5 ? 'vac' : 'nghi', 5); } } this.walk(want, 6, dt); }
-        if ((d < this.k.see && P.mode !== undefined) || this.angry) { this.angry = true; this.go('giat', this.boss ? 0.9 : 0.25 + (this.bob % 1) * 0.7); if (!this.boss) this.sound.screech(0.12); } break; }
+        if (this.angry || this.sees(d, this.k.see)) { this.angry = true; this.go('giat', this.boss ? 0.9 : 0.25 + (this.bob % 1) * 0.7); if (!this.boss) this.sound.screech(0.12); } break; }
       case 'giat': // giật mình quay lại, chỉ mặt hoặc thủ thế
         this.face(damp(8, dt)); this.travel(want, 5, dt, air); if (this.once_('chi')) this.pose(this.k.float ? 'dang' : this.chief || this.boss || this.bob % 4 < 1 ? 'chi' : this.ready, 13); if (this.t > this.wait) this.go('ap', 0.3 + Math.random() * (this.boss ? 0.7 : 1.4)); break;
       case 've': // về chỗ
-        want.subVectors(this.home, this.pos); if (Math.hypot(want.x, want.z) < 0.8 && Math.abs(want.y) < 2.5) { this.go('canh', 2); this.floor = this.home.y; this.spot.copy(this.home); this.pose(this.idle, 6); break; } this.turnTo(want, damp(6, dt)); if (want.length() > 20 || Math.abs(want.y) > 3) { this.pose('luot', 6); this.steer(want.clampLength(0, this.k.speed), 3, dt, 0.4); } else { this.pose(this.k.float ? 'uy' : 'chay', 7); this.travel(want.clampLength(0, 4), 3, dt, false); } if (this.t > 14) { this.pos.copy(this.home); this.body.gait.carry(new V()); } if (d < this.k.see * 0.8 && this.a.chest.distanceTo(this.home) < this.k.leash * 0.8) this.angry = true, this.go('ap', 0.5); break;
+        want.subVectors(this.home, this.pos); if (Math.hypot(want.x, want.z) < 0.8 && Math.abs(want.y) < 2.5) { this.go('canh', 2); this.floor = this.home.y; this.spot.copy(this.home); this.pose(this.idle, 6); break; } this.turnTo(want, damp(6, dt)); if (want.length() > 20 || Math.abs(want.y) > 3) { this.pose('luot', 6); this.steer(want.clampLength(0, this.k.speed), 3, dt, 0.4); } else { this.pose(this.k.float ? 'uy' : 'chay', 7); this.travel(want.clampLength(0, 4), 3, dt, false); } if (this.t > 14) { this.pos.copy(this.home); this.body.gait.carry(new V()); } if (this.sees(d, this.k.see * 0.8) && this.a.chest.distanceTo(this.home) < this.k.leash * 0.8) this.angry = true, this.go('ap', 0.5); break;
       case 'ap': this.stalk(dt, d, air, want); break;
       case 'lay': { // lấy đà
         const late = this.t > this.wait * 0.8; this.face(damp(late ? 3 : 11, dt)); if (q?.chase) { const keep = 2.0 * this.big, run = Math.min(this.k.speed, MA.run * 1.15); want.copy(this.a.chest).sub(this.heart); const l = want.length() || 1; want.multiplyScalar(clamp((l - keep) * 3, 0, run) / l); } else if (!this.k.float && !air) want.copy(this.dir).multiplyScalar(-0.5); if (air) want.y += (P.pos.y + 0.3 - this.pos.y) * 1.6; this.travel(want, 6, dt, air);
