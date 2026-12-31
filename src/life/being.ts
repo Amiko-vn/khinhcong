@@ -4,6 +4,7 @@ import { Flyer } from '../sect/flight';
 import { Body, still, type Motion, type Seat } from './body';
 import { actor, type Actor, type Look } from './cast';
 import type { Key, PoseName } from './poses';
+import { manner, type Manner } from './manner';
 import { Ride } from './ride';
 import type { Floor } from './steps';
 import { HEAD } from './frame';
@@ -37,18 +38,18 @@ export interface Chat { who: number; t: number }
 
 /** Một người biết tự đi đứng: bước tới chỗ hẹn, xoay người, dồn chân, đảo mắt, nhảy lên kiếm rồi nhảy xuống. Việc gì đang làm thì viết thành một `Act`. */
 export class Being {
-  readonly m: Motion = still(); readonly b: Body; readonly a: Actor; readonly ride: Ride; on: Where = 'dat';
+  /** Đi đứng kiểu gì. */ readonly manner: Manner; readonly m: Motion = still(); readonly b: Body; readonly a: Actor; readonly ride: Ride; on: Where = 'dat';
   /** Đang đi tới đâu, nhanh cỡ nào (m/s); đứng lại thì quay mặt về hướng nào. */ to: THREE.Vector3 | null = null; pace = 1.05; face: number | null = null;
   /** Đang nhìn ai; không có thì mắt tự đi đây đó. */ eye: THREE.Vector3 | null = null; /** Liếc nhìn người ở gần, khi không bận nhìn ai. */ peek: THREE.Vector3 | null = null; /** Đã sống được mấy giây. */ age = 0; private slide = 0; /** Các dáng đứng chơi, lâu lâu đổi một dáng. */ idle: PoseName[] = ['dung', 'khep', 'nang']; /** Đang có dáng riêng thì đừng tự đổi dáng đứng. */ set = false;
   thing: Thing | null = null; /** Đồ trên tay hiện ra mấy phần; kiếm dưới chân hiện ra mấy phần. */ held = 0; blade = 0; /** Còn vẽ vệt kiếm thêm mấy giây. */ trail = 0; /** Nhấc chổi khỏi mặt đất mấy mét. */ lift = 0; /** Lực người bên cạnh nhường nhau (m/s). */ readonly shove = new V();
-  private script: Act | null = null; private go = 0; private spin = 0; private gx = 0; private gy = 0; private gt = 0; private look = new V(); private bearT = 2; private bearTo = 0; private idleT = 6; private sitK = 1; private want: Thing | null = null; private late = 0;
-  constructor(kind: number, look: Look, readonly seed: number, readonly air: Air, readonly turf: Turf, readonly grow = 1, readonly f = new Flyer()) { this.b = new Body(look.rest, seed, grow); this.ride = new Ride(seed, look.rest.sole); this.a = actor(kind, this.b, this.m, seed); this.m.floor = turf.at; this.m.look = this.look; this.gt = seed % 2; this.bearT = 1 + (seed * 17) % 5; this.idleT = 4 + (seed * 31) % 9; }
+  private script: Act | null = null; private go = 0; /** Đang nhanh lên hay chậm lại bao nhiêu (m/s²): người có sức nặng nên đà cũng phải tăng dần. */ private rush = 0; private spin = 0; /** Mắt đưa trước về phía sắp quay sang. */ private lead = 0; private shiftT = -1; private gx = 0; private gy = 0; private gt = 0; private look = new V(); private bearT = 2; private bearTo = 0; private idleT = 6; private sitK = 1; private want: Thing | null = null; private late = 0;
+  constructor(kind: number, look: Look, readonly seed: number, readonly air: Air, readonly turf: Turf, readonly grow = 1, readonly f = new Flyer()) { this.b = new Body(look.rest, seed, grow); this.manner = this.b.manner = manner(look.head, seed); this.ride = new Ride(seed, look.rest.sole); this.a = actor(kind, this.b, this.m, seed); this.m.floor = turf.at; this.m.look = this.look; this.gt = seed % 2; this.bearT = 1 + (seed * 17) % 5; this.idleT = 4 + (seed * 31) % 9; }
   /** Đặt xuống đất ngay tại chỗ. */
-  put(p: THREE.Vector3, yaw: number) { this.begin(null); this.on = 'dat'; const m = this.m; m.pos.copy(p); m.pos.y = this.turf.at(p.x, p.z, p.y); m.yaw = yaw; m.vel.set(0, 0, 0); m.tilt = null; m.seat = null; m.sit = m.air = 0; m.dash = false; this.to = null; this.face = yaw; this.go = this.spin = 0; this.blade = 0; this.b.reset(); this.mirror(); }
+  put(p: THREE.Vector3, yaw: number) { this.begin(null); this.on = 'dat'; const m = this.m; m.pos.copy(p); m.pos.y = this.turf.at(p.x, p.z, p.y); m.yaw = yaw; m.vel.set(0, 0, 0); m.tilt = null; m.seat = null; m.sit = m.air = 0; m.dash = false; this.to = null; this.face = yaw; this.go = this.spin = this.rush = 0; this.blade = 0; this.b.reset(); this.mirror(); }
   /** Đặt lên kiếm ngay tại chỗ, đang bay sẵn. */
   aloft() { this.on = 'kiem'; this.blade = 1; this.sitK = 1; this.to = null; this.ride.mount(this.b, 30); }
   /** Trận đấu xong: lại tự đi đứng, cất kiếm. */
-  free() { const m = this.m; this.on = 'dat'; m.air = 0; m.tilt = m.seat = null; m.sit = 0; m.dash = false; this.to = null; this.face = m.yaw; this.go = this.spin = 0; this.set = false; this.take(null); this.b.hold('dung', 5); this.b.rest_(5); this.mirror(); }
+  free() { const m = this.m; this.on = 'dat'; m.air = 0; m.tilt = m.seat = null; m.sit = 0; m.dash = false; this.to = null; this.face = m.yaw; this.go = this.spin = this.rush = 0; this.set = false; this.take(null); this.b.hold('dung', 5); this.b.rest_(5); this.mirror(); }
   begin(s: Act | null) { this.script?.return(); this.script = s; } get doing() { return !!this.script; }
   /** Lấy ra hay cất đi đồ trên tay: món cũ tan ánh sáng rồi món mới mới hiện. */
   take(t: Thing | null) { this.want = t; }
@@ -73,19 +74,21 @@ export class Being {
 
   /** Bước đi có đà: xoay người lại rồi mới nhanh dần, sắp tới nơi thì chậm lại. */
   private walk(dt: number) {
-    const m = this.m, p = m.pos; let want = 0, head = this.face ?? m.yaw; if (this.to) { const x = this.to.x - p.x, z = this.to.z - p.z, l = Math.hypot(x, z); if (l < 0.09) { this.to = null; if (this.face === null) this.face = m.yaw; } else { head = Math.atan2(x, z); const off = Math.abs(wrap(head - m.yaw)); want = Math.min(this.pace, Math.sqrt(3.0 * l) * 0.9) * clamp(1.32 - off * 1.05, 0, 1); if (l < 0.5 && off > 0.9) want = 0; } }
-    const e = wrap(head - m.yaw), top = this.go > 0.4 ? 1.9 : 2.7, v = clamp(e * 3.4, -top, top); this.spin += (v - this.spin) * damp(6.5, dt); m.yaw = wrap(m.yaw + this.spin * dt); this.go = this.go < want ? Math.min(want, this.go + dt * (this.pace > 1.8 ? 4.5 : 1.7)) : Math.max(want, this.go - dt * (this.pace > 1.8 ? 6 : 2.6));
+    const m = this.m, p = m.pos; let want = 0, head = this.face ?? m.yaw; if (this.to) { const x = this.to.x - p.x, z = this.to.z - p.z, l = Math.hypot(x, z); if (l < 0.09) { this.to = null; if (this.face === null) this.face = m.yaw; } else { head = Math.atan2(x, z); const off = Math.abs(wrap(head - m.yaw)); want = Math.min(this.pace * (this.pace < 1.8 ? this.manner.pace : 1), Math.sqrt(3.0 * l) * 0.9) * clamp(1.32 - off * 1.05, 0, 1); if (l < 0.5 && off > 0.9) want = 0; } }
+    const e = wrap(head - m.yaw), top = this.go > 0.4 ? 1.9 : 2.7, v = clamp(e * 3.4, -top, top); this.spin += (v - this.spin) * damp(5.6, dt); m.yaw = wrap(m.yaw + this.spin * dt); this.lead += (clamp(e, -0.95, 0.95) - this.lead) * damp(9, dt);
+    const fast = this.pace > 1.8; this.rush = toward(this.rush, clamp((want - this.go) * 7, fast ? -6 : -2.6, fast ? 4.5 : 1.7), dt * (fast ? 60 : 14)); this.go = Math.max(0, this.go + this.rush * dt); if (want === 0 && this.go < 0.02) this.go = this.rush = 0;
     const go = this.go + this.slide; this.slide = 0; m.vel.set(Math.sin(m.yaw) * go + this.shove.x, 0, Math.cos(m.yaw) * go + this.shove.z); p.addScaledVector(m.vel, dt); const y = this.turf.at(p.x, p.z, p.y); p.y += (y - p.y) * damp(11, dt); m.air = 0; if (this.go > 0.3) m.dash = false;
   }
   /** Mắt nhìn một chỗ một lúc rồi mới liếc sang chỗ khác, đổi chỗ nhìn thì hay chớp mắt. */
   private gaze(dt: number) {
     const m = this.m, g = this.grow, e = this.eye ?? this.peek; m.look = this.look; /* lúc bay, lúc đấu thì chỗ nhìn do người khác giữ */ this.gt -= dt; if (e) { if (this.gt < 0) { this.gt = some(0.8, 2.6); this.gx = some(-0.05, 0.05); this.gy = some(-0.05, 0.03); } this.look.copy(e); this.look.x += this.gx * 1.4; this.look.y += this.gy * 1.4; m.keen = this.eye ? 5.5 : 4; return; }
-    if (this.gt < 0) { const was = this.gx, far = Math.random(); this.gt = some(1.2, 5.2); if (this.go > 0.3) { this.gx = far < 0.66 ? some(-0.12, 0.12) : some(-0.75, 0.75); this.gy = some(-0.16, 0.05); } else { this.gx = far < 0.35 ? some(-0.18, 0.18) : some(-0.95, 0.95); this.gy = Math.random() < 0.16 ? some(0.16, 0.42) : some(-0.20, 0.08); } if (Math.abs(this.gx - was) > 0.35) this.a.wink = 1; }
-    const y = m.yaw + this.gx; this.look.set(Math.sin(y) * 6, 1.5 * g + this.gy * 6, Math.cos(y) * 6).add(m.pos); m.keen = 3.4;
+    if (this.gt < 0) { const was = this.gx, far = Math.random(); this.gt = some(1.2, 5.2) / Math.sqrt(this.manner.curious); if (this.go > 0.3) { this.gx = far < 0.76 - 0.10 * this.manner.curious ? some(-0.12, 0.12) : some(-0.75, 0.75); this.gy = some(-0.16, 0.05); } else { this.gx = far < 0.35 ? some(-0.18, 0.18) : some(-0.95, 0.95); this.gy = Math.random() < 0.16 ? some(0.16, 0.42) : some(-0.20, 0.08); } if (Math.abs(this.gx - was) > 0.35) this.a.wink = 1; }
+    const y = m.yaw + this.gx * (1 - Math.min(0.8, Math.abs(this.lead))) + (this.on === 'dat' ? this.lead * 0.95 : 0); /* sắp quay đi đâu thì mắt nhìn sang trước, đầu theo mắt rồi người mới xoay */ this.look.set(Math.sin(y) * 6, 1.5 * g + this.gy * 6, Math.cos(y) * 6).add(m.pos); m.keen = 3.4 + 2.6 * Math.min(1, Math.abs(this.lead) * 1.6);
   }
   /** Đứng lâu thì dồn sức nặng sang chân kia, lâu lâu đổi dáng tay. */
   private fidget(dt: number) {
-    const m = this.m, still_ = this.go < 0.1; if ((this.bearT -= dt) < 0) { this.bearT = some(4, 13); this.bearTo = Math.random() < 0.28 ? 0 : (this.bearTo > 0 ? -1 : 1) * some(0.6, 1); } m.bear += ((still_ ? this.bearTo : 0) - m.bear) * damp(1.7, dt);
+    const m = this.m, still_ = this.go < 0.1; if ((this.bearT -= dt) < 0) { this.bearT = some(4, 13); this.bearTo = Math.random() < 0.2 ? 0 : (this.bearTo > 0 ? -1 : 1) * some(0.6, 1); if (still_ && !this.set && Math.random() < 0.55) this.shiftT = some(0.7, 1.2); }
+    if (this.shiftT > 0 && (this.shiftT -= dt) <= 0 && still_ && this.on === 'dat') { const i = m.bear > 0 ? 1 : 0, s = i ? -1 : 1, d = this.b.stray; /* chân đang rảnh thì nhấc lên đặt lại chỗ khác một chút */ d[i * 3] = some(-0.020, 0.035) * s; d[i * 3 + 1] = some(-0.045, 0.06); d[i * 3 + 2] = some(-0.12, 0.22) * s; this.b.steps.nudge(i); } m.bear += ((still_ ? this.bearTo : 0) - m.bear) * damp(1.5, dt);
     if (!this.set && !this.b.busy && (this.idleT -= dt) < 0) { this.idleT = some(7, 19); this.b.hold(pick(this.idle), 3.2); }
   }
 
