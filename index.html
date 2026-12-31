@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Đạp Vân – Khinh công trên đảo</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 20c8-1 12-5 24-14-4 9-8 15-15 17-4 1-7 0-9-3z' fill='%2386a9c0'/></svg>" />
-  <script type="module" crossorigin src="./assets/index-DuCKae25.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DRPfJBF8.css">
+  <script type="module" crossorigin src="./assets/index-B8Tj_xYa.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DtEWpbaO.css">
 </head>
 <body>
   <canvas id="view"></canvas>
   <div id="hud" hidden>
-    <div class="path" id="path"><b id="realm"></b><div class="meter"><i id="power"></i></div><p><span id="tuvi"></span><span>Phong Linh <span id="got">0</span>/<span id="all"></span></span></p><p class="boon" id="boon" hidden></p><p class="duty" id="duty" hidden></p></div>
+    <div class="path" id="path"><b id="realm"></b><div class="meter"><i id="power"></i></div><p><span id="tuvi"></span><span>Phong Linh <span id="got">0</span>/<span id="all"></span></span></p><p class="veiled" id="veiled" hidden></p><p class="boon" id="boon" hidden></p><p class="duty" id="duty" hidden></p></div>
     <div class="storm" id="storm" hidden><p>Thiên lôi <b id="bolts"></b></p><p>Hộ thể <span id="guard"></span></p></div>
     <div class="lesson" id="lesson" hidden><p class="at"><span id="l-step"></span></p><p class="how"><span id="l-keys"></span><span id="l-say"></span></p><div class="meter"><i id="l-fill"></i></div><p class="skip"><span class="for-keys"><kbd>Enter</kbd></span><span class="for-pad"><kbd data-pad="PadBack"></kbd></span> bỏ qua bài tập</p></div>
     <div class="guide gold" id="guide" hidden><i></i><span></span></div>
@@ -21,7 +21,8 @@
     <div class="guide threat" id="threat" hidden><i></i><span></span></div>
     <div class="wound" id="wound"></div>
     <div class="herald" id="card"><b id="card-name"></b><i id="card-title"></i><p id="card-say"></p></div>
-    <div class="foe" id="foe" hidden><b id="foe-name"></b><div class="hp"><i id="foe-was"></i><i id="foe-hp"></i></div><div class="poise"><i id="foe-poise"></i></div></div>
+    <div class="foe" id="foe" hidden><b id="foe-name"></b><p class="rank" id="foe-rank"><span></span><i></i></p><div class="hp"><i id="foe-was"></i><i id="foe-hp"></i></div><div class="poise"><i id="foe-poise"></i></div></div>
+    <div class="veil" id="veil" hidden><b>Liễm Tức Thuật</b><p>Giấu xuống mức nào thì chỉ dùng được sức và chiêu thức của mức ấy</p><ol id="veil-list"></ol><small><span class="for-keys"><kbd>L</kbd> thôi</span><span class="for-pad"><kbd data-pad="Digit2"></kbd> <kbd data-pad="Digit3"></kbd> chọn, <kbd data-pad="KeyG"></kbd> nhận</span></small></div>
     <div class="feat" id="feat"></div>
     <div class="arts" id="arts">
       <div class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5l3 6v17h-6V11zM16 28h16v3H16zM22.5 31h3v9h-3z"/><path d="M10 14l2 4v11h-4V18zM38 14l2 4v11h-4V18z" opacity=".6"/></svg><i></i><kbd class="for-keys">1</kbd><kbd class="for-pad" data-pad="Digit1"></kbd><span>Vạn Kiếm</span></div>
@@ -43,7 +44,6 @@
     </div>
     <div class="near" id="near" hidden><kbd id="near-key">G</kbd> <span id="near-say"></span></div>
     <div class="bag" id="bag" hidden></div>
-    <div class="who" id="who" hidden><b></b><span></span></div>
     <div class="talk" id="talk" hidden><p class="name"><b id="talk-name"></b><span id="talk-role"></span></p><p class="line" id="talk-line"></p><ol class="ask" id="talk-ask" hidden></ol><p class="next"><kbd id="talk-key">G</kbd> <span id="talk-next"></span></p></div>
     <div class="murmur" id="murmur" hidden><b></b><span></span></div>
     <div class="map" id="map" hidden>
@@ -83,6 +83,7 @@
       <p><kbd>B</kbd> ngự kiếm, <kbd>Space</kbd> lên <kbd>C</kbd> xuống</p>
       <p><kbd>G</kbd> tĩnh toạ, trò chuyện, hái và gieo tiên thảo</p>
       <p><kbd>N</kbd> gọi hoặc đổi linh thú</p>
+      <p data-fly hidden><kbd>L</kbd> giấu tu vi, bộc phát</p>
       <p><kbd>Tab</kbd> bản đồ, chọn nơi muốn tới</p>
       <p><kbd>C</kbd> lao xuống <kbd>H</kbd> ẩn bảng này</p>
       <p><kbd>T</kbd> chỉnh cảm giác bay</p>
@@ -100,6 +101,7 @@
       <p><kbd data-pad="KeyF"></kbd> đại khinh công <kbd data-pad="KeyC"></kbd> lao xuống</p>
       <p><kbd data-pad="KeyB"></kbd> ngự kiếm <kbd data-pad="PadBack"></kbd> bản đồ</p>
       <p><kbd data-pad="KeyG"></kbd> tĩnh toạ, trò chuyện</p>
+      <p data-fly hidden><kbd data-pad="KeyL"></kbd> giấu tu vi, bộc phát</p>
       </div>
     </div>
     <div class="tune" id="tune" hidden><h2>Cảm giác bay</h2><p>Vừa bay vừa chỉnh. Kéo chuột trên cảnh để xoay, bấm T để đóng.</p></div>
@@ -129,6 +131,7 @@
         <div><dt>G</dt><dd>cạnh đạo hữu: trò chuyện, được chỉ đường và tặng quà</dd></div>
         <div><dt>G · 1 2 3</dt><dd>cạnh môn sinh Quy Nhạn Kiếm Tông: xin nhập môn, nhận việc · chọn câu đáp</dd></div>
         <div><dt>G · N</dt><dd>cạnh linh thú: kết duyên, vuốt ve · gọi, đổi hoặc cho linh thú nghỉ</dd></div>
+        <div><dt>L</dt><dd>từ Nguyên Anh: giấu tu vi xuống mức thấp hơn, nhấn lần nữa thì bộc phát về tu vi thật</dd></div>
         <div><dt>Tab</dt><dd>bản đồ lớn</dd></div>
         <div><dt>C · Z · R · M · T</dt><dd>lao xuống · đi bộ · về chùa · tắt tiếng · chỉnh cảm giác bay</dd></div>
       </dl>
