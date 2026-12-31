@@ -35,7 +35,7 @@ export class Steps {
         this.going = true; const d = (f: Foot) => (f.w.x - S.pos.x) * S.vel.x + (f.w.z - S.pos.z) * S.vel.z, up = F[0].s >= 0 ? 0 : F[1].s >= 0 ? 1 : -1, a = d(F[0]), b = d(F[1]), i = up >= 0 ? up : Math.abs(a - b) > 0.02 * v ? (a < b ? 0 : 1) : this.turn; this.phase = D + (up >= 0 ? F[i].s * (1 - D) : 0) - i * 0.5;
       }
       this.phase += dt / (2 * step); this.phase -= Math.floor(this.phase); const T = (1 - D) * 2 * step;
-      for (let i = 0; i < 2; i++) { const f = F[i], q = (this.phase + i * 0.5) % 1; if (q >= D) { if (f.s < 0) this.lift(i, T, mix(0.024 + 0.022 * v, 0.10 + 0.034 * v, run)); f.T = T; f.s = Math.max(f.s, (q - D) / (1 - D)); } else if (f.s >= 0) { if (q < D * 0.5) this.down(S, f, v); else f.s = Math.min(1, f.s + dt / T); } }
+      for (let i = 0; i < 2; i++) { const f = F[i], q = (this.phase + i * 0.5) % 1; if (q >= D) { if (f.s < 0) this.lift(i, T, mix(0.024 + 0.022 * v, 0.10 + 0.034 * Math.min(v, 4.2), run)); f.T = T; f.s = Math.max(f.s, (q - D) / (1 - D)); } else if (f.s >= 0) { if (q < D * 0.5) this.down(S, f, v); else f.s = Math.min(1, f.s + dt / T); } }
     } else if (v > 0.14) { // dấn theo đòn đánh: nhanh và dứt khoát
       const beat = 0.19, T = beat * 0.72, hold = 2 * beat - T; if (!this.going) { this.going = true; const d = (f: Foot) => (f.w.x - S.pos.x) * S.vel.x + (f.w.z - S.pos.z) * S.vel.z, a = d(F[0]), b = d(F[1]); if (Math.abs(a - b) > 0.02 * v) this.turn = a < b ? 0 : 1; if (F[0].s < 0 && F[1].s < 0) this.clock = beat; }
       const i = this.turn, o = F[1 - i], late = err[i] * 0.085 > (0.44 + v * hold * 0.5); if (F[i].s < 0 && (this.clock >= beat || late) && (o.s < 0 || (v > 1.6 && o.s > 0.5))) this.lift(i, T, 0.028 + 0.034 * Math.min(v, 4));

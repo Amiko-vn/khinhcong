@@ -3,7 +3,7 @@ import { axes } from './frame';
 /** Hình viên thuốc để vải không chui qua: hai đầu và bán kính. */
 export type Pill = [number, number, number, number, number, number, number];
 export interface Feel {
-  /** Vải bị gió giữ lại mạnh cỡ nào (mỗi giây); kéo về dáng gốc mạnh cỡ nào; tắt dần so với thân. */ drag: number; keep: number; calm: number; /** Co ngang được tới mấy phần; nếp gấp mở ra thêm được mấy phần ở gấu. */ fold: number; open: number; /** Dày bao nhiêu mét. */ skin: number; /** Cứng cỡ nào: 1 là không uốn được, 0 là gập đôi được. */ stiff: number; /** Hất lên cao hơn chỗ buộc được nhiều nhất mấy phần chiều dài: tóc không lật ngược qua đầu. */ lift?: number;
+  /** Vải bị gió giữ lại mạnh cỡ nào (mỗi giây); kéo về dáng gốc mạnh cỡ nào; tắt dần so với thân. */ drag: number; keep: number; calm: number; /** Co ngang được tới mấy phần; nếp gấp mở ra thêm được mấy phần ở gấu. */ fold: number; open: number; /** Dày bao nhiêu mét. */ skin: number; /** Cứng cỡ nào: 1 là không uốn được, 0 là gập đôi được. */ stiff: number; /** Hất lên cao hơn chỗ buộc được nhiều nhất mấy phần chiều dài: tóc không lật ngược qua đầu. */ lift?: number; /** Phất phơ mạnh bằng mấy phần vải thường. */ wave?: number;
 }
 const T = new Float64Array(9);
 /** Một tấm vải treo: `C` cột, `R` hàng, hàng trên buộc vào người. Vị trí tính theo trục thế giới, gốc ở chân người. */
@@ -21,7 +21,11 @@ export class Sheet {
     const { C, R } = this; for (let c = 0; c < C; c++) for (let r = 0; r < R; r++) {
       const i = c * R + r, a = r ? p : tie, j = (r ? i - 1 : c) * 3, b = (r < R - 1 ? i + 1 : i) * 3; let tx = 1, ty = 0, tz = 0;
       if (ref) { tx = ref[c * 3]; ty = ref[c * 3 + 1]; tz = ref[c * 3 + 2]; } else if (C > 1) { const l = (this.ring ? (c + 1) % C : Math.min(C - 1, c + 1)) * R + r, m = (this.ring ? (c + C - 1) % C : Math.max(0, c - 1)) * R + r; tx = p[l * 3] - p[m * 3]; ty = p[l * 3 + 1] - p[m * 3 + 1]; tz = p[l * 3 + 2] - p[m * 3 + 2]; }
-      axes(p[b] - a[j], p[b + 1] - a[j + 1], p[b + 2] - a[j + 2], tx, ty, tz, out, i * 9);
+      const dx = p[b] - a[j], dy = p[b + 1] - a[j + 1], dz = p[b + 2] - a[j + 2];
+      if (ref && C === 1) { // mái tóc: xoay trục ngang theo đúng phép quay ngắn nhất đưa "rủ xuống" thành hướng của khúc ấy. Chiếu thẳng trục vai thì lúc tóc bay dọc theo vai trục ngang mất hẳn, tóc vặn thắt lại như ruy băng
+        const l = Math.hypot(dx, dy, dz) || 1e-6, x = dx / l, y = dy / l, z = dz / l, w = Math.max(0.08, 1 - y), m = (x * tx + (y - 1) * ty + z * tz) / w, k = -2 * ty; tx += -m * x + k * x; tz += -m * z + k * z; ty += -m * (y - 1) + k * y;
+      }
+      axes(dx, dy, dz, tx, ty, tz, out, i * 9);
     }
   }
   /** Bày lại từ đầu theo dáng gốc `goal`. */
@@ -35,16 +39,20 @@ export class Sheet {
   get vel() { return this.v; }
   /** Từ chỗ buộc xuống tới điểm hàng `r` của cột `c` dài bao nhiêu. */
   length(c: number, r: number) { return this.run[c * this.R + r]; }
-  /** Một bước `h` giây. `hold`: 1 là vải nằm yên ở `goal` (váy trải quanh người lúc quỳ); `roof`: mặt vải bên dưới cao tới đâu ở chỗ (x, z), để tay áo và tóc nằm lên trên; `desk`: cái bàn trước mặt. `goal`: chỗ của vải nếu cứng theo thân; `(bx, by, bz)`: vận tốc của thân; `(wx, wy, wz)`: gió; `bell`: cách trục hông ít nhất bao xa ở hướng (x, z), độ cao y, để tay áo không chui vào váy; `face`: mỗi cột quay mặt ra phía nào, để váy luôn trùm ngoài chân dù chân bước nhanh tới đâu; `back`: mặt phẳng sau lưng (điểm, hướng, cách bao xa), để tóc không vắt ra trước ngực. */
+  /** Khúc vải ngay trên điểm ấy dài bao nhiêu. */
+  link(c: number, r: number) { return this.down[c * this.R + r]; }
+  /** Một bước `h` giây. `hold`: 1 là vải nằm yên ở `goal` (váy trải quanh người lúc quỳ); `roof`: mặt vải bên dưới cao tới đâu ở chỗ (x, z), để tay áo và tóc nằm lên trên; `desk`: cái bàn trước mặt. `goal`: chỗ của vải nếu cứng theo thân; `(bx, by, bz)`: vận tốc của thân; `(wx, wy, wz)`: gió; `bell`: cách trục hông ít nhất bao xa ở hướng (x, z), độ cao y, để tay áo không chui vào váy; `face`: mỗi cột quay mặt ra phía nào, để váy luôn trùm ngoài chân dù chân bước nhanh tới đâu; `back`: mặt phẳng sau lưng (điểm, hướng, rồi mỗi khúc tóc cách bao xa), để tóc không vắt ra trước ngực. */
   step(h: number, tie: Float64Array, goal: Float64Array, bx: number, by: number, bz: number, wx: number, wy: number, wz: number, pills: Pill[], floor: number, t: number, bell: ((x: number, y: number, z: number) => number) | null = null, ox = 0, oz = 0, face: Float64Array | null = null, back: Float64Array | null = null, hold = 0, roof: ((x: number, z: number) => number) | null = null, desk: Float64Array | null = null) {
     const { C, R, p, v, q, n, k, down, wide, out } = this;
     if (hold > 0.98) { // váy đã trải yên trên đất: chỉ theo chỗ đã bày, mép vải hơi phập phồng
       for (let i = 0; i < n; i++) { const o = i * 3, u = ((i % R) + 1) / R, a = t * 1.7 + i * 1.3; for (let e = 0; e < 3; e++) { const b = e ? (e > 1 ? bz : by) : bx; v[o + e] += ((goal[o + e] - p[o + e]) * 150 - (v[o + e] - b) * 21) * h; p[o + e] += v[o + e] * h; } p[o + 1] += Math.max(0, Math.sin(a)) * 0.012 * u * h; if (p[o + 1] < floor) p[o + 1] = floor; } return;
     }
+    const bl = back ? Math.hypot(back[3], back[5]) || 1 : 1, sx = back ? back[5] / bl : 0, sz = back ? -back[3] / bl : 0, yank = back ? 1 - Math.exp(-9 * h) : 0; // tóc: hướng ngang vai
     const air = 1 - Math.exp(-k.drag * h), calm = 1 - Math.exp(-k.calm * h), sp = Math.hypot(wx - bx, wy - by, wz - bz), fl = Math.min(9, sp * 0.55 + 0.25);
     for (let i = 0; i < n; i++) {
-      const o = i * 3, r = i % R, c = (i / R) | 0, u = (r + 1) / R, a = t * (3.1 + Math.min(9, sp * 0.8)) - r * 1.5 + c * 1.9, g = fl * u; let vx = v[o], vy = v[o + 1], vz = v[o + 2];
+      const o = i * 3, r = i % R, c = (i / R) | 0, u = (r + 1) / R, a = t * (3.1 + Math.min(9, sp * 0.8)) - r * 1.5 + c * 1.9, g = fl * u * (k.wave ?? 1); let vx = v[o], vy = v[o + 1], vz = v[o + 2];
       vx += (wx - vx) * air + (bx - vx) * calm + (goal[o] - p[o]) * k.keep * h; vy += (wy - vy) * air + (by - vy) * calm + (goal[o + 1] - p[o + 1]) * k.keep * h * 0.6 - 9.8 * h; vz += (wz - vz) * air + (bz - vz) * calm + (goal[o + 2] - p[o + 2]) * k.keep * h;
+      if (back) { /* người nhún lên xuống làm mái tóc dài tự đưa ngang mỗi lúc một mạnh như con lắc: ghìm riêng chiều ngang vai lại */ const d = (goal[o] - p[o]) * sx + (goal[o + 2] - p[o + 2]) * sz, w = (vx - bx) * sx + (vz - bz) * sz, e = d * 34 * h - w * yank; vx += sx * e; vz += sz * e; }
       vx += Math.sin(a) * g * h * 2.4; vz += Math.cos(a * 0.83 + 1.3) * g * h * 2.4; vy += Math.sin(a * 1.21 + c) * g * h * 1.3; q[o] = p[o] + vx * h; q[o + 1] = p[o + 1] + vy * h; q[o + 2] = p[o + 2] + vz * h;
     }
     const low = k.fold; out.fill(0);
@@ -64,8 +72,9 @@ export class Sheet {
           } }
         else for (const s of pills) { const ex = s[3] - s[0], ey = s[4] - s[1], ez = s[5] - s[2], e2 = ex * ex + ey * ey + ez * ez || 1e-6; let u = ((q[o] - s[0]) * ex + (q[o + 1] - s[1]) * ey + (q[o + 2] - s[2]) * ez) / e2; u = u < 0 ? 0 : u > 1 ? 1 : u; const x = q[o] - s[0] - ex * u, y = q[o + 1] - s[1] - ey * u, z = q[o + 2] - s[2] - ez * u, l = Math.hypot(x, y, z) || 1e-6, w = s[6] + k.skin; if (l < w) { const e = (w - l) / l; q[o] += x * e; q[o + 1] += y * e; q[o + 2] += z * e; out[o] += x * e; out[o + 1] += y * e; out[o + 2] += z * e; } }
         if (k.lift !== undefined) { const c = (i / R) | 0, e = q[o + 1] - tie[c * 3 + 1] - this.run[i] * k.lift; if (e > 0) { q[o + 1] -= e; out[o + 1] -= e; } }
-        if (back) { const e = back[6] - ((q[o] - back[0]) * back[3] + (q[o + 1] - back[1]) * back[4] + (q[o + 2] - back[2]) * back[5]); if (e > 0) { q[o] += back[3] * e; q[o + 1] += back[4] * e; q[o + 2] += back[5] * e; out[o] += back[3] * e; out[o + 1] += back[4] * e; out[o + 2] += back[5] * e; } }
-        if (bell) { const x = q[o] - ox, z = q[o + 2] - oz, l = Math.hypot(x, z) || 1e-6; let w = bell(x, q[o + 1], z); if (w > 0) w += k.skin + 0.024; if (l < w) { const e = w / l - 1; q[o] += x * e; q[o + 2] += z * e; out[o] += x * e; out[o + 2] += z * e; } }
+        if (back) { const e = back[6 + i] - ((q[o] - back[0]) * back[3] + (q[o + 1] - back[1]) * back[4] + (q[o + 2] - back[2]) * back[5]); if (e > 0) { q[o] += back[3] * e; q[o + 1] += back[4] * e; q[o + 2] += back[5] * e; out[o] += back[3] * e; out[o + 1] += back[4] * e; out[o + 2] += back[5] * e; } }
+        if (bell) { const x = q[o] - ox, z = q[o + 2] - oz, l = Math.hypot(x, z) || 1e-6; let w = bell(x, q[o + 1], z); if (w > 0) w += k.skin + 0.024; if (l < w && back) { /* tóc chỉ được đẩy thẳng ra sau lưng: đẩy toả ra quanh hông thì tóc trượt sang hai bên rồi quất ngang */ const b = Math.hypot(back[3], back[5]) || 1, bx = back[3] / b, bz = back[5] / b, side = x * bz - z * bx, e = Math.min(0.06, Math.sqrt(Math.max(0, w * w - side * side)) - (x * bx + z * bz)); if (e > 0) { q[o] += bx * e; q[o + 2] += bz * e; out[o] += bx * e; out[o + 2] += bz * e; } } else if (l < w) { const e = w / l - 1; q[o] += x * e; q[o + 2] += z * e; out[o] += x * e; out[o + 2] += z * e; } }
+        if (back) { const d = (q[o] - goal[o]) * sx + (q[o + 2] - goal[o + 2]) * sz, m = this.run[i] * 0.34, e = Math.abs(d) > m * 0.5 ? Math.sign(d) * (m * 0.5 + m * 0.5 * Math.tanh((Math.abs(d) - m * 0.5) / (m * 0.5))) - d : 0; if (e) { q[o] += sx * e; q[o + 2] += sz * e; } }
         if (desk) { const x = q[o] * desk[1] - q[o + 2] * desk[0], z = q[o] * desk[0] + q[o + 2] * desk[1], a = z - desk[4] + 0.012, e = desk[6] - q[o + 1]; if (x > desk[2] && x < desk[3] && a > 0 && z < desk[5] && e > 0) { q[o] -= desk[0] * a; q[o + 2] -= desk[1] * a; out[o] -= desk[0] * a; out[o + 2] -= desk[1] * a; } }
         if (roof) { const w = roof(q[o], q[o + 2]) + k.skin; if (q[o + 1] < w) { out[o + 1] += w - q[o + 1]; q[o + 1] = w; } } if (q[o + 1] < floor) q[o + 1] = floor; }
     }

@@ -13,7 +13,7 @@ export const PARENT = [-1, HIP, BELLY, CHEST, NECK, CHEST, CHEST, CLAV, CLAV + 1
 export interface Rest {
   file: string; /** Gốc của 25 khúc xương. */ j: P3[]; /** Hướng ngón và hướng lòng bàn tay, tay trái rồi tay phải. */ hand: [P3, P3][];
   /** Chỗ nghỉ của mọi điểm vải, theo đúng thứ tự khúc xương từ `SLEEVE`; và chỗ buộc: 4 của tay áo trái, 4 của tay phải, 1 của tóc, 12 của váy. */ soft: number[]; tie: number[];
-  /** Tay áo bó, không có vải rủ. */ slim?: boolean; /** Đế giày cách mắt cá bao nhiêu; từ mắt cá ra mũi bàn chân. */ sole: number; toe: number;
+  /** Tay áo bó, không có vải rủ. */ slim?: boolean; /** Mỗi khúc tóc dài phải cách khớp ngực bao xa về phía sau để nằm ngoài lưng áo; 0 là không đo được. */ back?: number[]; /** Đế giày cách mắt cá bao nhiêu; từ mắt cá ra mũi bàn chân. */ sole: number; toe: number;
   /** Hai mắt: tâm x, y, nửa bề rộng, nửa bề cao; độ xếch; phần mặt nằm trước z nào; màu mí. */ eyes: [number, number, number, number][]; tilt: number; front: number; lid: P3;
 }
 

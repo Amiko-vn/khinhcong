@@ -15,8 +15,8 @@ export async function shape(f: string, face = false) {
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = box[k] + (P[i * 4 + k] / 65535) * box[k + 3];
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2, true)); g.setIndex(new THREE.BufferAttribute(I, 1));
   if (face) { const a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const w = P[i * 4 + 3]; a[i * 4] = w >> 8; a[i * 4 + 1] = w & 255; a[i * 4 + 2] = Math.max(0, N[i * 4 + 3]) * 2; } g.setAttribute('aFace', new THREE.BufferAttribute(a, 4, true)); return g; } // lưới đầu: hàm, tai, phần mềm nằm ở phần thứ tư của vị trí và pháp tuyến
-  // ô thứ tư của vị trí: phần thuộc cánh tay trên (byte thấp) và cẳng tay (byte cao), chỉ khối nào có mới ghi
-  let arm = false; for (let i = 0; i < n && !arm; i++) arm = P[i * 4 + 3] > 0; if (arm) { const A = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { A[i * 4] = P[i * 4 + 3] & 255; A[i * 4 + 1] = P[i * 4 + 3] >> 8; } g.setAttribute('aArm', new THREE.BufferAttribute(A, 4, true)); } return g;
+  // ô thứ tư của vị trí: phần thuộc cánh tay trên (byte thấp) và cẳng tay (byte cao), chỉ khối nào có mới ghi; ô thứ tư của pháp tuyến: 1 tới 63 là phần theo bàn tay, 64 trở lên là ngón cái
+  let arm = false; for (let i = 0; i < n && !arm; i++) arm = P[i * 4 + 3] > 0; if (arm) { const A = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { A[i * 4] = P[i * 4 + 3] & 255; A[i * 4 + 1] = P[i * 4 + 3] >> 8; const h = N[i * 4 + 3]; A[i * 4 + 2] = Math.min(63, Math.max(0, h)) * 4.05; A[i * 4 + 3] = Math.max(0, h - 64) * 4.05; } g.setAttribute('aArm', new THREE.BufferAttribute(A, 4, true)); } return g;
 }
 /** Ảnh màu (`color`) hay ảnh vân nổi, giải mã sẵn ở luồng nền. */
 export async function image(f: string, color: boolean, wrap = false) { const t = await (color ? colour : relief)(at(f)); if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }

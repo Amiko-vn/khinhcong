@@ -4,12 +4,12 @@ import { flesh } from '../folk/figure';
 import { bytes, colour, relief } from '../core/files';
 import { ripen } from '../core/larder';
 import { Body, type Motion } from './body';
-import { NECK, type Rest } from './frame';
-import { Rack, SKIN } from './skin';
+import { NECK, SKIRT, type Rest } from './frame';
+import { limbs, Rack, SKIN } from './skin';
 
 const V = THREE.Vector3, M = new THREE.Matrix4(), S = new THREE.Sphere(), F = new THREE.Frustum(), P = new THREE.Matrix4();
 /** Một kiểu người: thân và đầu là hai tệp riêng, đầu có ảnh riêng cho mặt được nét. */
-export interface Look { rest: Rest; /** Tệp thân (`.bin`, `.avif`, `-n.avif`). */ body: string; /** Ảnh màu riêng khi mượn thân của người khác. */ paint?: string; head: string; /** Tà trong, lụa mỏng: nắng xuyên qua nhiều hay ít. */ thin?: number; /** Nhiều người mặc chung kiểu áo này: mỗi người một sắc hơi khác. */ many?: boolean }
+export interface Look { rest: Rest; /** Tệp thân (`.bin`, `.avif`, `-n.avif`). */ body: string; /** Ảnh màu riêng khi mượn thân của người khác. */ paint?: string; head: string; /** Tà trong, lụa mỏng: nắng xuyên qua nhiều hay ít. */ thin?: number; /** Nhiều người mặc chung kiểu áo này: mỗi người một sắc hơi khác. */ many?: boolean; /** Nhân vào màu bàn tay cho khớp màu da mặt. */ skin?: [number, number, number] }
 /** Một người đang có mặt. Ai lái thì lái `m`; đoàn người tự cho thân cử động và vẽ. */
 export interface Actor {
   kind: number; body: Body; m: Motion; seed: number; tint: number; blink: number; wait: number; hide: boolean; /** Đổi ánh nhìn thì hay chớp mắt: đặt lên 1. */ wink: number;
@@ -35,7 +35,7 @@ function join(a: Mesh, b: Mesh) {
 }
 /** Xa hơn mỗi mức này (mét) thì đổi sang khối thưa hơn; quá mức cuối thì thôi vẽ. */
 export const FAR = [14, 55, 420];
-const VARY = 'varying vec3 vRest, vRound, vFlow; varying vec4 vWear;', none = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; return t; };
+const VARY = 'varying vec3 vRest, vRound, vFlow; varying vec4 vWear; varying float vHand;', none = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; return t; };
 interface Kind { look: Look; lod: THREE.InstancedMesh[]; ready: boolean; asked: boolean }
 
 /** Vẽ mọi người có khung xương: mỗi kiểu người một khối dùng chung, dáng từng người đọc trong bảng xương. */
@@ -55,14 +55,16 @@ export class Cast {
     } catch (e) { console.warn(`Không tải được hình ${body}`, e); } this.busy = false;
   }
   private dress(l: Look, map: THREE.Texture, nor: THREE.Texture, map2: THREE.Texture, nor2: THREE.Texture): [THREE.Material, THREE.Material] {
-    const r = l.rest, [a, b] = r.eyes, neck = r.j[NECK][1], u = { uBones: { value: this.rack.tex }, uMap2: { value: map2 }, uNor2: { value: nor2 }, uNeck: { value: neck + 0.055 }, uHair: { value: 0.55 }, uEyeA: { value: new THREE.Vector4(...a) }, uEyeB: { value: new THREE.Vector4(...b) }, uLid: { value: new THREE.Color().setRGB(...r.lid, THREE.SRGBColorSpace) }, uTilt: { value: r.tilt }, uFront: { value: r.front }, uFace: { value: new V((a[0] + b[0]) / 2, a[1] - 0.02, (r.front ?? 0.05) - 0.035) }, uThin: { value: l.thin ?? 0.8 }, uMany: { value: l.many ? 1 : 0 } };
+    const r = l.rest, [a, b] = r.eyes, neck = r.j[NECK][1], own = limbs(r), u = { ...own, uBones: { value: this.rack.tex }, uMap2: { value: map2 }, uNor2: { value: nor2 }, uNeck: { value: neck + 0.055 }, uHair: { value: 0.55 }, uEyeA: { value: new THREE.Vector4(...a) }, uEyeB: { value: new THREE.Vector4(...b) }, uLid: { value: new THREE.Color().setRGB(...r.lid, THREE.SRGBColorSpace) }, uTilt: { value: r.tilt }, uFront: { value: r.front }, uFace: { value: new V((a[0] + b[0]) / 2, a[1] - 0.02, (r.front ?? 0.05) - 0.035) }, uThin: { value: l.thin ?? 0.8 }, uMany: { value: l.many ? 1 : 0 }, uTan: { value: new V(...(l.skin ?? [1, 1, 1])) } };
     const m = new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.76, metalness: 0, envMapIntensity: 0.92 }); m.onBeforeCompile = (q: any) => {
       Object.assign(q.uniforms, u); q.vertexShader = q.vertexShader.replace('void main() {', `${SKIN}\nattribute vec4 aX; uniform vec3 uFace; ${VARY}\nvoid main() {`)
-        .replace('#include <beginnormal_vertex>', 'bones(); vec3 objectNormal = normalize(way(normal)); vRest = position; vWear = vec4(aX.x, aX.y, iSelf.y, iSelf.z); vRound = normalMatrix * normalize(way(normalize((position - uFace) / vec3(1.0, 1.35, 1.12)))); vFlow = normalMatrix * way(vec3(0.0, -1.0, -0.12));').replace('#include <begin_vertex>', 'vec3 transformed = put(position);')
-        // lớp vải trong so chiều sâu như thể nằm lùi vào vài phân, nên vải gập lại cũng không lòi qua lớp ngoài
-        .replace('#include <project_vertex>', '#include <project_vertex>\nif (aX.z > 0.0) { vec4 k = projectionMatrix * (mvPosition - vec4(0.0, 0.0, mix(0.016, 0.032, smoothstep(0.20, 0.32, abs(position.x))) * aX.z, 0.0)); gl_Position.z = k.z / k.w * gl_Position.w; }');
-      flesh(q); q.fragmentShader = q.fragmentShader.replace('varying vec3 vRest, vRound; ', '').replace('uniform float uBlink,', `${VARY}\n#define uBlink vWear.z\nuniform sampler2D uMap2, uNor2; uniform float uThin, uMany; vec4 pick(sampler2D a, sampler2D b, vec2 p){ vec2 x = dFdx(p), y = dFdy(p); return vWear.y > 0.5 ? textureGrad(b, p, x, y) : textureGrad(a, p, x, y); }\nuniform float`)
+        .replace('#include <beginnormal_vertex>', 'bones(); vec3 objectNormal = normalize(way(normal)), putAt = put(position); float pad = step(0.995, aX.x) * (1.0 - aX.y); if (pad < 0.5) cover(putAt, objectNormal, position); vRest = position; vWear = vec4(aX.x * (1.0 - pad), aX.y, iSelf.y, iSelf.z); vRound = normalMatrix * normalize(way(normalize((position - uFace) / vec3(1.0, 1.35, 1.12)))); vFlow = normalMatrix * way(vec3(0.0, -1.0, -0.12)); vHand = 0.0; for (int i = 0; i < 4; i++) { float k = floor(aBone[i] + 0.5); if (k == 11.0 || k == 12.0 || (k > 18.0 && k < 25.0)) vHand += aHold[i]; } vRound = mix(vRound, normalMatrix * objectNormal, step(0.4, vHand));').replace('#include <begin_vertex>', 'vec3 transformed = putAt;')
+        // lớp vải trong so chiều sâu như thể nằm lùi vào vài phân, nên vải gập lại cũng không lòi qua lớp ngoài; mặt trong tà váy (`inn`), tấm lót trong váy (`pad`) và quần từ gối trở lên thì lùi sâu hơn hẳn
+        .replace('#include <project_vertex>', `#include <project_vertex>\nfloat inn = step(${SKIRT - 0.5}, aBone[0]) * smoothstep(0.0, -0.35, dot(normal.xz, normalize(position.xz + 1e-4))); if (max(aX.z, inn) > 0.0) { float leg = step(12.5, aBone[0]) * step(aBone[0], 18.5); vec4 k = projectionMatrix * (mvPosition - vec4(0.0, 0.0, max(mix(0.016, 0.032, smoothstep(0.20, 0.32, abs(position.x))) * aX.z, max(max(pad * 0.14, inn * 0.06), leg * 0.07 * smoothstep(0.38, 0.48, position.y))), 0.0)); gl_Position.z = k.z / k.w * gl_Position.w; }`);
+      flesh(q); q.fragmentShader = q.fragmentShader.replace('varying vec3 vRest, vRound; ', '').replace('uniform float uBlink,', `${VARY}\n#define uBlink vWear.z\nuniform sampler2D uMap2, uNor2; uniform float uThin, uMany; uniform vec3 uTan; vec4 pick(sampler2D a, sampler2D b, vec2 p){ vec2 x = dFdx(p), y = dFdy(p); return vWear.y > 0.5 ? textureGrad(b, p, x, y) : textureGrad(a, p, x, y); }\nuniform float`)
         .replace('texture2D(map, vMapUv)', 'pick(map, uMap2, vMapUv)').replace('#include <normal_fragment_maps>', 'vec3 mapN = pick(normalMap, uNor2, vNormalMapUv).xyz * 2.0 - 1.0; mapN.xy *= normalScale; normal = normalize(tbn * mapN);')
+        // da tay ăn nắng y như da mặt, và cùng một màu với mặt
+        .replace('roughnessFactor = mix(roughnessFactor, 0.62, skinK);', 'float handK = smoothstep(0.35, 0.75, vHand) * smoothstep(0.05, 0.12, c.r) * smoothstep(1.10, 1.30, c.r / max(c.b, 1e-3)) * (1.0 - smoothstep(4.0, 5.5, c.r / max(c.b, 1e-3))); diffuseColor.rgb *= mix(vec3(1.0), uTan, handK); skinK = max(skinK, handK); hairK *= 1.0 - handK; roughnessFactor = mix(roughnessFactor, 0.62, skinK);')
         // áo mỗi người một sắc hơi khác; lụa mỏng ngược nắng thì nắng xuyên qua
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\ndiffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.86, 0.93, 1.05), vec3(1.06, 1.0, 0.95), vWear.w), uMany * (1.0 - skinK) * (1.0 - hairK)); diffuseColor.rgb *= 1.0 + 0.3 * hairK;')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -71,7 +73,7 @@ export class Cast {
   if (hairK > 0.01) { vec3 v = normalize(vViewPosition), fl = normalize(vFlow), T = normalize(fl - normal * dot(fl, normal)), Sd = directionalLights[0].color, U = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz + v), H = normalize(L + v); float j = clamp(diffuseColor.g * 16.0, 0.0, 1.0) - 0.35, nl = dot(normal, L), lit = clamp(reflectedLight.directDiffuse.g / max(diffuseColor.g * Sd.g * RECIPROCAL_PI * max(nl, 0.05), 1e-4), 0.0, 1.0);
     T = normalize(T + normal * j * 0.5); float a = dot(T, H), b = dot(T, U), k = clamp(j + 0.6, 0.15, 1.0); reflectedLight.directSpecular += hairK * k * Sd * lit * smoothstep(-0.1, 0.4, nl) * (vec3(0.050, 0.049, 0.048) * pow(max(1.0 - a * a, 0.0), 40.0) + vec3(0.022, 0.018, 0.015) * pow(max(1.0 - a * a, 0.0), 8.0)); reflectedLight.indirectSpecular += hairK * k * reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.004)) * vec3(0.150, 0.170, 0.205) * pow(max(1.0 - b * b, 0.0), 7.0); } }`);
     }; m.customProgramCacheKey = () => 'nguoi-khop';
-    const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); d.onBeforeCompile = (q: any) => { q.uniforms.uBones = u.uBones; q.vertexShader = q.vertexShader.replace('void main() {', `${SKIN}\nvoid main() {`).replace('#include <begin_vertex>', 'bones(); vec3 transformed = put(position);'); }; d.customProgramCacheKey = () => 'nguoi-khop-bong';
+    const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); d.onBeforeCompile = (q: any) => { Object.assign(q.uniforms, own, { uBones: u.uBones }); q.vertexShader = q.vertexShader.replace('void main() {', `${SKIN}\nvoid main() {`).replace('#include <begin_vertex>', 'bones(); vec3 transformed = put(position), wayAt = vec3(0.0, 1.0, 0.0); cover(transformed, wayAt, position);'); }; d.customProgramCacheKey = () => 'nguoi-khop-bong';
     return [outdoors(m), d];
   }
   /** Mảnh tí hon may cùng thứ vải với người, luôn ẩn: lúc nạp game cho vẽ thử một lần để dịch sẵn chương trình vẽ. */
