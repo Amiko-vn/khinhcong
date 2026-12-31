@@ -61,11 +61,11 @@ export const HEADS: Record<string, { spec: FaceSpec; light: number; shine?: stri
     },
   },
   loan: { // khối đầu nặn bằng `~/.cache/khingcong-loan/khoi/dau.py`: đầu hạc, mắt phượng
-    light: 1, mouth: [0, 0.2785, 0.500],
+    light: 1, mouth: [0, 0.2795, 0.490],
     spec: {
-      eyes: [{ at: [0.0242, 0.2941, 0.4482], out: [0.95, 0.05, 0.30], w: 0.0098, h: 0.0068, tilt: 0.17 }], nose: [0, 0.2735, 0.527],
+      eyes: [{ at: [0.0242, 0.2941, 0.4482], out: [0.95, 0.05, 0.30], w: 0.0098, h: 0.0068, tilt: 0.17 }], nose: [0, 0.2770, 0.5125],
       iris: [0.30, 0.13, 0.03], core: [0.95, 0.60, 0.16], lid: [0.05, 0.16, 0.30], glow: [1.0, 0.62, 0.20], pupil: 0, fill: 1.12, lit: [0.10, 0.5],
-      jaw: { at: [0.275, 0.439], shut: 0, wide: 0.36, rest: 0 }, fierce: 0, droop: 0.36,
+      jaw: { at: [0.275, 0.439], shut: 0, wide: 0.36, rest: 0 }, fierce: 0, droop: 0.16,
     },
   },
 };
