@@ -12,7 +12,9 @@ import { Ma, type Band } from '../ma/fiend';
 import type { Horde } from '../ma/horde';
 import type { PoseName as MaPose, SwingName } from '../ma/poses';
 import type { Fiend } from '../ma/roster';
-import { BODY, type Vital } from '../play/vital';
+import type { Vital } from '../play/vital';
+import { bold, gapOf, realmOf } from '../play/rank';
+import { REALMS } from '../play/realm';
 import { save, truth } from '../play/save';
 import { flight } from './acts';
 import { pick, type Act, type Being } from './being';
@@ -22,8 +24,8 @@ import { RIVALS, type Rival } from './rivals';
 
 const V = THREE.Vector3, RED: Hue = [1.7, 0.16, 0.10], wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** `gap`: đứng cách nhau mấy mét lúc chào; `ring`: sân trống bán kính mấy mét, rộng nhất xếp trước; `far`: tìm quanh nhà xa mấy mét; `room`: người nhà không đi quá xa giữa sân chừng này mét; `leash`, `grace`: người chơi đi xa sân hơn chừng này mét, quá chừng này giây thì coi như bỏ cuộc; `mercy`: khí huyết người chơi còn chừng này phần thì dừng kiếm;
- *  `rest`: thắng xong chừng này giây thì lần thắng sau mới có tu vi; `first`, `again`: tu vi được thêm, tính theo phần của cảnh giới. */
-export const SPAR = { gap: 5.4, ring: [9, 7, 5.5, 4.2, 3.4], far: 21, room: 12, leash: 50, grace: 3, mercy: 0.12, rest: 600, first: 0.08, again: 0.025 };
+ *  `rest`: thắng xong chừng này giây thì lần thắng sau mới có tu vi; `first`, `again`: tu vi được thêm, tính theo phần của cảnh giới người thua, thắng kẻ kém xa thì chẳng được bao nhiêu; `cap`: vượt cấp mà thắng thì nhiều nhất chừng này phần. */
+export const SPAR = { gap: 5.4, ring: [9, 7, 5.5, 4.2, 3.4], far: 21, room: 12, leash: 50, grace: 3, mercy: 0.12, rest: 600, first: 0.08, again: 0.025, cap: 0.3 };
 
 /** Bộ khung để tài đấu của phe ác điều khiển được một đạo hữu: nhận tên dáng, tên cú vung của họ rồi đổi ra thế kiếm chính phái. */
 class Fighter {
@@ -53,8 +55,8 @@ class Fighter {
 /** Một đạo hữu đang tỉ thí với người chơi: đọc đòn, đỡ, né, trả miếng như phe ác, nhưng thua thì chắp tay chứ không gục. */
 export class Friend extends Ma {
   readonly friendly = true; /** Đã vào trận; lúc còn đang chào thì chưa đánh, và chưởng cũng không trúng. */ on = false; private art: Brush; private tell: { yield(): void; half(): void; quit(): void }; private mid: THREE.Vector3; private body_: Fighter;
-  constructor(k: Fiend, f: Fighter, mid: THREE.Vector3, a: Arena, band: Band, tell: { yield(): void; half(): void; quit(): void }) {
-    const p = f.man.m.pos; super(k, f as unknown as Shell, { kind: 'ma', at: [p.x, p.y, p.z], gain: 0, back: 0 }, p.clone(), f.man.m.yaw, a, band); this.tell = tell; this.mid = mid; this.body_ = f; this.home.copy(mid);
+  constructor(k: Fiend, rank: number, f: Fighter, mid: THREE.Vector3, a: Arena, band: Band, tell: { yield(): void; half(): void; quit(): void }) {
+    const p = f.man.m.pos; super(k, f as unknown as Shell, { kind: 'ma', at: [p.x, p.y, p.z], rank, gain: 0, back: 0 }, p.clone(), f.man.m.yaw, a, band); this.tell = tell; this.mid = mid; this.body_ = f; this.home.copy(mid);
     this.art = Object.create(band.brush) as Brush; this.art.shade = () => a.fx.burst.petals(this.heart, 12, k.hue, 4, 0.13); // né xong thì rơi lại vài cánh hoa, không phải bóng ma
   }
   get brush() { return this.art ?? super.brush; }
@@ -79,7 +81,7 @@ export class Friend extends Ma {
 /** Khoảnh sân để đấu: tâm và bán kính. */
 interface Ring { c: THREE.Vector3; r: number }
 /** Người được mời đấu. `busy`: báo cho nơi ở của người ấy biết là đang bận, hay đã xong. */
-export interface Host { id: 'hac' | 'lang' | 'chu'; name: string; b: Being; home: THREE.Vector3; /** Câu nhận lời, nếu chưa nói ở khung trò chuyện. */ yes?: string; busy(on: boolean): void }
+export interface Host { id: 'hac' | 'lang' | 'chu'; name: string; /** Tu vi thật, cách viết ở `src/play/rank.ts`: đấu bằng đúng sức ấy, không áp chế cho ngang người chơi. */ tu: number; b: Being; home: THREE.Vector3; /** Câu nhận lời, nếu chưa nói ở khung trò chuyện. */ yes?: string; busy(on: boolean): void }
 export interface SparHooks { card(name: string, title: string, say: string): void; toast(s: string, t?: number): void; feat(kind: 'pha' | 'ne' | 'vo' | 'do'): void; /** Chữ lớn giữa màn hình, và cảnh chậm lại một nhịp. */ cheer(s: string, slow: number): void; gain(part: number): string; keep(): void }
 const GUARD: Record<Host['id'], PoseName[]> = { hac: ['kthe2', 'kthe3', 'kthe'], lang: ['kthe', 'kgiau', 'kthe2'], chu: ['kthe', 'kthe2'] };
 
@@ -93,11 +95,13 @@ export class Spar implements Band {
   start(r: THREE.WebGLRenderer) { this.r = r; }
   // ——— trả lời đối thủ
   get perils() { return this.horde.perils; } get brush() { return this.horde.brush; }
-  life() { return this.horde.life(); /* tỉ thí thì đạo hữu áp chế tu vi cho ngang với mình */ }
+  life(m: Ma) { return this.horde.life(m); }
   may() { return true; } mates() { return []; } call() {} wake() {} rage() {} order() {}
   /** Chạm chiêu liên tiếp thì chỉ lâu lâu mới chậm cảnh một lần, kẻo khựng hoài. */
   feat(kind: 'pha' | 'ne' | 'vo' | 'do') { if (kind === 'pha' && this.t - this.clash < 5) kind = 'do'; if (kind === 'pha') this.clash = this.t; this.on.feat(kind); }
-  private t = 0; private clash = -9;
+  private t = 0; private clash = -9; private realm = -1;
+  /** Người chơi đang giấu tu vi bỗng bộc phát giữa trận. */
+  startle() { if (this.foe && this.who) this.say(RIVALS[this.who.id].burst); }
 
   get busy() { return !!this.scene; }
   /** Dò trước khoảnh sân trống gần nhà người `h`, để lúc nhận lời thì đi ngay. */
@@ -114,7 +118,8 @@ export class Spar implements Band {
   halt() { const s = this.scene; this.scene = null; s?.return(); this.murmur = null; }
 
   /** Phần nghĩ và đánh, cùng nhịp với yêu thú. */
-  step(dt: number, peace: boolean) { this.t += dt; this.look(); if (peace) { if (this.scene) this.halt(); return; } this.eye.copy(this.player.pos).setY(this.player.pos.y + 1.45); if (this.scene?.next(dt).done) this.scene = null; if (this.murmur && (this.wait -= dt) <= 0) this.murmur = null; }
+  step(dt: number, peace: boolean) { this.t += dt; this.look(); if (this.realm !== save.realm) { this.realm = save.realm; if (this.foe && this.who) this.foe.match(RIVALS[this.who.id].hp, 1, true); } // bộc phát giữa trận thì mức chênh đổi ngay
+    if (peace) { if (this.scene) this.halt(); return; } this.eye.copy(this.player.pos).setY(this.player.pos.y + 1.45); if (this.scene?.next(dt).done) this.scene = null; if (this.murmur && (this.wait -= dt) <= 0) this.murmur = null; }
   /** Phần cử động; gọi ngay trước lúc mọi người cùng cử động. */
   show(dt: number) { if (this.foe?.on) this.foe.show(this.foe.ice > 0 ? dt * 0.02 : dt, true); }
 
@@ -133,9 +138,9 @@ export class Spar implements Band {
       yield* this.done(b, (function* (): Act { if (way) yield* flight(b, way, face); else if (run > 0.8) { b.face = face; yield* b.wait(0.25); b.take('kiem'); yield* b.leap(to, 0.8 + run * 0.10, 0, 'vut', 'roi'); } b.take('kiem'); b.b.hold('kdung', 6); b.b.pose('kdung', 6); yield* b.wait(0.5); yield* b.turn(me()); })());
       for (t = 0; P.pos.distanceTo(m.pos) > 11 || P.sitting; ) { if (!t) this.say('Mời đạo hữu qua bên này.'); t += yield; b.face = me(); if (t > 30) { this.out = 'bo'; break; } }
       if (!this.out) { // chào nhau rồi vào thế
-        yield* this.done(b, b.turn(me())); const f = new Fighter(b, GUARD[h.id], this.eye), R = Math.min(save.realm, BODY.length - 1), foe = (this.foe = new Friend(this.kit(h, r), f, c, this.arena, this, { yield: () => { this.out ??= 'thang'; }, quit: () => { this.out ??= 'bo'; }, half: () => this.half(r, f) }));
-        foe.scale(r.hp * BODY[R].might * (1 + 0.22 * R), 1); foe.hp = foe.max; foe.angry = true; this.beasts.lock = foe; // khoá luôn từ lúc chào để máy quay nhìn về phía người ấy
-        this.on.card(h.name, r.style, r.open); this.sound.word(h.id); yield* this.done(b, b.salute(6)); this.vital.full(); this.vital.mercy = SPAR.mercy; b.begin(null); b.on = 'dau'; b.to = b.eye = b.peek = null; f.pose('the', 7); foe.on = true;
+        yield* this.done(b, b.turn(me())); const f = new Fighter(b, GUARD[h.id], this.eye), foe = (this.foe = new Friend(this.kit(h, r), h.tu, f, c, this.arena, this, { yield: () => { this.out ??= 'thang'; }, quit: () => { this.out ??= 'bo'; }, half: () => this.half(r, f) }));
+        foe.match(r.hp, 1, true); foe.hp = foe.max; foe.angry = true; this.beasts.lock = foe; // khoá luôn từ lúc chào để máy quay nhìn về phía người ấy
+        this.on.card(h.name, r.style, r.open); this.sound.word(h.id); yield* this.done(b, b.salute(6)); this.vital.full(); this.vital.mercy = SPAR.mercy; b.begin(null); b.on = 'dau'; b.to = b.eye = b.peek = null; f.pose('the', 7); foe.on = true; { const g = gapOf(h.tu); this.say(g < 0 ? r.over : g > 1 ? r.under : ''); }
         while (!this.out) { const dt = yield; if (foe.ice > 0) { foe.ice = Math.min(foe.ice, 1.2) - dt; foe.vel.set(0, 0, 0); foe.danger = false; } else foe.think(dt); if (!this.out && this.vital.hp <= this.vital.max * (SPAR.mercy + 0.004)) this.out = 'thua'; }
         this.close(); b.free(); b.take('kiem'); b.set = true; b.eye = this.eye;
       }
@@ -158,7 +163,7 @@ export class Spar implements Band {
   private *won(h: Host, r: Rival): Act {
     const { b } = h, m = b.m, P = this.player; this.on.cheer('Thắng nửa chiêu', 0.9); this.sound.clang(0.8); this.fx.burst.flash(m.pos.clone().setY(m.pos.y + 1.2), 6, GOLD, 0.35); const low = m.pos.y - (this.crowd.ground(m.pos.x, m.pos.z, m.pos.y + 1, 90) ?? m.pos.y) < 0.5;
     if (low) { b.b.hold('thua', 8); b.b.play([{ t: 0, p: 'chan' }, { t: 0.34, p: 'chan' }, { t: 0.72, p: 'thua' }], 1, 13); this.crowd.air.dust(m.pos, 0.6); let t = 0; while (t < 1.5) { const dt = yield; t += dt; if (t < 0.45) b.glide(-3.4 * (1 - t / 0.45), dt); } } else { yield* this.ground(b); this.crowd.air.dust(m.pos, 0.4); b.b.hold('thua', 7); b.b.pose('thua', 7); let t = 0; while (t < 1) t += yield; }
-    const d = (save.duel[h.id] ??= [0, 0, 0]), now = Date.now(), first = d[1] < truth() + 1, part = first ? SPAR.first : now - d[2] > SPAR.rest * 1000 ? SPAR.again : 0; d[0]++; if (part) { d[1] = truth() + 1; d[2] = now; } const s = part ? this.on.gain(part) : ''; this.sound.ascend(false); this.on.toast(`Thắng ${h.name}${s ? `, ${s}` : ''}`, 4); this.vital.heal(0.4); this.on.keep();
+    const d = (save.duel[h.id] ??= [0, 0, 0]), now = Date.now(), first = d[1] < truth() + 1, part = first ? SPAR.first : now - d[2] > SPAR.rest * 1000 ? SPAR.again : 0; d[0]++; if (part) { d[1] = truth() + 1; d[2] = now; } const worth = (REALMS[realmOf(h.tu)].need / REALMS[Math.min(truth(), REALMS.length - 1)].need) * bold(h.tu), s = part ? this.on.gain(Math.min(SPAR.cap, part * worth)) : ''; this.sound.ascend(false); this.on.toast(`Thắng ${h.name}${s ? `, ${s}` : ''}`, 4); this.vital.heal(0.4); this.on.keep();
     yield* this.part(h, r.lost[this.next(`w${h.id}`, r.lost.length)], P);
   }
   private *lost(h: Host, r: Rival): Act {

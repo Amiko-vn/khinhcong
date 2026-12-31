@@ -183,14 +183,15 @@ function meet() {
   if (lesson.on || storm.on || player.sitting || beasts.focus) { folk.leave(); sect.leave(); return; } if (!folk.near && !folk.talk && !sect.near && !sect.talk) return;
   const n = (folk.choices ?? sect.choices)?.length ?? 0; for (let i = 0; i < n; i++) if (input.take(`Digit${i + 1}`)) { if (folk.choices) folk.choose(i); else sect.choose(i); return; }
   if (folk.talk && folk.talk.p.id in RIVALS) spar.scout({ id: folk.talk.p.id as Host['id'], home: folk.talk.home }); else if (sect.talk?.id === 'chu') spar.scout({ id: 'chu', home: sect.gate.home });
-  if (!input.take('KeyG')) return; const slain = save.slain.some(Boolean); if (sect.talk || (!folk.talk && !folk.near)) { sect.press({ realm: truth(), title: path.title, ripe: path.ripe, slain }); return; }
-  const v = veins.nearest(player.pos, truth(), 60); folk.press({ realm: truth(), title: path.title, ripe: path.ripe, full: path.full, vein: v ? VEINS[v.i][0] : 'Sân chùa', herbs: save.beds.filter(b => b && b[1]).length, slain }, folk.talk ? '' : sect.letter(folk.all.indexOf(folk.near!)));
+  if (!input.take('KeyG')) return; const slain = save.slain.some(Boolean), who = (folk.talk ?? folk.near)?.p, wise = who?.rank !== undefined, r = wise ? truth() : save.realm, title = wise ? path.title : path.face, ripe = path.ripe && (wise || !veil.on); // giấu tu vi thì người ta chào theo mức mình tỏ ra; bốn cao nhân thì không lầm được
+  if (sect.talk || (!folk.talk && !folk.near)) { sect.press({ realm: save.realm, title: path.face, ripe: path.ripe && !veil.on, slain }); return; }
+  const v = veins.nearest(player.pos, r, 60); folk.press({ realm: r, title, ripe, full: path.full && (wise || !veil.on), vein: v ? VEINS[v.i][0] : 'Sân chùa', herbs: save.beds.filter(b => b && b[1]).length, slain }, folk.talk ? '' : (wise && veil.on ? who!.veiled : '') || sect.letter(folk.all.indexOf(folk.near!)));
 }
 /** Lời buột miệng của kẻ địch: khinh thường, hay hoảng hốt. */
 let barkT = 0; const bark = { name: '', text: '' }; const say = (name: string, text: string, t = 3.2) => { bark.name = name; bark.text = text; barkT = t; };
 /** Ghi tu vi và mức chênh của một đối thủ vào hai chữ con của `e`. */
 function tell(e: HTMLElement, f: Foe) {
-  const r = f.rank, v = r === undefined ? { say: f.friendly ? 'áp chế tu vi, ngang bạn' : 'ngang bạn', tone: 'ngang' } : versus(r), a = r === undefined ? path.face : pierce(r) ? read(r) : '', b = r === undefined || pierce(r) ? v.say : read(r);
+  const r = f.rank, v = r === undefined ? { say: 'ngang bạn', tone: 'ngang' } : versus(r), a = r === undefined ? path.face : pierce(r) ? read(r) : '', b = r === undefined || pierce(r) ? v.say : read(r);
   if (e.dataset.of === a + b) return; e.dataset.of = a + b; tint(e, v.tone); e.children[0].textContent = a; e.children[1].textContent = b;
 }
 /** Người quen treo được bảng tên: đạo hữu, cao nhân, người Quy Nhạn. */
@@ -411,12 +412,12 @@ async function boot() {
     toast, keep, feat: kind => horde.cb.feat(kind, true), cheer: (s, t) => { shout(s); slow = Math.max(slow, t); follow.kick(0.6); }, card: (name, title, say) => { $('card-name').textContent = name; $('card-title').textContent = title; $('card-say').textContent = say; $('toast').classList.remove('on'); $('card').classList.remove('on'); void $('card').offsetWidth; $('card').classList.add('on', 'jade'); cardT = 4.2; },
     gain: part => { if (path.full) return ''; const n = Math.max(1, Math.ceil(path.realm.need * part)), up = path.add(n); return path.ripe ? 'tu vi viên mãn' : up ? path.title : `tu vi thêm ${n}`; },
   });
-  folk.duel = o => spar.begin({ id: o.p.id as Host['id'], name: o.p.name, b: o.b, home: o.home, yes: RIVALS[o.p.id].yes, busy: on => { o.busy = on; } }); sect.duel = () => { const { b, home } = sect.gate; spar.begin({ id: 'chu', name: 'Tống Hành Chu', b, home, busy: on => { sect.lent = on ? b : null; } }); };
+  folk.duel = o => spar.begin({ id: o.p.id as Host['id'], name: o.p.name, tu: o.p.tu, b: o.b, home: o.home, yes: RIVALS[o.p.id].yes, busy: on => { o.busy = on; } }); sect.duel = () => { const { b, home } = sect.gate; spar.begin({ id: 'chu', name: 'Tống Hành Chu', tu: TU.chu, b, home, busy: on => { sect.lent = on ? b : null; } }); };
   hide = new Hide(player, hero, fx, sound, path, vital, beasts, {
     toast, busy: () => (spar.busy ? 'Đang tỉ thí, không giấu được tu vi' : beasts.focus ? 'Đang bị để mắt tới, không giấu được tu vi' : arts.rites.dharma.left > 0 ? 'Pháp Tướng còn đứng đó, không giấu được tu vi' : folk.talk || sect.talk ? 'Đang trò chuyện, không giấu được tu vi' : ''),
     ready: r => Promise.all([arts.equip(r, renderer), hero.robe.ready(r, renderer)]).catch(() => {}),
     changed: () => { setWheel(save.realm); if (veil.on) arts.clear(); dress(); keep(); },
-    reveal: name => { const f = beasts.focus ?? beasts.near(60).find(f => f.lair.kind === 'ma'), n = f && f.lair.rank !== undefined && f.lair.kind === 'ma' && gapOf(f.lair.rank) > 0 ? f.name : ''; toastT = 0; $('toast').classList.remove('on'); card(name, 'Tu vi bộc phát', '', 2.6); $('card').classList.add('gold'); glory = 2; post.gold = Math.max(post.gold, 0.6); storm.flash = Math.max(storm.flash, 0.35); slow = Math.max(slow, 0.9); follow.kick(1.2); if (n) say(n, `Ngươi... ngươi là ${path.realm.name}?!`, 4); },
+    reveal: (name, forced) => { const f = beasts.focus ?? beasts.near(60).find(f => f.lair.kind === 'ma'), n = f && f.lair.rank !== undefined && f.lair.kind === 'ma' && gapOf(f.lair.rank) > 0 ? f.name : ''; toastT = 0; $('toast').classList.remove('on'); card(name, forced ? 'Chân thân hộ thể' : 'Tu vi bộc phát', '', 2.6); $('card').classList.add('gold'); glory = 2; post.gold = Math.max(post.gold, 0.6); storm.flash = Math.max(storm.flash, 0.35); slow = Math.max(slow, 0.9); follow.kick(1.2); if (f?.friendly) spar.startle(); else if (n) say(n, `Ngươi... ngươi là ${path.realm.name}?!`, 4); },
   });
   setWheel(save.realm); await hero.robe.wear(save.realm); await hero.robe.ready(save.realm, renderer).catch(() => {});
   orbs.restore(save.orbs); finished = orbs.got.size === ORB_SITES.length;

@@ -231,7 +231,7 @@ export class Sect {
   goal(folk: (i: number) => { p: THREE.Vector3; name: string }): { p: THREE.Vector3; name: string } | null {
     const q = save.sect, d = this.duty, to = (w: Who) => ({ p: this.who[w].f.p, name: MEMBERS[w].name }); if (this.talk) return null; if (q.sword === 1) return this.player.pos.distanceTo(LANDS_KIEM) < 260 ? { p: OATH, name: 'Nhạn lệnh rung lên' } : { p: LANDS_KIEM, name: LANDS.kiem.name }; if (q.sword === 2) return to('quy'); if (d && this.done) return to('chu');
     if (d) { if (d.id === 'tuan') return this.file ? null : { p: this.patrol.lead.f.p, name: 'Đội tuần sơn' }; if (d.id === 'kiem') return { p: this.lost.f.p, name: 'Kiếm sổng' }; if (d.id === 'thu') return folk(q.data); if (d.id === 'yeu') { const p = this.on.near(); return p ? { p, name: 'Yêu thú' } : null; } if (d.id === 'ma') { const r = REGION.huyet, P = this.player.pos, x = lap(r.x - P.x), z = lap(r.z - P.z); return Math.hypot(x, z) < r.R ? null : { p: this.far.set(P.x + x, 60, P.z + z), name: r.name }; } return null; }
-    if (q.rank === 1 && q.done >= 3 && truth() > 0) return to('quy'); if (q.rank === 2 && q.done >= 3 && !q.sword && truth() > 1) return to('yen'); return null;
+    if (q.rank === 1 && q.done >= 3 && save.realm > 0) return to('quy'); if (q.rank === 2 && q.done >= 3 && !q.sword && save.realm > 1) return to('yen'); return null; // người trong tông môn chỉ thấy mức đang tỏ ra
   }
   private far = new V();
   /** Thanh kiếm sổng của Tiểu Mãn: chạy loạn quanh núi, bay kèm nó một lúc thì nó chịu theo về. */
