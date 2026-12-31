@@ -10,7 +10,7 @@ import { clamp, damp, sstep } from '../core/noise';
 
 const V = THREE.Vector3;
 /** Thần thái theo cảnh giới. `halo`: pháp luân sau đầu sáng cỡ nào lúc thường và lúc vận công; `motes`: mỗi giây mấy đốm khí bay quanh người; `lotus`: hoa sen nở dưới mỗi bước chân, rộng mấy mét (0 là không có). */
-export const AURA = { halo: [[0, 0], [0, 0], [0, 0.28], [0.14, 0.6], [0.42, 1], [0.38, 0.8]], motes: [0, 2, 5, 9, 14, 20], lotus: [0, 0, 0.62, 0.80, 1.05, 1.25] };
+export const AURA = { halo: [[0, 0], [0, 0], [0, 0.28], [0.14, 0.6], [0.42, 1], [0.38, 0.8], [0.40, 0.85], [0.44, 0.95], [0.46, 1], [0.55, 1]], motes: [0, 2, 5, 9, 14, 20, 22, 24, 26, 30], lotus: [0, 0, 0.62, 0.80, 1.05, 1.25, 1.35, 1.45, 1.55, 1.75] };
 const N = 14;
 
 /** Hào quang, đốm khí quanh người, và "bộ bộ sinh liên": mỗi bước chân một đoá sen. */

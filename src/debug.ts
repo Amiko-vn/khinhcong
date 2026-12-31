@@ -22,7 +22,7 @@ export function installDebug(game: any) {
   /** Cho máy độ kiếp thử. `mode`: still đứng yên, straight bay thẳng, turn chỉ bẻ lái, dodge lướt sang bên; `late`: phản ứng chậm mấy giây sau khi cột đỏ lên. `realm`: thiên kiếp của cảnh giới thứ mấy (0 lên Trúc Cơ, 1 lên Kim Đan, 2 lên Nguyên Anh). `parry`: đạo khổng lồ thì đỡ bằng chưởng. Ghi đè tu vi đang có. */
   w.trial = (mode: string, late = 0.25, stop = 99, realm = 0, parry = false) => {
     const S = game.storm, P = game.player, tick = () => game.step(1 / 60), log: string[] = []; let yaw = 0, last = '', done: any = null, i = 0;
-    S.stop(); game.save.realm = realm; game.save.power = 0; game.path.add(1e4); w.put(-40, 183.5, -160, 0, 0); w.run(1.2); w.tap('KeyG'); for (let g = 0; !S.on && g < 300; g++) tick();
+    S.stop(); game.save.realm = realm; game.save.power = 0; game.path.add(1e7); w.put(-40, 183.5, -160, 0, 0); w.run(1.2); w.tap('KeyG'); for (let g = 0; !S.on && g < 300; g++) tick();
     if (mode !== 'still') { w.keys('KeyW'); for (let q = 0; q < 60; q++) tick(); w.tap('KeyF'); }
     for (; S.on && S.fired < stop && i < 5400; i++) {
       const k = S.marks.filter((m: any) => m.on).sort((a: any, b: any) => b.t - b.warn - a.t + a.warn || +b.main - +a.main)[0];
@@ -32,6 +32,11 @@ export function installDebug(game: any) {
         const L = S.loong, dive = L?.state === 'lock' || L?.state === 'dive'; const giant = k && k.r > 9; if (parry && dive && L.t > (L.state === 'lock' ? 0.35 : 0) && !P.palm) { const d = L.head.clone().sub(P.pos); w.look(yaw = Math.atan2(d.x, d.z), Math.atan2(d.y - 1.2, Math.hypot(d.x, d.z))); w.tap('KeyE'); } if (giant && parry && k.t > k.warn - 1.2 && !P.palm) { w.look(yaw, 0.2); w.tap('KeyE'); }
         const red = k && !(giant && parry) && k.t > k.warn - k.lock + late || (!parry && L?.state === 'lock' && L.t > late), key = k ? S.marks.indexOf(k) + S.fired * 10 : `L${S.fired}`;
         if (mode === 'dodge' && red && done !== key) { done = key; w.look(yaw += 1.5, 0.1); w.keys(); w.tap('ShiftLeft'); } if (mode === 'turn' && red) w.look(yaw += 0.05, -0.05);
+        if (mode === 'dodge') { // ba thế của những cảnh giới trên Luyện Hư
+          const W = S.wheel, H = S.hand; if (W.on && W.t > 1.7) { const r = Math.hypot(P.pos.x - W.c.x, P.pos.z - W.c.z); w.keys('KeyW'); if (W.side.some((s: number) => s * W.way > 0 && s * W.way * Math.max(3, r) < 6 + late * 10) && P.dash <= 0) w.tap('ShiftLeft'); }
+          if (H.on && H.t > 1.95 + late) { if (parry) { if (H.t > 2.5 && !P.palm) w.tap('KeyE'); } else if (done !== `H${S.fired}`) { done = `H${S.fired}`; w.look(yaw += 1.5, 0); w.keys('KeyW'); w.tap('ShiftLeft'); } else w.keys('KeyW', 'ShiftLeft'); }
+          if (S.sea.on && S.sea.t > 0.4 + late) w.keys('Space', 'ShiftLeft', 'KeyW');
+        }
       }
       tick(); const now = `${S.fired}:${S.hits}`; if (now !== last) log.push(last = now);
     }

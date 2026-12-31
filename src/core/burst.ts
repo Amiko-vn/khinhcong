@@ -29,7 +29,7 @@ const FRAG = `uniform float uK, uA, uMode, uSeed, uT; uniform vec3 uC; uniform s
     } else if (uMode < 1.5) { // vết chém: lưỡi liềm quét từ đầu này sang đầu kia
       float y = p.y + 0.34 * p.x * p.x - 0.12, w = 0.085 * (1.0 - p.x * p.x) * (1.0 - uK * 0.8), run = smoothstep(uK * 3.4 - 1.0, uK * 3.4 - 1.35, p.x) * smoothstep(uK * 3.0 - 2.2, uK * 3.0 - 1.3, p.x); a = smoothstep(w, w * 0.15, abs(y)) * step(abs(p.x), 1.0) * run * 1.6 + exp(-abs(y) * 16.0) * run * (1.0 - p.x * p.x) * 0.4; hot = smoothstep(w * 0.5, 0.0, abs(y));
     } else if (uMode < 2.5) { // trận đồ: vẽ dần từ trong ra, sáng rực rồi tan
-      float t = texture2D(uRune, vU).a, on = smoothstep(uT * 3.2, uT * 3.2 - 0.25, r), edge = exp(-pow((r - uT * 3.2) * 9.0, 2.0)); a = t * on * (0.75 + 0.35 * sin(uT * 9.0 + r * 14.0)) + edge * 0.6 * step(r, 0.98) + smoothstep(1.0, 0.0, r) * 0.10 * on; hot = t * 0.35;
+      vec4 q = texture2D(uRune, vU); float t = q.r * q.a, on = smoothstep(uT * 3.2, uT * 3.2 - 0.25, r), edge = exp(-pow((r - uT * 3.2) * 9.0, 2.0)); a = t * on * (0.52 + 0.20 * sin(uT * 9.0 + r * 14.0)) + edge * 0.42 * step(r, 0.98) + smoothstep(1.0, 0.0, r) * 0.05 * on; hot = t * 0.22;
     } else { // cột sáng
       float x = abs(p.x), y = vU.y, f = n1(p.x * 9.0 + uSeed + uT * 2.0) * 0.5 + n1(p.x * 23.0 - uT * 5.0) * 0.5; a = (exp(-x * x * (9.0 + 40.0 * uK)) * 0.9 + pow(max(0.0, 1.0 - x), 2.0) * f * 0.5) * pow(max(0.0, 1.0 - y), 1.3) * smoothstep(0.0, 0.03, y); hot = exp(-x * x * 60.0) * (1.0 - y);
     }
@@ -70,10 +70,10 @@ class Arcs {
 }
 
 export class Burst {
-  private all: Spark[] = []; private pet: THREE.InstancedMesh; private pp: { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Vector3; t: number; life: number; s: number }[] = []; private ph = 0; private arcs: Arcs;
+  private all: Spark[] = []; private pet: THREE.InstancedMesh; private pp: { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Vector3; t: number; life: number; s: number }[] = []; private ph = 0; private arcs: Arcs; private sigil: { value: THREE.Texture } = { value: circle() };
   constructor(scene: THREE.Scene) {
     this.arcs = new Arcs(scene);
-    const quad = new THREE.PlaneGeometry(1, 1), up = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), rune = { value: circle() };
+    const quad = new THREE.PlaneGeometry(1, 1), up = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), rune = this.sigil;
     for (let i = 0; i < 34; i++) {
       const c = { value: new THREE.Color() }, u = { uK: { value: 0 }, uA: { value: 0 }, uMode: { value: 0 }, uSeed: { value: 0 }, uT: { value: 0 } };
       const m = new THREE.Mesh(i < 28 ? quad : up, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...u, uC: c, uRune: rune }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: FRAG }));
@@ -83,6 +83,8 @@ export class Burst {
     const g = new THREE.PlaneGeometry(1, 1.6, 2, 4), P = g.getAttribute('position'); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i) / 0.8; P.setX(i, x * Math.sqrt(Math.max(0, 1 - y * y)) * (1 - 0.25 * y)); P.setZ(i, 0.22 * y * y - 0.5 * x * x); } g.computeVertexNormals();
     this.pet = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.95, fog: false }), PET); (this.pet.material as THREE.Material).onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed *= smoothstep(1.5, 6.0, length((modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz)); // sát ống kính thì thu nhỏ, khỏi thành mảng che màn hình'); }; this.pet.frustumCulled = false; this.pet.renderOrder = 6; this.pet.count = PET; const z = new THREE.Matrix4().makeScale(0, 0, 0), c = new THREE.Color(1, 1, 1); for (let i = 0; i < PET; i++) { this.pet.setMatrixAt(i, z); this.pet.setColorAt(i, c); this.pp.push({ p: new V(), v: new V(), r: new V(), t: 1, life: 0, s: 0 }); } this.pet.visible = false; scene.add(this.pet);
   }
+  /** Thay trận đồ nét máy bằng tranh vẽ (trắng trên nền đen) khi tranh đã nằm sẵn trên card. */
+  paint(t: THREE.Texture) { const old = this.sigil.value; this.sigil.value = t; old.dispose(); }
   private take(mode: number, p: THREE.Vector3, size: number, c: Hue, life: number) {
     const L = this.all.filter(s => s.keep === (mode === 3)), s = L.find(q => !q.on) ?? L.reduce((a, b) => (a.t / a.life > b.t / b.life ? a : b)); s.on = true; s.t = 0; s.life = life; s.mode = mode; s.size = size; s.roll = Math.random() * 6.283; s.spin = 0; s.hold = null; s.c.value.setRGB(...c); s.u.uMode.value = mode; s.u.uSeed.value = Math.random() * 90; s.m.position.copy(p); s.m.visible = true; return s;
   }

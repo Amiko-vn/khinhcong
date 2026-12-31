@@ -15,12 +15,12 @@ const V = THREE.Vector3;
 export const FOLK = { rest: 600, greet: 11, stroll: 7, ear: 62 };
 export interface One { p: Person; b: Being; /** Đang ở đâu (cùng một điểm với người). */ at: THREE.Vector3; home: THREE.Vector3; met: boolean; /** Đang tiếp khách tới tỉ thí. */ busy: boolean; /** Đang nhìn người tới nghe đàn thêm mấy giây. */ guest: number; qin: Qin | null; turns: number }
 
-/** Các nữ đạo hữu sống trên quần đảo: mỗi người có nếp sống riêng, thấy người tới gần thì chào, trò chuyện, tặng quà. */
+/** Các đạo hữu sống trên quần đảo, và bốn vị cao nhân ở những nơi riêng của mình: mỗi người có nếp sống riêng, thấy người tới gần thì chào, trò chuyện, tặng quà. */
 export class Folk {
   group = new THREE.Group(); readonly all: One[] = []; near: One | null = null; talk: One | null = null; /** Đã nói chuyện được mấy giây. */ age = 0; private lines: string[] = []; private i = 0; private giving = false; private shown = 0; private to = new V(); private head = new V(); private ear = new V(); private on = false;
   /** Có người nhận lời tỉ thí: gọi ra chỗ này. */ duel: ((o: One) => void) | null = null; private offer = false; private asks = 0;
   constructor(private life: Life, private player: Player, private sound: Sound, private give: (id: Person['id']) => void) {
-    PEOPLE.forEach((p, i) => { const at = new V(...p.at), h = life.ground(at.x, at.z, at.y + 2.2, 8); if (h !== null) at.y = h; const b = life.add(p.look, 0.31 + i * 0.19); b.put(at, p.yaw); const o: One = { p, b, at: b.m.pos, home: at.clone(), met: false, busy: false, guest: 0, qin: p.id === 'huyen' ? new Qin() : null, turns: 0 }; this.all.push(o); if (o.qin) this.group.add(o.qin.group); b.idle = p.id === 'lang' ? ['dung', 'chap', 'dung'] : p.id === 'nhuoc' ? ['khep', 'dung', 'nang'] : ['dung', 'khep', 'nang']; if (p.id === 'lang') life.slash.hue.set(b, [1.2, 0.46, 0.34]); });
+    PEOPLE.forEach((p, i) => { const at = new V(...p.at), h = life.ground(at.x, at.z, at.y + 2.2, 8); if (h !== null) at.y = h; const b = life.add(p.look, 0.31 + i * 0.19); b.put(at, p.yaw); const o: One = { p, b, at: b.m.pos, home: at.clone(), met: false, busy: false, guest: 0, qin: p.id === 'huyen' ? new Qin() : null, turns: 0 }; this.all.push(o); if (o.qin) this.group.add(o.qin.group); b.idle = p.id === 'lang' ? ['dung', 'chap', 'dung'] : p.id === 'nhuoc' ? ['khep', 'dung', 'nang'] : p.id === 'coco' || p.id === 'loitrach' ? ['chap', 'dung'] : p.id === 'nude' ? ['khep', 'nang'] : ['dung', 'khep', 'nang']; if (p.id === 'lang') life.slash.hue.set(b, [1.2, 0.46, 0.34]); });
   }
   /** Từ lúc này mới được tải: gọi khi đã vào game, để không ai phải đợi thêm ở màn mở đầu. */
   start() { this.life.start(); }
@@ -56,7 +56,7 @@ export class Folk {
   update(dt: number, cam: THREE.Vector3, on: boolean) {
     const P = this.player; this.near = null; this.on = on; this.ear.copy(cam); let best = 1e9; if (this.talk) this.age += dt, this.shown = Math.min(this.line.length, this.shown + dt * 46); this.head.copy(P.pos).setY(P.pos.y + 1.5);
     for (const o of this.all) {
-      const b = o.b; o.qin?.update(dt); o.guest = Math.max(0, o.guest - dt); if (!this.life.ready(b)) continue; if (!b.doing && !o.busy && b.on !== 'dau') b.begin(this.day(o));
+      const b = o.b; if (o.p.rank && (b.a.hide = save.realm < o.p.rank)) { if (this.talk === o) this.talk = null; continue; } /* chưa tới cảnh giới thì người ấy chưa hiện thân */ o.qin?.update(dt); o.guest = Math.max(0, o.guest - dt); if (!this.life.ready(b)) continue; if (!b.doing && !o.busy && b.on !== 'dau') b.begin(this.day(o));
       const d = this.to.subVectors(P.pos, o.at), flat = Math.hypot(d.x, d.z), free = !o.busy && (b.on === 'dat' || b.on === 'ngoi'), close = on && flat < FOLK.greet && Math.abs(d.y) < 5; if (on && free && flat < o.p.reach && Math.abs(d.y) < 1.8 && P.mode === 'ground' && flat < best) { best = flat; this.near = o; }
       if (this.talk === o && (flat > o.p.reach + 2.2 || !on)) this.leave(); if (close && free && !o.met && this.talk !== o) { o.met = true; if (o.qin?.want) o.guest = 4.5; else this.call(o, greet(b, () => this.head)); } if (!close && flat > 40) o.met = false;
     }
@@ -67,7 +67,15 @@ export class Folk {
     for (;;) {
       const r = o.turns++ ? Math.random() : 0; if (b.thing && !(b.thing === 'choi' && o.p.id === 'hac') && !(b.thing === 'gio' && o.p.id === 'nhuoc')) b.take(null);
       if (far() > F * 2.4) { const l = L.route(b.m.pos, home); if (l) { b.take(null); yield* flight(b, l, o.p.yaw); continue; } }
-      if (o.p.id === 'hac') {
+      if (o.p.id === 'coco') { // Thiên Cơ: ngẩng nhìn trời tính sao, giở sách tra, thong thả dạo quanh sân chùa
+        if (r < 0.34) yield* idle(b, some(9, 16), ['ngong', 'nghi']); else if (r < 0.66) yield* read(b, some(16, 30)); else if (!near(6.5)) { if (far() > 3.4) yield* b.walkTo(home, 0.8, 'chap', o.p.yaw); yield* stroll(b, L.spot, home, 3.2, 'chap', 0.75); yield* idle(b, some(4, 8), ['ngong', 'nghi']); } else yield* idle(b, some(5, 9), ['nghi', 'ngong']);
+      } else if (o.p.id === 'lacthan') { // Lạc Thần: đứng trên tảng đá giữa biển, thổi sáo cho sóng nghe
+        yield* b.turn(o.p.yaw, 0.06); if (r < 0.45) yield* flute(b, some(20, 34), len => this.sound.flute(loud(0.9), len)); else yield* idle(b, some(9, 18), ['ngong', 'vuon']);
+      } else if (o.p.id === 'loitrach') { // Lôi Trạch: đi một bài quyền chậm trên đỉnh núi, rồi khoanh tay nhìn mây
+        if (r < 0.4) { yield* b.turn(o.p.yaw, 0.06); yield* palms(b); } else { yield* idle(b, some(9, 18), ['ngong', 'chap2']); yield* b.turn(o.p.yaw + some(-0.7, 0.7), 0.06); }
+      } else if (o.p.id === 'nude') { // Nữ Đế: đứng trước cung nhìn xuống nhân gian, lâu lâu dạo vài bước
+        if (r < 0.7 || near(6.5)) yield* idle(b, some(9, 20), ['ngong', 'nghi']); else { yield* stroll(b, L.spot, home, 3.4, 'khep', 0.7); yield* b.walkTo(home, 0.7, 'khep', o.p.yaw); }
+      } else if (o.p.id === 'hac') {
         if (b.thing === 'choi' || r < 0.42) yield* sweep(b, L.spot, home, F, some(22, 42)); else if (r < 0.62) yield* palms(b); else if (r < 0.74 && !near(16)) yield* this.outing(o); else if (r < 0.90 && !near(6.5)) for (let k = 2; k--;) { yield* stroll(b, L.spot, home, F, pick(['dung', 'khep', 'chap'])); yield* idle(b, some(4, 7)); } else yield* idle(b, some(4, 8));
       } else if (o.p.id === 'nhuoc') {
         if (r < 0.5 && !near(6.5)) yield* this.harvest(o); else if (r < 0.72) yield* read(b, some(14, 26)); else if (!near(6.5)) { yield* stroll(b, L.spot, home, F, 'khep'); yield* idle(b, some(4, 8), ['ngong', 'nghi', 'vuon']); } else yield* idle(b, some(4, 8));
@@ -87,8 +95,10 @@ export class Folk {
     const b = o.b, L = this.life, n = Math.min(3, Math.floor(BEDS.length / 6)), f = Math.floor(Math.random() * n) * 6, beds = BEDS.slice(f, f + 6).map(q => new V(q.x, q.y, q.z)), c = beds[Math.floor(Math.random() * 6)], at = new V(c.x + 1.6, c.y, c.z + 1.4), y = L.ground(at.x, at.z, c.y + 2, 4); if (y === null) { yield* b.wait(1); return; } at.y = y; const go = L.route(b.m.pos, at); if (!go) { yield* b.wait(1); return; }
     yield* flight(b, go); yield* herbs(b, beds, some(26, 44)); const back = L.route(b.m.pos, o.home); if (back) yield* flight(b, back, o.p.yaw);
   }
+  /** Vị cao nhân đã hiện thân mà người chơi chưa gặp lần nào. */
+  get stranger() { return this.all.find((o, i) => o.p.rank && save.realm >= o.p.rank && !save.folk[i]?.[0]) ?? null; }
   /** Ai đang rảnh để tiếp khách từ tông môn sang tỉ thí. */
-  host(ids: Person['id'][]) { const P = this.player.pos; return this.all.find(o => ids.includes(o.p.id) && this.life.ready(o.b) && !o.busy && this.talk !== o && o.b.on === 'dat' && o.at.distanceTo(P) < 120 && Math.hypot(o.at.x - o.home.x, o.at.z - o.home.z) < 12) ?? null; }
+  host(ids: Person['id'][]) { const P = this.player.pos; return this.all.find(o => ids.includes(o.p.id) && !o.b.a.hide && this.life.ready(o.b) && !o.busy && this.talk !== o && o.b.on === 'dat' && o.at.distanceTo(P) < 120 && Math.hypot(o.at.x - o.home.x, o.at.z - o.home.z) < 12) ?? null; }
   /** Tên người ở gần nhất trong khoảng nhìn rõ, để ghi trên đầu. */
-  label(cam: THREE.Vector3) { let b: One | null = null, d = 26; for (const o of this.all) { const q = cam.distanceTo(o.at); if (this.life.ready(o.b) && q < d && this.talk !== o) { d = q; b = o; } } return b; }
+  label(cam: THREE.Vector3) { let b: One | null = null, d = 26; for (const o of this.all) { const q = cam.distanceTo(o.at); if (this.life.ready(o.b) && !o.b.a.hide && q < d && this.talk !== o) { d = q; b = o; } } return b; }
 }
