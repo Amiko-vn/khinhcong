@@ -15,6 +15,7 @@ import { Player } from './player/controller';
 import { Character } from './player/character';
 import { loadBody, type Body } from './player/body';
 import { begin, later, paint, settled } from './core/files';
+import { LOST } from './core/unpack';
 import { stage } from './core/larder';
 import { twin } from './player/puppet';
 import { Follow } from './player/camera';
@@ -49,6 +50,7 @@ import { Vital } from './play/vital';
 import { Arts } from './play/arts';
 import { DHARMA } from './play/dharma';
 import { Spirits } from './beast/spirit';
+import { afoot, huge } from './beast/far';
 import { Beasts } from './beast/beasts';
 import { Folk } from './folk/folk';
 import { Life } from './life/life';
@@ -287,9 +289,9 @@ function step(dt: number) {
       const o = facing, y = Math.atan2(o.x - player.pos.x, o.z - player.pos.z), turn = (from: number, to: number, r: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * damp(r, dt), side = Math.sin(y - follow.yaw) > 0 ? -1 : 1;
       player.yaw = turn(player.yaw, y, 6); follow.yaw = turn(follow.yaw, y + 0.5 * side, 2.6); follow.pitch += (-0.06 - follow.pitch) * damp(2.6, dt);
     }
-    freeT = Math.max(0, freeT - dt); follow.flank = folk.talk || sect.talk || player.mode === 'glide' || player.mode === 'dive' || player.mode === 'sword' ? 0 : beasts.lock ? (beasts.lock.strain >= 0 ? 1 : 0) : player.duel && beasts.focus && beasts.focus.strain >= 0 ? 0.7 : spar.busy ? 0.9 : 0; follow.wide = folk.talk || (sect.talk && sect.talk.id !== 'yen') ? -2.3 : beasts.lock ? (beasts.lock.lair.kind === 'giao' ? 4 : beasts.lock === horde.boss ? 3.4 : 2.2) : sect.leading && player.mode !== 'ground' ? 5 : sect.file ? 2.6 : 0; { const f = lesson.on || storm.on ? null : beasts.focus; player.duel = (f ?? horde.demon) && (f ?? horde.demon)!.pos.distanceTo(player.pos) < 45 ? (f ?? horde.demon)!.pos : null; hintT = f && !foeT ? hintT + dt : 0; /* thẻ tên ma đầu đang hiện thì đợi nó tắt, kẻo hai dòng chữ đè nhau */ const tell = f && !foeT && hintT > 0.3 && cardT <= 0; if (f && tell && !(f.friendly && taught)) toast(f.strain >= 0 && !taught ? (taught = true, '[Shift] lướt né lúc binh khí loé sáng. Tung chưởng đúng lúc địch vung thì phá chiêu') : `${f.name} phát hiện ra bạn. [V] khoá mục tiêu`, f.strain >= 0 ? 5 : 3); foeT = f ? (foeT || tell ? 6 : 0) : Math.max(0, foeT - dt); }
+    freeT = Math.max(0, freeT - dt); follow.flank = folk.talk || sect.talk || player.mode === 'glide' || player.mode === 'dive' || player.mode === 'sword' ? 0 : beasts.lock ? (beasts.lock.strain >= 0 ? 1 : 0) : player.duel && beasts.focus && beasts.focus.strain >= 0 ? 0.7 : spar.busy ? 0.9 : 0; follow.wide = folk.talk || (sect.talk && sect.talk.id !== 'yen') ? -2.3 : beasts.lock ? (huge(beasts.lock.lair) ? 4 : beasts.lock === horde.boss ? 3.4 : 2.2) : sect.leading && player.mode !== 'ground' ? 5 : sect.file ? 2.6 : 0; { const f = lesson.on || storm.on ? null : beasts.focus; player.duel = (f ?? horde.demon) && (f ?? horde.demon)!.pos.distanceTo(player.pos) < 45 ? (f ?? horde.demon)!.pos : null; hintT = f && !foeT ? hintT + dt : 0; /* thẻ tên ma đầu đang hiện thì đợi nó tắt, kẻo hai dòng chữ đè nhau */ const tell = f && !foeT && hintT > 0.3 && cardT <= 0; if (f && tell && !(f.friendly && taught)) toast(f.strain >= 0 && !taught ? (taught = true, '[Shift] lướt né lúc binh khí loé sáng. Tung chưởng đúng lúc địch vung thì phá chiêu') : `${f.name} phát hiện ra bạn. [V] khoá mục tiêu`, f.strain >= 0 ? 5 : 3); foeT = f ? (foeT || tell ? 6 : 0) : Math.max(0, foeT - dt); }
     const look = follow.forward; player.mark = art.mark = lesson.on ? null : beasts.aim(look);
-    if (beasts.lock && player.mode !== 'glide' && player.mode !== 'dive' && player.mode !== 'sword') { const d = beasts.lock.heart.sub(player.pos), h = Math.hypot(d.x, d.z), foot = beasts.lock.lair.kind === 'ho' || beasts.lock.lair.kind === 'ly', y = Math.atan2(d.x, d.z) + (foot ? clamp(2.6 / Math.max(h, 5), 0.1, 0.36) : beasts.lock.strain >= 0 ? clamp(1.5 / Math.max(h, 5), 0.05, 0.22) : 0) - follow.yaw, k = damp(4, dt); /* thú chạy dưới đất: máy quay lệch sang vai, nhìn hơi chúc, để lưng mình không che nó */ follow.yaw += Math.atan2(Math.sin(y), Math.cos(y)) * k * clamp(h / 4, 0, 1); follow.pitch += (clamp(Math.atan2(d.y - 1.4, h) * 0.6 - (foot ? 0.2 : 0.1), -0.8, (player.mode === 'ground' ? 0.26 : 0.5) - follow.tight * 0.15) - follow.pitch) * k; }
+    if (beasts.lock && player.mode !== 'glide' && player.mode !== 'dive' && player.mode !== 'sword') { const d = beasts.lock.heart.sub(player.pos), h = Math.hypot(d.x, d.z), foot = afoot(beasts.lock.lair), y = Math.atan2(d.x, d.z) + (foot ? clamp(2.6 / Math.max(h, 5), 0.1, 0.36) : beasts.lock.strain >= 0 ? clamp(1.5 / Math.max(h, 5), 0.05, 0.22) : 0) - follow.yaw, k = damp(4, dt); /* thú chạy dưới đất: máy quay lệch sang vai, nhìn hơi chúc, để lưng mình không che nó */ follow.yaw += Math.atan2(Math.sin(y), Math.cos(y)) * k * clamp(h / 4, 0, 1); follow.pitch += (clamp(Math.atan2(d.y - 1.4, h) * 0.6 - (foot ? 0.2 : 0.1), -0.8, (player.mode === 'ground' ? 0.26 : 0.5) - follow.tight * 0.15) - follow.pitch) * k; }
     for (let i = 0; i < n; i++) { player.update(dt / n, input, follow.yaw, follow.pitch); if (i === 0) input.endFrame(); }
     for (const e of player.events) {
       hero.onEvent(e); fx.onEvent(e, player); blade.event(e); sound.event(e); if (e.startsWith('hit')) hits.push(e); if (e === 'hit5' && storm.parry(cam.position)) follow.kick(1); arts.onEvent(e, look); if (e.startsWith('palm') && !freeT && !lesson.on && !storm.on) { const n = beasts.grab(look); if (n) toast(`Khoá ${n}. [V] bỏ khoá`, 1.6); } if (e === 'sealed') toast('Cảnh giới chưa đủ để dùng pháp thuật này', 1.4); if (e === 'cooling') toast('Pháp thuật chưa hồi', 0.9); { const k = kindOf(e); if (k > 2 && e[0] === 'p') toast(PALMS[k as 3].name, 1.1); } aura.onEvent(e, player); if (e === 'empty' && player.qi <= 0.5 && player.mode === 'air') sect.fall();
@@ -356,7 +358,7 @@ async function boot() {
     feat: (kind, boss) => { // làm được đòn hay thì trời đất chậm lại một nhịp
       if (kind === 'do') { follow.kick(0.25); return; } shout(kind === 'pha' ? 'Phá chiêu!' : kind === 'ne' ? 'Né sát na!' : 'Vỡ thế!'); slow = Math.max(slow, kind === 'ne' ? 0.55 : boss ? 0.6 : 0.42); follow.kick(kind === 'vo' ? 0.9 : 0.55); player.qi = Math.min(100, player.qi + (kind === 'ne' ? 8 : 6)); if (kind === 'vo') post.gold = Math.max(post.gold, 0.25);
     },
-  }); world.scene.add(horde.group);
+  }); world.scene.add(horde.group); beasts.lend(horde.brush, horde.perils);
   world.scene.add(beasts.group); art.touch = (id, p, r, k, d) => beasts.touch(id, p, r, k, d); titan = new Titan(hero); ghosts = new Ghosts(hero); world.scene.add(titan.group, ghosts.group, aura.group); arts = new Arts(world.scene, world, player, fx, sound, storm, beasts, titan); storm.demon = { call: () => horde.haunt(hero), get on() { return !!horde.demon; }, stop: () => horde.banish() }; beasts.loong = a => [storm.summon(a), arts.summon(a)];
   spirits = new Spirits(world, player, fx, sound, { toast, heal: k => vital.heal(k), touch: (id, p, r, k, d) => beasts.touch(id, p, r, k, d) }); world.scene.add(spirits.group);
   life = new Life(world, player, sound, fx); world.scene.add(life.group); folk = new Folk(life, player, sound, gift); world.scene.add(folk.group);
@@ -403,4 +405,4 @@ async function boot() {
   beasts.start(renderer, cam, world.scene, post.rt); spirits.start(renderer, cam, world.scene, post.rt); folk.start(); sect.start(renderer, cam, world.scene, post.rt); world.wild.start(renderer, cam, post.rt); horde.start(renderer, cam, post.rt); spar.start(renderer);
   if (import.meta.env.DEV) { const kit = { spar, spirits, titan, ghosts, aura, life, folk, sect, infant, beasts, horde, vital, arts, herbs, blade, chart, core, lesson, veins, path, storm, place, save, world, player, hero, follow, input, orbs, renderer, cam, step, post, fx, THREE, draw: () => draw(0.016), loop: (on: boolean) => renderer.setAnimationLoop(on ? frame : null), pace }; (await import('./debug')).installDebug(kit); }
 }
-boot().catch(e => { console.error(e); $('go').textContent = 'Trình duyệt không dựng được cảnh 3D (cần WebGL 2)'; });
+boot().catch(e => { console.error(e); const b = $<HTMLButtonElement>('go'); if (!String(e).includes(LOST)) { b.textContent = 'Trình duyệt không dựng được cảnh 3D (cần WebGL 2)'; return; } b.textContent = 'Mạng chập chờn, nhấn để tải lại'; b.disabled = false; b.onclick = () => location.reload(); });
