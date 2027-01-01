@@ -11,7 +11,7 @@ const V = THREE.Vector3;
 /** Vật lớn dựng từ khối 3D riêng (cổng quỷ, tượng ma, xương rồng, cây khô, tinh thể băng, bia mộ), đặt ở đâu trong miền. */
 export type PropName = 'quymon' | 'matuong_da' | 'longcot' | 'khocthu' | 'bangtinh' | 'mobia';
 export interface PropSpot { p: PropName; x: number; y: number; z: number; yaw: number; s: number; tilt?: number }
-export interface TreeSpot { sp: 'pine' | 'wildpine'; x: number; y: number; z: number; s: number; yaw: number; tint: [number, number, number] }
+export interface TreeSpot { sp: 'pine' | 'wildpine' | 'peach' | 'pear' | 'maple' | 'camphor' | 'ginkgo' | 'bamboo' | 'willow' | 'azalea' | 'peony' | 'bush'; x: number; y: number; z: number; s: number; yaw: number; tint: [number, number, number] }
 
 const slope = (id: Exclude<Theme, 'thien'>, x: number, z: number) => Math.hypot(wildHeight(id, x + 2, z) - wildHeight(id, x - 2, z), wildHeight(id, x, z + 2) - wildHeight(id, x, z - 2)) / 4;
 /** Cổng hai tầng mái, bề ngang trong lòng `w`. */

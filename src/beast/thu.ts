@@ -12,7 +12,7 @@ export const HO = { hp: 170, see: 36, leash: 120, aim: 0.8, leap: 26, claw: 24, 
 /** Cửu Vĩ Yêu Hồ. `fire`: sát thương mỗi đốm hồ hoả, `bite`: cú táp lúc hiện ra sau lưng; `blink`: chưa tới mấy giây thì chưa độn hình lại được. */
 export const LY = { hp: 150, see: 40, leash: 130, fire: 8, bite: 18, blink: 2.6, rest: 1.4 };
 
-export const BREED: Record<'ho' | 'ly' | 'loc' | 'lan' | 'lang' | 'hung' | 'nguu', Breed> = {
+export const BREED: Record<'ho' | 'ly' | 'loc' | 'lan' | 'lang' | 'hung' | 'nguu' | 'quy' | 'vien' | 'nghe', Breed> = {
   ho: { fur: { k: 0.5, mask: '1.0' }, size: 3.3, light: 1.75, walk: 3.4, run: 9, lift: 0.17, sway: 1.1, flex: 0.20, bow: 0.10, soft: 0.02, tone: 'vec3(0.2, 1.3, 1.6)', rough: 0.62, shine: 'vec3(0.10, 1.05, 1.35) * smoothstep(0.20, 0.62, c.b - c.r) * (0.75 + 0.45 * sin(uTime * 2.6))' },
   ly: { fur: { k: 0.45, mask: '1.0' }, size: 3.0, light: 0.92, walk: 3.0, run: 8, lift: 0.18, sway: 0.7, flex: 0.18, bow: 0.10, soft: 0.10, tone: 'vec3(2.0, 0.55, 0.16)', rough: 0.92, shine: 'vec3(1.6, 0.42, 0.06) * smoothstep(0.62, 0.95, c.r) * smoothstep(0.35, 0.75, c.r - c.b) * (0.16 + 0.10 * sin(uTime * 2.2))' },
   loc: { fur: { k: 0.6, mask: 'smoothstep(0.05, 0.12, vAt.y)' }, hoof: true, size: 1.95, light: 0.84, walk: 2.8, run: 8, lift: 0.20, sway: 0.5, flex: 0.10, bow: 0.02, soft: 0.06, tone: 'vec3(0.7, 1.5, 1.4)', rough: 0.55, shine: 'vec3(1.3, 0.85, 0.25) * smoothstep(0.42, 0.75, c.r) * smoothstep(0.22, 0.45, c.r - c.b) * (0.30 + 0.12 * sin(uTime * 1.8))' },
@@ -20,11 +20,14 @@ export const BREED: Record<'ho' | 'ly' | 'loc' | 'lan' | 'lang' | 'hung' | 'nguu
   lang: { fur: { k: 0.55, mask: '1.0' }, size: 3.1, light: 1.1, walk: 3.4, run: 9.5, lift: 0.18, sway: 0.8, flag: 1, flex: 0.20, bow: 0.10, soft: 0.05, tone: 'vec3(2.0, 0.12, 0.10)', rough: 0.85, shine: 'vec3(1.9, 0.06, 0.05) * smoothstep(0.30, 0.62, c.r) * smoothstep(0.22, 0.45, c.r - c.b) * (0.8 + 0.4 * sin(uTime * 2.3))' },
   hung: { fur: { k: 0.5, mask: 'smoothstep(1.55, 1.25, c.b / max(c.r, 0.02))' }, size: 5.4, light: 0.92, walk: 3.4, run: 9, lift: 0.13, sway: 0.4, flex: 0.13, bow: 0.06, soft: 0.02, tone: 'vec3(0.5, 1.3, 2.0)', rough: 0.72, shine: 'vec3(0.10, 0.55, 1.10) * smoothstep(0.14, 0.42, c.b - c.r) * (0.5 + 0.2 * sin(uTime * 1.3 + vAt.z * 6.0))' },
   nguu: { hoof: true, size: 4.6, light: 2.1, walk: 3.4, run: 9.5, lift: 0.16, sway: 0.9, flex: 0.11, bow: 0.05, soft: 0.04, tone: 'vec3(1.1, 0.45, 2.2)', rough: 0.52, shine: 'vec3(1.0, 0.28, 2.3) * smoothstep(0.24, 0.55, c.b) * smoothstep(0.10, 0.28, c.b - c.g) * (0.7 + 0.5 * sin(uTime * 7.0) * sin(uTime * 3.1))' },
+  quy: { size: 6.4, light: 1.55, walk: 3.0, run: 7.5, lift: 0.10, sway: 0.35, flex: 0.02, bow: 0, soft: 0, belly: 0.2, tone: 'vec3(0.5, 1.6, 0.7)', rough: 0.74, shine: 'vec3(0.12, 0.95, 0.42) * smoothstep(0.06, 0.24, c.g - c.r) * smoothstep(0.02, 0.12, c.g - c.b * 0.9) * (0.35 + 0.20 * sin(uTime * 1.1 + vMapUv.y * 26.0))' },
+  vien: { fur: { k: 0.55, mask: 'smoothstep(0.16, 0.34, c.g)' }, size: 4.7, light: 1, walk: 3.0, run: 8, lift: 0.14, sway: 0.1, flex: 0.14, bow: 0.02, soft: 0.03, stand: 0.55, lie: 0.36, tone: 'vec3(0.7, 1.3, 2.0)', rough: 0.78, shine: 'vec3(0.0)' },
+  nghe: { fur: { k: 0.4, mask: 'smoothstep(0.55, 0.30, c.g - c.r + 0.4)' }, size: 4.9, light: 1, walk: 3.2, run: 9, lift: 0.17, sway: 0.9, flag: 0.4, lie: 0.40, flex: 0.17, bow: 0.06, soft: 0.05, tone: 'vec3(2.0, 1.25, 0.35)', rough: 0.5, shine: 'vec3(1.5, 0.85, 0.16) * smoothstep(0.55, 0.9, c.r) * smoothstep(0.30, 0.55, c.r - c.b) * (0.25 + 0.12 * sin(uTime * 2.0 + vAt.y * 9.0))' },
 };
 
 /** Phần chung của thú bốn chân biết đánh nhau: chạy trên đất, người ở trên cao thì đạp mây mà đuổi. */
 export abstract class Thu extends Foe {
-  protected q: Quad; protected yaw = Math.random() * 6.28; protected fly = 0; protected spd = 0; private up = 0; private cloud = 0; protected spot = new V(); protected hop = 0; abstract readonly hue: Hue;
+  protected q: Quad; protected yaw = Math.random() * 6.28; protected fly = 0; protected spd = 0; private up = 0; private cloud = 0; protected spot = new V(); protected hop = 0; /** Đuổi trên không thì đứng trên kiếm chứ không đạp mây. */ protected ride = false; abstract readonly hue: Hue;
   constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: QuadArt, protected breed: Breed) { super(lair, home, a); this.q = new Quad(art, breed); this.pos.copy(home); this.pos.y = this.floor(home); this.spot.copy(this.pos); }
   get group() { return this.q.group; } get body() { return this.q; }
   protected floor(p: THREE.Vector3) { const h = this.a.world.raycast(new V(p.x, p.y + 3, p.z), DOWN, 60); return h ? Math.max(0.25, h.point.y) : 0.25; }
@@ -44,9 +47,9 @@ export abstract class Thu extends Foe {
   protected yawTo(p: THREE.Vector3) { return Math.atan2(p.x - this.pos.x, p.z - this.pos.z); }
   /** Đi dạo quanh ổ, thỉnh thoảng dừng. */
   protected roam(dt: number, pace: number, r: number) { this.q.look = null; if (this.t > this.wait) { this.t = 0; if (Math.random() < 0.4) { this.wait = rnd(3, 7); this.spot.copy(this.pos); } else { const a = Math.random() * 6.283, k = r * Math.sqrt(Math.random()); this.spot.copy(this.home).add(new V(Math.cos(a) * k, 0, Math.sin(a) * k)); this.wait = this.spot.distanceTo(this.pos) / pace + 1; } } const d = this.spot.clone().sub(this.pos).setY(0), l = d.length(); this.run(l > 1 ? d.multiplyScalar(pace / l) : d.set(0, 0, 0), 2.5, dt); }
-  protected quiet() { const A = this.q.act; A.crouch = A.rear = A.graze = A.roar = A.lie = A.leap = A.swipe = A.howl = A.butt = A.paw = 0; }
+  protected quiet() { const A = this.q.act; A.crouch = A.rear = A.graze = A.roar = A.lie = A.leap = A.swipe = A.howl = A.butt = A.paw = A.tuck = A.beat = A.heave = 0; }
   private aura: Presence | null = null;
-  show(dt: number, near: boolean) { this.q.group.visible = near; if (!near) return; this.q.act.air = this.fly; const d = this.pos.distanceTo(this.a.chest); this.q.pose(dt, this.pos, this.yaw, this.spd, d < 70 ? this.a.world : null); (this.aura ??= new Presence(this.a.fx, this.lair.kind as Soul)).update(dt, this.q, d); this.tread(d); }
+  show(dt: number, near: boolean) { this.q.group.visible = near; if (!near) return; const ride = this.ride && this.fly > 0; this.q.act.air = ride ? 0 : this.fly; const d = this.pos.distanceTo(this.a.chest); this.q.pose(dt, this.pos, this.yaw, ride ? 0 : this.spd, d < 70 && !ride ? this.a.world : null); (this.aura ??= new Presence(this.a.fx, this.lair.kind as Soul)).update(dt, this.q, d); this.tread(d); }
   /** Bụi dưới chân mỗi bước chạy. */
   protected tread(d: number) { if (this.spd > 6 && d < 60) for (const s of this.q.steps) this.a.fx.puff(s, 3, { v: 1.4, up: 0.8, size: 0.4, a: 0.2, life: 0.6 }); }
   /** Gục xuống rồi tan thành linh khí. */

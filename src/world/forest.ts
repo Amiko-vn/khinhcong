@@ -10,12 +10,14 @@ const FR = 6, PX = 128; // 6 × 6 hướng chụp, mỗi ảnh 128 điểm
 
 export interface Spot { kind: number; x: number; y: number; z: number; s: number; yaw: number; tilt: number; tint: THREE.Color; /** Hướng ngửa của mặt đất dưới gốc; dây leo treo trên tường thì không có. */ up?: THREE.Vector3 }
 interface Tree { tag?: string; m: Float32Array; up?: THREE.Vector3; c: THREE.Vector3; r: number; t: [number, number, number]; cs: number; sn: number }
-interface Kind { geo: TreeGeo; list: Tree[]; room: number; lod: THREE.InstancedMesh[]; cast: THREE.InstancedMesh; n: [number, number, number]; cy: number; R: number }
+/** Cây của một đảo hay một miền ngoài khơi: cả nhóm khuất hay ở quá xa thì bỏ qua một lượt. `l`: danh sách theo loài. */
+interface Grove { c: THREE.Vector3; r: number; l: Tree[][]; n: number; d: number; see: boolean }
+interface Kind { geo: TreeGeo; /** Số cây trồng thêm. */ more: number; list: Tree[]; room: number; lod: THREE.InstancedMesh[]; cast: THREE.InstancedMesh; n: [number, number, number]; cy: number; R: number }
 
 /** Cây còn chỗ để trồng thêm lúc đang chơi, cho mỗi loài. */
 export type Spare = (kind: number) => number;
 export class Forest {
-  group = new THREE.Group(); kinds: Kind[] = [];
+  group = new THREE.Group(); kinds: Kind[] = []; private groves = new Map<string, Grove>();
   private far!: THREE.Mesh; private fp!: Float32Array; private fq!: Float32Array; private ft!: Float32Array; private last = new V(1e9, 0, 0);
   private frustum = new THREE.Frustum(); private pv = new THREE.Matrix4(); private ball = new THREE.Sphere();
   private col = new THREE.WebGLArrayRenderTarget(1, 1, 1); private nor = new THREE.WebGLArrayRenderTarget(1, 1, 1);
@@ -29,7 +31,7 @@ export class Forest {
         const o = new THREE.InstancedMesh(own, mat, n); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.count = 0; o.frustumCulled = false; o.customDepthMaterial = dep; o.castShadow = shadow; o.receiveShadow = true; if (shadow) o.layers.set(1); this.group.add(o); return o;
       };
       const list = mine.map(s => this.tree(s, bs));
-      return { geo, list, room: n, lod: [mk(geo.near, false), mk(geo.mid, false)], cast: mk(geo.mid, true), n: [0, 0, 0] as [number, number, number], cy: bs.center.y, R: bs.radius };
+      return { geo, list, more: 0, room: n, lod: [mk(geo.near, false), mk(geo.mid, false)], cast: mk(geo.mid, true), n: [0, 0, 0] as [number, number, number], cy: bs.center.y, R: bs.radius };
     });
   }
 
@@ -38,9 +40,13 @@ export class Forest {
     return { m: new Float32Array(M.elements), up: s.up, c: bs.center.clone().applyMatrix4(M), r: bs.radius * s.s, t: [s.tint.r, s.tint.g, s.tint.b], cs: Math.cos(s.yaw), sn: Math.sin(s.yaw) };
   }
   /** Trồng thêm một nhóm cây tên `tag` (rừng ở miền xa, đảo nhỏ); hết chỗ thì thôi. `clear`: nhổ cả nhóm; `shift`: dời cả nhóm. */
-  plant(tag: string, spots: Spot[]) { for (const s of spots) { const k = this.kinds[s.kind]; if (k.list.length < k.room) { const t = this.tree(s, k.geo.near.boundingSphere!); t.tag = tag; k.list.push(t); } } this.last.set(1e9, 0, 0); }
-  clear(tag: string) { for (const k of this.kinds) k.list = k.list.filter(t => t.tag !== tag); this.last.set(1e9, 0, 0); }
-  shift(tag: string, x: number, z: number) { for (const k of this.kinds) for (const t of k.list) if (t.tag === tag) { t.m[12] += x; t.m[14] += z; t.c.x += x; t.c.z += z; } this.last.set(1e9, 0, 0); }
+  plant(tag: string, spots: Spot[]) {
+    this.clear(tag); const g: Grove = { c: new V(), r: 0, l: this.kinds.map(() => []), n: 0, d: 0, see: false }, box = new THREE.Box3();
+    for (const s of spots) { const k = this.kinds[s.kind]; if (k.list.length + k.more >= k.room) continue; const t = this.tree(s, k.geo.near.boundingSphere!); k.more++; g.n++; g.l[s.kind].push(t); box.expandByPoint(t.c); }
+    if (!g.n) return; box.getCenter(g.c); for (const l of g.l) for (const t of l) g.r = Math.max(g.r, t.c.distanceTo(g.c) + t.r); this.groves.set(tag, g); this.last.set(1e9, 0, 0);
+  }
+  clear(tag: string) { const g = this.groves.get(tag); if (!g) return; g.l.forEach((l, k) => { this.kinds[k].more -= l.length; }); this.groves.delete(tag); this.last.set(1e9, 0, 0); }
+  shift(tag: string, x: number, z: number) { const g = this.groves.get(tag); if (!g) return; g.c.x += x; g.c.z += z; for (const l of g.l) for (const t of l) { t.m[12] += x; t.m[14] += z; t.c.x += x; t.c.z += z; } this.last.set(1e9, 0, 0); }
 
   /** Chụp từng loài từ 36 hướng vào một xấp ảnh, dùng cho cây ở xa. */
   bake(r: THREE.WebGLRenderer) {
@@ -128,11 +134,12 @@ export class Forest {
   update(cam: THREE.PerspectiveCamera, sunk = 0, buried: (x: number, y: number, z: number) => boolean = () => false) {
     this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.pv);
     const p = cam.position, zoom = clamp(Math.tan((58 * Math.PI) / 360) / Math.tan((cam.fov * Math.PI) / 360), 0.7, 2.5), D0 = REACH.near * zoom, D1 = REACH.mid * zoom; let f = 0, layer = 0;
+    const groves = [...this.groves.values()]; for (const g of groves) { this.ball.center.copy(g.c); this.ball.radius = g.r; g.see = this.frustum.intersectsSphere(this.ball); g.d = Math.max(0, p.distanceTo(g.c) - g.r); }
     for (const k of this.kinds) {
       const n = [0, 0], put = (l: number, t: Tree, fade: number) => {
         const o = k.lod[l], i = n[l]++; (o.instanceMatrix.array as Float32Array).set(t.m, i * 16); const a = o.geometry.getAttribute('aI').array as Float32Array; a[i * 4] = t.t[0]; a[i * 4 + 1] = t.t[1]; a[i * 4 + 2] = t.t[2]; a[i * 4 + 3] = fade;
       };
-      for (const t of k.list) {
+      const all = (list: Tree[]) => { for (const t of list) {
         this.ball.center.copy(t.c); this.ball.radius = t.r * 1.08; if (!this.frustum.intersectsSphere(this.ball)) continue;
         const d = p.distanceTo(t.c), a = sstep(D0, D0 + 9, d), b = sstep(D1, D1 + 22, d); let see = 1.001;
         if (sunk > 0.01 && t.up && d < 60) { const [x, y, z] = t.m.subarray(12, 15); if ((p.x - x) * t.up.x + (p.y - y) * t.up.y + (p.z - z) * t.up.z < 0 && buried(x, y, z)) see -= sunk; if (see < 0.03 || (a > 0 && see < 0.5)) continue; }
@@ -142,17 +149,19 @@ export class Forest {
           const i = f * 4; this.fp[i] = t.c.x; this.fp[i + 1] = t.c.y; this.fp[i + 2] = t.c.z; this.fp[i + 3] = t.r; this.fq[i] = t.cs; this.fq[i + 1] = t.sn; this.fq[i + 2] = layer; this.fq[i + 3] = b < 1 ? -b : 1.001;
           this.ft[f * 3] = t.t[0]; this.ft[f * 3 + 1] = t.t[1]; this.ft[f * 3 + 2] = t.t[2]; f++;
         }
-      }
+      } }; all(k.list);
+      // đảo ở rất xa thì cây chỉ còn vài điểm ảnh: bớt dần từng cây
+      for (const g of groves) { const l = g.l[layer]; if (!g.see || !l.length) continue; const m = Math.ceil(l.length * (1 - 0.72 * sstep(700, 2200, g.d))); all(m < l.length ? l.slice(0, m) : l); }
       k.lod.forEach((o, l) => push(o, n[l])); layer++;
     }
     if (this.far) { const g = this.far.geometry as THREE.InstancedBufferGeometry; g.instanceCount = f; this.far.visible = f > 0; for (const [n, w] of [['aP', 4], ['aQ', 4], ['aT', 3]] as const) { const a = g.getAttribute(n) as THREE.InstancedBufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, f * w); a.needsUpdate = true; } }
   }
   /** Cây đổ bóng quanh `p`; bỏ trống `p` thì lấy cả đảo (dùng khi chụp bóng tầm xa). */
   shadows(p?: THREE.Vector3) {
-    if (p) { if (this.last.distanceTo(p) < 5) return; this.last.copy(p); } else this.last.set(1e9, 0, 0);
+    if (p) { if (this.last.distanceTo(p) < 5) return; this.last.copy(p); } else this.last.set(1e9, 0, 0); let layer = 0;
     for (const k of this.kinds) {
       let n = 0; const a = k.cast.instanceMatrix.array as Float32Array;
-      for (const t of k.list) { if (p) { const dx = t.c.x - p.x, dy = t.c.y - p.y, dz = t.c.z - p.z, s = dx * 0.608 + dy * 0.585 + dz * 0.538; if (dx * dx + dy * dy + dz * dz - s * s > REACH.cast * REACH.cast) continue; } a.set(t.m, n++ * 16); }
+      const all = (list: Tree[]) => { for (const t of list) { if (p) { const dx = t.c.x - p.x, dy = t.c.y - p.y, dz = t.c.z - p.z, s = dx * 0.608 + dy * 0.585 + dz * 0.538; if (dx * dx + dy * dy + dz * dz - s * s > REACH.cast * REACH.cast) continue; } a.set(t.m, n++ * 16); } }; all(k.list); for (const g of this.groves.values()) if (!p || p.distanceTo(g.c) < g.r + 400) all(g.l[layer]); layer++;
       push(k.cast, n);
     }
   }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { DEEP_GLSL, SKY_GLSL, SUN_DIR } from '../core/shading';
 import { islandHeight, PADS } from './layout';
 import { GROUND_GLSL, GX, GZ, GW, GH, type Ground } from './ground';
-import { FLOATS, POND, UNDER_GLSL, floatTop, rim, under } from './lands';
+import { FLOATS, POND, UNDER_GLSL, floatTop, rim, under, type Float } from './lands';
 import { rect } from './trees';
 import { U, outdoors, CLOUD_GLSL } from './plant';
 import { SKY } from './sky';
@@ -74,7 +74,8 @@ export function buildSea(g: Ground) {
       }
       /** Đáy biển quanh các miền xa và đảo nhỏ; on: có đang ở gần vùng nào không. */
       float still = 0.0; // nước đọng trong khe núi kín gió: không sóng bọt, xanh thẫm
-      float shoal(vec2 p, out float on){ on = 0.0; for (int i = 0; i < 4; i++) { vec4 a = uShoalAt[i]; vec2 q = (p - a.xy) / a.z; if (a.w > 0.5 && max(abs(q.x), abs(q.y)) < 0.99) { on = 1.0; if (a.w > 1.5) still = smoothstep(0.80, 0.62, length(q)); return texture(uShoal, vec3(q * 0.5 + 0.5, float(i))).r * 30.0 - 28.0; } } return -28.0; }
+      float shelf = 1.0; // quanh đảo lẻ bãi lài rất rộng: bọt chỉ viền sát mép nước
+      float shoal(vec2 p, out float on){ on = 0.0; for (int i = 0; i < 4; i++) { vec4 a = uShoalAt[i]; vec2 q = (p - a.xy) / a.z; if (a.w > 0.5 && max(abs(q.x), abs(q.y)) < 0.99) { on = 1.0; if (a.w > 1.5) still = smoothstep(0.80, 0.62, length(q)); else if (a.w > 1.1) shelf = 2.3; return texture(uShoal, vec3(q * 0.5 + 0.5, float(i))).r * 30.0 - 28.0; } } return -28.0; }
       void main(){
         // vU tính từ giữa tấm biển, tấm ấy luôn ở gần máy nên số nhỏ và chính xác dù đang cách gốc bản đồ mấy cây số
         vec3 ray = vec3(vU.x, 0.0, vU.y) - uEye; float dist = length(ray), T = uTime; vec3 v = ray / dist; vec2 p = vW.xz;
@@ -97,7 +98,7 @@ export function buildSea(g: Ground) {
         sky = mix(sky, sky * vec3(0.30, 0.42, 0.38), still); vec3 c = mix(body, sky, F); float sp = max(dot(r, SUN_DIR), 0.0); c += vec3(1.0,0.84,0.60) * (pow(sp, 650.0) * 16.0 + pow(sp, 70.0) * 0.55 + pow(sp, 12.0) * 0.10) * sh * smoothstep(0.02, 0.2, F + 0.12);
         // bọt: viền trắng quanh chân vách, từng lớp sóng xô vào rồi tan
         float f1 = texture2D(uDetail, p * 0.052 + T * 0.006).r, f2 = texture2D(uDetail, p * 0.17 - T * 0.012).a, f3 = texture2D(uDetail, p * 0.021 + 0.4).b, lace = f1 * 0.62 + f2 * 0.38;
-        float wave = sin(dep * 0.72 + T * 0.85 + f3 * 9.0) * 0.5 + 0.5, shore = exp(-dep * 0.34) * 1.05 + exp(-dep * 0.11) * wave * wave * 0.52;
+        float fd = dep * mix(1.0, shelf, isle), wave = sin(fd * 0.72 + T * 0.85 + f3 * 9.0) * 0.5 + 0.5, shore = exp(-fd * 0.34) * 1.05 + exp(-fd * 0.11) * wave * wave * 0.52;
         float foam = smoothstep(0.62, 1.05, lace * 0.75 + shore * 0.78) * max(inside, isle) * smoothstep(0.02, 0.35, shore) * (1.0 - still); foam = max(foam, smoothstep(0.70, 0.92, lace) * smoothstep(0.66, 0.85, paw) * 0.35 * (1.0 - still) / (1.0 + dist * 0.004)); if (wake > 0.01) { float ld = log2(max(dist, 1.0)), k = 0.84 - wake * 0.56; foam = max(foam, smoothstep(k, k + 0.22, textureLod(uDetail, p * 0.37, ld).r * 0.45 + textureLod(uDetail, p * 0.83, ld).a * 0.55) * 0.75); }
         c = mix(c, vec3(0.86,0.93,0.95) * mix(0.55, 1.12, sh), foam * 0.88); c = applyAir(c, ray, cameraPosition.y);
         if (uSunk > 0.01) c = mix(c, deepRock(uDetail, v, cameraPosition), uSunk * inside * smoothstep(-0.6, 0.5, texture2D(uDepth, uv).r * 30.0 - 28.0)); // mặt nước nằm dưới chân núi: ở đó là đá
@@ -169,10 +170,10 @@ export function buildWaterfall(flora: THREE.Texture) {
 
 /** Thác từ mép đảo treo đổ xuống, tan thành hơi nước giữa chừng trời: [đảo, hướng, bề rộng, độ dài]. */
 const DROPS: [number, number, number, number][] = [[0, 1.95, 11, 150], [0, 0.55, 6, 110], [1, 0.9, 7, 120], [6, 1.4, 5.5, 105], [3, 2.3, 4.5, 90], [9, -1.86, 9, 135], [9, -3.02, 6.5, 115], [10, -2.9, 4.5, 85], [12, -1.7, 5, 90], [14, -2.3, 3.6, 70]];
-function skyFalls() {
+export function skyFalls(isles: readonly Float[] = FLOATS, drops: readonly [number, number, number, number][] = DROPS) {
   const pos: number[] = [], uv: number[] = [], sd: number[] = [], idx: number[] = [], puffs: { p: V3; s: number; a: number }[] = [], n = 40, m = 10;
-  DROPS.forEach(([i, a, w, L], k) => {
-    const f = FLOATS[i], cx = Math.cos(a), cz = Math.sin(a), R = rim(f, a), top = floatTop(f, f.x + cx * R * 0.96, f.z + cz * R * 0.96) - 0.3;
+  drops.forEach(([i, a, w, L], k) => {
+    const f = isles[i], cx = Math.cos(a), cz = Math.sin(a), R = rim(f, a), top = floatTop(f, f.x + cx * R * 0.96, f.z + cz * R * 0.96) - 0.3;
     for (let lay = 0; lay < 3; lay++) { const b0 = pos.length / 3; for (let j = 0; j <= n; j++) for (let q = 0; q <= m; q++) {
       const t = j / n, s = q / m - 0.5, lip = Math.min(1, t * 14), out = R * 0.93 + Math.sin(lip * 1.57) * (R * 0.07 + 1.6) + Math.sqrt(t) * 7 - lay * 0.8 + Math.cos(s * 3) * 0.9 + fbm2(s * 4 + lay * 9 + k * 5, t * 3, 2) * 1.6, side = s * w * (1 + t * 1.1 + lay * 0.08);
       pos.push(f.x + cx * out - cz * side, top + 0.35 - lip * lip * 0.7 - L * t * (0.4 * t + 0.6), f.z + cz * out + cx * side); uv.push(q / m, t); sd.push(k * 3 + lay, w, L); }

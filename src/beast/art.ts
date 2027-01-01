@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import type { DragonArt, SerpentArt } from './dragon';
 import type { EagleArt } from './eagle';
+import { rig, type ConArt, type KunForm } from './con';
+import type { NgheArt } from './nghe';
+import { ancient, type VienArt } from './vien';
 import { seat, type LuanArt } from './loan';
 import type { FaceSpec } from './face';
 import { HEADS } from './faces';
@@ -32,11 +35,18 @@ function ember<T extends THREE.MeshStandardMaterial>(m: T) {
 }
 /** Mắt Xích Vũ Điêu: vàng rực, con ngươi tròn, mí sụp xếch của loài săn mồi. Đo bằng `~/.cache/khingcong-honthu/khoi/domat.py`. */
 const DIEU_FACE: FaceSpec = { eyes: [{ at: [0.0872, 0.1362, 0.299], out: [0.80, 0.02, 0.60], w: 0.0235, h: 0.0175, tilt: 0.30 }], nose: [0, 0.08, 0.40], iris: [1.0, 0.55, 0.05], core: [1.0, 0.88, 0.35], lid: [0.30, 0.10, 0.05], glow: [1.0, 0.42, 0.06], pupil: 0, fill: 0.95, lit: [0.30, 2.4], fierce: 1, neck: { at: [0, 0.10, 0.19], from: 0.12, to: 0.27, wide: 0.115, reach: [0.95, 0.5] } };
-export interface Art { giao: DragonArt; dieu: EagleArt; ho: QuadArt; ly: QuadArt; lang: QuadArt; hung: QuadArt; nguu: QuadArt; xa: SerpentArt; cungky: QuadArt; daongot: QuadArt; thaothiet: QuadArt; hondon: QuadArt }
+/** Số đo Côn trên khối gốc dài 1 (`~/.cache/khingcong-yeuthu3/khoi/con.py`). */
+const CON_FORM: KunForm = { thick: [0.023, 0.053, 0.078, 0.093, 0.097, 0.1, 0.099, 0.091, 0.076, 0.052, 0.027, 0.024, 0.01], blow: [0, 0.087, 0.315], fin: { root: [0.088, -0.002, 0.134], tip: [0.319, -0.076, -0.002], z: [-0.04, 0.178], x: 0.097 },
+  face: { eyes: [{ at: [0.0955, 0.0285, 0.2545], out: [1, 0.05, 0.28], w: 0.0105, h: 0.0076 }, { at: [-0.0915, 0.0285, 0.2535], out: [-1, 0.05, 0.28], w: 0.0105, h: 0.0076 }], nose: [0, 0, 0.5], iris: [0.16, 0.55, 0.72], core: [0.70, 1.05, 1.0], lid: [0.035, 0.06, 0.13], glow: [0.3, 1.2, 1.5], pupil: 0, fill: 0.92, lit: [0.35, 2.2], fierce: 0.1, droop: 0.25 } };
+export interface Art { giao: DragonArt; dieu: EagleArt; ho: QuadArt; ly: QuadArt; lang: QuadArt; hung: QuadArt; nguu: QuadArt; xa: SerpentArt; cungky: QuadArt; daongot: QuadArt; thaothiet: QuadArt; hondon: QuadArt; quy: QuadArt; vien: VienArt; nghe: NgheArt; con: ConArt }
 const M = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
 /** Hình của từng loài, tải riêng: tới gần ổ của loài nào thì mới tải loài ấy (`Beasts.step`). */
 export const LOAD: { [K in keyof Art]: () => Promise<Art[K]> } = {
   ho: () => loadQuad('ho'), ly: () => loadQuad('ly'), lang: () => loadQuad('lang'), hung: () => loadQuad('hung'), nguu: () => loadQuad('nguu'),
+  quy: () => loadQuad('quy'),
+  vien: async () => { const [q, blade, map, normalMap] = await Promise.all([loadQuad('vien'), shape('kiem/ck1.bin'), image('kiem/ck1.avif', true), image('kiem/ck1-n.avif', false)]); return { ...q, ...ancient(blade, M({ map, normalMap, roughness: 0.38, metalness: 0.55 })) }; },
+  nghe: async () => { const [q, ball, map, normalMap] = await Promise.all([loadQuad('nghe'), shape('cau.bin'), image('cau.avif', true), image('cau-n.avif', false)]); return { ...q, ball, brass: M({ map, normalMap, roughness: 0.34, metalness: 0.45 }) }; },
+  con: async () => { const [geo, map, normalMap] = await Promise.all([shape('con.bin'), image('con.avif', true), image('con-n.avif', false)]); return { geo: rig(geo, CON_FORM), mat: M({ map, normalMap, roughness: 0.34, side: THREE.DoubleSide }), form: CON_FORM }; },
   cungky: () => loadQuad('cungky'), daongot: () => loadQuad('daongot'), thaothiet: () => loadQuad('thaothiet'), hondon: () => loadQuad('hondon'),
   xa: async () => {
     const [head, hc, hn, sc, sn] = await Promise.all([shape('xa-dau.bin', true), image('xa-dau.avif', true), image('xa-dau-n.avif', false), image('xa-da.avif', true, true), image('xa-da-n.avif', false, true)]);

@@ -5,7 +5,7 @@ import type { Quad } from './quad';
 import { rnd } from './spring';
 
 const V = THREE.Vector3;
-export type Soul = 'ho' | 'ly' | 'loc' | 'lan' | 'lang' | 'hung' | 'nguu' | 'cungky' | 'daongot' | 'thaothiet' | 'hondon';
+export type Soul = 'ho' | 'ly' | 'loc' | 'lan' | 'lang' | 'hung' | 'nguu' | 'quy' | 'vien' | 'nghe' | 'cungky' | 'daongot' | 'thaothiet' | 'hondon';
 /** Khí của từng loài: màu đốm sáng, màu hơi thở, và mỗi giây toả mấy đốm lúc yên, lúc nổi giận. */
 const SOUL: Record<Soul, { hue: number[]; breath: [number, number, number]; calm: number; wrath: number }> = {
   ho: { hue: [0.16, 1.25, 1.7], breath: [0.46, 0.66, 0.74], calm: 3, wrath: 34 }, // quỷ hoả lam bốc trên bờm và sống lưng
@@ -15,6 +15,9 @@ const SOUL: Record<Soul, { hue: number[]; breath: [number, number, number]; calm
   lang: { hue: [2.1, 0.16, 0.12], breath: [0.66, 0.50, 0.50], calm: 1.5, wrath: 24 }, // huyết khí bốc từ sống lưng
   hung: { hue: [0.7, 1.35, 1.9], breath: [0.84, 0.94, 1.04], calm: 5, wrath: 20 }, // hàn khí chảy từ vai xuống đất
   nguu: { hue: [1.15, 0.55, 2.4], breath: [0.62, 0.58, 0.68], calm: 3, wrath: 30 }, // tia sét lách tách trên vai
+  quy: { hue: [0.6, 1.6, 0.6], breath: [0.62, 0.72, 0.60], calm: 4, wrath: 20 }, // bào tử linh chi lơ lửng trên mai
+  vien: { hue: [0.9, 1.45, 2.1], breath: [0.84, 0.90, 0.98], calm: 1.5, wrath: 26 }, // kiếm khí bạc toả từ lưng
+  nghe: { hue: [2.1, 1.3, 0.35], breath: [0.84, 0.72, 0.50], calm: 5, wrath: 34 }, // khói hương vàng quấn quanh bờm
   cungky: { hue: [0.35, 1.95, 0.95], breath: [0.50, 0.72, 0.60], calm: 6, wrath: 44 }, daongot: { hue: [2.3, 0.85, 0.2], breath: [0.80, 0.56, 0.40], calm: 6, wrath: 44 }, // phong linh lục, lửa đất cam
   thaothiet: { hue: [0.3, 1.45, 2.3], breath: [0.54, 0.66, 0.80], calm: 6, wrath: 44 }, hondon: { hue: [1.45, 0.45, 2.1], breath: [0.24, 0.16, 0.32], calm: 9, wrath: 54 }, // điện lam trên hoa văn đồng, sương tím hỗn mang
 };
@@ -46,7 +49,8 @@ export class Presence {
     this.due += dt * (S.calm + (S.wrath - S.calm) * rage) * clamp(1.4 - d / 45, 0.2, 1);
     while (this.due >= 1) {
       this.due -= 1; const p = this.a, v = this.b;
-      if (this.kind === 'ho' || this.kind === 'lang' || big) { q.at([1, 2, 3, 4][Math.floor(Math.random() * 4)], p); p.x += rnd(-0.12, 0.12) * z; p.z += rnd(-0.12, 0.12) * z; p.y += rnd(0.06, 0.18) * z; v.set(rnd(-0.3, 0.3), rnd(0.8, 2.2) * (0.6 + rage), rnd(-0.3, 0.3)); fx.mote(p, v, rnd(0.022, 0.045) * z, rnd(0.6, 1.2), hue); }
+      if (this.kind === 'quy') { q.at(1, p); p.x += rnd(-0.34, 0.34) * z; p.z += rnd(-0.34, 0.34) * z; p.y += rnd(0.12, 0.24) * z; fx.mote(p, v.set(rnd(-0.3, 0.3), rnd(0.2, 0.8), rnd(-0.3, 0.3)), rnd(0.010, 0.020) * z, rnd(1.6, 2.8), Math.random() < 0.35 ? [2.0, 1.3, 0.4] : hue); }
+      else if (this.kind === 'ho' || this.kind === 'lang' || this.kind === 'vien' || big) { q.at([1, 2, 3, 4][Math.floor(Math.random() * 4)], p); p.x += rnd(-0.12, 0.12) * z; p.z += rnd(-0.12, 0.12) * z; p.y += rnd(0.06, 0.18) * z; v.set(rnd(-0.3, 0.3), rnd(0.8, 2.2) * (0.6 + rage), rnd(-0.3, 0.3)); fx.mote(p, v, rnd(0.022, 0.045) * z, rnd(0.6, 1.2), hue); }
       else if (this.kind === 'ly') { q.at(26, p); p.x += rnd(-0.3, 0.3) * z; p.y += rnd(-0.1, 0.35) * z; p.z += rnd(-0.3, 0.3) * z; v.set(rnd(-0.5, 0.5), rnd(0.3, 1.1), rnd(-0.5, 0.5)); fx.mote(p, v, rnd(0.018, 0.04) * z, rnd(0.9, 1.7), hue); }
       else if (this.kind === 'loc') { q.at(5, p); p.x += rnd(-0.3, 0.3) * z; p.y += rnd(0.1, 0.45) * z; p.z += rnd(-0.2, 0.2) * z; v.set(rnd(-0.2, 0.2), rnd(-0.55, -0.15), rnd(-0.2, 0.2)); fx.mote(p, v, rnd(0.018, 0.034) * z, rnd(1.4, 2.4), Math.random() < 0.3 ? [1.7, 1.05, 1.15] : hue); }
       else if (this.kind === 'hung') { q.at(Math.random() < 0.6 ? 2 : 3, p); p.x += rnd(-0.25, 0.25) * z; p.y += rnd(0.0, 0.2) * z; p.z += rnd(-0.25, 0.25) * z; if (Math.random() < 0.3) fx.puff(p, 1, { v: 0.5, up: -0.9, size: 0.22 * z, a: 0.10, life: 1.6, c: S.breath }); else fx.mote(p, v.set(rnd(-0.4, 0.4), rnd(-0.9, -0.2), rnd(-0.4, 0.4)), rnd(0.010, 0.020) * z, rnd(1.2, 2.2), hue); }

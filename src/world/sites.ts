@@ -18,7 +18,7 @@ export const kiosk = (b: Builder, k: number, lit = true) => {
   b.cyl('timber', 5.9 * k, 5.9 * k, 0.5, 0, 4.9, 0, 8, false); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.785; if (lit || i % 2) b.lamp(Math.cos(a) * 5 * k, 4.9, Math.sin(a) * 5 * k, 0.85); } b.tile = 'glaze'; b.roof(5.2, 7.2 * k, 7.2 * k, 0.15, 0.15, 4.6 * k, 1.4, true, 1.8); b.tile = 'roof';
 };
 /** Cầu treo gỗ dây thừng. */
-const hang = (b: Builder, A: THREE.Vector3, B: THREE.Vector3, sag: number) => {
+export const hang = (b: Builder, A: THREE.Vector3, B: THREE.Vector3, sag: number) => {
   const n = Math.max(12, Math.round(A.distanceTo(B) / 1.6)), side = new V().subVectors(B, A).setY(0).normalize(), sx = -side.z, sz = side.x, deck = Array.from({ length: n + 1 }, (_, i) => { const t = i / n, p = A.clone().lerp(B, t); p.y -= sag * 4 * t * (1 - t); return p; });
   b.extrude('timber', deck, [[-1.6, 0], [1.6, 0], [1.6, -0.22], [-1.6, -0.22]], true);
   for (const s of [-1.65, 1.65]) { const rope = deck.map((p, i) => new V(p.x + sx * s, p.y + 1.15 + Math.pow(Math.abs(i / n - 0.5) * 2, 2) * 2.6, p.z + sz * s)); b.add('rope', taperTube(rope, rope.map(() => 0.085), 5), false); deck.forEach((p, i) => { if (i % 2 === 0) b.beam('rope', new V(p.x + sx * s, p.y, p.z + sz * s), rope[i], 0.05, 0.05); }); }

@@ -21,10 +21,15 @@ import { Giao, GIAO } from './giao';
 import { Ho, HO, Ly, LY } from './thu';
 import { FAR, FAR_BRUSH, FAR_HP, FAR_PULL, FAR_TONE, huge, isFar } from './far';
 import { Lang } from './lang';
+import { Con } from './con';
 import { Hung } from './hung';
+import { Nghe } from './nghe';
 import { Nguu } from './nguu';
+import { Quy } from './quy';
+import { Vien } from './vien';
 import { Xa } from './xa';
 import { GLADES, gladeY } from '../world/lands';
+import { LAM_LAIRS, nest } from './nest';
 import { HOLE, Hole } from '../play/hole';
 import type { Brush } from '../ma/brush';
 import type { Perils } from '../ma/perils';
@@ -42,6 +47,8 @@ export const LAIRS: Lair[] = [
   { kind: 'ho', at: [62, 41.7, -6], rank: 0.1, gain: 14, back: 240 }, { kind: 'ho', at: [-103, 39.5, 39], rank: 0.35, gain: 14, back: 240 }, { kind: 'ly', at: [114, 36.6, 129], rank: 0.6, gain: 14, back: 240 }, { kind: 'ly', at: [16, 229.3, -480], rank: 1.6, gain: 30, back: 300, k: 1.3 },
   // bốn miền ngoài khơi
   ...FAR,
+  // phần nới của Vạn Thú Lâm
+  ...LAM_LAIRS,
 ];
 /** Khí huyết gốc từng loài; cảnh giới của mỗi con nhân thêm bao nhiêu thì ở `RANK`, `src/play/rank.ts`. */
 const HP = { dieu: DIEU.hp, giao: 440, ho: HO.hp, ly: LY.hp, ...FAR_HP }, TONE = { dieu: FIRE, giao: JADE, ho: [0.3, 1.5, 1.8], ly: [2.2, 0.7, 0.5], ...FAR_TONE } as const;
@@ -59,9 +66,11 @@ export const LOCK = { far: 34, wide: 0.5, hold: 75 };
 const awake = (l: Lair) => !isTu(l.kind) || truth() >= realmOf(l.rank!);
 /** Ổ còn cách người chơi chừng này mét thì bắt đầu tải hình loài ấy. */
 const REACH = 700;
+/** Thú trên đảo lẻ chỉ có mặt khi người chơi ở trong tầm này. */
+const WAKE = 620;
 const fiend = (l: Lair, h: THREE.Vector3, a: Arena, g: Art['cungky']) => new TuHung(l, h, a, g);
 /** Mỗi loài sinh ra thế nào. */
-const BORN: { [K in keyof Art]: (l: Lair, home: THREE.Vector3, a: Arena, art: Art[K]) => Foe } = { dieu: (l, h, a, g) => new Dieu(l, h, a, g), giao: (l, h, a, g) => new Giao(l, h, a, g), ho: (l, h, a, g) => new Ho(l, h, a, g), ly: (l, h, a, g) => new Ly(l, h, a, g), lang: (l, h, a, g) => new Lang(l, h, a, g), hung: (l, h, a, g) => new Hung(l, h, a, g), nguu: (l, h, a, g) => new Nguu(l, h, a, g), xa: (l, h, a, g) => new Xa(l, h, a, g), cungky: fiend, daongot: fiend, thaothiet: fiend, hondon: fiend };
+const BORN: { [K in keyof Art]: (l: Lair, home: THREE.Vector3, a: Arena, art: Art[K]) => Foe } = { dieu: (l, h, a, g) => new Dieu(l, h, a, g), giao: (l, h, a, g) => new Giao(l, h, a, g), ho: (l, h, a, g) => new Ho(l, h, a, g), ly: (l, h, a, g) => new Ly(l, h, a, g), lang: (l, h, a, g) => new Lang(l, h, a, g), hung: (l, h, a, g) => new Hung(l, h, a, g), nguu: (l, h, a, g) => new Nguu(l, h, a, g), xa: (l, h, a, g) => new Xa(l, h, a, g), quy: (l, h, a, g) => new Quy(l, h, a, g), vien: (l, h, a, g) => new Vien(l, h, a, g), nghe: (l, h, a, g) => new Nghe(l, h, a, g), con: (l, h, a, g) => new Con(l, h, a, g), cungky: fiend, daongot: fiend, thaothiet: fiend, hondon: fiend };
 
 interface Pill { great?: boolean; g: THREE.Group; t: number; v: THREE.Vector3; gain: number; name: string }
 
@@ -75,7 +84,7 @@ export class Beasts {
   private gl: THREE.WebGLRenderer | null = null; private pit: Hole | null = null; private dig() { const h = new Hole(this.fx); this.world.scene.add(h.group); return h; }
   /** Chiêu lớn của hung thú kéo mây đen tới cỡ nào. */ get gloom() { return Math.min(1, this.arena.gloom); }
   /** Có hình giao long rồi thì dựng luôn hai con rồng của pháp thuật và thiên kiếp: `g` là vật cần vẽ nháp, `on` gọi khi dùng được. */ loong: (a: DragonArt) => { g: THREE.Object3D; on(): void }[] = () => []; private twins: { g: THREE.Object3D; on(): void }[] = [];
-  /** Cần hình giao long ngay (đã học phép gọi rồng, hay sắp độ kiếp) dù quanh đây không có ổ nào. */ urge = false; private fresh = LAIRS.map(() => true); private eye = new V(0, 0, 1); private look = 0;
+  /** Cần hình giao long ngay (đã học phép gọi rồng, hay sắp độ kiếp) dù quanh đây không có ổ nào. */ urge = false; private fresh = LAIRS.map(() => true); /** Các ổ cố định, rồi tới ổ trên những đảo lẻ đã ghé. */ private lairs: Lair[] = [...LAIRS]; /** Ổ của từng đảo lẻ nằm ở đâu trong `lairs`, và giờ hồi sinh của chúng (không lưu). */ private nests = new Map<string, { from: number; n: number; x: number; z: number }>(); private later = new Map<number, number>(); private was = new V(); private eye = new V(0, 0, 1); private look = 0;
   constructor(private world: World, private player: Player, private fx: Effects, private sound: Sound, private vital: Vital, private cb: { hurt(down: boolean): void; dodged(): void; feast(gain: number, name: string, great: boolean): void; /** Vừa đánh trúng: nặng cỡ nào, có hạ được không. */ struck(k: number, dead: boolean): void; /** Một hung thú vừa tỉnh giấc. */ wake(name: string, title: string, say: string): void }) {
     this.shots = new Shots(world.scene, world, fx); this.arena = { world, player, fx, sound, shots: this.shots, chest: this.chest, gloom: 0, abyss: () => this.pit ??= this.dig(), hit: (n, from, push) => this.hit(n, from, push) };
     LAIRS.forEach(() => this.foes.push(null)); this.group.add(...chips());
@@ -85,14 +94,20 @@ export class Beasts {
   start(r: THREE.WebGLRenderer, cam: THREE.Camera, scene: THREE.Scene, rt: THREE.WebGLRenderTarget) { this.gl = r; this.stock.start({ r, cam, scene, rt }); }
   /** Nhìn quanh xem loài nào ở gần mà chưa có hình, và ổ nào thả thú được rồi. */
   private scout(now: number) {
-    const near = LAIRS.map((l, i) => [i, Math.hypot(l.at[0] - this.chest.x, l.at[2] - this.chest.z)] as const).filter(q => q[1] < REACH && awake(LAIRS[q[0]])).sort((a, b) => a[1] - b[1]), all = near.map(([i]) => LAIRS[i].kind as keyof Art); if (this.urge) all.unshift('giao'); this.stock.want(all);
-    LAIRS.forEach((l, i) => {
-      if (this.foes[i] || !awake(l) || !(l.kind in this.stock.got)) return; if ((save.slain[i] ?? 0) > now) { this.fresh[i] = false; return; }
+    this.roost(); const near = this.lairs.map((l, i) => [i, Math.hypot(l.at[0] - this.chest.x, l.at[2] - this.chest.z)] as const).filter(q => q[1] < REACH && awake(this.lairs[q[0]])).sort((a, b) => a[1] - b[1]), all = near.map(([i]) => this.lairs[i].kind as keyof Art); if (this.urge) all.unshift('giao'); this.stock.want(all);
+    this.lairs.forEach((l, i) => {
+      if (this.foes[i] || !awake(l) || !(l.kind in this.stock.got)) return; if ((i < LAIRS.length ? save.slain[i] ?? 0 : this.later.get(i) ?? 0) > now) { this.fresh[i] = false; return; }
       if (l.land && !this.world.bodies.some(b => b.id === l.land)) { this.fresh[i] = true; return; } // miền ấy chưa dựng xong
-      const d = new V(...l.at).sub(this.chest), far = d.length(); if (far > 60 || (this.fresh[i] && far > 22 && d.dot(this.eye) < far * 0.35)) this.spawn(i); // con mới không hiện ra ngay trước mắt
+      const d = new V(...l.at).sub(this.chest), far = d.length(); if (i >= LAIRS.length && far > WAKE) return; if (far > 60 || (this.fresh[i] && far > 22 && d.dot(this.eye) < far * 0.35)) this.spawn(i); // con mới không hiện ra ngay trước mắt
     });
   }
-  private spawn(i: number) { const l = LAIRS[i], k = l.kind as keyof Art, at = new V(...l.at); if (l.land) { const h = this.world.raycast(at.clone().setY(at.y + 60), new V(0, -1, 0), 200); if (!h) return; at.y = h.point.y; } const f = BORN[k](l, at, this.arena, this.stock.got[k] as never); this.fresh[i] = false; this.tune(f); this.foes[i] = f; this.group.add(f.group); f.show(0.016, true); f.group.visible = false; return f; }
+  /** Đảo lẻ nào vừa dựng xong thì xếp yêu thú lên đó; đảo ở xa quá thì cất chúng đi. */
+  private roost() {
+    for (const s of this.world.wild.near()) { const n = this.nests.get(s.id); if (n) { if (Math.hypot(n.x - s.at.x, n.z - s.at.z) > 1) { for (let i = n.from; i < n.from + n.n; i++) { const a = this.lairs[i].at; a[0] += s.at.x - n.x; a[2] += s.at.z - n.z; } n.x = s.at.x; n.z = s.at.z; } continue; } const l = nest(s.isle, s.id, s.dens.map(([x, y, z]) => [s.at.x + x, y, s.at.z + z])), from = this.lairs.length; this.nests.set(s.id, { from, n: l.length, x: s.at.x, z: s.at.z }); for (const q of l) { this.lairs.push(q); this.foes.push(null); this.fresh.push(true); } }
+    this.foes.forEach((f, i) => { if (f && i >= LAIRS.length && !f.dead && f.home.distanceTo(this.chest) > WAKE * 1.25) { if (this.lock === f) this.lock = null; if (this.last === f) this.last = null; this.clear(i); } });
+  }
+  private clear(i: number) { const f = this.foes[i]!; this.group.remove(f.group); if (f instanceof Lang) f.leave(); f.group.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; for (const k of [m.material].flat()) k.dispose(); (m as THREE.SkinnedMesh).skeleton?.dispose(); if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).dispose(); if ((f instanceof Giao || f instanceof Xa) && m.geometry.getAttribute('position').array instanceof Float32Array && (m === f.body.group.children[0] || m === f.body.group.children[2] || m === f.body.group.children[3])) m.geometry.dispose(); }); this.foes[i] = null; }
+  private spawn(i: number) { const l = this.lairs[i], k = l.kind as keyof Art, at = new V(...l.at); if (l.land) { const h = this.world.raycast(at.clone().setY(at.y + 60), new V(0, -1, 0), 200); if (!h) return; at.y = h.point.y; } const f = BORN[k](l, at, this.arena, this.stock.got[k] as never); this.fresh[i] = false; this.tune(f); this.foes[i] = f; this.group.add(f.group); f.show(0.016, true); f.group.visible = false; return f; }
   private tune(f: Foe) { const l = f.lair; f.grand = isTu(l.kind) || l.kind === 'giao' || !!l.big; f.match(HP[l.kind as keyof typeof HP] * (l.k ?? 1), l.kind === 'giao' ? 0.68 : 1); }
   /** Thú miền xa mượn cọ vẽ chiêu thức và vùng đánh của phe ác. */
   lend(brush: Brush, perils: Perils) { this.arena.brush = brush; this.arena.perils = perils; }
@@ -143,17 +158,17 @@ export class Beasts {
   /** Hố đen hút mọi kẻ địch quanh `p` vào giữa; con to thì ghì chậm hơn. */
   suck(p: THREE.Vector3, r: number, k: number, dt: number) { const d = new V(); for (const f of this.all) if (!f.dead) { d.subVectors(p, f.heart); const l = d.length(); if (l > r || l < 1) continue; const s = (f.lair.kind === 'giao' ? 0.25 : isFar(f.lair) ? FAR_PULL[f.lair.kind] : f.lair.gain > 60 ? 0.45 : 1) * k * (1.25 - l / r); f.pos.addScaledVector(d.divideScalar(l), Math.min(l * 0.9, s * dt)); f.vel.multiplyScalar(1 - Math.min(0.9, 2.5 * dt)); } }
   private slain(f: Foe) {
-    const i = this.foes.indexOf(f), l = f.lair; if (i < 0) { if (this.lock === f) this.lock = null; if (this.last === f) this.last = null; this.also?.fell(f); return; } save.slain[i] = Date.now() + l.back * 1000; for (let k = 0; k < LAIRS.length; k++) save.slain[k] ??= 0; store(); if (this.lock === f) this.lock = null; if (this.last === f) this.last = null; this.shots.clear();
+    const i = this.foes.indexOf(f), l = f.lair; if (i < 0) { if (this.lock === f) this.lock = null; if (this.last === f) this.last = null; this.also?.fell(f); return; } if (i < LAIRS.length) { save.slain[i] = Date.now() + l.back * 1000; for (let k = 0; k < LAIRS.length; k++) save.slain[k] ??= 0; store(); } else this.later.set(i, Date.now() + l.back * 1000); if (this.lock === f) this.lock = null; if (this.last === f) this.last = null; this.shots.clear();
     const q = this.pills.find(q => q.t < 0) ?? this.pills[0]; q.t = 0; q.gain = Math.round(l.gain * bold(l.rank!)); q.name = f.name; q.great = isTu(l.kind); q.g.position.copy(f.balls()[0][0]); q.v.set(0, 5, 0); q.g.visible = true; const c = f.pos.clone(), B = this.fx.burst, big = huge(l); for (const r of big ? [6, 12, 20] : [4, 8]) this.fx.ring(c, r, undefined, true); B.flash(c, big ? 24 : 13, GOLD, 0.5); B.rune(c, new V(0, 1, 0), big ? 11 : 6, GOLD, 1.7, 1.2); B.pillar(c.clone().setY(c.y - (big ? 14 : 8)), big ? 80 : 46, big ? 13 : 7, GOLD, 1.5); B.petals(c, big ? 110 : 50, [...TONE[l.kind as keyof typeof TONE]] as [number, number, number], big ? 13 : 9, 0.26);
   }
   step(dt: number, peace: boolean) {
-    this.chest.copy(this.player.pos).setY(this.player.pos.y + 1); const now = Date.now(); if (this.realm !== save.realm) { this.realm = save.realm; for (const f of this.foes) if (f && !f.dead) this.tune(f); } // người chơi đột phá, giấu tu vi hay bộc phát: chúng vẫn thế, chỉ mức chênh là đổi
+    this.chest.copy(this.player.pos).setY(this.player.pos.y + 1); const now = Date.now(); if (this.was.distanceTo(this.chest) > 6000) for (let i = LAIRS.length; i < this.foes.length; i++) if (this.foes[i]) this.clear(i); /* vừa vòng qua mép thế giới */ this.was.copy(this.chest); if (this.realm !== save.realm) { this.realm = save.realm; for (const f of this.foes) if (f && !f.dead) this.tune(f); } // người chơi đột phá, giấu tu vi hay bộc phát: chúng vẫn thế, chỉ mức chênh là đổi
     if ((this.look -= dt) < 0) { this.look = 0.5; this.scout(now); }
     this.arena.gloom = Math.max(0, this.arena.gloom - dt * 1.2); const pit = this.pit; if (pit?.busy) { if (pit.state !== 'fall' && !this.foes.some(f => f instanceof TuHung && f.folding)) { pit.state = 'fall'; pit.t = 0.12; } pit.step(dt, pit.at.clone().setY(pit.at.y - HOLE.high)); } // đánh nó choáng thì hố đen tan
     this.foes.forEach((f, i) => {
       if (!f) return;
       const d = f.pos.distanceTo(this.chest); if (f.dead) f.ice = 0; else if (f.ice > 0) { f.ice -= dt; f.vel.set(0, 0, 0); f.danger = false; return; } if (d < 480 || f.angry || f.dead) { const was = f.angry; f.think(dt); if (!was && f.angry && !f.dead && f instanceof TuHung) this.cb.wake(f.name, f.lore.title, f.lore.say); if (peace && f.angry && !f.dead) f.calm(); }
-      if (f.gone) { this.group.remove(f.group); if (f instanceof Lang) f.leave(); f.group.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; (m.material as THREE.Material).dispose(); (m as THREE.SkinnedMesh).skeleton?.dispose(); if ((f instanceof Giao || f instanceof Xa) && m.geometry.getAttribute('position').array instanceof Float32Array && (m === f.body.group.children[0] || m === f.body.group.children[2] || m === f.body.group.children[3])) m.geometry.dispose(); }); this.foes[i] = null; }
+      if (f.gone) this.clear(i);
     });
     if (this.lock && (this.lock.dead || this.lock.pos.distanceTo(this.chest) > LOCK.hold)) this.lock = null;
     this.still = Math.max(0, this.still - dt); if (peace) this.shots.clear(); else if (!this.still) this.shots.step(dt, this.chest, (n, from) => this.hit(n, from, 7));
