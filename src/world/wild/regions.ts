@@ -11,7 +11,7 @@ export const REGIONS: Region[] = [
   { id: 'minh', name: 'U Minh Cốc', say: 'Nơi âm hồn không tan, ngày cũng như đêm', x: -1500, z: 1500, R: 500, cell: 2.5, top: 380, level: 2, upto: 4 },
   { id: 'bang', name: 'Huyền Băng Hải Vực', say: 'Băng tuyết vạn năm, hàn khí thấu xương', x: -150, z: -2150, R: 530, cell: 2.5, top: 560, level: 4, upto: 5 },
   { id: 'chien', name: 'Cổ Chiến Trường', say: 'Vạn thanh cổ kiếm còn cắm giữa cát vàng', x: 2100, z: -700, R: 540, cell: 2.6, top: 330, level: 5, upto: 7 },
-  { id: 'thien', name: 'Cửu Thiên Thiên Cung', say: 'Cung khuyết của người xưa, trên chín tầng mây', x: -1900, z: -650, R: 430, cell: 3, top: 1300, level: null },
+  { id: 'thien', name: 'Cửu Thiên Thiên Cung', say: 'Tiên môn giữ cung khuyết của người xưa, trên chín tầng mây', x: -1900, z: -650, R: 640, cell: 3, top: 1300, level: null },
 ];
 export const REGION = Object.fromEntries(REGIONS.map(r => [r.id, r])) as Record<Theme, Region>;
 /** Hướng từ tâm miền về quần đảo cũ: cổng, đường lên, mặt tiền cung điện đều quay về phía này. */
@@ -33,12 +33,22 @@ export const YARDS: Record<Exclude<Theme, 'thien'>, { t: number; s: number; r: n
 };
 /** Tầng mây dưới chân Thiên Cung. */
 export const CLOUDS = 842;
-/** Đảo treo của Cửu Thiên, toạ độ so với tâm miền. Đảo đầu là nền Thiên Cung. */
+/** Đảo treo của Cửu Thiên, toạ độ so với tâm miền. Đảo đầu là nền Thiên Cung, năm đảo sau có tháp và đình. Linh mạch nhớ đảo theo số thứ tự: thêm đảo thì viết vào cuối. */
 export const HEAVEN: Float[] = [
   { x: 0, z: 0, R: 150, top: 930, deep: 170, flat: 0.66 }, { x: 212, z: -66, R: 62, top: 962, deep: 92, flat: 0.5 }, { x: 150, z: 178, R: 56, top: 906, deep: 84, flat: 0.5 }, { x: -196, z: 112, R: 66, top: 990, deep: 96, flat: 0.45 },
-  { x: -170, z: -168, R: 58, top: 1030, deep: 90, flat: 0.45 }, { x: 40, z: -262, R: 48, top: 1072, deep: 80, flat: 0.45 }, { x: 330, z: 70, R: 30, top: 900, deep: 52 }, { x: 292, z: -200, R: 26, top: 985, deep: 46 }, { x: -40, z: 270, R: 34, top: 884, deep: 60 },
+  { x: -170, z: -168, R: 58, top: 1030, deep: 90, flat: 0.45 }, { x: 40, z: -262, R: 48, top: 1072, deep: 80, flat: 0.45 }, { x: 453, z: 81, R: 28, top: 872, deep: 50 }, { x: 292, z: -200, R: 26, top: 985, deep: 46 }, { x: -186, z: 512, R: 34, top: 884, deep: 60 },
   { x: -312, z: -30, R: 36, top: 1048, deep: 62 }, { x: -80, z: -330, R: 24, top: 1118, deep: 44 }, { x: 120, z: 40, R: 20, top: 1006, deep: 40 }, { x: 392, z: -60, R: 22, top: 872, deep: 40 },
+  // tông môn Thiên Cung: Tiếp Dẫn Đài, Ngoại Môn, Đăng Tiên Đài, Bách Thảo Nhai, Vấn Thiên Các
+  { x: 306, z: 126, R: 66, top: 898, deep: 96, flat: 0.7 }, { x: 23, z: 335, R: 80, top: 902, deep: 112, flat: 0.66, crag: [[24, 52, 24, 44], [-8, 60, 18, 30]] }, { x: 189, z: -369, R: 104, top: 956, deep: 140, flat: 0.76 },
+  { x: -259, z: 355, R: 70, top: 936, deep: 104, flat: 0.5, crag: [[-34, 26, 27, 58], [-44, -6, 20, 36]] }, { x: -375, z: -139, R: 76, top: 1064, deep: 118, flat: 0.68 },
+  // đá lẻ quanh cụm đảo
+  { x: -218, z: -381, R: 30, top: 1004, deep: 54 }, { x: 372, z: -316, R: 24, top: 918, deep: 44 }, { x: -406, z: 168, R: 27, top: 1012, deep: 50 }, { x: 361, z: 303, R: 32, top: 880, deep: 56 }, { x: -531, z: -55, R: 24, top: 1092, deep: 44 }, { x: -37, z: -541, R: 30, top: 974, deep: 54 }, { x: 148, z: 498, R: 22, top: 934, deep: 40 },
 ];
+/** Số thứ tự các đảo của tông môn Thiên Cung. */
+export const ISLE = { cung: 0, tiep: 13, ngoai: 14, dai: 15, thao: 16, van: 17 };
+/** Cầu mây bắc giữa các đảo: từ đảo nào sang đảo nào, võng lên mấy mét ở giữa. */
+export const SPANS: [number, number, number][] = [[ISLE.tiep, ISLE.cung, 5], [ISLE.cung, ISLE.ngoai, 5], [ISLE.cung, ISLE.dai, 6], [ISLE.ngoai, ISLE.thao, 5], [ISLE.cung, ISLE.van, 4]];
+for (const [a, b] of SPANS) { const A = HEAVEN[a], B = HEAVEN[b], y = Math.atan2(B.z - A.z, B.x - A.x); (A.lane ??= []).push([y, 6.5]); (B.lane ??= []).push([y + Math.PI, 6.5]); }
 
 /** Núi mọc theo ô: mỗi ô rộng `g` có một ngọn đặt lệch ngẫu nhiên. Trả về độ cao phần nhô lên của ngọn cao nhất tại (x, z). */
 function spires(x: number, z: number, g: number, seed: number, f: (r: () => number, cx: number, cz: number) => { r: number; h: number; k: number } | null) {

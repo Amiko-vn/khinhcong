@@ -57,6 +57,7 @@ export class Wild {
   private ground(b: Built, mat: THREE.Material, cast: boolean) {
     const out: THREE.Mesh[] = []; for (const [s, n, x, y, z, r, k = 0] of b.tiles) { const L = b.land[k], g = new THREE.BufferGeometry(), whole = this.shared.get(L) ?? this.shared.set(L, this.geo(L)).get(L)!; for (const a of ['position', 'normal', 'aLit']) if (whole.getAttribute(a)) g.setAttribute(a, whole.getAttribute(a)); g.setIndex(new THREE.BufferAttribute(L.idx.subarray(s, s + n), 1)); g.boundingSphere = new THREE.Sphere(new V(x, y, z), r); g.boundingBox = new THREE.Box3(new V(x - r, y - r, z - r), new V(x + r, y + r, z + r)); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = cast; out.push(m); } return out;
   }
+  /** Đá núi, để tông môn trên trời dựng tảng đá rơi. */ get stone() { return this.green.rock; }
   private shared = new WeakMap<Geo, THREE.BufferGeometry>();
   /** Màu gửi lên card như ảnh thường, `look.ts` giải mã sRGB khi vẽ: để card tự giải mã thì riêng lần gửi đã mất 50 mili giây. */
   private soil() {
@@ -125,6 +126,6 @@ export class Wild {
 }
 
 /** Biển mây dưới chân Thiên Cung. */
-function cloudSea() { const r = rng(9), l: { p: THREE.Vector3; s: number; a: number }[] = []; for (let i = 0; i < 150; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 640, s = 60 + r() * 90; l.push({ p: new V(Math.cos(a) * d, CLOUDS - 20 + r() * 46 - (d / 640) * 30, Math.sin(a) * d), s, a: 0.34 + r() * 0.3 }); } for (const f of HEAVEN) for (let i = 0; i < 3; i++) { const a = r() * 6.283; l.push({ p: new V(f.x + Math.cos(a) * f.R * 1.1, f.top - f.deep * (0.25 + r() * 0.5), f.z + Math.sin(a) * f.R * 1.1), s: 18 + f.R * 0.3 * (0.5 + r()), a: 0.2 + r() * 0.2 }); } return billboards(l, 0.8, '1.06, 1.03, 1.0'); }
+function cloudSea() { const r = rng(9), l: { p: THREE.Vector3; s: number; a: number }[] = []; for (let i = 0; i < 230; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 860, s = 60 + r() * 90; l.push({ p: new V(Math.cos(a) * d, CLOUDS - 20 + r() * 46 - (d / 860) * 30, Math.sin(a) * d), s, a: 0.34 + r() * 0.3 }); } for (const f of HEAVEN) for (let i = 0; i < 3; i++) { const a = r() * 6.283; l.push({ p: new V(f.x + Math.cos(a) * f.R * 1.1, f.top - f.deep * (0.25 + r() * 0.5), f.z + Math.sin(a) * f.R * 1.1), s: 18 + f.R * 0.3 * (0.5 + r()), a: 0.2 + r() * 0.2 }); } return billboards(l, 0.8, '1.06, 1.03, 1.0'); }
 /** Âm khí đọng trong lòng U Minh Cốc. */
 function gloomFog() { const r = rng(31), l: { p: THREE.Vector3; s: number; a: number }[] = []; for (let i = 0, t = 0; i < 130 && t < 4000; t++) { const a = r() * 6.283, d = Math.sqrt(r()) * REGION.minh.R * 0.95, x = Math.cos(a) * d, z = Math.sin(a) * d, y = wildHeight('minh', x, z); if (y > 26) continue; l.push({ p: new V(x, Math.max(0, y) + 5 + r() * 16, z), s: 16 + r() * 26, a: 0.2 + r() * 0.26 }); i++; } return billboards(l, 0.6, '0.46, 0.62, 0.55'); }

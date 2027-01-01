@@ -43,7 +43,7 @@ export class Sound {
   /** Hái (`true`) hay gieo tiên thảo. */
   herb(got: boolean) { if (!this.c) return; this.burst(got ? 1700 : 500, got ? 3600 : 240, 0.16, 0.16); (got ? [9, 12, 14] : [5, 7]).forEach((k, j) => this.pluck(this.hz(k), this.c!.currentTime + 0.12 + j * 0.07, 0.55)); }
   /** Mỗi câu nói của một đạo hữu mở đầu bằng hai nốt riêng của người đó. */
-  word(who: string) { if (!this.c) return; const k = { hac: 9, nhuoc: 11, lang: 5, huyen: 7, yen: 8, chu: 4, man: 13, quy: 2, kiem: 3, mon: 10, coco: 3, lacthan: 12, loitrach: 1, nude: 6 }[who] ?? 9; [k, k + 2].forEach((d, j) => this.pluck(this.hz(d), this.c!.currentTime + j * 0.11, 0.4)); }
+  word(who: string) { if (!this.c) return; const k = { hac: 9, nhuoc: 11, lang: 5, huyen: 7, yen: 8, chu: 4, man: 13, quy: 2, kiem: 3, mon: 10, coco: 3, lacthan: 12, loitrach: 1, nude: 6, ngu: 5, nghiem: 2, dao: 12, trieu: 6, tuyet: 9, phong: 4, cung: 1 }[who] ?? 9; [k, k + 2].forEach((d, j) => this.pluck(this.hz(d), this.c!.currentTime + j * 0.11, 0.4)); }
   /** Một nốt cổ cầm trầm, `v` to nhỏ theo khoảng cách. */
   qin(v: number) { if (!this.c) return; this.tone = Math.max(-3, Math.min(9, this.tone + [-3, -2, -1, 1, 1, 2, 3][Math.floor(Math.random() * 7)])); const t = this.c.currentTime; this.pluck(this.hz(this.tone), t, 0.9 * v); if (Math.random() < 0.22) this.pluck(this.hz(this.tone - 5), t + 0.02, 0.6 * v); }
   private tone = 3;

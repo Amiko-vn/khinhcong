@@ -13,9 +13,11 @@ export interface Look { rest: Rest; /** Tệp thân (`.bin`, `.avif`, `-n.avif`)
 /** Một người đang có mặt. Ai lái thì lái `m`; đoàn người tự cho thân cử động và vẽ. */
 export interface Actor {
   kind: number; body: Body; m: Motion; seed: number; tint: number; blink: number; wait: number; hide: boolean; /** Đổi ánh nhìn thì hay chớp mắt: đặt lên 1. */ wink: number;
-  /** Lần tính trước cách đây bao lâu; người ở xa thì vài khung mới tính một lần. */ owe: number; /** Cách máy quay bao xa, và có đang trong khung nhìn không. */ d: number; seen: boolean;
+  /** Lần tính trước cách đây bao lâu; người ở xa thì vài khung mới tính một lần. */ owe: number; /** Cách máy quay bao xa, và có đang trong khung nhìn không. */ d: number; seen: boolean; /** Hàng của người này trong bảng xương khung hình này (-1: không có), và có ai đang mượn dáng không. */ row: number; lent: boolean;
 }
-export const actor = (kind: number, body: Body, m: Motion, seed: number): Actor => ({ kind, body, m, seed, tint: Math.sin(seed * 91.7) * 0.5 + 0.5, blink: 0, wait: 1 + (seed * 7) % 3, hide: false, wink: 0, owe: 0, d: 0, seen: true });
+/** Người đứng xem ở xa: mượn nguyên dáng của một người có thật, xoay đi `turn` radian rồi đặt ở `p`. Đông mấy cũng không tốn công tính xương. */
+export interface Echo { of: Actor; p: THREE.Vector3; turn: number; size: number; tint: number; seed: number }
+export const actor = (kind: number, body: Body, m: Motion, seed: number): Actor => ({ kind, body, m, seed, tint: Math.sin(seed * 91.7) * 0.5 + 0.5, blink: 0, wait: 1 + (seed * 7) % 3, hide: false, wink: 0, owe: 0, d: 0, seen: true, row: -1, lent: false });
 
 type Mesh = { p: Float32Array; n: Int8Array; uv: Uint16Array; x: Uint8Array; y: Uint8Array; b: Uint8Array; h: Uint8Array; i: Uint16Array };
 /** Các mức chi tiết nằm nối nhau trong một tệp, mức đầu mịn nhất: số đỉnh, số chỉ số, hộp; vị trí (16 bit, số thứ tư: độ mỏng của vải và mức độ là lớp trong), pháp tuyến, uv, bốn khúc xương và sức nặng, chỉ số tam giác. */
@@ -35,12 +37,14 @@ function join(a: Mesh, b: Mesh) {
 }
 /** Xa hơn mỗi mức này (mét) thì đổi sang khối thưa hơn; quá mức cuối thì thôi vẽ. */
 export const FAR = [14, 55, 420];
+/** Người đứng xem thì chỉ lại gần cỡ này mới vẽ khối vừa. */
+const CROWD = 13, UP = new V(0, 1, 0), Q = new THREE.Quaternion(), Z = new V();
 const VARY = 'varying vec3 vRest, vRound, vFlow; varying vec4 vWear; varying float vHand;', none = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; return t; };
 interface Kind { look: Look; lod: THREE.InstancedMesh[]; ready: boolean; asked: boolean }
 
 /** Vẽ mọi người có khung xương: mỗi kiểu người một khối dùng chung, dáng từng người đọc trong bảng xương. */
 export class Cast {
-  readonly group = new THREE.Group(); readonly kinds: Kind[]; readonly rack: Rack; private files = new Map<string, Promise<unknown>>(); private busy = false;
+  readonly group = new THREE.Group(); readonly kinds: Kind[]; readonly rack: Rack; /** Người đứng xem. */ echoes: Echo[] = []; private files = new Map<string, Promise<unknown>>(); private busy = false;
   constructor(looks: Look[], readonly max = 40) { this.rack = new Rack(max); this.kinds = looks.map(look => ({ look, lod: [], ready: false, asked: false })); this.group.add(this.chip(looks[0])); }
   private once<T>(f: string, g: () => Promise<T>) { let p = this.files.get(f) as Promise<T> | undefined; if (!p) this.files.set(f, p = g()); return p; }
   get idle() { return !this.busy; }
@@ -58,7 +62,7 @@ export class Cast {
     const r = l.rest, [a, b] = r.eyes, neck = r.j[NECK][1], own = limbs(r), u = { ...own, uBones: { value: this.rack.tex }, uMap2: { value: map2 }, uNor2: { value: nor2 }, uNeck: { value: neck + 0.055 }, uHair: { value: 0.55 }, uEyeA: { value: new THREE.Vector4(...a) }, uEyeB: { value: new THREE.Vector4(...b) }, uLid: { value: new THREE.Color().setRGB(...r.lid, THREE.SRGBColorSpace) }, uTilt: { value: r.tilt }, uFront: { value: r.front }, uFace: { value: new V((a[0] + b[0]) / 2, a[1] - 0.02, (r.front ?? 0.05) - 0.035) }, uThin: { value: l.thin ?? 0.8 }, uMany: { value: l.many ? 1 : 0 }, uTan: { value: new V(...(l.skin ?? [1, 1, 1])) } };
     const m = new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.76, metalness: 0, envMapIntensity: 0.92 }); m.onBeforeCompile = (q: any) => {
       Object.assign(q.uniforms, u); q.vertexShader = q.vertexShader.replace('void main() {', `${SKIN}\nattribute vec4 aX; uniform vec3 uFace; ${VARY}\nvoid main() {`)
-        .replace('#include <beginnormal_vertex>', 'bones(); vec3 objectNormal = normalize(way(normal)), putAt = put(position); float pad = step(0.995, aX.x) * (1.0 - aX.y); if (pad < 0.5) cover(putAt, objectNormal, position); vRest = position; vWear = vec4(aX.x * (1.0 - pad), aX.y, iSelf.y, iSelf.z); vRound = normalMatrix * normalize(way(normalize((position - uFace) / vec3(1.0, 1.35, 1.12)))); vFlow = normalMatrix * way(vec3(0.0, -1.0, -0.12)); vHand = 0.0; for (int i = 0; i < 4; i++) { float k = floor(aBone[i] + 0.5); if (k == 11.0 || k == 12.0 || (k > 18.0 && k < 25.0)) vHand += aHold[i]; } vRound = mix(vRound, normalMatrix * objectNormal, step(0.4, vHand));').replace('#include <begin_vertex>', 'vec3 transformed = putAt;')
+        .replace('#include <beginnormal_vertex>', 'bones(); vec3 objectNormal = normalize(way(normal)), putAt = put(position); float pad = step(0.995, aX.x) * (1.0 - aX.y); if (pad < 0.5) cover(putAt, objectNormal, position); vRest = position; vWear = vec4(aX.x * (1.0 - pad), aX.y, iSelf.y, iSelf.z); mat3 turned = normalMatrix * mat3(instanceMatrix); vRound = turned * normalize(way(normalize((position - uFace) / vec3(1.0, 1.35, 1.12)))); vFlow = turned * way(vec3(0.0, -1.0, -0.12)); vHand = 0.0; for (int i = 0; i < 4; i++) { float k = floor(aBone[i] + 0.5); if (k == 11.0 || k == 12.0 || (k > 18.0 && k < 25.0)) vHand += aHold[i]; } vRound = mix(vRound, turned * objectNormal, step(0.4, vHand));').replace('#include <begin_vertex>', 'vec3 transformed = putAt;')
         // lớp vải trong so chiều sâu như thể nằm lùi vào vài phân, nên vải gập lại cũng không lòi qua lớp ngoài; mặt trong tà váy (`inn`), tấm lót trong váy (`pad`) và quần từ gối trở lên thì lùi sâu hơn hẳn
         .replace('#include <project_vertex>', `#include <project_vertex>\nfloat inn = step(${SKIRT - 0.5}, aBone[0]) * smoothstep(0.0, -0.35, dot(normal.xz, normalize(position.xz + 1e-4))); if (max(aX.z, inn) > 0.0) { float leg = step(12.5, aBone[0]) * step(aBone[0], 18.5); vec4 k = projectionMatrix * (mvPosition - vec4(0.0, 0.0, max(mix(0.016, 0.032, smoothstep(0.20, 0.32, abs(position.x))) * aX.z, max(max(pad * 0.14, inn * 0.06), leg * 0.07 * smoothstep(0.38, 0.48, position.y))), 0.0)); gl_Position.z = k.z / k.w * gl_Position.w; }`);
       flesh(q); q.fragmentShader = q.fragmentShader.replace('varying vec3 vRest, vRound; ', '').replace('uniform float uBlink,', `${VARY}\n#define uBlink vWear.z\nuniform sampler2D uMap2, uNor2; uniform float uThin, uMany; uniform vec3 uTan; vec4 pick(sampler2D a, sampler2D b, vec2 p){ vec2 x = dFdx(p), y = dFdy(p); return vWear.y > 0.5 ? textureGrad(b, p, x, y) : textureGrad(a, p, x, y); }\nuniform float`)
@@ -83,13 +87,15 @@ export class Cast {
   }
   /** Cho mọi người cử động rồi xếp chỗ vẽ. Ai ở gần thì vải tính thật, ở xa thì vải buông theo thân, ngoài khung nhìn thì lâu lâu mới tính. */
   update(dt: number, cam: THREE.Camera, all: readonly Actor[]) {
-    const eye = cam.position; F.setFromProjectionMatrix(P.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const k of this.kinds) for (const o of k.lod) o.count = 0; let row = 0, live = false;
+    const eye = cam.position; F.setFromProjectionMatrix(P.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const k of this.kinds) for (const o of k.lod) o.count = 0; let row = 0, live = false; for (const e of this.echoes) if (!e.of.lent && eye.distanceToSquared(e.p) < 150 ** 2) { S.center.copy(e.p).y += 0.9; S.radius = 2; e.of.lent = F.intersectsSphere(S); }
+    const place = (k: Kind, a: Actor, L: number, m: THREE.Matrix4, tint: number, seed: number) => { const o = k.lod[L], i = o.count; if (i >= this.max) return; if (a.row < 0) { if (row >= this.max) return; a.row = row++; this.rack.put(a.row, a.body.row); } o.count++; o.setMatrixAt(i, m); (o.geometry.getAttribute('iSelf') as THREE.InstancedBufferAttribute).setXYZW(i, a.row, a.blink ? Math.min(1, Math.sin(a.blink * Math.PI) * 1.25) : 0, tint, seed); live = true; };
     for (let n = 0; n < all.length; n++) {
-      const a = all[n], k = this.kinds[a.kind]; a.d = eye.distanceTo(a.m.pos); if (a.hide || a.d > FAR[2]) { a.owe = Math.min(0.2, a.owe + dt); a.seen = false; continue; } S.center.copy(a.m.pos); S.center.y += 0.9; S.radius = 3 + Math.min(8, a.d * 0.1); a.seen = F.intersectsSphere(S);
-      a.owe += dt; const gap = a.seen ? (a.d < 60 ? 0 : a.d < 160 ? 0.018 : 0.045) : a.d < 12 ? 0 : 0.05; if (a.owe >= gap) { a.m.cloth = a.d < 38 && (a.seen || a.d < 12) ? 1 : 0; a.body.update(Math.min(a.owe, 0.05), a.m); a.owe = 0; let s = 0; const r = a.body.row; for (let i = 0; i < r.length; i += 3) s += r[i]; if (!Number.isFinite(s)) a.body.reset(); /* vải lỡ tính hỏng thì buông lại từ đầu */ }
+      const a = all[n], k = this.kinds[a.kind], lent = a.lent; a.row = -1; a.lent = false; a.d = eye.distanceTo(a.m.pos); if (a.hide || a.d > FAR[2]) { a.owe = Math.min(0.2, a.owe + dt); a.seen = false; continue; } S.center.copy(a.m.pos); S.center.y += 0.9; S.radius = 3 + Math.min(8, a.d * 0.1); a.seen = F.intersectsSphere(S);
+      a.owe += dt; const gap = lent ? 0 : a.seen ? (a.d < 60 ? 0 : a.d < 160 ? 0.018 : 0.045) : a.d < 12 ? 0 : 0.05; if (a.owe >= gap) { a.m.cloth = a.d < 38 && (a.seen || a.d < 12) ? 1 : 0; a.body.update(Math.min(a.owe, 0.05), a.m); a.owe = 0; let s = 0; const r = a.body.row; for (let i = 0; i < r.length; i += 3) s += r[i]; if (!Number.isFinite(s)) a.body.reset(); /* vải lỡ tính hỏng thì buông lại từ đầu */ }
       a.wait -= dt * (1 + a.wink * 40); if (a.wait < 0) { a.wink = 0; a.blink += dt / 0.17; if (a.blink >= 1) { a.blink = 0; a.wait = Math.random() < 0.18 ? 0.12 : 1.8 + Math.random() * 3.6; } }
-      if (!a.seen || !k?.ready || row >= this.max) continue; const L = Math.min(k.lod.length - 1, a.d < FAR[0] ? 0 : a.d < FAR[1] ? 1 : 2), o = k.lod[L], i = o.count++; o.setMatrixAt(i, M.makeTranslation(a.m.pos.x, a.m.pos.y, a.m.pos.z)); (o.geometry.getAttribute('iSelf') as THREE.InstancedBufferAttribute).setXYZW(i, row, a.blink ? Math.min(1, Math.sin(a.blink * Math.PI) * 1.25) : 0, a.tint, a.seed); this.rack.put(row++, a.body.row); live = true;
+      if (a.seen && k?.ready) place(k, a, Math.min(k.lod.length - 1, a.d < FAR[0] ? 0 : a.d < FAR[1] ? 1 : 2), M.makeTranslation(a.m.pos.x, a.m.pos.y, a.m.pos.z), a.tint, a.seed);
     }
+    for (const e of this.echoes) { const k = this.kinds[e.of.kind], d = eye.distanceTo(e.p); if (!k?.ready || e.of.hide || d > FAR[2]) continue; S.center.copy(e.p).y += 0.9; S.radius = 2; if (!F.intersectsSphere(S)) continue; place(k, e.of, Math.min(k.lod.length - 1, d < CROWD ? 1 : 2), M.compose(e.p, Q.setFromAxisAngle(UP, e.turn), Z.setScalar(e.size)), e.tint, e.seed); }
     for (const k of this.kinds) for (const o of k.lod) if (o.count) { o.instanceMatrix.needsUpdate = true; o.geometry.getAttribute('iSelf').needsUpdate = true; } if (live) this.rack.send();
   }
 }

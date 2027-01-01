@@ -82,7 +82,7 @@ export const slot = (side: number, k: number) => { const a = NEST.yaw + Math.PI 
 const back = save.sect.rank > 2;
 
 /** Đảo treo giữa trời: `top` cao độ mặt đảo, `deep` phần đá thòng xuống dưới, `flat` phần giữa san phẳng để cất nhà; `crag`: mỏm đá dựng trên mặt đảo (tâm so với tâm đảo, bán kính, độ cao); `name`: tên vùng nếu không thuộc tiên đảo. */
-export interface Float { x: number; z: number; R: number; top: number; deep: number; flat?: number; crag?: [number, number, number, number][]; name?: string }
+export interface Float { x: number; z: number; R: number; top: number; deep: number; flat?: number; crag?: [number, number, number, number][]; name?: string; /** Lối đi ra tới mép đảo, nơi bắc cầu: hướng (radian, như `Math.atan2(dz, dx)`) và nửa bề rộng (mét); trên lối ấy mặt đất phẳng đúng cao độ `top`. */ lane?: [number, number][] }
 export const FLOATS: Float[] = [
   { x: 60, z: -620, R: 90, top: 262, deep: 118, flat: 0.62 }, { x: 204, z: -694, R: 44, top: 284, deep: 72, flat: 0.45 }, { x: -72, z: -404, R: 25, top: 208, deep: 44 }, { x: 18, z: -486, R: 31, top: 230, deep: 54 },
   { x: 178, z: -512, R: 36, top: 246, deep: 60 }, { x: -76, z: -566, R: 34, top: 254, deep: 58 }, { x: -58, z: -724, R: 40, top: 296, deep: 68 }, back ? { ...slot(1, 2), R: 29, top: 202, deep: 50, name: NEST.name } : { x: -262, z: -590, R: 29, top: 236, deep: 50 }, { x: 392, z: -556, R: 32, top: 226, deep: 56 },
@@ -100,7 +100,7 @@ export const rim = (f: Float, a: number) => f.R * (1 + noise2(Math.cos(a) * 1.5 
 /** Mặt trên của đảo treo tại (x, z); ở ngoài đảo thì -Infinity. */
 export function floatTop(f: Float, x: number, z: number) {
   const dx = x - f.x, dz = z - f.z, d = Math.hypot(dx, dz); if (d > f.R * 1.35) return -Infinity; const q = d / rim(f, Math.atan2(dz, dx)); if (q > 1) return -Infinity;
-  const hill = (fbm2(x * 0.022 + f.top, z * 0.022, 3) * 0.16 + 0.015) * f.R * sstep((f.flat ?? 0) + 0.02, (f.flat ?? 0) + 0.3, q); let y = f.top + hill - sstep(0.82, 1, q) * f.R * 0.05;
+  const hill = (fbm2(x * 0.022 + f.top, z * 0.022, 3) * 0.16 + 0.015) * f.R * sstep((f.flat ?? 0) + 0.02, (f.flat ?? 0) + 0.3, q); let y = f.top + hill - sstep(0.82, 1, q) * f.R * 0.05; if (f.lane) for (const [a, w] of f.lane) { const u = dx * Math.cos(a) + dz * Math.sin(a), v = Math.abs(dz * Math.cos(a) - dx * Math.sin(a)); if (u > 0 && v < w * 2.4) y += (f.top - y) * (1 - sstep(w, w * 2.4, v)); }
   // mỏm đá: chân thoải, thân dựng, đỉnh lởm chởm; ra tới mép đảo thì hạ dần
   if (f.crag) for (const [cx, cz, r, h] of f.crag) { const u = (Math.hypot(dx - cx, dz - cz) / r) * (1 + noise2(x * 0.075 + 3, z * 0.075) * 0.34 + noise2(x * 0.21, z * 0.21) * 0.10); if (u < 1) y = Math.max(y, f.top + h * (0.62 * (1 - sstep(0.10, 0.62, u)) + 0.38 * (1 - sstep(0.34, 1, u))) * (0.80 + ridged2(x * 0.045 + cx, z * 0.045, 3) * 0.36) * (1 - sstep(0.86, 1, q))); }
   return y;

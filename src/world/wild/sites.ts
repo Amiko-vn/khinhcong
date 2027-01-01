@@ -3,6 +3,7 @@ import type { Builder, MatName } from '../builder';
 import { swordParts } from '../sword';
 import { floatTop } from '../lands';
 import { kiosk, planted } from '../sites';
+import { buildHeaven } from './heaven';
 import { FRONT, HEAVEN, HOLD, REGION, YARDS, lay, mark, wildHeight, type Theme } from './regions';
 import { rng } from '../../core/noise';
 
@@ -37,10 +38,11 @@ export function furnish(id: Theme, b: Builder): { props: PropSpot[]; trees: Tree
       b.box('pave', 104, 3.2, 118, 0, -3, 4); b.tile = 'glaze'; b.at(0, 0.2, -30, 0, () => b.hall({ w: 48, d: 30, tiers: 4, base: 4.6, fh: 6, over: 3.6, shrink: 3.6, rail: true, lamps: 2 }));
       for (const s of [-1, 1]) { b.at(s * 38, 0.2, 14, (s * -Math.PI) / 2, () => b.hall({ w: 26, d: 13, tiers: 2, base: 1.4, fh: 4.6, shrink: 2.8, lamps: 1 })); b.at(s * 40, 0.2, -36, 0, () => b.hall({ w: 12, d: 12, tiers: 4, base: 1.4, fh: 4.2, shrink: 1.2, square: true, roofH: 8, lamps: 4 })); }
       b.tile = 'roof'; b.at(0, 0.2, 60, 0, () => arch(b, 15, 13)); for (let i = 0; i < 7; i++) for (const s of [-1, 1]) lantern(b, s * 10, 0.2, 2 + i * 8, 1.35);
-      for (const s of [-1, 1]) { const line = (p: number[], q: number[]) => { const A = new V(p[0], 0.22, p[1]), B = new V(q[0], 0.22, q[1]), n = Math.round(A.distanceTo(B) / 2.3); return Array.from({ length: n + 1 }, (_, i) => A.clone().lerp(B, i / n)); }; b.balustrade(line([s * 51.4, -54], [s * 51.4, 62.4]), 0); b.balustrade(line([s * 16, 62.4], [s * 51.4, 62.4]), 0); } b.balustrade(Array.from({ length: 45 }, (_, i) => new V(-51.4 + (i / 44) * 102.8, 0.22, -54.4)), 0);
+      for (const s of [-1, 1]) { const line = (p: number[], q: number[]) => { const A = new V(p[0], 0.22, p[1]), B = new V(q[0], 0.22, q[1]), n = Math.round(A.distanceTo(B) / 2.3); return Array.from({ length: n + 1 }, (_, i) => A.clone().lerp(B, i / n)); }; b.balustrade(line([s * 51.4, -54], [s * 51.4, 42]), 0); b.balustrade(line([s * 51.4, 51], [s * 51.4, 62.4]), 0); b.balustrade(line([s * 16, 62.4], [s * 51.4, 62.4]), 0); } for (const s of [-1, 1]) b.balustrade(Array.from({ length: 21 }, (_, i) => new V(s * (4.5 + (i / 20) * 46.9), 0.22, -54.4)), 0); // hở hai bên và phía sau để ra các cầu mây
+      for (const [x0, z0, x1, z1] of [[-51, 46.5, -86, 38], [-85, 37, -148, 62.3], [51, 46.5, 88, 15], [87, 13, 138, 20], [0, -54, 3.8, -150.4], [0, 62, -8.1, 132.6]]) b.at((x0 + x1) / 2, 0, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0), () => b.box('pave', 6.4, 1, Math.hypot(x1 - x0, z1 - z0) + 1, 0, -0.94, 0));
     });
     HEAVEN.slice(1, 6).forEach((g, i) => b.at(g.x, g.top + 0.1, g.z, Math.atan2(-g.x, -g.z), () => (i % 2 ? kiosk(b, 1.15) : (b.cyl('pave', 19, 18.4, 3, 0, -2.6, 0, 8), circle(b, 17.4, 0.42, [0], 0.24), tower(b, 0, 0.3, -2, 14, 3 + (i >> 1))))));
-    for (const [k, g] of HEAVEN.entries()) for (let i = 0, t = 0; i < (k ? 5 + g.R / 9 : 34) && t < 400; t++) { const a = r() * 6.283, d = Math.sqrt(r()) * g.R * 0.9, x = g.x + Math.cos(a) * d, z = g.z + Math.sin(a) * d, y = floatTop(g, x, z); if (y < 0 || d < (k ? (g.flat ? 22 : 0) : 96)) continue; trees.push({ sp: r() < 0.6 ? 'pine' : 'wildpine', x, y: y - 0.15, z, s: 0.85 + r() * 0.7, yaw: r() * 6.28, tint: [1, 1, 1] }); i++; }
+    const free = buildHeaven(b); for (const [k, g] of HEAVEN.entries()) for (let i = 0, t = 0; i < (k ? 5 + g.R / 9 : 34) && t < 400; t++) { const a = r() * 6.283, d = Math.sqrt(r()) * g.R * 0.9, x = g.x + Math.cos(a) * d, z = g.z + Math.sin(a) * d, y = floatTop(g, x, z); if (y < 0 || !free(k, x, z)) continue; trees.push({ sp: r() < 0.6 ? 'pine' : 'wildpine', x, y: y - 0.15, z, s: 0.85 + r() * 0.7, yaw: r() * 6.28, tint: [1, 1, 1] }); i++; }
     return { props, trees };
   }
   const H = (x: number, z: number) => wildHeight(id, x, z), Y = YARDS[id], at = (i: number) => { const p = lay(id, Y[i].t, Y[i].s); return { ...p, h: Y[i].h, r: Y[i].r }; };

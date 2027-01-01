@@ -36,6 +36,7 @@ export interface Spot { wild: boolean; i: number; kind: number; at: THREE.Vector
 
 /** Vườn tiên thảo: cây dại mọc rải rác ở các vùng, luống trồng ở Linh Dược Cốc. Cây lớn theo giờ thật, cả lúc không chơi. */
 export class Herbs {
+  /** Cây trồng làm cảnh ở nơi khác, không hái được: x, cao, z, cỡ, hướng, loài. */ readonly decor: number[][] = [];
   group = new THREE.Group(); pick = 0; spot: Spot | null = null;
   private wild: { kind: number; at: THREE.Vector3 }[] = []; private meshes: { g: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute }[] = [];
   private stems: { x: number; y: number; z: number; yaw: number; s: number }[][] = []; private halo: THREE.Points; private ringM: THREE.Mesh; private ringU = { uTime, uOn: { value: 0 }, uC: { value: new THREE.Color() } }; private slow = 0;
@@ -79,7 +80,7 @@ export class Herbs {
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += t4.rgb * t4.rgb * vRipe * smoothstep(0.15, 0.9, vT.z) * (0.20 + 0.07 * sin(uTime * 1.7));'); farLit(s);
     }; mat.customProgramCacheKey = () => 'tien-thao';
-    const cap = BEDS.length * PER + this.wild.length * 3, g = new THREE.InstancedBufferGeometry(), a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
+    const cap = BEDS.length * PER + this.wild.length * 3 + 180, g = new THREE.InstancedBufferGeometry(), a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => +(i % 3 === 1)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('aP', a); g.setAttribute('aQ', b); g.setIndex(I); g.instanceCount = 0;
     const dark = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide, alphaTest: 0.5 }); dark.onBeforeCompile = (s: any) => {
       Object.assign(s.uniforms, { uTime, uNoise: U.uNoise, uArt: { value: art }, uHero: U.uHero }); s.vertexShader = s.vertexShader.replace('#include <common>', HEAD).replace('#include <begin_vertex>', BODY.replace(/distance\(aP\.xyz, cameraPosition\)/, '0.0'));
@@ -98,6 +99,7 @@ export class Herbs {
     const put = (x: number, y: number, z: number, s: number, yaw: number, cell: number, ripe: number) => { A.set([x, y - 0.03, z, s], n * 4); B.set([yaw, cell, ripe, 0], n * 4); n++; }, glow = (p: { x: number; y: number; z: number }, k: number, v: number) => { hp.setXYZ(h, p.x, p.y + 0.62, p.z); hc.setXYZ(h, ...(HERBS[k].glow.map(c => c * v) as [number, number, number])); h++; };
     this.wild.forEach((w, i) => { const on = this.there(i), s = HERBS[w.kind].size; if (on) for (let k = 0; k < 3; k++) { const q = i * 1.7 + k * 2.1; put(w.at.x + Math.cos(q) * 0.34 * +!!k, w.at.y, w.at.z + Math.sin(q) * 0.34 * +!!k, s * (k ? 0.72 : 1.05), q, w.kind, 1); } glow(w.at, w.kind, +on); });
     BEDS.forEach((bed, i) => { const q = this.grown(i), k = save.beds[i]?.[0] ?? 0; if (q >= 0) this.stems[i].forEach((s, j) => { const u = Math.min(1, q * (1.06 - (j % 4) * 0.02)), sprout = u < 0.3; put(s.x, s.y, s.z, s.s * (sprout ? 0.16 + u * 0.9 : HERBS[k].size * (0.42 + 0.58 * sstep(0.3, 1, u))), s.yaw, sprout ? 5 : k, q >= 1 ? 1 : 0); }); glow(bed, k, q >= 1 ? 1.1 : 0); });
+    for (const [x, y, z, s, yaw, k] of this.decor) put(x, y, z, s * HERBS[k].size, yaw, k, 0.5);
     g.instanceCount = n; a.needsUpdate = b.needsUpdate = hp.needsUpdate = hc.needsUpdate = true;
   }
 
