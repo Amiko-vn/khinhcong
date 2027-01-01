@@ -7,7 +7,7 @@
  *  `kin`: những linh thú đã kết duyên, `pet`: con đang đi cùng (rỗng là không có).
  *  `gone`: những miền ngoài khơi đã đặt chân tới; `aim`: miền đang nhờ chỉ đường (rỗng là để game tự chọn, `khong` là tắt mốc).
  *  `seeds`: số hạt từng loài tiên thảo; `beds`: luống thứ i trồng loài nào, gieo lúc nào (0 là trống); `wild`: khóm dại thứ i bị hái lúc nào. */
-export interface Save { v: 1; lesson: boolean; orbs: number[]; realm: number; power: number; veins: number[]; at: number; seeds: number[]; beds: [number, number][]; wild: number[]; slain: number[]; folk: [number, number][]; sect: Sect; court: Court; duel: Record<string, [number, number, number]>; kin: string[]; pet: string; /** Trùm phe ác nào tới lúc nào thì sống lại. */ ma: Record<string, number>; gone: string[]; aim: string; /** Đảo lẻ đã ngộ được đạo vận, ghi theo ô. */ isles: string[] }
+export interface Save { v: 1; lesson: boolean; orbs: number[]; realm: number; power: number; veins: number[]; at: number; seeds: number[]; beds: [number, number][]; wild: number[]; slain: number[]; folk: [number, number][]; sect: Sect; court: Court; duel: Record<string, [number, number, number]>; kin: string[]; pet: string; /** Trùm phe ác nào tới lúc nào thì sống lại. */ ma: Record<string, number>; gone: string[]; aim: string; /** Đảo lẻ đã ngộ được đạo vận, ghi theo ô. */ isles: string[]; /** Kỳ trân thứ i tới lúc nào thì có lại (mili giây). */ gems: number[] }
 export interface Sect { rank: number; done: number; duty: string; data: number; got: number; ask: number[]; met: Record<string, number>; sword: number }
 export const outsider = (): Sect => ({ rank: 0, done: 0, duty: '', data: 0, got: 0, ask: [], met: {}, sword: 0 });
 
@@ -15,7 +15,7 @@ export interface Court { act: number; name: string; told: boolean; stone: number
 export const guest = (): Court => ({ act: 0, name: '', told: false, stone: 0, rock: 0, leaves: 0, basket: false, wins: 0, end: '', mercy: 0, paid: false, met: {} });
 
 const KEY = 'dapvan.save', num = (x: unknown, lo: number, hi: number) => (typeof x === 'number' && isFinite(x) ? Math.min(hi, Math.max(lo, x)) : lo);
-export const save: Save = { v: 1, lesson: false, orbs: [], realm: 0, power: 0, veins: [], at: 0, seeds: [3, 0, 0, 0, 0], beds: [], wild: [], slain: [], folk: [], sect: outsider(), court: guest(), duel: {}, kin: [], pet: '', ma: {}, gone: [], aim: '', isles: [] };
+export const save: Save = { v: 1, lesson: false, orbs: [], realm: 0, power: 0, veins: [], at: 0, seeds: [3, 0, 0, 0, 0], beds: [], wild: [], slain: [], folk: [], sect: outsider(), court: guest(), duel: {}, kin: [], pet: '', ma: {}, gone: [], aim: '', isles: [], gems: [] };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) ?? '{}');
   save.lesson = s.lesson === true; if (Array.isArray(s.orbs)) save.orbs = s.orbs.filter((x: unknown) => Number.isInteger(x));
@@ -28,8 +28,9 @@ try {
   if (s.duel && typeof s.duel === 'object') for (const k of ['hac', 'chu', 'lang', 'trieu', 'tuyet', 'phong']) if (Array.isArray(s.duel[k])) save.duel[k] = [Math.floor(num(s.duel[k][0], 0, 1e6)), Math.floor(num(s.duel[k][1], 0, 99)), num(s.duel[k][2], 0, now)];
   if (Array.isArray(s.kin)) save.kin = [...new Set<string>(s.kin.filter((x: unknown) => typeof x === 'string' && ['loc', 'loan', 'lan'].includes(x)))]; if (typeof s.pet === 'string' && save.kin.includes(s.pet)) save.pet = s.pet;
   if (s.ma && typeof s.ma === 'object') for (const k of Object.keys(s.ma).slice(0, 60)) { const t = num(s.ma[k], 0, 1e15); save.ma[k] = t > now + 36e5 ? 0 : t; }
-  { const L = ['huyet', 'minh', 'bang', 'chien', 'thien']; if (Array.isArray(s.gone)) save.gone = L.filter(x => s.gone.includes(x)); if (typeof s.aim === 'string' && [...L, 'khong'].includes(s.aim)) save.aim = s.aim; }
+  { const L = ['huyet', 'minh', 'bang', 'chien', 'thien', 'tri', 'moc', 'hai']; if (Array.isArray(s.gone)) save.gone = L.filter(x => s.gone.includes(x)); if (typeof s.aim === 'string' && [...L, 'khong'].includes(s.aim)) save.aim = s.aim; }
   if (Array.isArray(s.isles)) save.isles = [...new Set<string>(s.isles.filter((x: unknown) => typeof x === 'string' && /^\d{1,2},\d{1,2}$/.test(x)))];
+  if (Array.isArray(s.gems)) save.gems = s.gems.slice(0, 60).map((x: unknown) => { const t = num(x, 0, 1e15); return t > now + 36e5 ? 0 : t; });
   if (Array.isArray(s.slain)) save.slain = s.slain.map((x: unknown) => { const t = num(x, 0, 1e15); return t > Date.now() + 36e5 ? 0 : t; }); // đồng hồ máy bị vặn thì thôi, coi như đã về
   indexedDB.deleteDatabase('dapvan'); // bóng mờ của bản có đường bay (29-12-2026), nay không dùng nữa
 } catch { /* dữ liệu cũ hỏng: chơi lại từ đầu */ }

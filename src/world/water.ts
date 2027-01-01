@@ -7,7 +7,7 @@ import { rect } from './trees';
 import { U, outdoors, CLOUD_GLSL } from './plant';
 import { SKY } from './sky';
 import { billboards } from './environment';
-import { SHOAL } from './wild/shoal';
+import { HOLE, SHOAL } from './wild/shoal';
 import { clamp, fbm2, rng, sstep } from '../core/noise';
 
 const V = THREE.Vector3; type V3 = THREE.Vector3;
@@ -60,9 +60,9 @@ function rings() {
 export function buildSea(g: Ground) {
   const depth = new THREE.DataTexture(g.depth as Uint8Array<ArrayBuffer>, GW / 2, GH / 2, THREE.RedFormat); depth.magFilter = depth.minFilter = THREE.LinearFilter; depth.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...shared(), uPeak: { value: peaks(g) }, uDepth: { value: depth }, uSunk: U.uSunk, uRip: U.uRip, uShoal: SHOAL.tex, uShoalAt: SHOAL.at, uEye: { value: new V() }, uRun: { value: WAVES.map(() => new THREE.Vector2()) } },
+    uniforms: { ...shared(), uPeak: { value: peaks(g) }, uDepth: { value: depth }, uSunk: U.uSunk, uRip: U.uRip, uShoal: SHOAL.tex, uShoalAt: SHOAL.at, uHole: HOLE, uEye: { value: new V() }, uRun: { value: WAVES.map(() => new THREE.Vector2()) } },
     vertexShader: 'varying vec2 vU; varying vec3 vW; void main(){ vU = position.xz; vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `${WATER} uniform highp sampler2DArray uShoal; uniform vec4 uShoalAt[4]; uniform sampler2D uDepth, uPeak; uniform float uSunk; uniform vec4 uRip[8]; uniform vec3 uEye; uniform vec2 uRun[5]; ${DEEP_GLSL}
+    fragmentShader: `${WATER} uniform highp sampler2DArray uShoal; uniform vec4 uShoalAt[4], uHole; uniform sampler2D uDepth, uPeak; uniform float uSunk; uniform vec4 uRip[8]; uniform vec3 uEye; uniform vec2 uRun[5]; ${DEEP_GLSL}
       /** Sóng lượn đều nhịp nhàng, tính thẳng bằng số thực, một vòng dài 1. */
       float roll(float x){ float s = fract(x) - 0.5; return s * (0.5 - abs(s)) * 16.0; }
       vec2 wave(vec2 q, float s, float a, vec2 run){ mat2 m = mat2(cos(a), sin(a), -sin(a), cos(a)); return texture2D(uDip, m * q * s + run).rg * s * m; }
@@ -78,6 +78,8 @@ export function buildSea(g: Ground) {
       float shoal(vec2 p, out float on){ on = 0.0; for (int i = 0; i < 4; i++) { vec4 a = uShoalAt[i]; vec2 q = (p - a.xy) / a.z; if (a.w > 0.5 && max(abs(q.x), abs(q.y)) < 0.99) { on = 1.0; if (a.w > 1.5) still = smoothstep(0.80, 0.62, length(q)); else if (a.w > 1.1) shelf = 2.3; return texture(uShoal, vec3(q * 0.5 + 0.5, float(i))).r * 30.0 - 28.0; } } return -28.0; }
       void main(){
         // vU tính từ giữa tấm biển, tấm ấy luôn ở gần máy nên số nhỏ và chính xác dù đang cách gốc bản đồ mấy cây số
+        vec2 hv = vW.xz - uHole.xy; float hd = length(hv); if (uHole.w > 0.5 && hd < uHole.z) discard; // Hải Nhãn: mặt biển thủng một lỗ tròn
+        float suck = uHole.w > 0.5 ? smoothstep(uHole.z + 95.0, uHole.z, hd) : 0.0;
         vec3 ray = vec3(vU.x, 0.0, vU.y) - uEye; float dist = length(ray), T = uTime; vec3 v = ray / dist; vec2 p = vW.xz;
         // từng vạt gió làm mặt biển chỗ nhám chỗ lặng
         vec2 gust = vec2(texture2D(uDetail, p * 0.00115 + T * 0.0007).b, texture2D(uDetail, p * 0.0041 - T * 0.0012).b); float paw = gust.x * 0.65 + gust.y * 0.35, rough = smoothstep(0.34, 0.66, paw);
@@ -100,6 +102,9 @@ export function buildSea(g: Ground) {
         float f1 = texture2D(uDetail, p * 0.052 + T * 0.006).r, f2 = texture2D(uDetail, p * 0.17 - T * 0.012).a, f3 = texture2D(uDetail, p * 0.021 + 0.4).b, lace = f1 * 0.62 + f2 * 0.38;
         float fd = dep * mix(1.0, shelf, isle), wave = sin(fd * 0.72 + T * 0.85 + f3 * 9.0) * 0.5 + 0.5, shore = exp(-fd * 0.34) * 1.05 + exp(-fd * 0.11) * wave * wave * 0.52;
         float foam = smoothstep(0.62, 1.05, lace * 0.75 + shore * 0.78) * max(inside, isle) * smoothstep(0.02, 0.35, shore) * (1.0 - still); foam = max(foam, smoothstep(0.70, 0.92, lace) * smoothstep(0.66, 0.85, paw) * 0.35 * (1.0 - still) / (1.0 + dist * 0.004)); if (wake > 0.01) { float ld = log2(max(dist, 1.0)), k = 0.84 - wake * 0.56; foam = max(foam, smoothstep(k, k + 0.22, textureLod(uDetail, p * 0.37, ld).r * 0.45 + textureLod(uDetail, p * 0.83, ld).a * 0.55) * 0.75); }
+        if (suck > 0.001) { // nước bị hút về phía miệng hố: vệt bọt dài xoáy dần vào, sát mép thì trắng xoá
+          float an = atan(hv.y, hv.x) / 6.28318 + log(hd) * 0.11, rr = hd * 0.011 + T * 0.10; float s1 = mix(texture2D(uDetail, vec2(an * 9.0, rr)).g, texture2D(uDetail, vec2(fract(an + 0.5) * 9.0, rr)).g, smoothstep(0.40, 0.5, abs(fract(an) - 0.5))), s2 = texture2D(uDetail, p * 0.043 - normalize(hv) * T * 0.09).r;
+          foam = max(foam, smoothstep(0.62 - suck * 0.34, 0.92 - suck * 0.30, s1 * 0.6 + s2 * 0.4) * suck); foam = max(foam, smoothstep(9.0, 0.5, hd - uHole.z) * 0.85); }
         c = mix(c, vec3(0.86,0.93,0.95) * mix(0.55, 1.12, sh), foam * 0.88); c = applyAir(c, ray, cameraPosition.y);
         if (uSunk > 0.01) c = mix(c, deepRock(uDetail, v, cameraPosition), uSunk * inside * smoothstep(-0.6, 0.5, texture2D(uDepth, uv).r * 30.0 - 28.0)); // mặt nước nằm dưới chân núi: ở đó là đá
         gl_FragColor = vec4(c, 1.0);

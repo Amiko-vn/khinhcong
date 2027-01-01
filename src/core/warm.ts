@@ -5,9 +5,17 @@ type Program = THREE.WebGLProgram & { isReady(): boolean };
 /** Mỗi khung hình chỉ nhận chừng này chương trình vẽ đã dịch xong. */
 const EACH = 1;
 const seen = new WeakSet<object>();
+/** Chất liệu đổ bóng viết riêng (lá, rong) chỉ được dịch ở lượt vẽ bóng, `compile` bỏ qua: lần đầu thấy là khựng gần một phần mười giây. Dựng những lưới tạm mang chất liệu ấy để dịch cùng lúc. Các ô chỉnh phải giống hệt lúc three vẽ bóng thì mới dùng lại được. */
+function shades(g: THREE.Object3D) {
+  const out = new THREE.Group(), had = new Set<THREE.Material>(); g.traverse(o => {
+    const m = o as THREE.InstancedMesh, d = m.customDepthMaterial as THREE.MeshDepthMaterial | undefined, a = [m.material].flat()[0] as THREE.MeshStandardMaterial; if (!d || !m.castShadow || had.has(d)) return; had.add(d);
+    d.alphaTest = a.alphaToCoverage ? 0.5 : a.alphaTest; d.map = a.map; d.alphaMap = a.alphaMap; d.side = a.shadowSide ?? ([THREE.BackSide, THREE.FrontSide, THREE.DoubleSide] as const)[a.side];
+    if (m.isInstancedMesh) { const i = new THREE.InstancedMesh(m.geometry, d, 0); i.instanceMatrix = m.instanceMatrix; i.count = m.count; out.add(i); } else if (!(o as THREE.SkinnedMesh).isSkinnedMesh) out.add(new THREE.Mesh(m.geometry, d));
+  }); return out;
+}
 /** Dịch trước mọi chương trình vẽ của `g` cho khung `rt`, rồi nhận từng cái một. `compileAsync` của three chỉ chờ chương trình cuối cùng của mỗi chất liệu, nên chất liệu dùng cho cả lưới thường lẫn lưới nhân bản thì hiện hình lần đầu vẫn khựng. */
 export async function warm(r: THREE.WebGLRenderer, g: THREE.Object3D, cam: THREE.Camera, scene: THREE.Scene, rt: THREE.WebGLRenderTarget | null) {
-  const old = r.getRenderTarget(), all = r.info.programs as unknown as Program[]; r.setRenderTarget(rt); try { r.compile(g, cam, scene); } finally { r.setRenderTarget(old); }
+  const old = r.getRenderTarget(), all = r.info.programs as unknown as Program[]; const dim = shades(g); r.setRenderTarget(rt); try { r.compile(g, cam, scene); if (dim.children.length) { const fog = scene.fog; scene.fog = null; /* lượt vẽ bóng không có sương */ try { r.compile(dim, cam, scene); } finally { scene.fog = fog; } } } finally { r.setRenderTarget(old); }
   const mine = all.filter(p => !seen.has(p)); for (const end = performance.now() + 20000; mine.some(p => !p.isReady()) && performance.now() < end;) await frame();
   for (let i = 0; i < mine.length; i++) { const p = mine[i]; if (seen.has(p)) continue; seen.add(p); if (!all.includes(p)) continue; p.getUniforms(); p.getAttributes(); if (i % EACH === EACH - 1) await frame(); }
   await ink(r, g, cam, scene, rt);

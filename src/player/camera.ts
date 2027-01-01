@@ -4,6 +4,7 @@ import type { Input } from '../core/input';
 import { FEEL, type Player } from './controller';
 import { U } from '../world/plant';
 import { clamp, damp, mix, sstep } from '../core/noise';
+import { seaAt } from '../world/wild/regions';
 
 /** Bám một điểm đang chạy bằng lò xo tắt dần tới hạn. Nghiệm tính đúng cho mọi độ dài bước, và chỉ trễ khi điểm kia đổi tốc độ: bay đều thì người đứng yên trên màn hình dù khung hình lúc nhanh lúc chậm. */
 class Chase {
@@ -100,7 +101,7 @@ export class Follow {
       if (A.dot(N) > 1e-3) A.multiplyScalar(0.36 / hit.distance - 1); else A.copy(N).multiplyScalar(0.36 + hit.distance); if (inside) A.multiplyScalar(within ? 0 : 1 - sstep(0.3, 0.8, N.dot(f))); // đã nằm trong lòng tường thì ở yên đấy, mặt trong không vẽ
     }
     (['x', 'y', 'z'] as const).forEach((a, i) => { const q = this.shy[i]; if (first) q.set(A[a]); eye[a] += q.to(A[a], 15, dt); });
-    if (eye.y < 0.5) eye.y = 0.5;
+    { const w = seaAt(eye.x, eye.z, eye.y) + 0.5; if (eye.y < w) eye.y = w; }
     // cần máy co vào mất chừng một phần năm giây; trong lúc ấy mái hay tường xen vào giữa thì mở lỗ nhìn xuyên, không để người chơi thấy cả màn hình là ngói
     A.subVectors(chest, eye); const gap = A.length(), hid = post || (cut ? W.raycast(chest, A.divideScalar(-gap), Math.min(gap, step ? step.distance : near.l) - 0.15) : W.raycast(eye, A.divideScalar(gap), gap - 0.3) || W.raycast(chest, A.negate(), gap - 0.05)); U.uVeil.value = mix(U.uVeil.value, hid && !first ? 1 : 0, damp(hid ? 60 : 9, dt));
     // rung bắt đầu từ đúng chỗ đang đứng: chúi xuống trước rồi mới lắc, không nhảy cóc

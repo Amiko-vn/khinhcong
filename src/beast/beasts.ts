@@ -33,6 +33,7 @@ import { LAM_LAIRS, nest } from './nest';
 import { HOLE, Hole } from '../play/hole';
 import type { Brush } from '../ma/brush';
 import type { Perils } from '../ma/perils';
+import { seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3;
 const glade = (i: number): [number, number, number] => [GLADES[i].x, gladeY(i), GLADES[i].z];
@@ -178,5 +179,5 @@ export class Beasts {
     }
   }
   /** Phần nhìn; chạy cả khi đang ở bảng mở đầu. */
-  update(dt: number, cam: THREE.Vector3, ahead?: THREE.Vector3) { if (ahead) this.eye.copy(ahead); if (this.pit?.busy || this.pit?.group.visible) this.pit.update(dt, cam, this.eye, Math.max(0, this.world.floor(this.pit.at.x, this.pit.at.y, this.pit.at.z, 60))); for (const f of this.foes) if (f) { const d = f.pos.distanceTo(cam); f.show(f.ice > 0 ? dt * 0.02 : dt, d < 420, d); } }
+  update(dt: number, cam: THREE.Vector3, ahead?: THREE.Vector3) { if (ahead) this.eye.copy(ahead); if (this.pit?.busy || this.pit?.group.visible) this.pit.update(dt, cam, this.eye, Math.max(seaAt(this.pit.at.x, this.pit.at.z), this.world.floor(this.pit.at.x, this.pit.at.y, this.pit.at.z, 60))); for (const f of this.foes) if (f) { const d = f.pos.distanceTo(cam); f.show(f.ice > 0 ? dt * 0.02 : dt, d < 420, d); } }
 }

@@ -1,10 +1,11 @@
 import { clamp, fbm2, mix, noise2, ridged2, rng, sstep } from '../../core/noise';
 import { floatTop, type Float } from '../lands';
+import { EYE, faceTri, haiHeight, mocHeight, triHeight } from './khu';
 
 /** Các miền ngoài khơi xa, dựng ở luồng nền khi người chơi bay tới gần. Tệp này chỉ có số liệu và hàm độ cao, luồng chính và luồng nền dùng chung. Đơn vị mét, bắc là -Z; toạ độ trong miền tính từ tâm miền.
  *  Cả thế giới lặp lại sau `LOOP` mét mỗi chiều: bay mãi một hướng thì vòng về chỗ cũ, không có rìa. */
 export const LOOP = 16000;
-export type Theme = 'huyet' | 'minh' | 'bang' | 'chien' | 'thien';
+export type Theme = 'huyet' | 'minh' | 'bang' | 'chien' | 'thien' | 'tri' | 'moc' | 'hai';
 export interface Region { id: Theme; name: string; /** Câu hiện dưới tên khi vừa tới. */ say: string; x: number; z: number; R: number; cell: number; /** Đỉnh cao nhất, để biết khi nào người chơi còn ở trong miền. */ top: number; /** Từ cảnh giới nào thì vừa sức; `null` là không có phe ác. */ level: number | null; /** Kẻ mạnh nhất ở đấy cảnh giới nào (không kể hung thú). */ upto?: number }
 export const REGIONS: Region[] = [
   { id: 'huyet', name: 'Huyết Ma Uyên', say: 'Hang ổ của Huyết Ma Giáo, dung nham đỏ cả trời', x: 1650, z: 1150, R: 520, cell: 2.5, top: 420, level: 1, upto: 3 },
@@ -12,15 +13,23 @@ export const REGIONS: Region[] = [
   { id: 'bang', name: 'Huyền Băng Hải Vực', say: 'Băng tuyết vạn năm, hàn khí thấu xương', x: -150, z: -2150, R: 530, cell: 2.5, top: 560, level: 4, upto: 5 },
   { id: 'chien', name: 'Cổ Chiến Trường', say: 'Vạn thanh cổ kiếm còn cắm giữa cát vàng', x: 2100, z: -700, R: 540, cell: 2.6, top: 330, level: 5, upto: 7 },
   { id: 'thien', name: 'Cửu Thiên Thiên Cung', say: 'Tiên môn giữ cung khuyết của người xưa, trên chín tầng mây', x: -1900, z: -650, R: 640, cell: 3, top: 1300, level: null },
+  // ba miền mở thêm đầu năm 2027, số liệu riêng ở `khu.ts`; thêm miền nữa thì viết vào cuối
+  { id: 'tri', name: 'Dao Trì Tiên Cảnh', say: 'Nghìn ao ngọc xếp bậc bên núi, bàn đào ba nghìn năm mới chín', x: 60, z: 2450, R: 500, cell: 2.25, top: 430, level: null },
+  { id: 'moc', name: 'Kiến Mộc Thần Vực', say: 'Cây thần chống trời, mỗi cành rộng như một con đường', x: 1620, z: -2450, R: 470, cell: 2.5, top: 620, level: 3, upto: 5 },
+  { id: 'hai', name: 'Hải Nhãn Long Cung', say: 'Biển thủng một lỗ, nước bốn bề đổ xuống cung rồng', x: -1800, z: -2450, R: 480, cell: 2.4, top: 110, level: 6, upto: 8 },
 ];
 export const REGION = Object.fromEntries(REGIONS.map(r => [r.id, r])) as Record<Theme, Region>;
 /** Hướng từ tâm miền về quần đảo cũ: cổng, đường lên, mặt tiền cung điện đều quay về phía này. */
 export const FRONT = Object.fromEntries(REGIONS.map(r => { const d = Math.hypot(r.x, r.z); return [r.id, { x: -r.x / d, z: -r.z / d, yaw: Math.atan2(-r.x, -r.z) }]; })) as Record<Theme, { x: number; z: number; yaw: number }>;
+faceTri(FRONT.tri.x, FRONT.tri.z);
 /** Đổi (ra trước `t`, sang bên `s`) của một miền thành toạ độ trong miền. */
 export const lay = (id: Theme, t: number, s: number) => { const f = FRONT[id]; return { x: f.x * t - f.z * s, z: f.z * t + f.x * s }; };
 
 /** Khoảng cách ngắn nhất theo một trục trên thế giới lặp vòng. */
 export const wrap = (d: number) => d - Math.round(d / LOOP) * LOOP;
+
+/** Mặt biển ở chỗ này: giữa Hải Nhãn nước thủng xuống tận đáy nên coi như không có biển. `y`: đã ở dưới mép hố thì sát vách vẫn là khoảng không. */
+export const DRY = -400, seaAt = (x: number, z: number, y = 0) => { const a = wrap(x - REGION.hai.x), b = wrap(z - REGION.hai.z), r = EYE.r + (y < -1 ? 5 : 0); return a * a + b * b < r * r ? DRY : 0; };
 
 /** Lớp dung nham trong lòng Huyết Ma Uyên, và nền điện giữa hồ. */
 export const LAVA = 24, HOLD = { r: 66, h: 54 };
@@ -30,6 +39,9 @@ export const YARDS: Record<Exclude<Theme, 'thien'>, { t: number; s: number; r: n
   minh: [{ t: -270, s: 40, r: 60, h: 34 }, { t: 60, s: -48, r: 34, h: 9 }, { t: 330, s: 20, r: 32, h: 9 }],
   bang: [{ t: -30, s: 0, r: 66, h: 112 }, { t: 190, s: 10, r: 104, h: 58 }, { t: 60, s: 300, r: 30, h: 74 }],
   chien: [{ t: 0, s: 0, r: 118, h: 17 }, { t: -290, s: 0, r: 62, h: 46 }, { t: 260, s: 190, r: 36, h: 20 }, { t: 150, s: -270, r: 34, h: 22 }],
+  tri: [{ t: -148, s: 0, r: 56, h: 124 }, { t: 14, s: -236, r: 38, h: 56 }, { t: 236, s: 128, r: 24, h: 18.5 }, { t: -20, s: 250, r: 26, h: 50 }],
+  moc: [{ t: 126, s: 0, r: 30, h: 27 }, { t: 306, s: -74, r: 32, h: 17 }, { t: -60, s: 306, r: 32, h: 22 }, { t: -292, s: -84, r: 32, h: 20 }, { t: 70, s: -290, r: 28, h: 21 }, { t: 214, s: 206, r: 27, h: 18 }, { t: -206, s: 196, r: 27, h: 20 }],
+  hai: [{ t: -8, s: 0, r: 62, h: -66 }, { t: 122, s: 0, r: 30, h: -81 }, { t: -34, s: 122, r: 27, h: -80 }, { t: -34, s: -122, r: 27, h: -80 }],
 };
 /** Tầng mây dưới chân Thiên Cung. */
 export const CLOUDS = 842;
@@ -83,12 +95,12 @@ export function wildHeight(id: Exclude<Theme, 'thien'>, x: number, z: number) {
     const px = t + 235, ps = s + 10, D = Math.hypot(px, ps) * (1 + noise2(x * 0.006, z * 0.006 + 4) * 0.22), rg = ridged2(x * 0.0062 + 2, z * 0.0062, 5); h = 46 + fbm2(x * 0.0065 + n, z * 0.0065, 4) * 40 + rg * 46;
     h += Math.pow(Math.max(0, 1 - D / 330), 1.35) * (330 + (rg - 0.45) * 260); const D2 = Math.hypot(t + 60, s - 270) * (1 + noise2(x * 0.008 + 7, z * 0.008) * 0.2); h += Math.pow(Math.max(0, 1 - D2 / 170), 1.25) * (165 + (rg - 0.45) * 120); const D3 = Math.hypot(t - 30, s + 285) * (1 + noise2(x * 0.008, z * 0.008 + 5) * 0.2); h += Math.pow(Math.max(0, 1 - D3 / 160), 1.2) * (190 + (rg - 0.45) * 120);
     h += (ridged2(x * 0.028, z * 0.028, 3) - 0.5) * (8 + h * 0.05);
-  } else {
+  } else if (id === 'tri') [h, mark] = triHeight(x, z, t, s, spires); else if (id === 'moc') [h, mark] = mocHeight(x, z, d, spires); else if (id === 'hai') [h, mark] = haiHeight(x, z, d, spires); else {
     const wx = x + fbm2(x * 0.006, z * 0.006, 2) * 60, wz = z + fbm2(x * 0.006 + 40, z * 0.006, 2) * 60, a = wx * 0.0165 + wz * 0.006, f = a - Math.floor(a), dune = f < 0.68 ? sstep(0, 0.68, f) : 1 - sstep(0.68, 1, f); // cồn cát: sườn đón gió thoải, sườn khuất gió dốc
     h = 13 + dune * (15 + noise2(x * 0.006, z * 0.006 + n) * 9) + fbm2(x * 0.004 + n, z * 0.004, 2) * 16;
     const mesa = spires(x, z, 178, 5, (r, cx, cz) => { const e = Math.hypot(cx, cz); return e < 185 || r() < 0.38 ? null : { r: 40 + r() * 38, h: 70 + r() * 105, k: 0.52 }; }); if (mesa > 0) { const st = mesa / 15, i = Math.floor(st); h += mix(mesa, (i + sstep(0.28, 0.72, st - i)) * 15, 0.75) + (ridged2(x * 0.045, z * 0.045, 3) - 0.5) * 5; } // núi đá phân tầng
   }
-  for (const [i, y] of YARDS[id].entries()) { const p = lay(id, y.t, y.s), D = Math.hypot(x - p.x, z - p.z) + noise2(x * 0.06, z * 0.06) * 3, w = 1 - sstep(y.r, y.r + (id === 'huyet' && !i ? 15 : id === 'chien' && !i ? 60 : 24), D); if (w > 0) { h = mix(h, y.h + (id === 'chien' ? fbm2(x * 0.03, z * 0.03, 2) * 1.4 : id === 'huyet' && i ? fbm2(x * 0.04, z * 0.04, 2) : 0), w); if (id === 'bang' && i === 1) mark = sstep(0.82, 0.97, w); else if (id === 'huyet') mark *= 1 - sstep(0, 0.5, w); } }
+  for (const [i, y] of YARDS[id].entries()) { const p = lay(id, y.t, y.s), D = Math.hypot(x - p.x, z - p.z) + noise2(x * 0.06, z * 0.06) * 3, w = 1 - sstep(y.r, y.r + (id === 'huyet' && !i ? 15 : id === 'chien' && !i ? 60 : 24), D); if (w > 0) { h = mix(h, y.h + (id === 'chien' ? fbm2(x * 0.03, z * 0.03, 2) * 1.4 : id === 'huyet' && i ? fbm2(x * 0.04, z * 0.04, 2) : 0), w); if (id === 'bang' && i === 1) mark = sstep(0.82, 0.97, w); else if (id === 'huyet' || id === 'tri' || id === 'moc') mark *= 1 - sstep(0, 0.5, w); } }
   return -28 + (h + 28) * k;
 }
 

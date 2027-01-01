@@ -13,6 +13,7 @@ import { Heavy, Sea, Wheel, type Verdict } from './heaven';
 import type { Hue } from '../core/burst';
 import type { DragonArt } from '../beast/dragon';
 import { clamp, damp, mix, sstep } from '../core/noise';
+import { seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3;
 /** Đài độ kiếp: sân đá quanh tháp chuông trên đỉnh núi cao nhất. */
@@ -155,7 +156,7 @@ export class Storm {
   /** Một tia sét từ mây xuống chỗ `at`, kèm nhánh, chớp, sấm và khói bụi nơi chạm đất. */
   bolt(at: THREE.Vector3, cam: THREE.Vector3, soft = false, end?: number) {
     const b = this.bolts.reduce((a, c) => (c.t > a.t ? c : a)), g = b.m.geometry, P = g.getAttribute('position') as THREE.BufferAttribute, T = g.getAttribute('uv') as THREE.BufferAttribute;
-    const lean = this.on ? 0.3 : 0, h = this.world.raycast(new V(at.x, at.y + 60, at.z), new V(0, -1, 0), 400), foot = new V(at.x, end ?? Math.max(0, h ? h.point.y : 0), at.z), top = new V(mix(at.x, PADS.bell.x, lean) + (Math.random() - 0.5) * 60, 428, mix(at.z, PADS.bell.z, lean) + (Math.random() - 0.5) * 60);
+    const lean = this.on ? 0.3 : 0, h = this.world.raycast(new V(at.x, at.y + 60, at.z), new V(0, -1, 0), 400), foot = new V(at.x, end ?? Math.max(seaAt(at.x, at.z), h ? h.point.y : 0), at.z), top = new V(mix(at.x, PADS.bell.x, lean) + (Math.random() - 0.5) * 60, 428, mix(at.z, PADS.bell.z, lean) + (Math.random() - 0.5) * 60);
     const line = (n: number, a: THREE.Vector3, z: THREE.Vector3, w: number, amp: number, lit: number) => {
       const pts: THREE.Vector3[] = []; let ox = 0, oz = 0;
       for (let j = 0; j < N; j++) { const k = j / (N - 1); ox = ox * 0.72 + (Math.random() - 0.5) * amp; oz = oz * 0.72 + (Math.random() - 0.5) * amp; const e = Math.min(1, k * 8, (1 - k) * 16); pts.push(new V().lerpVectors(a, z, k).add(new V(ox * e, 0, oz * e))); }

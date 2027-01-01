@@ -3,6 +3,7 @@ import { haloTex } from '../world/orbs';
 import { uTime } from '../core/shading';
 import type { World } from '../world/world';
 import type { Effects } from '../core/fx';
+import { seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3;
 export type ShotKind = 'lua' | 'thuy' | 'ma' | 'ho' | 'huyet' | 'quy' | 'han' | 'am' | 'luan' | 'doc' | 'bao' | 'sao';
@@ -55,7 +56,7 @@ export class Shots {
       const wall = this.world.raycast(s.g.position, d.copy(s.v).normalize(), sp * dt + 0.2); s.g.position.addScaledVector(s.v, dt);
       s.g.quaternion.setFromUnitVectors(new V(0, 0, 1), d); const z = Math.min(1, s.t * 6) * (s.t > k.life - 0.3 ? Math.max(0, (k.life - s.t) / 0.3) : 1); s.m.scale.set(k.size * z, k.size * z, k.size * k.long * z);
       if ((s.drip -= dt) < 0) { s.drip = 0.035; this.fx.mote(s.g.position, new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(1.6).addScaledVector(s.v, 0.12), k.size * 0.5, 0.45, k.rim); }
-      if (s.g.position.distanceTo(at) < k.r) { if (hit(s.dmg, s.g.position)) this.burst(s); } else if (wall || s.g.position.y < 0.2 || s.t > k.life) this.burst(s);
+      if (s.g.position.distanceTo(at) < k.r) { if (hit(s.dmg, s.g.position)) this.burst(s); } else if (wall || s.g.position.y < seaAt(s.g.position.x, s.g.position.z) + 0.2 || s.t > k.life) this.burst(s);
     }
   }
 }

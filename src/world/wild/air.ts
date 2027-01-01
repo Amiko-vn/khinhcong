@@ -5,7 +5,7 @@ import type { Theme } from './regions';
 
 /** Không khí từng miền: `tone` nhân vào màu cả khung hình, `wash` kéo màu về đơn sắc bao nhiêu, `sun` nắng còn mấy phần; hạt bay: số phần đang hiện, cỡ, màu, vận tốc trôi, độ lượn, độ sáng. */
 interface Air { tone: [number, number, number]; wash: number; sun: number; motes: number; size: number; hue: [number, number, number]; drift: [number, number, number]; sway: number; glow: number }
-/** Không khí: năm miền lớn, và các kiểu đảo lẻ có nét riêng. */
+/** Không khí: các miền lớn, và các kiểu đảo lẻ có nét riêng. */
 export type Mood = Theme | 'truc' | 'dao' | 'phong' | 'hanh' | 'hoa' | 'tuyet' | 'cot' | 'kiem' | 'tich' | 'loi' | 'sa' | 'bach';
 export const AIR: Record<Mood, Air> = {
   huyet: { tone: [1.42, 0.83, 0.73], wash: 0.26, sun: 0.72, motes: 0.75, size: 0.045, hue: [3.4, 0.85, 0.16], drift: [0.7, 1.9, 0.3], sway: 0.9, glow: 1 },
@@ -13,6 +13,9 @@ export const AIR: Record<Mood, Air> = {
   bang: { tone: [0.88, 0.97, 1.12], wash: 0.16, sun: 0.86, motes: 1, size: 0.042, hue: [0.92, 0.97, 1.05], drift: [2.6, -2.1, 1.4], sway: 0.8, glow: 0 },
   chien: { tone: [1.10, 0.95, 0.74], wash: 0.20, sun: 1, motes: 0.9, size: 0.03, hue: [0.95, 0.74, 0.46], drift: [7.5, 0.1, 2.4], sway: 0.5, glow: 0 },
   thien: { tone: [1.05, 1.02, 0.97], wash: 0, sun: 1.06, motes: 0.4, size: 0.05, hue: [2.2, 1.7, 0.75], drift: [0.35, 0.25, 0.2], sway: 1.2, glow: 1 },
+  tri: { tone: [1.04, 1.01, 1.0], wash: 0, sun: 1.02, motes: 0.42, size: 0.05, hue: [0.96, 0.55, 0.63], drift: [1.0, -0.6, 0.45], sway: 1.8, glow: 0 },
+  moc: { tone: [0.96, 1.03, 0.92], wash: 0.02, sun: 0.97, motes: 0.55, size: 0.055, hue: [1.25, 1.85, 0.45], drift: [0.2, 0.32, 0.12], sway: 2.0, glow: 1 },
+  hai: { tone: [0.82, 1.0, 1.12], wash: 0.08, sun: 0.9, motes: 0.6, size: 0.05, hue: [0.55, 1.6, 2.0], drift: [0.12, 1.15, 0.08], sway: 1.1, glow: 1 },
   truc: { tone: [0.93, 1.02, 0.95], wash: 0.03, sun: 0.94, motes: 0.16, size: 0.05, hue: [0.42, 0.50, 0.14], drift: [0.9, -0.8, 0.4], sway: 1.6, glow: 0 },
   dao: { tone: [1.03, 0.99, 1.0], wash: 0, sun: 1, motes: 0.5, size: 0.052, hue: [0.95, 0.52, 0.60], drift: [1.2, -0.75, 0.5], sway: 1.7, glow: 0 },
   phong: { tone: [1.05, 0.98, 0.93], wash: 0, sun: 1, motes: 0.34, size: 0.062, hue: [0.80, 0.17, 0.05], drift: [1.3, -1.0, 0.6], sway: 1.9, glow: 0 },

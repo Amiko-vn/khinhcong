@@ -11,6 +11,7 @@ import type { Brush } from '../ma/brush';
 import type { Perils } from '../ma/perils';
 import { damp } from '../core/noise';
 import { blow, bulk, gapOf, RANK, realmOf, wrath } from '../play/rank';
+import { seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3, DOWN = new V(0, -1, 0);
 /** Những thứ yêu thú cần để đánh nhau. `hit`: đánh vào người chơi, trả về true nếu trúng. */
@@ -61,7 +62,7 @@ export abstract class Foe {
   }
   /** Bẻ dần vận tốc về phía muốn bay, tránh đất và vách. */
   protected steer(want: THREE.Vector3, turn: number, dt: number, low = 3.5) {
-    const w = this.a.world, h = w.raycast(new V(this.pos.x, this.pos.y + 2, this.pos.z), DOWN, 40), floor = Math.max(1, h ? h.point.y : -99); if (this.pos.y < floor + low) want.y = Math.max(want.y, (floor + low - this.pos.y) * 4);
+    const w = this.a.world, h = w.raycast(new V(this.pos.x, this.pos.y + 2, this.pos.z), DOWN, 40), floor = Math.max(seaAt(this.pos.x, this.pos.z, this.pos.y) + 1, h ? h.point.y : -99); if (this.pos.y < floor + low) want.y = Math.max(want.y, (floor + low - this.pos.y) * 4);
     const sp = this.vel.length(); if (sp > 1) { const f = w.raycast(this.pos, this.vel.clone().divideScalar(sp), 5 + sp * 0.7); if (f) { const n = f.normal.clone(); if (n.dot(this.vel) > 0) n.negate(); const k = 1 - f.distance / (5 + sp * 0.7); want.addScaledVector(n, sp * 1.8 * k); want.y += sp * 1.2 * k; } }
     this.vel.lerp(want, damp(turn, dt)); this.pos.addScaledVector(this.vel, dt); if (this.pos.y < floor + low * 0.4) this.pos.y = floor + low * 0.4;
   }

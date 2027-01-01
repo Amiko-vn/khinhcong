@@ -5,15 +5,22 @@ import { floatTop } from '../lands';
 import { kiosk, planted } from '../sites';
 import { buildHeaven } from './heaven';
 import { FRONT, HEAVEN, HOLD, REGION, YARDS, lay, mark, wildHeight, type Theme } from './regions';
+import { kienMoc, MOC, triPath } from './khu';
 import { rng } from '../../core/noise';
 
 const V = THREE.Vector3;
 /** Vật lớn dựng từ khối 3D riêng (cổng quỷ, tượng ma, xương rồng, cây khô, tinh thể băng, bia mộ), đặt ở đâu trong miền. */
-export type PropName = 'quymon' | 'matuong_da' | 'longcot' | 'khocthu' | 'bangtinh' | 'mobia';
+export type PropName = 'quymon' | 'matuong_da' | 'longcot' | 'khocthu' | 'bangtinh' | 'mobia' | 'phuong' | 'nam' | 'sanho' | 'trai' | 'longtru' | 'tauma';
 export interface PropSpot { p: PropName; x: number; y: number; z: number; yaw: number; s: number; tilt?: number }
 export interface TreeSpot { sp: 'pine' | 'wildpine' | 'peach' | 'pear' | 'maple' | 'camphor' | 'ginkgo' | 'bamboo' | 'willow' | 'azalea' | 'peony' | 'bush'; x: number; y: number; z: number; s: number; yaw: number; tint: [number, number, number] }
 
 const slope = (id: Exclude<Theme, 'thien'>, x: number, z: number) => Math.hypot(wildHeight(id, x + 2, z) - wildHeight(id, x - 2, z), wildHeight(id, x, z + 2) - wildHeight(id, x, z - 2)) / 4;
+/** Sàn gỗ ôm trên lưng cành Kiến Mộc: dầm toả tròn, lan can sơn đỏ chừa hai lối dọc cành (trục X), thanh chống tì vào sườn cành. */
+function treeDeck(b: Builder) {
+  const P = (a: number, d: number, y: number) => new THREE.Vector3(Math.cos(a) * d, y, Math.sin(a) * d), N = 24, da = 6.28318530718 / N; b.cyl('timber', 11.6, 11.6, 0.42, 0, 0.18, 0, N);
+  for (let i = 0; i < N; i++) { const a = i * da; b.beam('column', P(a, 11.5, 0.02), P(a + da, 11.5, 0.02), 0.5, 0.62); if (i % 2 === 0) b.beam('timber', P(a, 1.5, -0.08), P(a, 11.3, -0.08), 0.42, 0.5); if (Math.abs(Math.sin(a + da / 2)) > 0.34) for (const y of [1.0, 1.62]) b.beam('column', P(a, 11.2, y), P(a + da, 11.2, y), y > 1.3 ? 0.2 : 0.1, y > 1.3 ? 0.16 : 0.1); if (Math.abs(Math.sin(a)) > 0.3) b.beam('column', P(a, 11.2, 0.5), P(a, 11.2, 1.9), 0.24, 0.24); }
+  for (const s of [-1, 1]) for (const x of [-6, 0, 6]) b.beam('column', new THREE.Vector3(x, -0.1, s * (x ? 9.4 : 10.9)), new THREE.Vector3(x * 0.8, -4.6, s * 3.9), 0.5, 0.5);
+}
 /** Cổng hai tầng mái, bề ngang trong lòng `w`. */
 const arch = (b: Builder, w: number, h: number) => {
   for (const s of [-1, 1]) for (const [x, k] of [[w / 2, 1], [w / 2 + 4.6, 0.78]]) { b.cyl('column', 0.62 * k, 0.52 * k, h * k, s * x, -0.8, 0, 12); b.cyl('stone', 1.25 * k, 1.0 * k, 1.7, s * x, -0.8, 0, 8); }
@@ -74,6 +81,45 @@ export function furnish(id: Theme, b: Builder): { props: PropSpot[]; trees: Tree
     { const P = at(1); for (let i = 0; i < 22; i++) { const a = (i / 22) * 6.283 + r() * 0.2, d = 96 + r() * 26, x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; if (z * F.z + x * F.x < 110) continue; props.push({ p: 'bangtinh', x, y: H(x, z) - 1.4, z, yaw: r() * 6.28, s: 9 + r() * 16, tilt: (r() - 0.5) * 0.3 }); } }
     scatter(86, (x, y, z, sl) => { if (sl > 1.3 || !clear(x, z, -2)) return false; props.push({ p: 'bangtinh', x, y: y - 1, z, yaw: r() * 6.28, s: 5 + r() ** 2 * 20, tilt: (r() - 0.5) * 0.4 }); return true; });
     scatter(230, (x, y, z, sl) => { if (sl > 0.75 || y > 220 || !clear(x, z, 3)) return false; trees.push({ sp: r() < 0.5 ? 'pine' : 'wildpine', x, y: y - 0.3, z, s: 0.9 + r() * 0.9, yaw: r() * 6.28, tint: [2.2, 2.7, 3.4] }); return true; });
+  } else if (id === 'tri') {
+    const T = at(0), put = (t: number, s: number, fn: (x: number, y: number, z: number) => void) => { const p = lay(id, t, s); fn(p.x, H(p.x, p.z), p.z); };
+    b.at(T.x, T.h, T.z, yaw, () => { // Dao Trì Cung trên bậc cao nhất
+      b.cyl('pave', 54, 53, 4, 0, -3.7, 0, 48); b.tile = 'glaze'; b.at(0, 0.3, -20, 0, () => b.hall({ w: 40, d: 24, tiers: 4, base: 4.2, fh: 5.6, over: 3.6, shrink: 3.0, rail: true, lamps: 2 }));
+      for (const s of [-1, 1]) { b.at(s * 35, 0.3, 8, (s * -Math.PI) / 2, () => b.hall({ w: 22, d: 12, tiers: 2, base: 1.4, fh: 4.4, shrink: 2.6, lamps: 1 })); tower(b, s * 36, 0.3, -24, 10, 4); } b.tile = 'roof';
+      circle(b, 52.4, 0.32, [0], 0.16); b.at(0, 0.3, 46, 0, () => arch(b, 13, 11)); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) lantern(b, s * 8, 0.3, 6 + i * 9, 1.4);
+    });
+    for (const s of [-1, 1]) { const p = lay(id, -148 + 30, s * 17); props.push({ p: 'phuong', x: p.x, y: T.h + 0.2, z: p.z, yaw: yaw - s * 0.35, s: 13 }); }
+    for (const t of [372, 196, 24]) put(t, triPath(t), (x, y, z) => b.at(x, y, z, yaw, () => { b.box('pave', 26, 5, 7, 0, -4.75, 0); arch(b, 10, 9.5); })); // ba cổng trên lối đá
+    for (let t = -80; t < 440; t += 22) for (const s of [-1, 1]) put(t, triPath(t) + s * 5.2, (x, y, z) => { if (y > 1.5) lantern(b, x, y, z, 1.15); });
+    { const P = at(1); b.at(P.x, P.h, P.z, yaw, () => kiosk(b, 1.1)); for (let i = 0; i < 26; i++) { const a = i * 2.399, d = 13 + Math.sqrt(i / 26) * 25, x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; trees.push({ sp: 'peach', x, y: H(x, z) - 0.2, z, s: 1.25 + r() * 0.55, yaw: r() * 6.28, tint: [1, 1, 1] }); } } // vườn bàn đào
+    { const P = at(2); b.at(P.x, P.h, P.z, yaw, () => kiosk(b, 1.25)); } { const P = at(3); b.cyl('pave', 17, 16.4, 2.4, P.x, P.h - 2.1, P.z, 8); tower(b, P.x, P.h + 0.2, P.z, 12, 5, yaw); }
+    { let n = 0; scatter(7, (x, y, z, sl) => { if (mark < 0.9 || sl > 0.03 || y > 110 || props.some(q => q.p === 'phuong' && Math.hypot(q.x - x, q.z - z) < 50) || !clear(x, z, 16)) return false; if (n++ % 2) b.at(x, y, z, r() * 6.28, () => kiosk(b, 0.72)); else props.push({ p: 'phuong', x, y: y - 0.5, z, yaw: Math.atan2(F.x, F.z) + (r() - 0.5), s: 7 + r() * 3 }); return true; }); } // đình nhỏ và tượng phượng đứng giữa ao
+    scatter(430, (x, y, z, sl) => { if (mark > 0.04 || sl > 0.8 || !clear(x, z, 2)) return false; const t = x * F.x + z * F.z, s = z * F.x - x * F.z; if (Math.abs(s - triPath(t)) < 8 && t > -150) return false; const k = r(), high = y > 130 || Math.abs(s) > 340; trees.push({ sp: high ? (k < 0.55 ? 'wildpine' : k < 0.8 ? 'pine' : 'peach') : k < 0.40 ? 'peach' : k < 0.56 ? 'pear' : k < 0.72 ? 'azalea' : k < 0.84 ? 'willow' : 'bush', x, y: y - 0.25, z, s: 0.85 + r() * 0.75, yaw: r() * 6.28, tint: [1, 1, 1] }); return true; });
+  } else if (id === 'moc') {
+    const K = kienMoc(H), far = (x: number, z: number) => Math.hypot(x, z);
+    { const P = at(0); b.at(P.x, P.h, P.z, yaw, () => { b.cyl('pave', 27, 26, 3, 0, -2.7, 0, 24); circle(b, 25.4, 0.32, [0, Math.PI], 0.3); b.at(0, 0.3, -4, 0, () => kiosk(b, 1.2)); b.at(0, 0.3, 22, 0, () => arch(b, 9.5, 9)); for (let i = 0; i < 3; i++) for (const s of [-1, 1]) lantern(b, s * 15, 0.3, -8 + i * 9, 1.3); }); } // tế đàn trước gốc cây thần
+    for (const [x, y, z, a] of K.decks) b.at(x, y, z, -a, () => { treeDeck(b); b.at(0, 0.6, 0, 0, () => kiosk(b, 0.78)); for (const s of [-1, 1]) { lantern(b, 9.4, 0.6, s * 3.2, 0.9); lantern(b, -9.4, 0.6, s * 3.2, 0.9); } }); // đình trên cành lớn
+    for (const i of [1, 2, 3]) { const p = at(i); b.at(p.x, p.h, p.z, Math.atan2(p.x, p.z), () => { b.cyl('pave', 18, 17.4, 2.4, 0, -2.1, 0, 10); tower(b, 0, 0.2, -8, 9, 3); for (const s of [-1, 1]) lantern(b, s * 9, 0.2, 8, 1.4); for (let k = 0; k < 7; k++) { const a = 0.9 + (k / 6) * 4.5; stump(b, r, Math.sin(a) * 23, 0, Math.cos(a) * 23, 3 + r() * 7); } }); }
+    { const P = at(4); for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.283; props.push({ p: 'nam', x: P.x + Math.cos(a) * 23, y: H(P.x + Math.cos(a) * 23, P.z + Math.sin(a) * 23) - 0.4, z: P.z + Math.sin(a) * 23, yaw: r() * 6.28, s: 9 + r() * 7 }); } } // vòng nấm thần
+    const roots = K.limbs.filter(l => l.kind === 're').flatMap(l => l.at), off = (x: number, z: number) => roots.every(p => Math.hypot(p[0] - x, p[2] - z) > 9);
+    scatter(84, (x, y, z, sl) => { if (sl > 0.55 || mark > 0 || far(x, z) < 66 || far(x, z) > 360 || !clear(x, z, 2) || !off(x, z)) return false; props.push({ p: 'nam', x, y: y - 0.4, z, yaw: r() * 6.28, s: 2.6 + r() ** 2 * 12 }); return true; });
+    scatter(1040, (x, y, z, sl) => { if (sl > 0.9 || mark > 0.2 || far(x, z) < 70 || !clear(x, z, 2) || !off(x, z)) return false; const k = r(), edge = far(x, z) > 250, tall = k < (edge ? 0.64 : 0.38); trees.push({ sp: tall ? 'camphor' : k < 0.84 ? 'bush' : k < 0.92 ? 'azalea' : 'wildpine', x, y: y - 0.3, z, s: tall ? 1.3 + r() * r() * 1.7 : 0.9 + r() * 0.9, yaw: r() * 6.28, tint: [0.88, 1.06, 0.80] }); return true; });
+    void MOC;
+  } else if (id === 'hai') {
+    /** Rải vật dưới đáy hố, tránh lối đi và các sân. */
+    const deep = (n: number, d0: number, d1: number, m: number, put: (x: number, y: number, z: number) => void) => { for (let i = 0, t = 0; i < n && t < n * 40; t++) { const a = r() * 6.283, d = d0 + Math.sqrt(r()) * (d1 - d0), x = Math.cos(a) * d, z = Math.sin(a) * d, y = H(x, z); if (mark > 0.25 || y > -62 || slope(id, x, z) > 0.8 || !clear(x, z, m)) continue; const T = x * F.x + z * F.z, S = z * F.x - x * F.z; if (T > 0 && Math.abs(S) < 15 + m) continue; put(x, y, z); i++; } };
+    const T = at(0); b.at(T.x, T.h, T.z, yaw, () => { // Thuỷ Tinh Cung
+      b.cyl('pave', 60, 59, 5, 0, -4.7, 0, 48); b.tile = 'glaze'; b.at(0, 0.3, -20, 0, () => b.hall({ w: 42, d: 25, tiers: 4, base: 4.4, fh: 5.6, over: 3.7, shrink: 3.0, rail: true, lamps: 3 }));
+      for (const s of [-1, 1]) { tower(b, s * 40, 0.3, -18, 11, 5); b.at(s * 38, 0.3, 14, (s * -Math.PI) / 2, () => b.hall({ w: 24, d: 12, tiers: 2, base: 1.4, fh: 4.4, shrink: 2.6, lamps: 2 })); } b.tile = 'roof'; circle(b, 58.4, 0.32, [0], 0.17); b.at(0, 0.3, 53, 0, () => arch(b, 14, 12)); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) lantern(b, s * 8.5, 0.3, 4 + i * 10, 1.5);
+    });
+    for (const s of [-1, 1]) for (const t of [6, 30]) { const p = lay(id, t, s * 17); props.push({ p: 'longtru', x: p.x, y: T.h + 0.1, z: p.z, yaw: yaw - s * 0.5, s: 19 }); } // cột rồng trước điện, rồi hai hàng dọc đường vào
+    for (let t = 84; t < 176; t += 23) for (const s of [-1, 1]) { const p = lay(id, t, s * (Math.abs(t - 122) < 34 ? 24 : 12)), y = H(p.x, p.z); if (mark < 0.3) props.push({ p: 'longtru', x: p.x, y: y - 0.4, z: p.z, yaw: yaw - s * 1.2, s: 15 }); }
+    { const P = at(1); b.cyl('pave', 21, 20.4, 2.4, P.x, P.h - 2.1, P.z, 8); } for (const i of [2, 3]) { const P = at(i); b.cyl('pave', 20, 19.4, 2.4, P.x, P.h - 2.1, P.z, 8); props.push({ p: 'trai', x: P.x, y: P.h + 0.2, z: P.z, yaw: Math.atan2(-P.x, -P.z), s: 12 }); b.at(P.x, P.h + 0.3, P.z, 0, () => { for (let k = 0; k < 6; k++) lantern(b, Math.cos(k * 1.047) * 16, 0, Math.sin(k * 1.047) * 16, 1.3); }); }
+    for (const [t, s, k, a] of [[-118, 66, 40, 0.8], [66, -104, 34, 2.4], [-96, -84, 27, 4.0]]) { const p = lay(id, t, s); props.push({ p: 'tauma', x: p.x, y: H(p.x, p.z) - k * 0.05, z: p.z, yaw: yaw + a, s: k, tilt: 0.06 }); }
+    const ship = (x: number, z: number) => props.some(q => q.p === 'tauma' && Math.hypot(q.x - x, q.z - z) < q.s * 0.55);
+    deep(96, 60, 176, 3, (x, y, z) => { if (!ship(x, z)) props.push({ p: 'sanho', x, y: y - 0.5, z, yaw: r() * 6.28, s: 3.5 + r() ** 2 * 15 }); }); deep(16, 64, 166, 6, (x, y, z) => { if (!ship(x, z)) props.push({ p: 'trai', x, y: y - 0.4, z, yaw: r() * 6.28, s: 2.2 + r() * 3.4, tilt: (r() - 0.5) * 0.2 }); });
+    for (const [t, s] of [[238, 0], [-238, 0], [0, 238], [0, -238]]) { const p = lay(id, t, s); b.at(p.x, 1.9, p.z, Math.atan2(p.x, p.z), () => { b.cyl('pave', 19, 18, 8, 0, -7.7, 0, 12); b.at(0, 0.3, 0, 0, () => arch(b, 14, 15)); for (const q of [-1, 1]) lantern(b, q * 14, 0.3, 0, 1.6); }); } // bốn Long Môn trên vành san hô, chỗ nghỉ chân trước khi nhảy xuống
+    scatter(70, (x, y, z, sl) => { if (sl > 0.9 || y < 9) return false; trees.push({ sp: r() < 0.7 ? 'wildpine' : 'bush', x, y: y - 0.3, z, s: 0.7 + r() * 0.6, yaw: r() * 6.28, tint: [0.95, 1.0, 0.92] }); return true; });
   } else {
     const giant = (x: number, z: number, len: number, w: number, lean: number, a: number, sink = 0.24) => { const q = swordParts(len, w, w * 0.2), m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, a, 0, 'YXZ')).setPosition(x, H(x, z) + len * (1 - sink), z); for (const [g, k] of [[q.blade, 'steel'], [q.guard, 'bronze'], [q.grip, 'ridge'], [q.pommel, 'bronze']] as [THREE.BufferGeometry, MatName][]) b.add(k, g.applyMatrix4(m)); };
     { const p = lay(id, -8, 0); giant(p.x, p.z, 104, 6.4, 0.13, yaw + 0.5, 0.2); } for (let i = 0; i < 11; i++) { const a = i * 0.571 + r() * 0.3, d = 74 + r() * 46; giant(Math.cos(a) * d, Math.sin(a) * d, 24 + r() * 26, 1.7 + r() * 1.3, (r() - 0.5) * 0.6, r() * 6.28); }

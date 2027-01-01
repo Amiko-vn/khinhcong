@@ -11,6 +11,7 @@ import { Burst, type Hue } from './burst';
 import { rankOf } from '../player/regalia';
 import { Spray } from './spray';
 import { SUN_DIR, VIEW } from './shading';
+import { seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3;
 
@@ -153,7 +154,7 @@ export class Effects {
   /** Giọt nước văng lên rồi rơi. */
   private drops(p: THREE.Vector3, v: THREE.Vector3, n: number, up: number) { this.puff(p.clone().setY(0.05), n, { v: 1.9, up, size: 0.017, a: 0.8, c: [0.95, 1.0, 1.02], g: 13, life: 0.55, dir: v.clone().multiplyScalar(0.32) }); }
   /** Nước tung lên khi vật khổng lồ ra vào mặt biển: `r` là nửa bề ngang chỗ nước vỡ, `h` là tia cao mấy mét. */
-  splash(p: THREE.Vector3, r: number, h: number, n = 9) { this.spray.burst(p, r, h, n); if (n < 4) return; const y = Math.max(0.1, p.y); this.puff(p.clone().setY(y), 26, { v: 2 + r, up: h * 1.2, size: 0.10 + h * 0.012, a: 0.75, c: [0.95, 1, 1.02], g: 13, life: 1.5, r }); this.puff(p.clone().setY(y), 16, { v: 1.5 + r * 0.7, up: h * 0.45, size: 1.1 + h * 0.13, a: 0.30, c: [0.88, 0.95, 0.98], life: 1.7, r }); }
+  splash(p: THREE.Vector3, r: number, h: number, n = 9) { this.spray.burst(p, r, h, n); if (n < 4) return; const y = Math.max(seaAt(p.x, p.z) + 0.1, p.y); this.puff(p.clone().setY(y), 26, { v: 2 + r, up: h * 1.2, size: 0.10 + h * 0.012, a: 0.75, c: [0.95, 1, 1.02], g: 13, life: 1.5, r }); this.puff(p.clone().setY(y), 16, { v: 1.5 + r * 0.7, up: h * 0.45, size: 1.1 + h * 0.13, a: 0.30, c: [0.88, 0.95, 0.98], life: 1.7, r }); }
   /** Một hạt sáng nhỏ bay theo vận tốc cho trước. */
   mote(p: THREE.Vector3, v: THREE.Vector3, size: number, life: number, c?: number[]) { // có màu riêng thì là đốm linh khí: nhỏ gọn, không nở ra như khói
     const i = this.head = (this.head + 1) % this.N; this.pos.set([p.x, p.y, p.z], i * 3); this.vel.set([v.x, v.y, v.z], i * 3); this.life[i] = 1; this.max[i] = life; this.dat[i * 2] = size; this.dat[i * 2 + 1] = 0; this.grav[i] = c ? 1e-4 : 0; this.col.set(c ?? [1.0, 1.25, 1.35], i * 3); (this.pts.userData.a ??= new Float32Array(this.N))[i] = 0.8;
@@ -166,7 +167,7 @@ export class Effects {
     const f = p.pos.clone().setY(p.pos.y + 0.08), back = p.vel.clone().multiplyScalar(-0.06), leaf: [number, number, number] = [0.20, 0.32, 0.08], w: [number, number, number] = [0.9, 0.97, 1.0], R = rankOf(p.gift.rank), qi: Hue | false = R.tint ? R.qi : false;
     if (e === 'step') this.puff(f, p.sprint > 0.5 ? 3 : 1, { v: 0.7, size: 0.5, a: 0.09, life: 0.6 });
     // trên biển thì không có bụi: đáp xuống hay đạp nước nhảy lên đều tung nước (nước dưới chân lúc chạy ở `update`)
-    if (p.onWater || (p.mode !== 'ground' && p.pos.y < 0.8 && p.world.ground.height(p.pos.x, p.pos.z) < -0.4)) { const k = ({ land: 1, jump: 0.75, vault: 0.75, leap: 1.5 } as Record<string, number>)[e]; if (k) { this.spray.plunge(p.pos, p.vel, k); this.drops(p.pos, p.vel, 26 * k, 5.5); } if (!['leap', 'dash', 'soar', 'mount'].includes(e) && !e.startsWith('air')) return; }
+    if (p.onWater || (p.mode !== 'ground' && p.pos.y < 0.8 && p.pos.y > -3 && p.world.ground.height(p.pos.x, p.pos.z) < -0.4)) { const k = ({ land: 1, jump: 0.75, vault: 0.75, leap: 1.5 } as Record<string, number>)[e]; if (k) { this.spray.plunge(p.pos, p.vel, k); this.drops(p.pos, p.vel, 26 * k, 5.5); } if (!['leap', 'dash', 'soar', 'mount'].includes(e) && !e.startsWith('air')) return; }
     if (e === 'land') this.puff(f, 12, { v: 2.8, size: 0.75, a: 0.13, r: 0.45 });
     if (e === 'hardland') { this.puff(f, 34, { v: 5.5, size: 1.1, a: 0.2, life: 1.1, r: 0.9 }); this.ring(f, 4.5); }
     if (e === 'jump' || e === 'eave' || e === 'vault' || e === 'kick') this.puff(f, 8, { v: 1.8, size: 0.6, a: 0.12 });

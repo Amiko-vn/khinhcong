@@ -4,6 +4,7 @@ import type { PalmKind } from '../player/palm';
 import { Eagle, SPAN, type EagleArt } from './eagle';
 import { Foe, type Arena, type Lair } from './foe';
 import { Cry } from './aura';
+import { seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3;
 /** Xích Vũ Điêu. `see`: thấy người từ xa bao nhiêu; `leash`: đuổi xa ổ bao nhiêu thì bỏ; `aim`: lấy đà mấy giây; `dive`: tốc độ bổ nhào; `claw`, `flame`: sát thương vuốt và lông lửa; `rest`: bổ hụt thì đuối sức mấy giây. */
@@ -48,7 +49,7 @@ export class Dieu extends Foe {
       case 'choang': // choáng: rơi chao đảo rồi gượng bay lại
         this.vel.y -= 11 * dt; this.vel.multiplyScalar(1 - 0.9 * dt); this.steer(this.vel.clone(), 1, dt, 1.6); w.beat = 0.28; w.rate = 14; w.fold = 0.4; w.rear = 0.3; this.turn = Math.sin(this.t * 13) * 0.6 * Math.max(0, 1 - this.t / this.wait); if (this.t > this.wait) { this.turn = 0; this.go('rinh', 1.2); } break;
       case 'chet':
-        this.vel.y -= 15 * dt; this.vel.multiplyScalar(1 - 0.5 * dt); { const h = this.a.world.raycast(this.pos, new V(0, -1, 0), 2 + Math.max(0, -this.vel.y * dt)); if (h || this.pos.y < 0.8) { this.vel.set(0, 0, 0); this.spin *= 0.9; } } this.pos.addScaledVector(this.vel, dt); this.turn += this.spin * dt; w.beat = 0.1; w.fold = 0.55; w.rear = 0; g.uDie.value = clamp((this.t - 0.35) / 1.5, 0, 1);
+        this.vel.y -= 15 * dt; this.vel.multiplyScalar(1 - 0.5 * dt); { const h = this.a.world.raycast(this.pos, new V(0, -1, 0), 2 + Math.max(0, -this.vel.y * dt)); if (h || this.pos.y < seaAt(this.pos.x, this.pos.z) + 0.8) { this.vel.set(0, 0, 0); this.spin *= 0.9; } } this.pos.addScaledVector(this.vel, dt); this.turn += this.spin * dt; w.beat = 0.1; w.fold = 0.55; w.rear = 0; g.uDie.value = clamp((this.t - 0.35) / 1.5, 0, 1);
         if (g.uDie.value > 0 && Math.random() < dt * 60) this.a.fx.mote(this.pos.clone().add(new V((Math.random() - 0.5) * 6, Math.random() - 0.5, (Math.random() - 0.5) * 4)), new V(Math.random() - 0.5, 2 + Math.random() * 3, Math.random() - 0.5), 0.2, 1.1, [2.2, 0.8, 0.16]); if (this.t > 1.95) this.gone = true; break;
     }
     g.uRage.value += (rage - g.uRage.value) * damp(10, dt); g.uHit.value *= 1 - damp(9, dt); this.e.feel.look = this.angry && !this.dead ? p : null; // đã nổi giận thì mắt không rời người

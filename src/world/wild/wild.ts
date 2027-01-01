@@ -19,11 +19,13 @@ import { airOf, FACE, isleAir, isleLand, lamLand, SOIL_AT } from './isle-look';
 import { LAM } from './lam';
 import { CLUMPS } from './isle-set';
 import { ORDER, type Lawn } from '../grass';
-import { CLOUDS, HEAVEN, LOOP, REGION, REGIONS, wildAt, wildHeight, wrap, type Theme } from './regions';
-import { TONE, wildLand } from './look';
+import { CLOUDS, HEAVEN, lay, LOOP, REGION, REGIONS, wildAt, wildHeight, wrap, type Theme } from './regions';
+import { farLand, isLate, soilSet, TONE, wildLand } from './look';
+import { crown, farDress, nearDress, puffs, type Art2 } from './khu-look';
+import { EYE, POOLS } from './khu';
 import { dig, type Level } from './soil';
 import { Motes } from './air';
-import { CN, SHOAL, SLOT } from './shoal';
+import { CN, HOLE, SHOAL, SLOT } from './shoal';
 import type { Built, Geo, Job } from './forge';
 import type { PropName, PropSpot } from './sites';
 
@@ -35,13 +37,13 @@ interface Site { id: string; x: number; z: number; R: number; theme: Theme | nul
 export const WILD = { near: 1500, isle: 2700, drop: 3300, tree: 900 };
 /** Hai đốm lửa trong hốc mắt đầu lâu trên cổng quỷ, theo toạ độ khối cao 1. */
 const EYES = () => mergeGeometries([-1, 1].map(k => new THREE.SphereGeometry(0.0125, 12, 8).scale(1.25, 0.8, 0.7).translate(k * 0.066, 0.678, 0.128)))!;
-const PROP: Record<PropName, { rough: number }> = { quymon: { rough: 0.85 }, matuong_da: { rough: 0.9 }, longcot: { rough: 0.8 }, khocthu: { rough: 0.95 }, bangtinh: { rough: 0.22 }, mobia: { rough: 0.9 } };
+const PROP: Record<PropName, { rough: number }> = { quymon: { rough: 0.85 }, matuong_da: { rough: 0.9 }, longcot: { rough: 0.8 }, khocthu: { rough: 0.95 }, bangtinh: { rough: 0.22 }, mobia: { rough: 0.9 }, phuong: { rough: 0.42 }, nam: { rough: 0.55 }, sanho: { rough: 0.5 }, trai: { rough: 0.35 }, longtru: { rough: 0.4 }, tauma: { rough: 0.9 } };
 /** Ảnh màu nằm trên card ở dạng còn mã sRGB, vẽ mới giải mã: gửi lên kiểu có sẵn giải mã thì một tấm 2048 giữ khung hình 46 mili giây. */
 const raw = (m: THREE.MeshStandardMaterial) => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= sRGBTransferEOTF(texture2D(map, vMapUv));').replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\ntotalEmissiveRadiance *= sRGBTransferEOTF(texture2D(emissiveMap, vEmissiveMapUv)).rgb;\n#endif'); }; m.customProgramCacheKey = () => 'mien-vat'; return m; };
-/** Thế giới ngoài quần đảo cũ: năm miền lớn và biển vô tận đầy đảo nhỏ, dựng dần ở luồng nền khi người chơi bay tới. */
+/** Thế giới ngoài quần đảo cũ: các miền lớn và biển vô tận đầy đảo nhỏ, dựng dần ở luồng nền khi người chơi bay tới. */
 export class Wild {
   group = new THREE.Group(); sites: Site[] = []; motes = new Motes(); private isles = new Map<string, Site>(); private worker: Worker | null = null; private kit: [THREE.WebGLRenderer, THREE.Camera, THREE.WebGLRenderTarget] | null = null;
-  private steps: (() => void | Promise<void>)[] = []; private busy = false; private tex: Promise<{ land: THREE.Texture; landN: THREE.Texture }> | null = null; private rocks = [1, 2, 3].map(s => rockGeo(s, 4)); private kinds = new Map<string, Record<MatName, THREE.Material>>(); private earth = new Map<string, { land: THREE.Material; rock: THREE.Material }>(); private green: { land: THREE.Material; rock: THREE.Material };
+  private steps: (() => void | Promise<void>)[] = []; private busy = false; private tex = new Map<'dat' | 'khu', Promise<{ land: THREE.Texture; landN: THREE.Texture }>>(); private sheets = new Map<string, Promise<Art2 | null>>(); /** Tán Kiến Mộc: bản lá thật và bản khối tròn cho lúc ở xa. */ private leaf: { near: THREE.Object3D; far: THREE.Object3D } | null = null; private rocks = [1, 2, 3].map(s => rockGeo(s, 4)); private kinds = new Map<string, Record<MatName, THREE.Material>>(); private earth = new Map<string, { land: THREE.Material; rock: THREE.Material }>(); private green: { land: THREE.Material; rock: THREE.Material };
   private props = new Map<PropName, Promise<{ g: THREE.BufferGeometry; m: THREE.Texture; n: THREE.Texture } | null>>(); private slots: string[] = Array(SLOT).fill(''); private cell = ''; private base = new URL(`${import.meta.env.BASE_URL}mien/`, document.baseURI).href;
   /** Miền đang đứng trong, đảo lẻ dưới chân. */ here: Theme | null = null; isle: Isle | null = null;
   constructor(private world: World, private art: Art) {
@@ -65,9 +67,11 @@ export class Wild {
   /** Đá núi, để tông môn trên trời dựng tảng đá rơi. */ get stone() { return this.green.rock; }
   private shared = new WeakMap<Geo, THREE.BufferGeometry>();
   /** Màu gửi lên card như ảnh thường, `look.ts` giải mã sRGB khi vẽ: để card tự giải mã thì riêng lần gửi đã mất 50 mili giây. */
-  private soil() {
-    return this.tex ??= dig(this.base).then(({ land, landN, layers }) => { const set = (l: Level[]) => { const t = new THREE.CompressedArrayTexture(l as never, l[0].width, l[0].height, layers, THREE.RGBAFormat as never, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = false; t.anisotropy = 8; t.needsUpdate = true; return t; }; return { land: set(land), landN: set(landN) }; });
+  private soil(k: 'dat' | 'khu') {
+    return this.tex.get(k) ?? this.tex.set(k, dig(this.base + k).then(({ land, landN, layers }) => { const set = (l: Level[]) => { const t = new THREE.CompressedArrayTexture(l as never, l[0].width, l[0].height, layers, THREE.RGBAFormat as never, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = false; t.anisotropy = 8; t.needsUpdate = true; return t; }; return { land: set(land), landN: set(landN) }; })).get(k)!;
   }
+  /** Ảnh lá, rong kèm độ phủ, của ba miền mở sau. */
+  private sheet(k: 'tan' | 'rong') { return this.sheets.get(k) ?? this.sheets.set(k, (async () => { try { const [map, al] = await Promise.all([image(`mien/${k}.avif`), image(`mien/${k}-a.avif`)]); for (const t of [map, al]) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4; } return { map, al, size: (map.image as { width: number }).width }; } catch { return null; } })()).get(k)!; }
   private prop(p: PropName) { return this.props.get(p) ?? this.props.set(p, (async () => { try { const [g, m, n] = await Promise.all([shape(`mien/${p}.bin`), image(`mien/${p}.avif`), image(`mien/${p}-n.avif`)]); return { g, m, n }; } catch { return null; } })()).get(p)!; }
 
   /** Hàng từ luồng nền về: chia thành từng việc nhỏ, mỗi khung hình làm một việc. */
@@ -75,15 +79,22 @@ export class Wild {
     const far = b.id.endsWith(':xa'), id = far ? b.id.slice(0, -3) : b.id, s = this.sites.find(q => q.id === id) ?? this.isles.get(id); if (!s) return; if (!far) s.state = 'raising';
     const g = new THREE.Group(), T = s.theme, face = s.isle ? FACE[s.isle.look] : null, ground = T && T !== 'thien' ? T : face?.soil, tone = T ?? face?.tone, list: THREE.Mesh[] = [], r = this.kit![0]; let mats: Record<MatName, THREE.Material>, soil: THREE.Material, stone: THREE.Material; const add = (m: THREE.Mesh) => { list.push(m); g.add(m); };
     this.steps.push(async () => {
-      if (ground) { const t = await this.soil(); for (const x of [t.land, t.landN]) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(x); } const own = (k: typeof ground) => ({ land: wildLand(t, k), rock: wildLand(t, k, true) }), e = T ? own(ground) : this.earth.get(ground) ?? this.earth.set(ground, own(ground)).get(ground)!; soil = e.land; stone = e.rock; }
+      if (far && isLate(T)) soil = stone = farLand(T);
+      else if (ground) { const t = await this.soil(soilSet(ground)); for (const x of [t.land, t.landN]) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(x); } const own = (k: typeof ground) => ({ land: wildLand(t, k), rock: wildLand(t, k, true) }), e = T ? own(ground) : this.earth.get(ground) ?? this.earth.set(ground, own(ground)).get(ground)!; soil = e.land; stone = e.rock; }
       else if (s.isle) { soil = b.soil ? lamLand(this.art, b.soil) : isleLand(this.art, s.isle.look, 'terrain'); stone = isleLand(this.art, s.isle.look, 'rock'); } else { soil = this.green.land; stone = this.green.rock; } s.chart = b.chart; if (b.herbs && b.bins) { for (let i = 5; i < b.herbs.length; i += 8) b.herbs[i] = ORDER.indexOf(CLUMPS[b.herbs[i]]); s.turf = { herbs: b.herbs, bins: b.bins }; } s.spot = b.spot ?? null; s.lawn = b.lawn ?? null; s.dens = b.dens ?? [];
     });
     this.steps.push(() => { for (const m of this.ground(b, soil, !far)) add(m); });
+    if (far && isLate(T)) this.steps.push(() => { for (const o of farDress(T)) { list.push(o as THREE.Mesh); g.add(o); } });
     if (!far) {
       if (b.build.length) this.steps.push(() => { mats = T ? buildMaterials(this.art, outdoors, TONE[T], T) : this.kinds.get(tone ?? '') ?? this.kinds.set(tone ?? '', buildMaterials(this.art, outdoors, tone && TONE[tone], tone)).get(tone ?? '')!; for (const [k, q] of b.build) { const m = new THREE.Mesh(this.geo(q), mats[k as MatName]); m.castShadow = m.receiveShadow = true; add(m); } for (const [k, q] of b.fine) { const m = new THREE.Mesh(this.geo(q), mats[k as MatName]); m.receiveShadow = true; m.geometry.computeBoundingSphere(); s.fine.push({ m, s: m.geometry.boundingSphere! }); add(m); } });
       this.steps.push(() => b.rocks.forEach((a, i) => { if (!a.length) return; const m = new THREE.InstancedMesh(this.rocks[i], stone, a.length / 16); (m.instanceMatrix.array as Float32Array).set(a); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); add(m); }));
       for (const p of new Set(b.props.map(q => q.p))) this.steps.push(async () => { const a = await this.prop(p); if (!a) return; for (const x of [a.m, a.n]) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(x); } this.stand(p, a, b.props.filter(q => q.p === p), tone).forEach(add); });
       if (s.isle) this.steps.push(() => { for (const c of isleAir(s.isle!)) g.add(c); }); if (T === 'thien') this.steps.push(() => { const c = cloudSea(); list.push(c); g.add(c); }); if (T === 'minh') this.steps.push(() => { const c = gloomFog(); list.push(c); g.add(c); });
+      if (isLate(T)) this.steps.push(async () => { // lá, thác, cá: từng thứ một việc
+        const a = T === 'tri' ? null : await this.sheet('rong'), c = T === 'moc' ? await this.sheet('tan') : null; for (const q of [a, c]) if (q) for (const x of [q.map, q.al]) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(x); }
+        for (const f of nearDress(T, a)) { await new Promise(k => requestAnimationFrame(k)); const o = f(); list.push(o as THREE.Mesh); g.add(o); }
+        if (c) { await new Promise(k => requestAnimationFrame(k)); const o = new THREE.Group(), l = crown(c), x = puffs(); o.add(l, x); this.leaf = { near: l, far: x }; list.push(o as never); g.add(o); }
+      });
       if (b.solid) { const o = b.solid; this.steps.push(() => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(o.pos, 3)); s.body = { id: s.id, at: s.group.position, R: s.R, bvh: MeshBVH.deserialize(o.bvh, q, { setIndex: true }), built: o.built, ghost: o.ghost }; this.world.bodies.push(s.body); }); }
     }
     this.steps.push(async () => { const [r, cam, rt] = this.kit!; await warm(r, g, cam, this.world.scene, rt); });
@@ -95,8 +106,9 @@ export class Wild {
     for (const [tag, wood] of woods) this.steps.push(() => this.world.veg.forest.plant(tag, wood.map(t => ({ kind: this.world.veg.first[t.sp === 'wildpine' ? 'wild' : t.sp] + Math.floor(((t.yaw * 7.3) % 1) * this.world.veg.forms[t.sp === 'wildpine' ? 'wild' : t.sp]), x: t.x + s.group.position.x, y: t.y, z: t.z + s.group.position.z, s: t.s, yaw: t.yaw, tilt: 0.05, tint: new THREE.Color(...t.tint) }))));
   }
   private stand(p: PropName, a: { g: THREE.BufferGeometry; m: THREE.Texture; n: THREE.Texture }, l: PropSpot[], T?: Theme) {
-    const tint = { huyet: [0.80, 0.66, 0.64], minh: [0.72, 0.82, 0.74], bang: [1, 1, 1], chien: [1.05, 0.95, 0.80], thien: [1, 1, 1] }[T ?? 'thien'], mat = outdoors(raw(new THREE.MeshStandardMaterial({ map: a.m, normalMap: a.n, roughness: PROP[p].rough, color: new THREE.Color(...(p === 'khocthu' || p === 'quymon' || p === 'matuong_da' ? tint : [1, 1, 1]) as [number, number, number]) }))); if (p === 'bangtinh') { mat.emissive = new THREE.Color(0.05, 0.13, 0.22); mat.emissiveMap = a.m; }
+    const tint = { huyet: [0.80, 0.66, 0.64], minh: [0.72, 0.82, 0.74], bang: [1, 1, 1], chien: [1.05, 0.95, 0.80], thien: [1, 1, 1], tri: [1, 1, 1], moc: [1, 1, 1], hai: [1, 1, 1] }[T ?? 'thien'], mat = outdoors(raw(new THREE.MeshStandardMaterial({ map: a.m, normalMap: a.n, roughness: PROP[p].rough, color: new THREE.Color(...(p === 'khocthu' || p === 'quymon' || p === 'matuong_da' ? tint : [1, 1, 1]) as [number, number, number]) }))); if (p === 'bangtinh') { mat.emissive = new THREE.Color(0.05, 0.13, 0.22); mat.emissiveMap = a.m; }
     const fill = ({ huyet: [0.60, 0.25, 0.18], minh: [0.10, 0.26, 0.20] } as Partial<Record<Theme, [number, number, number]>>)[T ?? 'thien']; if (fill) { mat.emissive = new THREE.Color(...fill); mat.emissiveMap = a.m; }
+    const own = ({ nam: [0.05, 0.21, 0.19], sanho: [0.30, 0.16, 0.18], trai: [0.34, 0.42, 0.46], longtru: [0.10, 0.20, 0.22], tauma: [0.03, 0.07, 0.08], phuong: [0.06, 0.07, 0.06] } as Partial<Record<PropName, [number, number, number]>>)[p]; if (own) { mat.emissive = new THREE.Color(...own); mat.emissiveMap = a.m; }
     const cells = new Map<string, PropSpot[]>(); for (const q of l) { const k = `${Math.floor(q.x / 230)},${Math.floor(q.z / 230)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(q); }
     const lay_ = (g: THREE.BufferGeometry, mt: THREE.Material, c: PropSpot[], sh: boolean) => { const m = new THREE.InstancedMesh(g, mt, c.length), M = new THREE.Matrix4(); c.forEach((q, i) => m.setMatrixAt(i, M.compose(new V(q.x, q.y, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q.tilt ?? 0, q.yaw, (q.tilt ?? 0) * 0.6, 'YXZ')), new V(q.s, q.s, q.s)))); m.castShadow = m.receiveShadow = sh; m.computeBoundingSphere(); return m; };
     const all = [...cells.values()].map(c => lay_(a.g, mat, c, true));
@@ -107,14 +119,16 @@ export class Wild {
   turn(p: THREE.Vector3) { const x = Math.abs(p.x) > LOOP / 2 ? -Math.sign(p.x) * LOOP : 0, z = Math.abs(p.z) > LOOP / 2 ? -Math.sign(p.z) * LOOP : 0; if (!x && !z) return null; for (const s of this.isles.values()) this.shift(s, x, z); return new V(x, 0, z); }
   private shift(s: Site, x: number, z: number) { s.group.position.x += x; s.group.position.z += z; s.x += x; s.z += z; for (const k of s.trees) this.world.veg.forest.shift(k, x, z); }
   update(dt: number, p: THREE.Vector3, cam: THREE.Vector3) {
-    this.here = wildAt(p.x, p.y, p.z)?.id ?? null; this.isle = this.here ? null : isleUnder(p.x, p.y, p.z); this.motes.update(dt, this.here ?? (this.isle ? airOf(this.isle, wrap(p.x - this.isle.x), wrap(p.z - this.isle.z)) : null), cam, VIEW.h); if (!this.worker) return;
+    this.here = wildAt(p.x, p.y, p.z)?.id ?? null; const sunk = this.here !== 'hai' || p.y < 6; this.isle = this.here ? null : isleUnder(p.x, p.y, p.z); this.motes.update(dt, sunk && this.here ? this.here : (this.isle ? airOf(this.isle, wrap(p.x - this.isle.x), wrap(p.z - this.isle.z)) : null), cam, VIEW.h); if (!this.worker) return;
     if (!this.busy && this.steps.length) { const f = this.steps.shift()!; try { const x = f(); if (x) { this.busy = true; x.catch(e => console.warn('miền', e)).finally(() => { this.busy = false; }); } } catch (e) { console.warn('miền', e); } }
     for (const s of this.sites) {
       s.group.position.x = p.x + wrap(s.x - p.x); s.group.position.z = p.z + wrap(s.z - p.z); const d = Math.hypot(s.group.position.x - p.x, s.group.position.z - p.z) - s.R; if (d < WILD.near && s.state === 'idle') { s.state = 'asked'; this.ask({ id: s.id, base: this.base, kind: 'near', theme: s.theme! }); }
+      if (s.id === 'hai') HOLE.value.set(s.group.position.x, s.group.position.z, EYE.r, s.far || s.near ? 1 : 0);
+      if (s.id === 'moc' && this.leaf) { const n = Math.hypot(s.group.position.x - cam.x, s.group.position.z - cam.z) < 950; this.leaf.near.visible = n; this.leaf.far.visible = !n; }
       if (s.fine.length) for (const q of s.fine) q.m.visible = s.state === 'here' && cam.distanceTo(this.spot.copy(q.s.center).add(s.group.position)) < q.s.radius + 170;
     }
     const ci = Math.floor(p.x / CELL), cj = Math.floor(p.z / CELL), k = `${ci},${cj}`; if (k !== this.cell) { this.cell = k; this.stream(ci, cj, p); }
-    let turf: Site | null = null; for (const s of this.isles.values()) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); if (s.turf && d < s.isle!.R + 100) turf = s; if (s.fine.length) for (const q of s.fine) q.m.visible = d < s.R + 200 && cam.distanceTo(this.spot.copy(q.s.center).add(s.group.position)) < q.s.radius + 170; } this.world.veg.isle.hold(turf?.turf ?? null, turf?.group.position); this.world.veg.lawn.hold(turf?.lawn ?? null, turf?.group.position);
+    let turf: Site | null = this.sites.find(s => s.turf && Math.hypot(s.group.position.x - cam.x, s.group.position.z - cam.z) < s.R + 130) ?? null; for (const s of this.isles.values()) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); if (s.turf && d < s.isle!.R + 100) turf = s; if (s.fine.length) for (const q of s.fine) q.m.visible = d < s.R + 200 && cam.distanceTo(this.spot.copy(q.s.center).add(s.group.position)) < q.s.radius + 170; } this.world.veg.isle.hold(turf?.turf ?? null, turf?.group.position); this.world.veg.lawn.hold(turf?.lawn ?? null, turf?.group.position);
     for (const s of this.isles.values()) if (s.rise > 0) { s.rise = Math.max(0, s.rise - dt / 2.6); const e = s.rise * s.rise * (3 - 2 * s.rise); s.near!.position.y = -e * (s.isle!.h + 40); }
     const lam = this.isles.get('dlam'); if (lam) SOIL_AT.value.set(lam.group.position.x, lam.group.position.z); this.shoal(p);
   }
@@ -135,6 +149,14 @@ export class Wild {
   trunks(p: THREE.Vector3, out: (x: number, z: number, m: number) => void, r: number) { for (const s of this.isles.values()) { const q = s.group.position, x = p.x - q.x, z = p.z - q.z; if (!s.wood.size || Math.abs(x) > s.R || Math.abs(z) > s.R) continue; const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const t of s.wood.get(a * 4096 + b) ?? []) out(t[0] + q.x, t[1] + q.z, t[2] + r); } }
   /** Các đảo lẻ đã dựng xong quanh đây. */
   near() { return [...this.isles.values()].filter(s => s.isle && s.body).map(s => ({ id: s.id, isle: s.isle!, at: s.group.position, spot: s.spot, dens: s.dens })); }
+  /** Tiếng thác nghe lớn chừng nào (0 tới 1) ở chỗ `p`: hai ngọn thác Dao Trì, màn nước quanh Hải Nhãn. */
+  roar(p: THREE.Vector3) {
+    const s = this.sites.find(q => q.id === this.here); if (!s || (s.id !== 'hai' && s.id !== 'tri')) return 0; const x = p.x - s.group.position.x, z = p.z - s.group.position.z;
+    if (s.id === 'hai') { const e = Math.abs(Math.hypot(x, z) - EYE.r + 6); return Math.max(p.y < 0 && Math.hypot(x, z) < EYE.r ? 0.34 : 0, clamp(1 - Math.hypot(e, Math.max(0, p.y)) / 120, 0, 1) ** 1.6); }
+    return Math.max(...POOLS.map(([t, q]) => { const o = lay('tri', t - 20, q); return clamp(1 - Math.hypot(x - o.x, Math.max(0, p.y - 230), z - o.z) / 150, 0, 1) ** 1.8; }));
+  }
+  /** Miền lớn đã dựng xong, để đàn thú lành về ở. */
+  lands() { return this.sites.filter(s => s.body).map(s => ({ id: s.id, at: s.group.position })); }
   /** Số liệu để thử. */
   get stats() { return { steps: this.steps.length, busy: this.busy, isles: this.isles.size, bodies: this.world.bodies.length, sites: this.sites.map(s => `${s.id}:${s.state}${s.far ? '+xa' : ''}`) }; }
 }

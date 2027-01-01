@@ -28,7 +28,7 @@ const at = (v: number, c: number) => `${((v - c + SPAN) / (SPAN * 2)) * 100}%`, 
 const NAMES: [string, number, number, number?][] = [['Quần đảo Đạp Vân', 0, -292, 1], [LANDS.thu.name, LAM.x - 30, LAM.z - 392, 1], ...Object.values(ZONES).map((q): [string, number, number] => [q.name, LAM.x + q.x, LAM.z + q.z]), [LANDS.thuoc.name, LANDS.thuoc.x, LANDS.thuoc.z - 204, 1], [LANDS.kiem.name, LANDS.kiem.x, LANDS.kiem.z - 212, 1], [SKY_ISLE, FLOATS[0].x + 20, FLOATS[0].z - 190, 1], [NEST.name, NEST.x + 150, NEST.z + 118, 1], ['Kiếm đài', DAIS.x, DAIS.z + 52], ['Dược lư', LODGE.x + 6, LODGE.z - 28], ['Linh điền', FIELDS[1].x - 4, FIELDS[1].z - 2]];
 
 /** Bản đồ rộng: cả các miền ngoài khơi. Ra quá xa quần đảo thì lấy người làm tâm. */
-const FAR = 2820, INK: Record<Theme, [number, number, number]> = { huyet: [112, 62, 54], minh: [82, 104, 98], bang: [206, 222, 232], chien: [186, 148, 104], thien: [150, 178, 120] };
+const FAR = 3200, INK: Record<Theme, [number, number, number]> = { huyet: [112, 62, 54], minh: [82, 104, 98], bang: [206, 222, 232], chien: [186, 148, 104], thien: [150, 178, 120], tri: [222, 206, 196], moc: [78, 118, 62], hai: [214, 200, 168] };
 /** Màu đảo lẻ theo kiểu; không ghi là màu cỏ. */
 const TINT: Partial<Record<Look, [number, number, number]>> = { truc: [112, 142, 88], dao: [214, 158, 166], phong: [190, 92, 58], hanh: [216, 172, 70], hoa: [104, 58, 50], bang: INK.bang, san: [226, 214, 182], cot: [104, 114, 98], kiem: [138, 140, 144], tich: [128, 136, 104], loi: [82, 82, 102], sa: [206, 168, 112], quy: [110, 124, 122], bach: [206, 168, 190] };
 /** Bản đồ lớn (phím Tab). Mở ra thì game dừng lại, không ai rơi trong lúc xem đường. */
@@ -44,11 +44,11 @@ export class Atlas {
   }
   /** Chọn miền muốn tới: dấu đỏ trên màn hình chơi sẽ chỉ tới đó. */
   choose(id: Theme) { (document.activeElement as HTMLElement | null)?.blur(); way.pick(id, this.p!.pos); this.view(this.last = true); this.list(); }
-  /** Tay cầm: lần lượt qua năm miền rồi tới tắt mốc. */
+  /** Tay cầm: lần lượt qua các miền rồi tới tắt mốc. */
   turn(by: number) { const L = [...REGIONS.map(r => r.id as string), 'khong'], g = way.goal(this.p!.pos)?.id ?? 'khong'; save.aim = L[(L.indexOf(g) + by + L.length) % L.length]; this.view(this.last = true); this.list(); }
-  /** Bảng năm miền: xa bao nhiêu, vừa sức cảnh giới nào, đã tới chưa. */
+  /** Bảng các miền: xa bao nhiêu, vừa sức cảnh giới nào, đã tới chưa. */
   private list() {
-    const p = this.p!.pos, g = way.goal(p); REGIONS.forEach((r, i) => { const e = this.rows[i], d = reachOf(r, p); e.className = `${r === g ? 'goal' : ''}${save.gone.includes(r.id) ? ' gone' : ''}`; e.lastElementChild!.textContent = `${d ? far(d) : 'đang ở đây'} · ${r.level === null ? 'trên tầng mây, không có phe ác' : `${REALMS[r.level].name} tới ${REALMS[r.upto!].name}`}${save.gone.includes(r.id) && d ? ' · đã tới' : ''}`; });
+    const p = this.p!.pos, g = way.goal(p); REGIONS.forEach((r, i) => { const e = this.rows[i], d = reachOf(r, p); e.className = `${r === g ? 'goal' : ''}${save.gone.includes(r.id) ? ' gone' : ''}`; e.lastElementChild!.textContent = `${d ? far(d) : 'đang ở đây'} · ${r.id === 'thien' ? 'trên tầng mây, không có phe ác' : r.level === null ? 'chốn yên lành, không có phe ác' : `${REALMS[r.level].name} tới ${REALMS[r.upto!].name}`}${save.gone.includes(r.id) && d ? ' · đã tới' : ''}`; });
     for (const l of this.lands) l.e.classList.toggle('goal', !!g && l.id === g.id);
   }
   /** Đổi giữa bản đồ quần đảo và bản đồ bốn bể. */
@@ -67,12 +67,12 @@ export class Atlas {
   private full = false; private seen = 0;
   /** Mở bản đồ lúc các miền còn đang dựng thì dựng xong miền nào vẽ thêm miền ấy. */
   tick() { if (this.wide && !this.full && this.world.wild.sites.filter(s => s.chart).length > this.seen) this.chart(); }
-  /** Vẽ bản đồ bốn bể quanh tâm `c`: quần đảo thu nhỏ, năm miền và các đảo lẻ. */
+  /** Vẽ bản đồ bốn bể quanh tâm `c`: quần đảo thu nhỏ, các miền và đảo lẻ. */
   private chart() {
     const N = 900, k = (FAR * 2) / N, c = this.far, x = c.getContext('2d')!; c.width = c.height = N; const I = x.createImageData(N, N), D = I.data, { x: cx, z: cz } = this.c, H = this.world.ground.h;
     const put = (i: number, j: number, y: number, dx: number, dz: number, w: number, ink: [number, number, number]) => { const o = (j * N + i) * 4, sl = Math.hypot(dx, dz) / w, L = clamp(0.88 + (dx + dz) * (0.62 / w) / Math.sqrt(1 + sl * sl), 0.42, 1.34), q = sstep(0.6, 1.4, sl) * 0.3, n = noise2(i * 0.11, j * 0.11) * 10; for (let t = 0; t < 3; t++) D[o + t] = mix(ink[t], 150, q) * L + n; void y; };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const X = cx + (i + 0.5) * k - FAR, Z = cz + (j + 0.5) * k - FAR, n = noise2(X * 0.0035, Z * 0.0035) * 9 + noise2(i * 0.07 + 7, j * 0.07) * 4, o = (j * N + i) * 4; D[o] = 20 + n; D[o + 1] = 58 + n; D[o + 2] = 76 + n; D[o + 3] = 255; }
-    const area = (X: number, Z: number, R: number, h: (x: number, z: number) => number, ink: [number, number, number], e: number) => { const ox = wrap(X - cx), oz = wrap(Z - cz); for (let j = Math.max(0, Math.floor((oz - R + FAR) / k)); j < Math.min(N, (oz + R + FAR) / k); j++) for (let i = Math.max(0, Math.floor((ox - R + FAR) / k)); i < Math.min(N, (ox + R + FAR) / k); i++) { const lx = (i + 0.5) * k - FAR - ox, lz = (j + 0.5) * k - FAR - oz, y = h(lx, lz); if (y > 0.4) put(i, j, y, h(lx + e, lz) - h(lx - e, lz), h(lx, lz + e) - h(lx, lz - e), e * 2, ink); else if (y > -26) { const o = (j * N + i) * 4, s = sstep(-26, -1, y) * 0.8; D[o] = mix(D[o], 96, s); D[o + 1] = mix(D[o + 1], 146, s); D[o + 2] = mix(D[o + 2], 150, s); } } };
+    const area = (X: number, Z: number, R: number, h: (x: number, z: number) => number, ink: [number, number, number], e: number) => { const ox = wrap(X - cx), oz = wrap(Z - cz); for (let j = Math.max(0, Math.floor((oz - R + FAR) / k)); j < Math.min(N, (oz + R + FAR) / k); j++) for (let i = Math.max(0, Math.floor((ox - R + FAR) / k)); i < Math.min(N, (ox + R + FAR) / k); i++) { const lx = (i + 0.5) * k - FAR - ox, lz = (j + 0.5) * k - FAR - oz, y = h(lx, lz); if (y > 0.4) put(i, j, y, h(lx + e, lz) - h(lx - e, lz), h(lx, lz + e) - h(lx, lz - e), e * 2, ink); else if (y < -40) { const o = (j * N + i) * 4, s = 0.5 + 0.5 * sstep(-88, -64, y); D[o] = mix(8, 58, s); D[o + 1] = mix(38, 150, s); D[o + 2] = mix(58, 164, s); } /* lòng Hải Nhãn */ else if (y > -26) { const o = (j * N + i) * 4, s = sstep(-26, -1, y) * 0.8; D[o] = mix(D[o], 96, s); D[o + 1] = mix(D[o + 1], 146, s); D[o + 2] = mix(D[o + 2], 150, s); } } };
     area(0, 0, 1020, (X, Z) => { const i = Math.round(X - GX), j = Math.round(Z - GZ); return i < 0 || j < 0 || i >= GW || j >= GW ? -28 : H[j * GW + i]; }, [126, 150, 104], 6);
     area(LAM.x, LAM.z, LAM.R * 1.25, lam, [118, 146, 98], 6);
     for (const s of this.world.wild.sites) if (s.chart && s.theme) { const { n, half, h } = s.chart; area(s.x, s.z, half, (X, Z) => { const u = clamp((X / half * 0.5 + 0.5) * n - 0.5, 0, n - 1.001), v = clamp((Z / half * 0.5 + 0.5) * n - 0.5, 0, n - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j; return mix(mix(h[j * n + i], h[j * n + i + 1], a), mix(h[(j + 1) * n + i], h[(j + 1) * n + i + 1], a), b); }, INK[s.theme], 7); }

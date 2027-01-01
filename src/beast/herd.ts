@@ -7,6 +7,7 @@ import type { Hue } from '../core/burst';
 import type { Look } from '../world/wild/isles';
 import { LANDS } from '../world/lands';
 import { LAKE, LAM } from '../world/wild/lam';
+import { lay } from '../world/wild/regions';
 import { clamp, damp, mix, rng } from '../core/noise';
 import { Larder } from '../core/larder';
 import { loadQuad, Quad, type Breed, type QuadArt } from './quad';
@@ -35,6 +36,9 @@ const LAM_HERDS: Plan[] = [
   { kind: 'huou', x: 78, z: -84, r: 15, n: 3, young: 2, sip: shore(-0.76) }, { kind: 'cao', x: 146, z: -150, r: 16, n: 3, young: 3 }, { kind: 'khi', x: 176, z: 14, r: 16, n: 4, young: 2 },
   { kind: 'rua', x: -56, z: -82, r: 13, n: 3, young: 3, sip: shore(-2.3, -3) }, { kind: 'rua', x: -226, z: -28, r: 12, n: 2, young: 1 },
 ];
+/** Dao Trì không có phe ác nên hươu, cáo, rùa ở khắp nơi. */
+const spotIn = (t: number, s: number) => { const q = lay('tri', t, s); return { x: q.x, z: q.z }; };
+const TRI_HERDS: Plan[] = [{ kind: 'huou', ...spotIn(34, -222), r: 15, n: 4, young: 2 }, { kind: 'cao', ...spotIn(0, 236), r: 12, n: 2, young: 3 }, { kind: 'huou', ...spotIn(254, 128), r: 12, n: 3, young: 1 }, { kind: 'rua', ...spotIn(392, -30), r: 12, n: 2, young: 2 }];
 const HOME_HERDS: Plan[] = [{ kind: 'huou', x: LANDS.thu.x + 46, z: LANDS.thu.z + 52, r: 18, n: 4, young: 2 }, { kind: 'cao', x: LANDS.thu.x - 74, z: LANDS.thu.z - 26, r: 14, n: 2, young: 2 }, { kind: 'huou', x: LANDS.thuoc.x + 26, z: LANDS.thuoc.z - 14, r: 13, n: 2, young: 1 }];
 /** Đàn thú lành hợp với từng kiểu đảo lẻ; kiểu không có tên ở đây là đất dữ, không có đàn nào. */
 const ISLE: Partial<Record<Look, Kind[]>> = { truc: ['khi'], dao: ['cao', 'huou'], phong: ['huou'], hanh: ['huou'], bang: ['gau'], san: ['rua'], tich: ['khi'], nguyet: ['rua', 'huou'], treo: ['huou'], sa: ['rua'], quy: ['rua'], mon: ['khi'], bach: ['cao', 'huou'], tung: ['huou'], thach: ['khi'] };
@@ -56,7 +60,7 @@ export class Herds {
   }
   /** Đất mới dựng xong thì có đàn mới, đất đã cất thì đàn cũng đi. */
   private settle() {
-    const here = this.world.wild.near(), ids = new Set(here.map(s => s.id)); for (const [id, l] of this.flocks) if (id !== 'nha' && !ids.has(id)) { for (const f of l) for (const b of f.all) this.hide(b); this.flocks.delete(id); }
+    const here = this.world.wild.near(), tri = this.world.wild.lands().find(s => s.id === 'tri'), ids = new Set([...here.map(s => s.id), ...(tri ? ['tri'] : [])]); if (tri && !this.flocks.has('tri')) this.flocks.set('tri', this.gather('tri', tri.at, TRI_HERDS)); for (const [id, l] of this.flocks) if (id !== 'nha' && !ids.has(id)) { for (const f of l) for (const b of f.all) this.hide(b); this.flocks.delete(id); }
     for (const s of here) if (!this.flocks.has(s.id)) {
       if (s.isle.look === 'lam') { this.flocks.set(s.id, this.gather(s.id, s.at, LAM_HERDS)); continue; }
       const K = ISLE[s.isle.look], den = s.dens.length > 1 ? s.dens.at(-1)! : null; if (!K || !den) { this.flocks.set(s.id, []); continue; } const r = rng(s.isle.seed * 5 + 3), kind = K[Math.floor(r() * K.length)]; this.flocks.set(s.id, this.gather(s.id, s.at, [{ kind, x: den[0], z: den[2], r: 13, n: 2 + Math.floor(r() * 2), young: 1 + Math.floor(r() * 2) }]));

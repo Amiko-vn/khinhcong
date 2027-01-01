@@ -15,6 +15,7 @@ import { Cry, Presence } from './aura';
 import { ease, type Pair } from './spring';
 import { loadLuan } from './art';
 import { BREED } from './thu';
+import { seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a), wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Linh thú kết duyên được. `at`: nơi ở (mặt đất tìm lại lúc tải); `realm`: cảnh giới nào thì chịu theo; `qi`: khí hồi thêm mỗi giây lúc đi cùng, `heal`: máu hồi thêm mỗi giây (phần trăm); `bite`: ra trận cùng thì mấy giây đánh một đòn (0 là không đánh). */
@@ -44,7 +45,7 @@ export class Spirits {
   private body: Partial<Record<Kin['id'], Quad | Luan>> = {}; private look = 0;
   start(r: THREE.WebGLRenderer, cam: THREE.Camera, scene: THREE.Scene, rt: THREE.WebGLRenderTarget) { this.stock.start({ r, cam, scene, rt }); }
   get pet() { return this.all.find(o => o.k.id === save.pet) ?? null; }
-  private floor(p: THREE.Vector3, up = 3) { const h = this.world.raycast(new V(p.x, p.y + up, p.z), DOWN, 160); return h ? Math.max(0.2, h.point.y) : 0.2; }
+  private floor(p: THREE.Vector3, up = 3) { const h = this.world.raycast(new V(p.x, p.y + up, p.z), DOWN, 160); return h ? Math.max(seaAt(p.x, p.z) + 0.2, h.point.y) : 0.2; }
   private chest(o: One) { return o.q ? o.q.at(2) : o.pos.clone(); }
   private bring(o: One) { const p = this.player, s = new V(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); o.pos.copy(p.pos).addScaledVector(s, 2.6 * o.side).addScaledVector(new V(Math.sin(p.yaw), 0, Math.cos(p.yaw)), -2.5); o.pos.y = o.e ? p.pos.y + 4 : p.mode === 'ground' ? this.floor(o.pos) : p.pos.y; o.vel.copy(p.vel); o.yaw = p.yaw; }
   private bloom(o: One, n = 40) { const c = this.chest(o); this.fx.burst.flash(c, 4, o.k.hue, 0.35); this.fx.burst.petals(c, n >> 1, o.k.hue, 6, 0.16); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; this.fx.mote(c, new V(Math.cos(a) * 3, rnd(0.5, 5), Math.sin(a) * 3).multiplyScalar(rnd(0.4, 1.2)), rnd(0.07, 0.16), 1.2, o.k.hue); } }

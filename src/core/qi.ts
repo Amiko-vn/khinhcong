@@ -8,6 +8,7 @@ import { rankOf } from '../player/regalia';
 import type { Effects } from './fx';
 import type { Hue } from './burst';
 import { clamp, mix, sstep } from './noise';
+import { seaAt } from '../world/wild/regions';
 
 /** Chưởng phong: vỏ khí cong, dấu bàn tay khổng lồ, vòng gió quét ngang và quả cầu khí tụ giữa hai tay. */
 const V = THREE.Vector3;
@@ -122,9 +123,9 @@ export class QiArt {
         }
         g.pos.addScaledVector(g.dir, sp); g.drip -= sp;
         if (g.kind === 'shell' && g.drip < 0) { // lướt sát đất hay mặt nước thì cuốn bụi, nước theo
-          g.drip = 1.1; const down = this.world.raycast(g.pos, this.ray.set(0, -1, 0), 2.2 + s * 0.4), wet = g.pos.y < 2.2;
+          g.drip = 1.1; const down = this.world.raycast(g.pos, this.ray.set(0, -1, 0), 2.2 + s * 0.4), sea = seaAt(g.pos.x, g.pos.z, g.pos.y), wet = g.pos.y < sea + 2.2;
           if (down) this.fx.puff(down.point, g.big ? 5 : 2, { v: 1.6, up: 1, size: 0.6, a: 0.2, dir: g.dir.clone().multiplyScalar(4) });
-          else if (wet) this.fx.puff(this.ray.copy(g.pos).setY(0.1), g.big ? 8 : 4, { v: 1.6, up: 5, size: 0.24, a: 0.7, c: [0.9, 0.97, 1], g: 14, life: 0.7, dir: g.dir.clone().multiplyScalar(5) });
+          else if (wet) this.fx.puff(this.ray.copy(g.pos).setY(sea + 0.1), g.big ? 8 : 4, { v: 1.6, up: 5, size: 0.24, a: 0.7, c: [0.9, 0.97, 1], g: 14, life: 0.7, dir: g.dir.clone().multiplyScalar(5) });
         }
       }
       g.m.position.copy(g.pos); if (g.kind === 'ring') { g.m.scale.set(s, 0.75 + s * 0.09, s); g.m.rotation.y += dt * 2; } else g.m.scale.setScalar(s);

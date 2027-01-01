@@ -5,6 +5,7 @@ import type { PalmKind } from '../player/palm';
 import { Foe, type Arena, type Lair } from './foe';
 import { Quad, type Breed, type QuadArt } from './quad';
 import { Presence, type Soul } from './aura';
+import { seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3, DOWN = new V(0, -1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** U Minh Hổ. `see`: phát hiện từ xa bao nhiêu; `leash`: đuổi xa ổ bao nhiêu thì bỏ; `aim`: thu mình mấy giây trước khi vồ; `leap`: tốc độ vồ; `claw`, `swipe`, `flame`: sát thương vồ, tát, quỷ hoả; `rest`: vồ hụt thì đứng thở mấy giây. */
@@ -30,7 +31,7 @@ export abstract class Thu extends Foe {
   protected q: Quad; protected yaw = Math.random() * 6.28; protected fly = 0; protected spd = 0; private up = 0; private cloud = 0; protected spot = new V(); protected hop = 0; /** Đuổi trên không thì đứng trên kiếm chứ không đạp mây. */ protected ride = false; abstract readonly hue: Hue;
   constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: QuadArt, protected breed: Breed) { super(lair, home, a); this.q = new Quad(art, breed); this.pos.copy(home); this.pos.y = this.floor(home); this.spot.copy(this.pos); }
   get group() { return this.q.group; } get body() { return this.q; }
-  protected floor(p: THREE.Vector3) { const h = this.a.world.raycast(new V(p.x, p.y + 3, p.z), DOWN, 60); return h ? Math.max(0.25, h.point.y) : 0.25; }
+  protected floor(p: THREE.Vector3) { const h = this.a.world.raycast(new V(p.x, p.y + 3, p.z), DOWN, 60); return h ? Math.max(seaAt(p.x, p.z) + 0.25, h.point.y) : 0.25; }
   balls(): [THREE.Vector3, number, number][] { const s = this.breed.size; if (!this.q.group.visible) { const c = this.pos.clone().setY(this.pos.y + s * 0.75); return [[c, s * 0.6, 1]]; } return [[this.q.at(2), s * 0.46, 1], [this.q.at(5), s * 0.24, 1.5], [this.q.at(0), s * 0.44, 1]]; }
   /** Đi theo vận tốc `want` (mặt ngang). `chase`: đang đuổi người ở độ cao này; để trống thì bám đất. */
   protected run(want: THREE.Vector3, turn: number, dt: number, chase: number | null = null, face: number | null = null) {

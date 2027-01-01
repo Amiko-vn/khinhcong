@@ -15,6 +15,7 @@ import { Frost, ICE } from './frost';
 import { Phoenix } from './phoenix';
 import { STAR, Stars } from './stars';
 import { picture } from './relic';
+import { seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0);
 /** Tám bí thuật ngoài hàng phím 1 tới 6; phím và cảnh giới mở ra ở `RITES` (`src/player/palm.ts`). Thế 12: Pháp Tướng Hộ Trận, 13: Băng Phách Liên Hoa, 14: Hoả Phượng Liệu Nguyên, 15: Thất Tinh Trụy; 16 tới 19 là bốn chiêu của bốn cảnh giới cao nhất (`supreme.ts`). */
@@ -27,13 +28,13 @@ export class Rites {
     if (!this.drawn) { this.drawn = true; try { const t = await picture('thuat/tran.avif'); await send(gl, [t]); this.fx.burst.paint(t); } catch (e) { this.drawn = false; console.warn('Không tải được trận đồ', e); } }
     for (const { k, rank: from } of RITES) { const a = k === 13 ? this.frost : k === 14 ? this.phoenix : k === 15 ? this.stars : k === 16 ? this.seal : k === 17 ? this.sun : k === 18 ? this.pool : k === 19 ? this.river : null; if (!a || from > rank || this.got.has(k)) continue; this.got.add(k); try { await send(gl, await a.load()); } catch (e) { this.got.delete(k); console.warn('Không tải được tranh bí thuật', e); } }
   }
-  private floor = (p: THREE.Vector3) => { const h = this.world.raycast(new V(p.x, p.y + 1, p.z), DOWN, 45); return h ? Math.max(0.1, h.point.y) : p.y > 6 ? p.y - 6 : 0.1; };
+  private floor = (p: THREE.Vector3) => { const h = this.world.raycast(new V(p.x, p.y + 1, p.z), DOWN, 45); return h ? Math.max(seaAt(p.x, p.z) + 0.1, h.point.y) : p.y > 6 ? p.y - 6 : 0.1; };
   /** Chỗ mục tiêu đang ở; không có yêu thú thì là điểm đã ngắm. */
   private get goal() { return this.foe && !this.foe.gone ? this.foe.heart : this.spot; }
   /** Gốc đoá sen: mặt đất dưới chân yêu thú, hay lơ lửng ngay dưới con đang bay. */ private low = true;
   private root(g: THREE.Vector3) { return g.clone().setY(this.low ? this.floor(g) : g.y - 3.2); }
   private aim(look: THREE.Vector3, far: number) {
-    const p = this.player, e = p.pos.clone().setY(p.pos.y + 1.2), h = this.world.raycast(e, look, far); this.spot.copy(h ? h.point : e.addScaledVector(look, far)); if (h) return; const g = this.world.raycast(this.spot, DOWN, 40); if (p.mode === 'ground' || (g && this.spot.y - g.point.y < 9)) this.spot.y = Math.max(0.2, g ? g.point.y : Math.min(this.spot.y, p.pos.y)) + 0.4;
+    const p = this.player, e = p.pos.clone().setY(p.pos.y + 1.2), h = this.world.raycast(e, look, far); this.spot.copy(h ? h.point : e.addScaledVector(look, far)); if (h) return; const g = this.world.raycast(this.spot, DOWN, 40); if (p.mode === 'ground' || (g && this.spot.y - g.point.y < 9)) this.spot.y = Math.max(seaAt(this.spot.x, this.spot.z) + 0.2, g ? g.point.y : Math.min(this.spot.y, p.pos.y)) + 0.4;
   }
   /** Sau lưng mục tiêu có vách núi thì kéo cảnh tượng lại gần cho khỏi lẫn vào đá. */
   private room(from: THREE.Vector3) { const e = from.clone().setY(from.y + 1.5); return (c: THREE.Vector3) => { const d = c.clone().sub(e), l = d.length(), h = this.world.raycast(e, d.divideScalar(l), l + 12); return h ? Math.max(0.35, (h.distance - 8) / l) : 1; }; }

@@ -6,6 +6,7 @@ import type { Arena } from '../beast/foe';
 import { shape } from '../beast/art';
 import { image } from '../beast/art';
 import type { Brush, Sect } from './brush';
+import { seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0), Z = new V(0, 0, 1);
 
@@ -44,7 +45,7 @@ export class Perils {
   async icy() { if (this.asked) return; this.asked = true; try { const [g, m, n] = await Promise.all([shape('mien/bangtinh.bin'), image('mien/bangtinh.avif', true), image('mien/bangtinh-n.avif', false)]); this.ice = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: m, normalMap: n, roughness: 0.2, emissive: 0x0b3a5c, emissiveIntensity: 0.6 }), 24); this.ice.frustumCulled = false; this.ice.count = 24; this.ice.castShadow = true; const M = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < 24; i++) this.ice.setMatrixAt(i, M); this.ice.visible = false; this.group.add(this.ice); } catch (e) { console.warn(e); } }
   private flow() { const f = this.flux.find(q => !q.on) ?? null; if (f) { f.on = true; f.u.uSeed.value = Math.random() * 50; } return f; }
   private free(f: Flux | null) { if (f) { f.on = false; f.m.visible = false; } }
-  private ground(p: THREE.Vector3) { const h = this.a.world.raycast(new V(p.x, p.y + 1.5, p.z), DOWN, 60); return Math.max(0.1, h ? h.point.y : 0); }
+  private ground(p: THREE.Vector3) { const h = this.a.world.raycast(new V(p.x, p.y + 1.5, p.z), DOWN, 60); return Math.max(seaAt(p.x, p.z) + 0.1, h ? h.point.y : 0); }
 
   /** Kiếm khí hay vuốt máu: từ `p` bay theo `d`, rộng `w` mét, nghiêng `roll` radian. */
   wave(p: THREE.Vector3, d: THREE.Vector3, w: number, speed: number, dmg: number, c: Hue, roll = 0, art: 'khi' | 'vuot' = 'khi') {

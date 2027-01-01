@@ -130,7 +130,7 @@ export class FlySword {
     b.visible = on || this.out < 1; const fast = sstep(5, 36, p.speed); this.glow.scale.set(2.6 + fast + this.tier * 0.7, 1.1 + fast * 0.4 + this.tier * 0.2, 1); this.glow.material.opacity = on ? 0.26 + 0.12 * fast + 0.04 * Math.sin(uTime.value * 3) : 0.35 * (1 - this.out);
     if (f.aura) { f.aura.uniforms.uA.value = B.flame * (on ? this.k * (0.55 + 0.45 * fast) : 1 - this.out); f.aura.uniforms.uFast.value = fast; }
     // là là mặt biển thì rẽ sóng
-    if (on && p.pos.y < 2.6 && p.speed > 9 && (this.wake += dt) > 0.045) { this.wake = 0; const r = new V(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); for (const s of [-1, 1]) fx.puff(p.pos.clone().setY(0.1).addScaledVector(r, s * 0.35), 2, { v: 0.6, up: 2.6 + fast * 2.5, size: 0.42, a: 0.42, c: [0.9, 0.97, 1.0], g: 9, life: 0.8, dir: r.clone().multiplyScalar(s * (1.4 + fast * 3)).addScaledVector(p.vel, 0.18) }); }
+    if (on && p.pos.y < 2.6 && p.pos.y > -2 && p.speed > 9 && (this.wake += dt) > 0.045) { this.wake = 0; const r = new V(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); for (const s of [-1, 1]) fx.puff(p.pos.clone().setY(0.1).addScaledVector(r, s * 0.35), 2, { v: 0.6, up: 2.6 + fast * 2.5, size: 0.42, a: 0.42, c: [0.9, 0.97, 1.0], g: 9, life: 0.8, dir: r.clone().multiplyScalar(s * (1.4 + fast * 3)).addScaledVector(p.vel, 0.18) }); }
     // tàn sáng rơi lại phía sau
     if (on && this.tier && Math.random() < dt * (3 + this.tier * 5) * (0.3 + fast)) fx.mote(W.set((Math.random() - 0.5) * B.wide * 3, 0, (Math.random() - STAND) * B.len).applyQuaternion(b.quaternion).add(b.position).clone(), new V(Math.random() - 0.5, Math.random() * 0.6 - 0.1, Math.random() - 0.5).addScaledVector(p.vel, 0.25), 0.07 + this.tier * 0.012, 0.9, C);
     this.escort(dt, on, fast, B, f, fx, p);

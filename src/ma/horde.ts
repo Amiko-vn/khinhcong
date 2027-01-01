@@ -21,7 +21,7 @@ import { Brush } from './brush';
 import { Demon, GUISES } from './demon';
 import type { Character } from '../player/character';
 import { FIENDS, POSTS, type Fiend, type FiendId } from './roster';
-import { lay, REGION, wrap, YARDS } from '../world/wild/regions';
+import { lay, REGION, wrap, YARDS, seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0);
 /** `near`: tới gần chừng này thì quân canh hiện ra; `drop`: đi xa thì cất đi; `both`: nhiều nhất mấy tên quèn cùng ra đòn; `gap`: hai tên ra đòn cách nhau ít nhất mấy giây; `raid`: mấy giây một lần bị tập kích quanh quần đảo (ít nhất, nhiều nhất); `shy`: quanh chùa chừng này mét thì không ai tới quấy. */
@@ -64,7 +64,7 @@ export class Horde implements Band {
     if (this.asked.has(id) || !this.kit) return; this.asked.add(id); const k = FIENDS[id], [r, cam, rt] = this.kit, tick = () => new Promise(f => requestAnimationFrame(f));
     try { const [a, b] = await Promise.all([skin(k.build.file), k.build.arm ? skin(k.build.arm.file).catch(e => { console.warn(e); return null; }) : null, this.brush.load(k.sect, r)]); for (const t of [a.map, a.nor, ...(b ? [b.map, b.nor] : [])]) { await tick(); r.initTexture(t); } const q = new Body(k.build, a, b, k.hue, 0); const g = q.echo(k.hue); q.group.add(g.m); await warm(r, q.group, cam, this.world.scene, rt); this.kept.push(q.group); /* giữ lại một bộ: bỏ chất liệu cuối cùng đi là chương trình vẽ cũng bị xoá theo, lần sau lại phải dịch */ this.skins.set(id, [a, b]); } catch (e) { console.warn(`Không tải được ${k.name}`, e); }
   }
-  private floor(p: THREE.Vector3) { const h = this.world.raycast(new V(p.x, p.y + 6, p.z), DOWN, 60); return h && h.point.y > 0.6 ? h.point.y : null; }
+  private floor(p: THREE.Vector3) { const h = this.world.raycast(new V(p.x, p.y + 6, p.z), DOWN, 60); return h && h.point.y > seaAt(p.x, p.z) + 0.6 ? h.point.y : null; }
   private make(k: Fiend, p: THREE.Vector3, yaw: number, chief: boolean, key: string, rank: number) {
     const [a, b] = this.skins.get(k.id)!, body = new Body(k.build, a, b, k.hue, this.seed++ * 0.73, (k.tall / 1.8) * (chief ? 1.28 : 1)), lair: Lair = { kind: 'ma', at: [p.x, p.y, p.z], rank, gain: k.gain * REALMS[realmOf(rank)].need, back: k.back }; body.u.uSkin.value = k.skin ?? 0;
     const m = new Ma(k, body, lair, p.clone(), yaw, this.arena, this, chief); this.tune(m); this.all.push(m); this.group.add(m.group); m.show(0.016, true); m.group.visible = false; void key; return m;

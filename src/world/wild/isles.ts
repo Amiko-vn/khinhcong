@@ -39,11 +39,13 @@ function chart() {
   const T: (Isle | null)[] = Array(M * M).fill(null), used = Object.fromEntries(KEYS.map(k => [k, 0])) as Record<Exclude<Look, 'lam'>, number>, list: Isle[] = [], cells = Array.from({ length: M * M }, (_, k) => [k % M, Math.floor(k / M)]).map(([i, j]) => [i, j, Math.hypot(wrap((i + 0.5) * CELL), wrap((j + 0.5) * CELL))]).sort((a, b) => a[2] - b[2] || a[0] - b[0] || a[1] - b[1]); // từ gần nhà ra xa, để quanh nhà đủ mọi kiểu nhất
   for (const [i, j] of cells) {
     const r = rng(i * 48271 + j * 69621 + 77), x = wrap((i + 0.22 + r() * 0.56) * CELL), z = wrap((j + 0.22 + r() * 0.56) * CELL); if (r() < 0.38 || Math.hypot(x, z) < 1640) continue;
-    const close = REGIONS.map(q => [q.id, Math.hypot(wrap(x - q.x), wrap(z - q.z)) - q.R] as const); if (close.some(q => q[1] < 250) || Math.hypot(wrap(x - LAM.x), wrap(z - LAM.z)) < LAM.R + 420) continue; let look: Exclude<Look, 'lam'> = 'truc', best = 1e9;
+    const close = REGIONS.slice(0, 5).map(q => [q.id, Math.hypot(wrap(x - q.x), wrap(z - q.z)) - q.R] as const); if (close.some(q => q[1] < 250) || Math.hypot(wrap(x - LAM.x), wrap(z - LAM.z)) < LAM.R + 420) continue; let look: Exclude<Look, 'lam'> = 'truc', best = 1e9;
     for (const k of KEYS) { let s = used[k] * 0.9 + r() * 1.6; for (const o of list) if (o.look === k) { const d = Math.hypot(wrap(o.x - x), wrap(o.z - z)); if (d < 3100) s += 40 * (1 - d / 3100) + 6; } const n = LOOKS[k].near, near = n ? close.find(q => q[0] === n)![1] : 0; if (n) s += near < 1700 ? -2.6 : k === 'bang' || k === 'hoa' ? 1.4 : 0; if (k === 'bang' && close.some(q => (q[0] === 'huyet' || q[0] === 'chien') && q[1] < 1500)) s += 30; if (k === 'hoa' && close.some(q => q[0] === 'bang' && q[1] < 1500)) s += 30; if (s < best) { best = s; look = k; } }
     const K = LOOKS[look], n = K.names.split(','), c = used[look]++, R = mix(...K.R, r()), h = mix(...K.h, r()), o: Isle = { key: `${i},${j}`, i, j, seed: i * 91 + j * 1741, x, z, R, h, kind: look === 'treo' ? 2 : 0, look, name: (c >= n.length ? 'Tiểu ' : '') + n[c % n.length], a: Math.atan2(-z, -x) };
     T[j * M + i] = o; list.push(o);
   }
+  // miền mở sau thì chỉ xoá đảo nằm đè lên nó, các đảo khác giữ nguyên kiểu và tên để người chơi cũ không lạc
+  for (const o of list) if (REGIONS.slice(5).some(q => Math.hypot(wrap(o.x - q.x), wrap(o.z - q.z)) - q.R < 230)) T[o.j * M + o.i] = null;
   return T;
 }
 export const isleAt = (ci: number, cj: number): Isle | null => (table ??= chart())[mod(cj) * M + mod(ci)];

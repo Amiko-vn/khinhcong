@@ -32,7 +32,7 @@ Game khinh công 3D chạy trên trình duyệt (Three.js + TypeScript). Âm tha
 | G | cạnh đạo hữu, môn sinh thì trò chuyện (1 đến 3 để trả lời); cạnh tiên thảo thì hái, ở luống đất thì gieo hoặc thu hoạch; chỗ khác thì tĩnh toạ (đi, nhảy hay ra chưởng thì đứng dậy) |
 | 1 đến 5 | chọn hạt giống khi đứng ở luống trống |
 | L | từ Nguyên Anh: giấu tu vi (chọn mức bằng phím số), nhấn lần nữa thì bộc phát về tu vi thật |
-| Tab | bản đồ lớn: 1 đến 5 hoặc bấm vào tên để chọn miền muốn tới (chọn lại thì tắt dấu đỏ), Q đổi giữa bốn bể và quần đảo |
+| Tab | bản đồ lớn: 1 đến 8 hoặc bấm vào tên để chọn miền muốn tới (chọn lại thì tắt dấu đỏ), Q đổi giữa bốn bể và quần đảo |
 | R / H / M / Esc | về chùa / ẩn bảng phím / tắt tiếng / tạm dừng |
 
 Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất kỳ. Chữ hướng dẫn tự đổi theo thứ đang cầm và theo loại tay cầm.
@@ -62,14 +62,18 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Quanh quần đảo cũ có bốn vùng: rừng cũ Vạn Thú Lâm (sáu trảng: giao già ở trảng chính, điêu lớn ở năm trảng quanh), Linh Dược Cốc (linh điền, dược lư, hồ sen), Vạn Kiếm Phong (rừng trụ đá, kiếm đài) và Phù Không Tiên Đảo (chín đảo treo, tiên cung, cầu treo, thác đổ xuống biển).
 - Vạn Thú Lâm nới rộng ở phía đông bắc, nối với rừng cũ: bảy khu quanh Vạn Thú Hồ là Linh Thú Nguyên, Cổ Mộc Lâm, Trúc Hải, Linh Hồ Cốc, Xích Diệp Lĩnh, Khiếu Nguyệt Lĩnh và Hắc Thuỷ Trạch, khu nào cũng có yêu thú riêng, trừ Linh Thú Nguyên. Xen giữa là tám đàn linh thú lành (Linh Lộc, Tiểu Linh Hồ, Kim Mao Viên, Tiểu Linh Quy, Thanh Ngưu): gặm cỏ, uống nước, nô đùa, xồng xộc tới gần thì cả đàn chạy. Đi nhẹ tới cạnh rồi nhấn G để vuốt ve, được hồi chút khí huyết và chân khí.
 - Ngoài biển có 157 đảo lẻ, mười chín kiểu, mỗi kiểu một địa hình, một thảm cây cỏ, một loài thú hợp cảnh và một chỗ đáng ghé. Chỗ ấy có đạo vận (ánh vàng): chạm vào thì ngộ thêm tu vi, mỗi đảo một lần.
-- Thế giới rộng mười sáu cây số mỗi chiều và khép vòng: bay mãi một hướng thì về lại chỗ cũ, không có rìa. Trần bay hơn hai nghìn mét. Ngoài khơi rải rác đảo núi, rừng cột đá, đảo treo, và năm miền lớn:
+- Thế giới rộng mười sáu cây số mỗi chiều và khép vòng: bay mãi một hướng thì về lại chỗ cũ, không có rìa. Trần bay hơn hai nghìn mét. Ngoài khơi rải rác đảo núi, rừng cột đá, đảo treo, và tám miền lớn:
   - Huyết Ma Uyên (đông nam): dung nham, huyết điện của Huyết Ma Giáo
   - U Minh Cốc (tây nam): khe núi mù sương, mộ địa, minh toạ của Quỷ Mẫu
   - Huyền Băng Hải Vực (bắc): núi tuyết, băng tinh, hồ băng
   - Cổ Chiến Trường (đông): sa mạc cắm đầy cổ kiếm khổng lồ, hài cốt cự thú
   - Cửu Thiên Thiên Cung (tây, trên tầng mây gần nghìn mét): cung điện và đảo treo, không có kẻ địch
+  - Dao Trì Tiên Cảnh (nam): nghìn ao ngọc xếp bậc dưới chân núi đá vôi, thác, vườn bàn đào, hươu nai; không có kẻ địch
+  - Kiến Mộc Thần Vực (đông bắc): cây thần cao hơn năm trăm mét, đi được trên cành, có đình giữa tán lá; rừng rêu, nấm thần. Hợp Nguyên Anh tới Luyện Hư
+  - Hải Nhãn Long Cung (tây bắc): biển thủng một lỗ tròn rộng bốn trăm mét, nước bốn bề đổ xuống; dưới đáy là cung rồng, san hô, tàu đắm, cá và sứa bơi giữa không trung. Hợp Hợp Thể tới Độ Kiếp
+  - Ba miền sau có kỳ trân: Bàn Đào, Kiến Mộc linh quả, Long Châu. Chạm vào thì hồi đầy khí huyết và thêm tu vi, nửa giờ tới bốn mươi phút sau có lại
   - Mỗi miền có linh mạch thiên cấp rất đặc, từ Nguyên Anh mới hút nổi
-- Phe ác đóng ở bốn miền dưới đất và ở một số đảo lẻ. Quân thường: Huyết Ma đệ tử, U Minh quỷ tốt, Huyền Băng thi binh, Cổ chiến hồn; tên to hơn là đầu lĩnh, mạnh và cho nhiều tu vi hơn. Bốn trùm: Huyết Ma Lão Tổ, Cửu U Quỷ Mẫu, Huyền Băng Ma Tôn, Cổ Ma Tướng; còn nửa máu thì nổi giận, gọi thêm quân và ra chiêu mới. Trùm sống lại sau 15 phút. Từ Trúc Cơ, thỉnh thoảng Huyết Ma Giáo kéo tới tập kích quần đảo; từ Kim Đan có thể gặp Tà Kiếm Khách, sát thủ đi một mình.
+- Phe ác đóng ở bốn miền dưới đất, ở Kiến Mộc Thần Vực, Hải Nhãn Long Cung và ở một số đảo lẻ. Quân thường: Huyết Ma đệ tử, U Minh quỷ tốt, Huyền Băng thi binh, Cổ chiến hồn; tên to hơn là đầu lĩnh, mạnh và cho nhiều tu vi hơn. Bốn trùm: Huyết Ma Lão Tổ, Cửu U Quỷ Mẫu, Huyền Băng Ma Tôn, Cổ Ma Tướng; còn nửa máu thì nổi giận, gọi thêm quân và ra chiêu mới. Trùm sống lại sau 15 phút. Từ Trúc Cơ, thỉnh thoảng Huyết Ma Giáo kéo tới tập kích quần đảo; từ Kim Đan có thể gặp Tà Kiếm Khách, sát thủ đi một mình.
 - Vòng đỏ trên đất, vệt đỏ trên không là chỗ đòn sắp đánh xuống: ra khỏi đó, hoặc lướt đúng lúc để đòn xuyên qua. Trúng đủ nặng thì ma đầu choáng.
 - Ngự kiếm dùng được ngay từ đầu. Luyện Khí thì tốn khí, Trúc Cơ bay rất lâu, Kim Đan không còn hao khí và nhanh hơn. Lên cảnh giới thì phi kiếm cũng đổi: Thanh Phong Kiếm, Bích Hạc Kiếm, Kim Long Kiếm, Tử Tiêu Thần Kiếm, Thái Hư Thần Kiếm, Hư Không Toái Tinh Kiếm; từ Trúc Cơ có thêm kiếm hộ vệ bay theo, tới Hóa Thần thì kết thành kiếm luân sau lưng.
 - Năm loài tiên thảo mọc dại ở các vùng. Hái một khóm được hai hạt giống, đem gieo ở 24 luống trong Linh Dược Cốc; cây lớn theo giờ thật (3 đến 20 phút), kể cả lúc tắt game. Thu hoạch được 3 đến 14 tu vi, đầy khí và có hạt gieo tiếp. Khóm dại mọc lại sau 15 phút.
@@ -141,7 +145,7 @@ Tay cầm: kết nối (dây hoặc Bluetooth) rồi nhấn một nút bất k�
 - Màn tập: `STEPS` trong `src/play/lesson.ts`; lưu tiến độ: `src/play/save.ts`
 - Cảm giác bay (trọng lực, lực nhảy, tốc độ lượn, khí): `TUNE` trong `src/player/controller.ts`
 - Bản đồ (vị trí chùa, đỉnh núi, đảo, cầu): `src/world/layout.ts`
-- Thế giới rộng: vòng lặp `LOOP`, năm miền `REGIONS`, sân bãi `YARDS`, đảo treo `HEAVEN`, đảo lẻ `isleAt` trong `src/world/wild/regions.ts`; công trình, đạo cụ của miền: `src/world/wild/sites.ts`; dựng ở luồng nền: `src/world/wild/forge.ts`; đất đá: `src/world/wild/look.ts`; trời, sương từng miền: `src/world/wild/air.ts`; ảnh và khối trong `public/mien/`
+- Thế giới rộng: vòng lặp `LOOP`, các miền `REGIONS`, sân bãi `YARDS`, đảo treo `HEAVEN`, đảo lẻ `isleAt` trong `src/world/wild/regions.ts`; công trình, đạo cụ của miền: `src/world/wild/sites.ts`; dựng ở luồng nền: `src/world/wild/forge.ts`; đất đá: `src/world/wild/look.ts`; trời, sương từng miền: `src/world/wild/air.ts`; ảnh và khối trong `public/mien/`. Ba miền mở đầu năm 2027: số liệu địa hình và cây thần ở `src/world/wild/khu.ts`, thác, tán lá, cá, sứa ở `khu-look.ts`, khối gỗ ở `kienmoc.ts`, kỳ trân ở `src/play/wonders.ts`. Mực nước biển lấy qua `seaAt(x, z)`: giữa Hải Nhãn không có biển
 - Bốn vùng quanh quần đảo cũ (tâm, bán kính, trảng, linh điền, hồ, kiếm đài, đảo treo): `src/world/lands.ts`; công trình ở đó: `src/world/sites.ts`; hình thanh kiếm: `src/world/sword.ts`
 - Ngự kiếm: tốc độ `TUNE.sword`, khí tốn `TUNE.qi.sword` và hàm `sword()` trong `src/player/controller.ts`; lợi thế theo cảnh giới: `sword` trong `REALMS`; phi kiếm từng cảnh giới (tên, dài ngắn, chuôi, màu, số kiếm hộ vệ): `BLADES` trong `src/play/flysword.ts`, hình chuôi ở `public/kiem/ck*`; thế đứng: `ride`, `surge` trong `src/player/pose.ts`
 - Tiên thảo (loài, thời gian lớn, tu vi, chỗ mọc dại): `HERBS`, `WILD`, `HOMES` trong `src/play/herbs.ts`; ảnh `thao.avif`, `thao-a.avif` đóng gói bằng `tools/bake-world/thao.py`; động tác hái: `pick` trong `src/player/pose.ts`

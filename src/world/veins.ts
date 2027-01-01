@@ -10,6 +10,8 @@ import { DAIS, FLOATS, GLADES, gladeY, landHeight, LODGE } from './lands';
 type Spot = [string, number, number, number, number, number?, Theme?];
 /** Linh mạch thiên cấp ở miền xa, cạnh chỗ trùm trấn giữ. `t`, `s`: ra trước, sang bên so với sân thứ `yard`. */
 const deep = (name: string, id: Exclude<Theme, 'thien'>, yard: number, t: number, s: number, cap: number): Spot => { const y = YARDS[id][yard], q = lay(id, y.t + t, y.s + s), r = REGION[id]; return [name, r.x + q.x, y.h, r.z + q.z, cap, 3, id]; }, /* trên sân tròn trước cửa tháp của đảo treo thứ `i` */ sky = (name: string, i: number, cap: number): Spot => { const f = HEAVEN[i], k = 1 - 12.4 / Math.hypot(f.x, f.z); return [name, REGION.thien.x + f.x * k, f.top + 0.4, REGION.thien.z + f.z * k, cap, 3, 'thien']; };
+/** Như `deep`, mà chỉ cảnh giới từ `min` trở lên mới hút nổi. */
+const dive = (name: string, id: Exclude<Theme, 'thien'>, yard: number, t: number, s: number, cap: number, min: number): Spot => { const q = deep(name, id, yard, t, s, cap); q[5] = min; return q; };
 export const VEINS: Spot[] = [
   ['Sân chùa', 0, 42.2, 104.5, 10], ['Mặt hồ chân thác', -165, 27.4, 68, 12], ['Đỉnh thác', -151.5, 75, 2, 14], ['Chân tượng đá', 193, 38.8, 81, 12], ['Vườn bảo tháp', -33.5, 47, 313, 14],
   ['Vòm đá phía đông', 405, 96.5, 11.5, 18], ['Thuỷ đình phía tây', -338.5, 64, 91.5, 18], ['Đỉnh núi phía đông', 81, 148.6, -154.5, 18], ['Đảo tây bắc', -354.5, 92.5, -173, 20], ['Đảo đông nam', 315, 59.7, 369, 20],
@@ -18,6 +20,7 @@ export const VEINS: Spot[] = [
   deep('Địa tâm hoả mạch', 'huyet', 0, 34, 30, 260), deep('Cửu U âm mạch', 'minh', 0, 8, -30, 260), deep('Vạn niên băng mạch', 'bang', 1, 10, 48, 320), deep('Sát khí chiến mạch', 'chien', 0, 22, -52, 340), sky('Cửu Thiên thần mạch', 1, 420), sky('Tinh hà linh nhãn', 5, 520),
   // Thần mạch cạnh hang của Tứ Đại Hung Thú, mỗi cảnh giới từ Hợp Thể mở một chỗ
   ['U Minh thần mạch', -1330.2, 7.9, 1243, 1500, 6, 'minh'], ['Cổ Chiến thần mạch', 2146.8, 16.9, -641.3, 1800, 7, 'chien'], ['Huyền Băng thần mạch', -173.4, 58, -1879.8, 2200, 8, 'bang'], ['Huyết Uyên thần mạch', 1997.4, 30.9, 1307.8, 2600, 9, 'huyet'],
+  deep('Dao Trì tiên mạch', 'tri', 0, 27, 0, 380), deep('Bàn Đào viên', 'tri', 1, -15, -8, 320), deep('Kiến Mộc sinh mạch', 'moc', 0, 12, 0, 420), dive('Long Cung thuỷ mạch', 'hai', 0, 36, 0, 1700, 6), dive('Châu mẫu linh nhãn', 'hai', 2, -12, 0, 1500, 6),
 ];
 /** Bán kính vòng linh khí, số giây để linh mạch cạn đầy lại. Hút nhanh hay chậm là theo cảnh giới: `REALMS` trong `src/play/realm.ts`. */
 export const VEIN = { r: 4.2, refill: 420 };

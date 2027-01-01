@@ -14,6 +14,7 @@ import { clamp, damp, mix, sstep } from '../core/noise';
 import { FRAG, VERT } from './glsl';
 import { NOISE } from '../core/qihand';
 import { runes } from './flysword';
+import { seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0);
 /** Pháp Tướng Hộ Trận, mỗi mục theo cảnh giới (từ Luyện Khí). `stay`: đứng ra bao nhiêu giây; `size`: to gấp mấy người thật; `gap`: mấy giây tự đánh một chưởng; `palm`: bàn tay đánh ra dài bao nhiêu phần `size`; `form`, `fly`: bàn tay tụ rồi bay mất mấy giây; `fan`: mỗi vành mấy cánh tay. */
@@ -96,7 +97,7 @@ export class Dharma {
     const d = goal ? new V().subVectors(goal, p).setY(0) : ahead.clone().setY(0), l = Math.max(goal ? Math.min(d.length(), 34) + this.size * 0.55 : 0, this.size * 4.5); // đủ xa để thấy trọn từ bàn chân tới bàn tay cao nhất
     if (d.lengthSq() < 0.5) d.copy(ahead).setY(0); d.normalize(); const x = new V(-d.z, 0, d.x), r = this.size * 1.6 + 1, mid = goal ?? p; out.copy(p).addScaledVector(d, l).addScaledVector(x, r * side); return this.lift(out, mid.y, !!goal);
   }
-  private lift(o: THREE.Vector3, y: number, fight: boolean) { const h = this.world.raycast(new V(o.x, y + this.size * 0.9, o.z), DOWN, this.size * 0.9 + 30), floor = this.ground = Math.max(h ? h.point.y : -1e3, 0.4), run = Math.hypot(this.drift.x, this.drift.z); o.y = Math.max(floor + this.size * 0.14 * sstep(15, 26, run), y - this.size * (fight ? 1.0 : 0.7)); return o; } // người đi bộ, chạy thì nó bước theo dưới đất; bay nhanh quá thì nhấc chân lên lướt
+  private lift(o: THREE.Vector3, y: number, fight: boolean) { const h = this.world.raycast(new V(o.x, y + this.size * 0.9, o.z), DOWN, this.size * 0.9 + 30), floor = this.ground = Math.max(h ? h.point.y : -1e3, seaAt(this.pos.x, this.pos.z) + 0.4), run = Math.hypot(this.drift.x, this.drift.z); o.y = Math.max(floor + this.size * 0.14 * sstep(15, 26, run), y - this.size * (fight ? 1.0 : 0.7)); return o; } // người đi bộ, chạy thì nó bước theo dưới đất; bay nhanh quá thì nhấc chân lên lướt
   private ground = 0;
   private blocked(p: THREE.Vector3, o: THREE.Vector3) { const a = p.clone().setY(p.y + 2), d = o.clone().setY(o.y + this.size * 1.4).sub(a), l = d.length(); return !!this.world.raycast(a, d.divideScalar(l), l + this.size * 0.5); }
   rise(rank: number, p: THREE.Vector3, ahead: THREE.Vector3, goal: THREE.Vector3 | null) {
@@ -120,7 +121,7 @@ export class Dharma {
     if (this.on) {
       const to = this.seat(p, ahead, goal, this.side, new V()), ty = to.y, far = to.distanceTo(this.pos); if (far > 160) { this.pos.copy(to); this.vel.set(0, 0, 0); } // bay vút đi xa thì hiện lại ở chỗ mới
       const f = 1.9 + sstep(20, 70, far) * 1.6; this.vel.addScaledVector(to.sub(this.pos).multiplyScalar(f * f).addScaledVector(this.vel, -2 * f), Math.min(dt, 0.05)); this.drift.lerp(pv, damp(3.5, dt)); this.pos.addScaledVector(this.vel, dt).addScaledVector(this.drift, dt); if (this.pos.y < this.ground + this.size * 0.3) this.pos.y -= this.drift.y * dt; /* đang đạp đất thì người chơi nhảy nó không nhảy theo */
-      const g = this.here = Math.max(this.world.floor(this.pos.x, this.pos.y + this.size * 0.9, this.pos.z, this.size * 0.9 + 40), 0.4), low = ty - this.ground < this.size * 0.02; if (this.pos.y < g || (low && this.pos.y < g + this.size * 0.10)) { this.pos.y += (g - this.pos.y) * damp(9, dt); if (low) this.vel.y = 0; else this.vel.y = Math.max(0, this.vel.y); } this.soar = this.pos.y > g + this.size * (this.soar ? 0.05 : 0.16);
+      const g = this.here = Math.max(this.world.floor(this.pos.x, this.pos.y + this.size * 0.9, this.pos.z, this.size * 0.9 + 40), seaAt(this.pos.x, this.pos.z, this.pos.y) + 0.4), low = ty - this.ground < this.size * 0.02; if (this.pos.y < g || (low && this.pos.y < g + this.size * 0.10)) { this.pos.y += (g - this.pos.y) * damp(9, dt); if (low) this.vel.y = 0; else this.vel.y = Math.max(0, this.vel.y); } this.soar = this.pos.y > g + this.size * (this.soar ? 0.05 : 0.16);
       const see = new V().subVectors(p, this.pos).setY(0).normalize(); if (goal) this.aim.copy(goal).sub(this.pos).setY(goal.y - this.pos.y - this.size * 1.7).normalize(); else this.aim.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); const strike = !!this.body?.busy; if (goal) see.multiplyScalar(strike ? 0.12 : 0.75).add(new V().subVectors(goal, this.pos).setY(0).normalize()); const a = Math.atan2(see.x, see.z) - this.yaw; this.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * damp(strike ? 6 : 2.4, dt);
       if (foe && !this.last) { this.wait -= dt; if (this.left < 1.1) { this.last = true; for (let i = 0; i < 2; i++) this.strike(foe, 1.7); this.sound.roar(0.4); } else if (this.wait <= 0) { this.wait = DHARMA.gap[k] * (0.85 + Math.random() * 0.3); this.strike(foe); } }
     } else if (was > 0) { const c = this.pos.clone().setY(this.pos.y + this.size * 1.2); this.fx.burst.petals(c, 70, GOLD, this.size, 0.34); this.fx.burst.flash(c, this.size * 1.6, GOLD, 0.5); this.sound.ascend(false); }

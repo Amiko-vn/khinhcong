@@ -10,6 +10,7 @@ import type { PoseName, SwingName } from './poses';
 import { MOVES, type Move, type MoveName } from './moves';
 import type { Perils } from './perils';
 import type { Fiend } from './roster';
+import { seaAt } from '../world/wild/regions';
 /** Mỗi phái rút hồn vía ra thành thứ gì. */
 const SOUL: Record<Sect, string> = { huyet: 'huyet', quy: 'quy', bang: 'han', chien: 'huyet', kiem: 'am', chinh: 'am', hai: 'am' };
 
@@ -49,12 +50,12 @@ export class Ma extends Foe {
   front(d: number) { return new V(this.pos.x + Math.sin(this.yaw) * d, this.pos.y + 0.1, this.pos.z + Math.cos(this.yaw) * d); }
   /** Chỗ người chơi sẽ tới sau `t` giây. */
   lead(t: number) { return this.a.chest.clone().addScaledVector(this.a.player.vel, t); }
-  floorAt() { const h = this.a.world.raycast(new V(this.pos.x, this.pos.y + 1.5, this.pos.z), DOWN, 60); return new V(this.pos.x, Math.max(0.1, h ? h.point.y : 0) + 0.1, this.pos.z); }
+  floorAt() { const h = this.a.world.raycast(new V(this.pos.x, this.pos.y + 1.5, this.pos.z), DOWN, 60); return new V(this.pos.x, Math.max(seaAt(this.pos.x, this.pos.z) + 0.1, h ? h.point.y : 0) + 0.1, this.pos.z); }
   /** Lướt thẳng về phía người `d` mét trong `t` giây. */
   dart(d: number, t = 0.2) { if (d <= 0.05) { this.vel.multiplyScalar(0.3); this.dartT = 0.08; return; } const v = this.a.chest.clone().sub(this.heart); if (v.y < 0 && this.pos.y - this.floor < 1) v.y = 0; this.vel.copy(v.normalize()).multiplyScalar(d / t); this.dartT = t; this.dir.copy(v).setY(0).normalize(); this.yaw = Math.atan2(v.x, v.z); if (this.soar < 0.4 && d > 2.5) this.a.fx.puff(this.pos.clone().setY(this.pos.y + 0.1), 6, { v: 2.4, up: 1.2, size: 0.8 * this.big, a: 0.22, life: 0.8 }); }
   /** Nhảy vọt lên rồi rơi trúng chỗ người đang đứng sau `t` giây. */
   leap(t: number) { const to = this.lead(0.25); to.y = this.floorY(to); const d = to.sub(this.pos); this.vel.set(d.x / t, d.y / t + 21 * t, d.z / t); this.dartT = 0; this.drop = true; this.a.fx.puff(this.pos.clone().setY(this.pos.y + 0.1), 10, { v: 4, up: 2, size: 1 * this.big, a: 0.26, life: 0.9 }); }
-  protected floorY(p: THREE.Vector3) { const h = this.a.world.raycast(new V(p.x, p.y + 1, p.z), DOWN, 90); return Math.max(0.1, h ? h.point.y : 0); }
+  protected floorY(p: THREE.Vector3) { const h = this.a.world.raycast(new V(p.x, p.y + 1, p.z), DOWN, 90); return Math.max(seaAt(p.x, p.z) + 0.1, h ? h.point.y : 0); }
   /** Vừa chạm đất sau cú nhảy. */
   landed(_dt: number) { return !this.drop; }
   slam(r: number, wave: number, k: number) { const p = this.floorAt(), fx = this.a.fx; this.peril.zone('no', p, r, 0.02, this.dmg(k), this.hue); if (wave) this.peril.ring(p, wave, 19, this.dmg(0.8), this.hue); this.sound.thud(1); this.peril.kick = wave ? 1 : 0.5; fx.puff(p, wave ? 46 : 20, { v: wave ? 13 : 7, up: 5, size: 1.6, a: 0.32, life: 1.5 }); this.crack(r * 1.25, p); }

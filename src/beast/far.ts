@@ -10,12 +10,15 @@ import { QUY } from './quy';
 import { FIEND, isTu, TU } from './tuhung';
 import { VIEN } from './vien';
 import { XA } from './xa';
+import { lay, REGION, wildHeight, type Theme } from '../world/wild/regions';
 
 /** Một bầy sói quanh một chỗ: Lang Vương đứng giữa, sói đàn rải quanh ổ. `lord`: cảnh giới của Lang Vương; `cub`: của sói đàn. */
 const pack = (n: number, x: number, y: number, z: number, lord: number, cub: number, gain: [number, number]): Lair[] => [
   { kind: 'lang', land: 'huyet', pack: n, at: [x, y, z], rank: lord, gain: gain[0], back: 420, k: 3.6, big: 1.36 },
   ...([[7, 4], [-6, 6], [1, -8]] as const).map(([a, b], i): Lair => ({ kind: 'lang', land: 'huyet', pack: n, at: [x + a, y, z + b], rank: cub + i * 0.1, gain: gain[1], back: 300 })),
 ];
+/** Chỗ đặt ổ tính theo hướng mặt tiền của miền: `t` ra trước, `s` sang bên. */
+const den = (id: Exclude<Theme, 'thien'>, t: number, s: number): [number, number, number] => { const q = lay(id, t, s), r = REGION[id]; return [r.x + q.x, wildHeight(id, q.x, q.z), r.z + q.z]; };
 /** Ổ yêu thú ngoài Vạn Thú Lâm. Bốn miền ngoài khơi mỗi miền một loài: bầy sói ở Huyết Ma Uyên, mãng xà ở U Minh Cốc, gấu băng ở Huyền Băng Hải Vực, trâu sấm ở Cổ Chiến Trường. Càng xa nhà cảnh giới càng cao. Chỗ nào cũng là bãi thoáng, xa doanh trại phe ác. Thêm ổ mới thì viết vào cuối, vì giờ hồi sinh được lưu theo thứ tự. */
 export const FAR: Lair[] = [
   ...pack(1, 1464, 35.2, 1028, 2.7, 2.2, [80, 22]), ...pack(2, 1296, 32.8, 1412, 3.3, 2.7, [190, 26]),
@@ -29,6 +32,9 @@ export const FAR: Lair[] = [
   { kind: 'vien', at: [-660, 30.5, -645], rank: 2.1, gain: 60, back: 420 }, { kind: 'vien', at: [-680, 31.9, -475], rank: 2.6, gain: 80, back: 420 }, { kind: 'vien', at: [-520, 26.3, -480], rank: 3.5, gain: 260, back: 600, k: 1.5, big: 1.25 },
   { kind: 'nghe', land: 'thien', at: [-1657, 962, -716], rank: 5.4, gain: 980, back: 420 }, { kind: 'nghe', land: 'thien', at: [-2066, 990, -525], rank: 5.8, gain: 1050, back: 420 }, { kind: 'nghe', land: 'thien', at: [-2075, 1030, -797], rank: 6.8, gain: 2100, back: 600, k: 1.6, big: 1.25 },
   { kind: 'con', at: [40, 0, 780], rank: 3.8, gain: 320, back: 600 }, { kind: 'con', at: [-1000, 0, -100], rank: 5.8, gain: 1500, back: 900, k: 1.5, big: 1.28 },
+  // Kiến Mộc Thần Vực: vượn giữ rừng, vượn chúa ở vòng nấm, mãng xà dưới gốc; Hải Nhãn Long Cung: giao long giữ cung, mãng xà biển, Côn lượn ngoài vành san hô
+  { kind: 'vien', land: 'moc', at: den('moc', 222, 200), rank: 3.4, gain: 240, back: 420 }, { kind: 'vien', land: 'moc', at: den('moc', 204, 216), rank: 3.7, gain: 270, back: 420 }, { kind: 'vien', land: 'moc', at: den('moc', 70, -290), rank: 4.7, gain: 680, back: 600, k: 1.6, big: 1.35 }, { kind: 'xa', land: 'moc', at: den('moc', -206, 196), rank: 5.2, gain: 1000, back: 600, k: 1.5, big: 1.25 },
+  { kind: 'xa', land: 'hai', at: den('hai', -128, 6), rank: 7.3, gain: 2100, back: 600, k: 1.5, big: 1.25 }, { kind: 'giao', land: 'hai', at: den('hai', 22, 0), rank: 8.5, gain: 3800, back: 900, k: 1.8 }, { kind: 'con', at: [REGION.hai.x + lay('hai', 700, 120).x, 0, REGION.hai.z + lay('hai', 700, 120).z], rank: 7.6, gain: 2700, back: 900, k: 1.5, big: 1.28 },
 ];
 /** Máu gốc, và màu cánh hoa lúc tan xác. */
 const four = <T,>(f: (k: Tu) => T) => Object.fromEntries(TU.map(k => [k, f(k)])) as Record<Tu, T>;

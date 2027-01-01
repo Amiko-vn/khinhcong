@@ -17,6 +17,7 @@ import { Swarm } from './swarm';
 import { Rites } from './rites';
 import { GOLD, JADE, VIOLET, type Hue } from '../core/burst';
 import { clamp, damp, mix, sstep } from '../core/noise';
+import { seaAt } from '../world/wild/regions';
 
 /** Lúc giơ lên, bàn tay ngửa về phía người chơi chừng này radian. */
 const TILT = 1.32;
@@ -41,15 +42,15 @@ export class Arts {
   private get goal() { return this.foe && !this.foe.gone ? this.foe.heart : this.spot; }
   private seek(look: THREE.Vector3, far: number) {
     this.foe = this.beasts.prey(look); this.loose = false; if (this.foe) return; const p = this.player; if (p.mode !== 'ground') { this.loose = true; this.way.copy(look).multiplyScalar(far); this.lead(this.spot); return; } const e = p.pos.clone().setY(p.pos.y + 1.2), d = look.clone(), h = this.world.raycast(e, d, far); this.spot.copy(h ? h.point : e.addScaledVector(d, far));
-    if (!h) { const g = this.world.raycast(this.spot, new V(0, -1, 0), 60), y = Math.max(0.2, g ? g.point.y : 0); this.spot.y = this.casting > 8 ? Math.max(y, Math.min(this.spot.y, p.pos.y - 3)) : y; } // hai chiêu lớn: dưới là vực thì nổ ngay giữa trời, đừng rơi khuất tầm mắt
+    if (!h) { const g = this.world.raycast(this.spot, new V(0, -1, 0), 60), y = Math.max(seaAt(this.spot.x, this.spot.z) + 0.2, g ? g.point.y : 0); this.spot.y = this.casting > 8 ? Math.max(y, Math.min(this.spot.y, p.pos.y - 3)) : y; } // hai chiêu lớn: dưới là vực thì nổ ngay giữa trời, đừng rơi khuất tầm mắt
   }
   /** Đang bay mà không có yêu thú: điểm đánh đi cùng người, lúc nào cũng ở phía trước. Vướng núi thì dừng ở vách, gần đất thì đánh xuống đất, dưới là vực thì nổ giữa trời. */
   private lead(out: THREE.Vector3) {
     const p = this.player, l = this.way.length(), d = this.way.clone().divideScalar(l), e = p.pos.clone().setY(p.pos.y + 1.2), h = this.world.raycast(e, d, l); if (h) return out.copy(h.point); out.copy(e).addScaledVector(d, l);
-    const g = this.world.raycast(out, new V(0, -1, 0), 60), y = Math.max(0.2, g ? g.point.y : 0); out.y = mix(y, Math.max(y, Math.min(out.y, p.pos.y - 3)), sstep(12, 20, p.pos.y - y)); return out;
+    const g = this.world.raycast(out, new V(0, -1, 0), 60), y = Math.max(seaAt(out.x, out.z) + 0.2, g ? g.point.y : 0); out.y = mix(y, Math.max(y, Math.min(out.y, p.pos.y - 3)), sstep(12, 20, p.pos.y - y)); return out;
   }
   private get busy() { return !!this.casting || this.bolts > 0 || (this.slam >= 0 && this.slam < ARTS.fall) || (this.press >= 0 && this.press < ARTS.late) || !!this.wyrm?.busy || this.hole.state === 'grow' || this.swarm.busy; }
-  private ground(p: THREE.Vector3) { const h = this.world.raycast(new V(p.x, p.y + 1, p.z), new V(0, -1, 0), 45); return h ? Math.max(0.1, h.point.y) + 0.15 : p.y - 6 > 0 ? p.y - 6 : 0.15; }
+  private ground(p: THREE.Vector3) { const h = this.world.raycast(new V(p.x, p.y + 1, p.z), new V(0, -1, 0), 45); return h ? Math.max(seaAt(p.x, p.z) + 0.1, h.point.y) + 0.15 : p.y - 6 > 0 ? p.y - 6 : 0.15; }
 
   /** Nghe các sự kiện của người chơi: `palm6..10` là bắt quyết, `hit6..10` là phát chiêu. */
   onEvent(e: string, look: THREE.Vector3) {

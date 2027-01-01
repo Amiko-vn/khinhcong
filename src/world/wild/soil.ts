@@ -21,8 +21,9 @@ function shrink(data: Uint8Array, size: number, layers: number, colour: boolean)
   }
   return out;
 }
+/** `base`: đường dẫn kèm tên bộ đất, như `…/mien/dat`. */
 export async function soil(base: string): Promise<Soil> {
-  const u = (f: string) => `${base}${f}.avif`, [c, n] = await plates([{ url: u('dat'), rgb: 0 }, { url: u('dat-h'), to: [[0, 3]] }, { url: u('dat-n'), to: [[1, 0], [1, 1]] }, { url: u('dat-b'), to: [[1, 2]] }]); // độ cao nằm ở kênh alpha của màu
+  const u = (f: string) => `${base}${f}.avif`, [c, n] = await plates([{ url: u(''), rgb: 0 }, { url: u('-h'), to: [[0, 3]] }, { url: u('-n'), to: [[1, 0], [1, 1]] }, { url: u('-b'), to: [[1, 2]] }]); // độ cao nằm ở kênh alpha của màu
   const layers = c.height / c.width; return { land: shrink(c.data, c.width, layers, true), landN: shrink(n.data, n.width, layers, false), layers };
 }
 /** Nhờ một luồng riêng làm, xong thì luồng ấy nghỉ hẳn; trình duyệt không cho mở luồng thì làm tại chỗ. */

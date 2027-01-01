@@ -6,6 +6,7 @@ import type { FaceSpec } from './face';
 import { Dragon, type Form, type SerpentArt } from './dragon';
 import { Foe, type Arena, type Lair } from './foe';
 import { Cry } from './aura';
+import { seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** U Minh Mãng. `cock`: rụt cổ mấy giây trước khi mổ, `dart`: tốc độ mổ; `fang`, `venom`, `pool`, `crush`, `burst`: sát thương mổ, nọc, vũng nọc (mỗi nhịp), siết, trồi lên; `ring`: vòng siết rộng mấy mét. */
@@ -27,7 +28,7 @@ export class Xa extends Foe {
   get name() { return (this.lair.big ?? 1) > 1.15 ? 'U Minh Mãng Vương' : 'U Minh Mãng'; }
   get group() { return this.body.group; }
   private get wild() { return this.hp < this.max * 0.5; }
-  private ground(x: number, z: number, y = this.pos.y + 6) { const g = this.a.world.floor(x, y, z, 90); return g > -1e3 ? Math.max(0.2, g) : 0.2; }
+  private ground(x: number, z: number, y = this.pos.y + 6) { const g = this.a.world.floor(x, y, z, 90), w = seaAt(x, z, y) + 0.2; return g > -1e3 ? Math.max(w, g) : Math.max(w, Math.min(0.2, this.home.y)); }
   /** Cuộn tròn ở ổ, đuôi vòng ngoài, đầu ngóc ở giữa. */
   private nest() {
     const C = this.body.chain, h = this.home, y0 = Math.random() * 6.28, S = LEN * this.z / (C.length - 1); let a = y0; for (let i = 0; i < C.length; i++) { const r = (1.7 + i * 0.075) * this.z; if (i) a -= (this.way * S) / r; const x = h.x + Math.sin(a) * r, z = h.z + Math.cos(a) * r; C[i].set(x, this.ground(x, z, h.y + 8) + XA_FORM.girth(i / (C.length - 1)) * this.z + 2.3 * this.z * (1 - sstep(0, 8, i)), z); }
