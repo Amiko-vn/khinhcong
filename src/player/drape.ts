@@ -128,12 +128,16 @@ function basis(x: number, n: number): [number, number, number, number, number] {
   return [i - 1, w[0], w[1], w[2], w[3]];
 }
 
+/** Vóc người mặc áo. `belt`: nửa rộng, nửa dày, tâm z, mép dưới của đai (hệ của đai); `hip`: bầu hông rx, ry, rz, tâm y, tâm z; `stand`: các khớp chân khi đứng thẳng, cùng thứ tự với `Stance.joint`. */
+export interface Girth { belt: readonly number[]; hip: readonly number[]; fore: number[]; rear: number[]; stand: ArrayLike<number> }
 interface Face extends Skin { at: number; iu: Int32Array; wu: Float64Array; ir: Int32Array; wr: Float64Array; ks: Float64Array; us: Float64Array; fd: Float64Array; B: Float64Array; M: Float64Array; N: Float64Array }
 
 /** Mấy sợi dọc ở ngay bên hông: sát đai thì nằm trên hay dưới đùi đều được. */
 const aside = (q: Cut, c: number) => q.own !== 0 && Math.abs(c - q.cols * 0.61) < 1.8;
 /** Các khớp chân khi đứng thẳng, cùng thứ tự với `Stance.joint`. */
 const STAND = [1, -1].flatMap(s => [[0.082, -0.02, 0.026], [0.088, -0.46, 0], [0.095, -0.88, 0], [0.10, -0.93, 0.18], [0.095, -0.92, -0.055]].flatMap(p => [p[0] * s, p[1], p[2]]));
+/** Vóc của nhân vật chính. */
+export const HERO: Girth = { belt: [0.150, 0.107, 0.046, 0.098], hip: [0.124, 0.15, 0.080, 0.01, 0.030], ...LEG, stand: STAND };
 const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0);
 export class Drape {
   /** Vị trí và pháp tuyến (hướng ra ngoài) của các điểm điều khiển. */
@@ -141,10 +145,11 @@ export class Drape {
   at: number[] = []; mesh: THREE.Mesh;
   private ca: Int32Array; private cb: Int32Array; private cl: Float64Array; private ke: Float64Array; private kc: Float64Array; private wa: Float64Array; private wb: Float64Array;
   private ta: Int32Array; private tk: Float64Array; private far: Float64Array; private kind: Uint8Array; private RN: Float64Array; private mul = new Float64Array(8); private wid: Float64Array; private T: Float64Array; private S: Float64Array; private swing = 0; private ope = 0; private wide = 1; follow = 0.6; kick = [0.95, 0.9]; dull = 0.97; sag = 0.25; firm = 6; sail = 0.32; fan = 3.6; curl = 0.6; ease = 0.002; tack = 0.4; press = 22; private loft = 0; private stiff = 1;
-  private fore = [new Limb(LEG.fore), new Limb(LEG.fore)]; private rear = [new Limb(LEG.rear), new Limb(LEG.rear)];
+  private fore: Limb[]; private rear: Limb[]; private GB: Float64Array; private GH: Float64Array; private stand: ArrayLike<number>; /** Mỗi bước nhỏ dài nhiều nhất bao nhiêu giây, và nhiều nhất mấy bước một khung. */ pace = 0.0022; most = 14; least = 3; /** Dồn vải lại còn mấy phần chiều dài: lúc quỳ, ngồi bệt thì tà không trải ra quá xa. */ gather = 1;
   private was = new Stance(); private fresh = true; private faces: Face[] = []; private pos: Float32Array; private nor: Float32Array;
 
-  constructor(private cuts: Cut[], private laps: Lap[], skins: Skin[], mat: THREE.Material) {
+  constructor(private cuts: Cut[], private laps: Lap[], skins: Skin[], mat: THREE.Material, G: Girth = HERO) {
+    this.fore = [new Limb(G.fore), new Limb(G.fore)]; this.rear = [new Limb(G.rear), new Limb(G.rear)]; this.GB = Float64Array.from(G.belt); this.GH = Float64Array.from(G.hip); this.stand = G.stand;
     for (const q of cuts) { this.at.push(this.n); this.n += q.cols * q.rows; }
     const n = this.n, F = () => new Float64Array(n * 3); this.RN = F(); this.P = F(); this.N = F(); this.V = F(); this.Q = F(); this.R = F(); this.T = F(); this.S = F(); this.far = new Float64Array(n);
     const { R } = this, links: number[][] = [], bends: number[][] = [];
@@ -195,8 +200,8 @@ export class Drape {
     { const up = w.floor < -1 ? 1 : 0; this.loft = this.fresh ? up : mix(this.loft, up, 1 - Math.exp(-4 * dt)); } // rời đất một lúc thì tà mới bung hết
     if (this.moved) { this.moved = false; this.was.q.copy(now.q); this.was.o.copy(now.o); this.was.belt.copy(now.belt); }
     if (this.fresh) { // vừa đặt vào chỗ mới: áo mặc vào lúc chân còn đứng thẳng, rồi chân mới co dần tới tư thế này, nên vải luôn nằm đúng phía của chân; rủ xong mới vẽ
-      this.fresh = false; this.was.copy(now); this.was.joint.set(STAND); this.P.set(this.R); this.V.fill(0); this.normals(); this.RN.set(this.N); this.aim(now, w); this.S.set(this.T); for (let i = 1; i <= 100; i++) { this.sub(0.004, now, Math.min(1, i / 50), w, 0.86); if (i % 8 === 0) this.normals(); }
-    } else if (dt > 0) { this.aim(now, w); const n = Math.max(3, Math.min(14, Math.ceil(dt / 0.0022))); for (let i = 1; i <= n; i++) this.sub(dt / n, now, i / n, w, 1, 1 / n); }
+      this.fresh = false; this.was.copy(now); this.was.joint.set(this.stand); this.P.set(this.R); this.V.fill(0); this.normals(); this.RN.set(this.N); this.aim(now, w); this.S.set(this.T); for (let i = 1; i <= 100; i++) { this.sub(0.004, now, Math.min(1, i / 50), w, 0.86); if (i % 8 === 0) this.normals(); }
+    } else if (dt > 0) { this.aim(now, w); const n = Math.max(this.least, Math.min(this.most, Math.ceil(dt / this.pace))); for (let i = 1; i <= n; i++) this.sub(dt / n, now, i / n, w, 1, 1 / n); }
     this.was.copy(now); this.normals();
   }
 
@@ -223,8 +228,8 @@ export class Drape {
         const nd = ox * fx + oy * fy + oz * fz; let nx = ox - nd * fx, ny = oy - nd * fy, nz = oz - nd * fz; { const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); nx *= l; ny *= l; nz *= l; }
         let x = 0, y = 0, z = 0; const h = (a + c) * 3, tx = b1[0] * R[h] + b1[4] * R[h + 1] + b1[8] * R[h + 2] + b1[12], ty = b1[1] * R[h] + b1[5] * R[h + 1] + b1[9] * R[h + 2] + b1[13], tz = b1[2] * R[h] + b1[6] * R[h + 1] + b1[10] * R[h + 2] + b1[14], pad = q.pad(c) + 0.004;
         for (let r = 1; r < q.rows; r++) {
-          const i = (a + r * C + c) * 3, j = i - C * 3, k = r / (q.rows - 1), rx = R[i] - R[j], ry = R[i + 1] - R[j + 1], rz = R[i + 2] - R[j + 2], l = Math.sqrt(rx * rx + ry * ry + rz * rz), s = sstep(0, 0.5, k) * free, v0 = k * 1.7 - 0.8;
-          let ux = (e[0] * rx + e[4] * ry + e[8] * rz) / l, uy = (e[1] * rx + e[5] * ry + e[9] * rz) / l, uz = (e[2] * rx + e[6] * ry + e[10] * rz) / l; ux += (fx + cx * v0 - ux) * s; uy += (fy + cy * v0 - uy) * s; uz += (fz + cz * v0 - uz) * s; const g = l / (Math.sqrt(ux * ux + uy * uy + uz * uz) || 1); ux *= g; uy *= g; uz *= g;
+          const i = (a + r * C + c) * 3, j = i - C * 3, k = r / (q.rows - 1), rx = R[i] - R[j], ry = R[i + 1] - R[j + 1], rz = R[i + 2] - R[j + 2], l0 = Math.sqrt(rx * rx + ry * ry + rz * rz), l = l0 * this.gather, s = sstep(0, 0.5, k) * free, v0 = k * 1.7 - 0.8;
+          let ux = (e[0] * rx + e[4] * ry + e[8] * rz) / l0, uy = (e[1] * rx + e[5] * ry + e[9] * rz) / l0, uz = (e[2] * rx + e[6] * ry + e[10] * rz) / l0; ux += (fx + cx * v0 - ux) * s; uy += (fy + cy * v0 - uy) * s; uz += (fz + cz * v0 - uz) * s; const g = l / (Math.sqrt(ux * ux + uy * uy + uz * uz) || 1); ux *= g; uy *= g; uz *= g;
           if (web && !q.stiff) for (let n = 0; n < 3; n++) { // gặp đùi co lên: trườn theo mặt đùi về phía gối, qua khỏi gối mới rủ tiếp, chứ không dồn đống trên đùi
             let deep = 0, hy = 0, hz = 0; HIT[PAD] = pad; HIT[DOT] = tx + x + ux; HIT[DOT + 1] = ty + y + uy; HIT[DOT + 2] = tz + z + uz; for (let j = 0; j < 2; j++) if (touch(this.fore[j], HIT, DOT, 1, j ? 1 : -1, true)) { const d = (HIT[4] > 0 ? Math.sqrt(Math.max(0, HIT[5] * HIT[5] - HIT[4] * HIT[4])) : HIT[5]) - HIT[3]; if (d > deep) { deep = d; hy = HIT[6]; hz = HIT[7]; } }
             if (deep < 1e-4) break; const h = clamp(uy * hy + uz * hz + deep, -l, l), t = Math.sqrt(Math.max(0, l * l - h * h - ux * ux)); uy = hy * h - hz * t; uz = hz * h + hy * t;
@@ -290,15 +295,15 @@ export class Drape {
     for (const l of this.laps) { this.lap(l.over, l.cols, l.under, l.from, l.to, l.gap, l.share, l.reach, l.hang ? tie : undefined, l.hang); if (l.rim.length) this.lap(l.under, l.rim, l.over, 0, cuts[l.over].cols - 1, -l.gap, 1 - l.share); }
     const on = Math.max(lay, sstep(0.4, 0.75, Math.abs(up.x))) * (1 - calm); if (on > 0) for (const l of this.laps) if (l.hang && !cuts[l.under].own) this.lie(l, on * 0.35);
     // không điểm nào cách đai xa hơn chiều dài vải
-    for (let m = 0; m < cuts.length; m++) { const { cols, rows } = cuts[m], a = this.at[m]; for (let r = 2; r < rows; r++) for (let c = 0; c < cols; c++) { const i = (a + r * cols + c) * 3, j = (a + c) * 3, x = P[i] - P[j], y = P[i + 1] - P[j + 1], z = P[i + 2] - P[j + 2], l = Math.sqrt(x * x + y * y + z * z), f = this.far[a + r * cols + c] * 1.004; if (l > f) { const s = f / l; P[i] = P[j] + x * s; P[i + 1] = P[j + 1] + y * s; P[i + 2] = P[j + 2] + z * s; } } }
+    for (let m = 0; m < cuts.length; m++) { const { cols, rows } = cuts[m], a = this.at[m]; for (let r = 2; r < rows; r++) for (let c = 0; c < cols; c++) { const i = (a + r * cols + c) * 3, j = (a + c) * 3, x = P[i] - P[j], y = P[i + 1] - P[j + 1], z = P[i + 2] - P[j + 2], l = Math.sqrt(x * x + y * y + z * z), f = this.far[a + r * cols + c] * 1.004 * this.gather; if (l > f) { const s = f / l; P[i] = P[j] + x * s; P[i + 1] = P[j + 1] + y * s; P[i + 2] = P[j + 2] + z * s; } } }
     const ih = keep / h, top = 8; for (let i = 0; i < n * 3; i += 3) { let x = (P[i] - Q[i]) * ih, y = (P[i + 1] - Q[i + 1]) * ih, z = (P[i + 2] - Q[i + 2]) * ih; const l = x * x + y * y + z * z; if (l > top * top) { const s = top / Math.sqrt(l); x *= s; y *= s; z *= s; } V[i] = x; V[i + 1] = y; V[i + 2] = z; }
   }
 
   /** Đoạn nối và chống gập: đi từ đai xuống gấu. */
   private solve() {
-    const { P, ca, cb, cl, ke, kc, wa, wb, ta, tk, kind, mul, wid, ope, stiff } = this;
+    const { P, ca, cb, cl, ke, kc, wa, wb, ta, tk, kind, mul, wid, ope, stiff, gather } = this;
     for (let k = 0; k < ca.length; k++) {
-      const i = ca[k] * 3, j = cb[k] * 3, x = P[j] - P[i], y = P[j + 1] - P[i + 1], z = P[j + 2] - P[i + 2], l = Math.sqrt(x * x + y * y + z * z) || 1e-6, o = cl[k] * wid[k] * ope, s = l - cl[k], d = s > o ? s - o : s < o * 0.45 ? s - o * 0.45 : 0; if (d === 0) continue; // xếp ly: khi bay bề ngang tự do trong khoảng từ mở một nửa tới mở hết
+      const i = ca[k] * 3, j = cb[k] * 3, x = P[j] - P[i], y = P[j + 1] - P[i + 1], z = P[j + 2] - P[i + 2], l = Math.sqrt(x * x + y * y + z * z) || 1e-6, L = kind[k] ? cl[k] : cl[k] * gather, o = L * wid[k] * ope, s = l - L, d = s > o ? s - o : s < o * 0.45 ? s - o * 0.45 : 0; if (d === 0) continue; // xếp ly: khi bay bề ngang tự do trong khoảng từ mở một nửa tới mở hết
       const e = d * (d > 0 ? ke[k] * mul[kind[k]] : kc[k] * mul[kind[k] + 4]) / l, a = e * wa[k], b = e * wb[k];
       P[i] += x * a; P[i + 1] += y * a; P[i + 2] += z * a; P[j] -= x * b; P[j + 1] -= y * b; P[j + 2] -= z * b;
     }
@@ -341,7 +346,7 @@ export class Drape {
   /** Đẩy một điểm điều khiển ra khỏi hông và chân. */
   private push(i: number, own: number, face: number, L: Limb[]) {
     const { P } = this, pad = HIT[PAD];
-    { const ax = 0.124 + pad, ay = 0.15 + pad, az = 0.080 + pad, x = P[i] / ax, y = (P[i + 1] - 0.01) / ay, z = (P[i + 2] - 0.030) / az, q = x * x + y * y + z * z; if (q < 1 && q > 1e-6) { const s = 1 / Math.sqrt(q) - 1; P[i] += P[i] * s; P[i + 1] += (P[i + 1] - 0.01) * s; P[i + 2] += (P[i + 2] - 0.03) * s; } }
+    { const { GH } = this, ax = GH[0] + pad, ay = GH[1] + pad, az = GH[2] + pad, x = P[i] / ax, y = (P[i + 1] - GH[3]) / ay, z = (P[i + 2] - GH[4]) / az, q = x * x + y * y + z * z; if (q < 1 && q > 1e-6) { const s = 1 / Math.sqrt(q) - 1; P[i] += P[i] * s; P[i + 1] += (P[i + 1] - GH[3]) * s; P[i + 2] += (P[i + 2] - GH[4]) * s; } }
     if (own) { let k = touch(L[own > 0 ? 1 : 0], P, i, face, own, true); if (k) this.back(i, k); k = touch(L[own > 0 ? 0 : 1], P, i, face, own, false); if (k) this.back(i, k); return; } // chân kia trước, chân cùng bên sau
     const k0 = touch(L[0], P, i, face, -1, true), s0 = HIT[3], r0 = HIT[5], y0 = HIT[6], z0 = HIT[7], x0 = HIT[0], a0 = HIT[1], b0 = HIT[2], k1 = touch(L[1], P, i, face, 1, true);
     if (k0 === 2 && k1 === 2) { // lọt ra sau cả hai chân: đưa thẳng về trước chân gần hơn
@@ -357,8 +362,8 @@ export class Drape {
 
   /** Đai thắt ngoài áo: vải ra khỏi đai phải luồn xuống dưới vành đai, đi xa thân rồi mới được bốc lên cao hơn, nên không bao giờ phủ lên mặt đai. */
   private tuck(A: Float64Array, i: number, e: ArrayLike<number>, B?: Float64Array) {
-    const x = A[i] - e[12], y = A[i + 1] - e[13], z = A[i + 2] - e[14], b = x * e[4] + y * e[5] + z * e[6] - 0.098; if (b <= 0) return;
-    const p = (x * e[0] + y * e[1] + z * e[2]) / 0.150, q = (x * e[8] + y * e[9] + z * e[10] - 0.046) / 0.107, d = b - Math.max(0, (Math.sqrt(p * p + q * q) - 1) * 0.125 - 0.05) * 0.7; if (d <= 0) return;
+    const { GB } = this, x = A[i] - e[12], y = A[i + 1] - e[13], z = A[i + 2] - e[14], b = x * e[4] + y * e[5] + z * e[6] - GB[3]; if (b <= 0) return;
+    const p = (x * e[0] + y * e[1] + z * e[2]) / GB[0], q = (x * e[8] + y * e[9] + z * e[10] - GB[2]) / GB[1], d = b - Math.max(0, (Math.sqrt(p * p + q * q) - 1) * 0.125 - 0.05) * 0.7; if (d <= 0) return;
     for (let k = 0; k < 3; k++) { A[i + k] -= e[4 + k] * d; if (B) B[i + k] -= e[4 + k] * d * 0.7; }
   }
 

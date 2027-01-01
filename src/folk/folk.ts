@@ -20,7 +20,7 @@ export class Folk {
   group = new THREE.Group(); readonly all: One[] = []; near: One | null = null; talk: One | null = null; /** Đã nói chuyện được mấy giây. */ age = 0; private lines: string[] = []; private i = 0; private giving = false; private shown = 0; private to = new V(); private head = new V(); private ear = new V(); private on = false;
   /** Có người nhận lời tỉ thí: gọi ra chỗ này. */ duel: ((o: One) => void) | null = null; private offer = false; private asks = 0;
   constructor(private life: Life, private player: Player, private sound: Sound, private give: (id: Person['id']) => void) {
-    PEOPLE.forEach((p, i) => { const at = new V(...p.at), h = life.ground(at.x, at.z, at.y + 2.2, 8); if (h !== null) at.y = h; const b = life.add(p.look, 0.31 + i * 0.19); b.put(at, p.yaw); const o: One = { p, b, at: b.m.pos, home: at.clone(), met: false, busy: false, guest: 0, qin: p.id === 'huyen' ? new Qin() : null, turns: 0 }; this.all.push(o); if (o.qin) this.group.add(o.qin.group); b.idle = p.id === 'lang' ? ['dung', 'chap', 'dung'] : p.id === 'nhuoc' ? ['khep', 'dung', 'nang'] : p.id === 'coco' || p.id === 'loitrach' ? ['chap', 'dung'] : p.id === 'nude' ? ['khep', 'nang'] : ['dung', 'khep', 'nang']; if (p.id === 'lang') life.slash.hue.set(b, [1.2, 0.46, 0.34]); });
+    PEOPLE.forEach((p, i) => { const at = new V(...p.at), h = life.ground(at.x, at.z, at.y + 2.2, 8); if (h !== null) at.y = h; const b = life.add(p.look, 0.31 + i * 0.19); b.put(at, p.yaw); const o: One = { p, b, at: b.m.pos, home: at.clone(), met: false, busy: false, guest: 0, qin: p.id === 'huyen' ? new Qin() : null, turns: 0 }; this.all.push(o); if (o.qin) this.group.add(o.qin.group); b.idle = p.id === 'lang' ? ['dung', 'nang', 'dung'] : p.id === 'nhuoc' ? ['khep', 'dung', 'nang'] : p.id === 'coco' || p.id === 'loitrach' ? ['dung', 'khep'] : p.id === 'nude' ? ['khep', 'nang'] : ['dung', 'khep', 'nang']; if (p.id === 'lang') life.slash.hue.set(b, [1.2, 0.46, 0.34]); });
   }
   /** Từ lúc này mới được tải: gọi khi đã vào game, để không ai phải đợi thêm ở màn mở đầu. */
   start() { this.life.start(); }
@@ -68,22 +68,22 @@ export class Folk {
       const r = o.turns++ ? Math.random() : 0; if (b.thing && !(b.thing === 'choi' && o.p.id === 'hac') && !(b.thing === 'gio' && o.p.id === 'nhuoc')) b.take(null);
       if (far() > F * 2.4) { const l = L.route(b.m.pos, home); if (l) { b.take(null); yield* flight(b, l, o.p.yaw); continue; } }
       if (o.p.id === 'coco') { // Thiên Cơ: ngẩng nhìn trời tính sao, giở sách tra, thong thả dạo quanh sân chùa
-        if (r < 0.34) yield* idle(b, some(9, 16), ['ngong', 'nghi']); else if (r < 0.66) yield* read(b, some(16, 30)); else if (!near(6.5)) { if (far() > 3.4) yield* b.walkTo(home, 0.8, 'chap', o.p.yaw); yield* stroll(b, L.spot, home, 3.2, 'chap', 0.75); yield* idle(b, some(4, 8), ['ngong', 'nghi']); } else yield* idle(b, some(5, 9), ['nghi', 'ngong']);
+        if (r < 0.34) yield* idle(b, some(9, 16), ['ngong', 'nghi']); else if (r < 0.66) yield* read(b, some(16, 30)); else if (!near(6.5)) { if (far() > 3.4) yield* b.walkTo(home, 0.8, 'dung', o.p.yaw); yield* stroll(b, L.spot, home, 3.2, 'nang', 0.75); yield* idle(b, some(4, 8), ['ngong', 'nghi']); } else yield* idle(b, some(5, 9), ['nghi', 'ngong']);
       } else if (o.p.id === 'lacthan') { // Lạc Thần: đứng trên tảng đá giữa biển, thổi sáo cho sóng nghe
         yield* b.turn(o.p.yaw, 0.06); if (r < 0.45) yield* flute(b, some(20, 34), len => this.sound.flute(loud(0.9), len)); else yield* idle(b, some(9, 18), ['ngong', 'vuon']);
       } else if (o.p.id === 'loitrach') { // Lôi Trạch: đi một bài quyền chậm trên đỉnh núi, rồi khoanh tay nhìn mây
-        if (r < 0.4) { yield* b.turn(o.p.yaw, 0.06); yield* palms(b); } else { yield* idle(b, some(9, 18), ['ngong', 'chap2']); yield* b.turn(o.p.yaw + some(-0.7, 0.7), 0.06); }
+        if (r < 0.4) { yield* b.turn(o.p.yaw, 0.06); yield* palms(b); } else { yield* idle(b, some(9, 18), ['ngong', 'ao1']); yield* b.turn(o.p.yaw + some(-0.7, 0.7), 0.06); }
       } else if (o.p.id === 'nude') { // Nữ Đế: đứng trước cung nhìn xuống nhân gian, lâu lâu dạo vài bước
         if (r < 0.7 || near(6.5)) yield* idle(b, some(9, 20), ['ngong', 'nghi']); else { yield* stroll(b, L.spot, home, 3.4, 'khep', 0.7); yield* b.walkTo(home, 0.7, 'khep', o.p.yaw); }
       } else if (o.p.id === 'hac') {
-        if (b.thing === 'choi' || r < 0.42) yield* sweep(b, L.spot, home, F, some(22, 42)); else if (r < 0.62) yield* palms(b); else if (r < 0.74 && !near(16)) yield* this.outing(o); else if (r < 0.90 && !near(6.5)) for (let k = 2; k--;) { yield* stroll(b, L.spot, home, F, pick(['dung', 'khep', 'chap'])); yield* idle(b, some(4, 7)); } else yield* idle(b, some(4, 8));
+        if (b.thing === 'choi' || r < 0.42) yield* sweep(b, L.spot, home, F, some(22, 42)); else if (r < 0.62) yield* palms(b); else if (r < 0.74 && !near(16)) yield* this.outing(o); else if (r < 0.90 && !near(6.5)) for (let k = 2; k--;) { yield* stroll(b, L.spot, home, F, pick(['dung', 'khep', 'nang'])); yield* idle(b, some(4, 7)); } else yield* idle(b, some(4, 8));
       } else if (o.p.id === 'nhuoc') {
         if (r < 0.5 && !near(6.5)) yield* this.harvest(o); else if (r < 0.72) yield* read(b, some(14, 26)); else if (!near(6.5)) { yield* stroll(b, L.spot, home, F, 'khep'); yield* idle(b, some(4, 8), ['ngong', 'nghi', 'vuon']); } else yield* idle(b, some(4, 8));
       } else if (o.p.id === 'lang') {
-        if (r < 0.52) { if (!near(6.5)) yield* b.walkTo(home, 1.2, undefined, o.p.yaw); yield* swords(b, r < 0.2 ? 2 : 1); } else if (r < 0.70) yield* blade(b, some(9, 15)); else if (r < 0.84 && !near(16)) yield* this.outing(o); else if (!near(6.5)) { yield* stroll(b, L.spot, home, F, pick(['dung', 'chap'])); yield* idle(b, some(4, 8), ['ngong', 'chap2']); } else yield* idle(b, some(4, 7), ['chap2', 'ngong']);
+        if (r < 0.52) { if (!near(6.5)) yield* b.walkTo(home, 1.2, undefined, o.p.yaw); yield* swords(b, r < 0.2 ? 2 : 1); } else if (r < 0.70) yield* blade(b, some(9, 15)); else if (r < 0.84 && !near(16)) yield* this.outing(o); else if (!near(6.5)) { yield* stroll(b, L.spot, home, F, pick(['dung', 'nang'])); yield* idle(b, some(4, 8), ['ngong', 'ao1']); } else yield* idle(b, some(4, 7), ['ao1', 'ngong']);
       } else {
         const q = o.qin!; if (r < 0.78) { if (far() > 0.25) yield* b.walkTo(home, 0.95, 'khep', o.p.yaw); yield* b.turn(o.p.yaw, 0.05); b.b.hold('ngoi', 4); yield* b.kneel(); yield* zither(b, q, some(60, 120), k => { const v = loud(k); if (v > 0.02) this.sound.qin(v); }, () => (this.talk === o || o.guest > 0 ? this.head : null)); yield* b.rise(); b.b.hold('dung', 4); yield* b.wait(some(0.8, 2)); }
-        else { yield* stroll(b, L.spot, home, F, 'khep', 0.85); if (r < 0.92) yield* flute(b, some(16, 28), len => this.sound.flute(loud(0.9), len)); else yield* idle(b, some(6, 11), ['ngong', 'chap2']); }
+        else { yield* stroll(b, L.spot, home, F, 'khep', 0.85); if (r < 0.92) yield* flute(b, some(16, 28), len => this.sound.flute(loud(0.9), len)); else yield* idle(b, some(6, 11), ['ngong', 'ao1']); }
       }
       yield* b.wait(some(0.5, 1.6));
     }

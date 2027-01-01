@@ -1,15 +1,19 @@
 import * as THREE from 'three';
 import { outdoors } from '../world/plant';
 import { flesh } from '../folk/figure';
-import { bytes, colour, relief } from '../core/files';
+import { bytes, colour, frame, relief } from '../core/files';
 import { ripen } from '../core/larder';
 import { Body, type Motion } from './body';
 import { NECK, SKIRT, type Rest } from './frame';
 import { limbs, Rack, SKIN } from './skin';
+import { Loom, pattern, silk } from './robe';
+import { HIP } from './frame';
+import { BREEZE, nape, silkHair, tresses } from './tress';
+import type { Garb } from './garb';
 
 const V = THREE.Vector3, M = new THREE.Matrix4(), S = new THREE.Sphere(), F = new THREE.Frustum(), P = new THREE.Matrix4();
 /** Một kiểu người: thân và đầu là hai tệp riêng, đầu có ảnh riêng cho mặt được nét. */
-export interface Look { rest: Rest; /** Tệp thân (`.bin`, `.avif`, `-n.avif`). */ body: string; /** Ảnh màu riêng khi mượn thân của người khác. */ paint?: string; head: string; /** Tà trong, lụa mỏng: nắng xuyên qua nhiều hay ít. */ thin?: number; /** Nhiều người mặc chung kiểu áo này: mỗi người một sắc hơi khác. */ many?: boolean; /** Nhân vào màu bàn tay cho khớp màu da mặt. */ skin?: [number, number, number] }
+export interface Look { rest: Rest; /** Tệp thân (`.bin`, `.avif`, `-n.avif`). */ body: string; /** Ảnh màu riêng khi mượn thân của người khác. */ paint?: string; head: string; /** Tà trong, lụa mỏng: nắng xuyên qua nhiều hay ít. */ thin?: number; /** Nhiều người mặc chung kiểu áo này: mỗi người một sắc hơi khác. */ many?: boolean; /** Nhân vào màu bàn tay cho khớp màu da mặt. */ skin?: [number, number, number]; /** Số đo tà áo may rời, và ảnh của nó. */ garb?: Garb; gown?: string }
 /** Một người đang có mặt. Ai lái thì lái `m`; đoàn người tự cho thân cử động và vẽ. */
 export interface Actor {
   kind: number; body: Body; m: Motion; seed: number; tint: number; blink: number; wait: number; hide: boolean; /** Đổi ánh nhìn thì hay chớp mắt: đặt lên 1. */ wink: number;
@@ -36,12 +40,14 @@ function join(a: Mesh, b: Mesh) {
 /** Xa hơn mỗi mức này (mét) thì đổi sang khối thưa hơn; quá mức cuối thì thôi vẽ. */
 export const FAR = [14, 55, 420];
 const VARY = 'varying vec3 vRest, vRound, vFlow; varying vec4 vWear; varying float vHand;', none = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; return t; };
-interface Kind { look: Look; lod: THREE.InstancedMesh[]; ready: boolean; asked: boolean }
+interface Kind { look: Look; lod: THREE.InstancedMesh[]; /** Tà áo: gần, xa. */ robe: THREE.InstancedMesh[]; /** Tóc dài: gần, xa. */ hair: THREE.InstancedMesh[]; ready: boolean; asked: boolean }
+/** Bao nhiêu người được mặc tà áo may rời cùng lúc, ai gần hơn thì được trước; xa hơn `NEAR` mét thì đổi sang khối thưa có váy may liền. */
+const WORN = 24, NEAR = 42, INK = [0.215, 0.208, 0.212] as const;
 
 /** Vẽ mọi người có khung xương: mỗi kiểu người một khối dùng chung, dáng từng người đọc trong bảng xương. */
 export class Cast {
-  readonly group = new THREE.Group(); readonly kinds: Kind[]; readonly rack: Rack; private files = new Map<string, Promise<unknown>>(); private busy = false;
-  constructor(looks: Look[], readonly max = 40) { this.rack = new Rack(max); this.kinds = looks.map(look => ({ look, lod: [], ready: false, asked: false })); this.group.add(this.chip(looks[0])); }
+  readonly group = new THREE.Group(); readonly kinds: Kind[]; readonly rack: Rack; private loom = new Loom(WORN); private files = new Map<string, Promise<unknown>>(); private busy = false; private line: number[] = [];
+  constructor(looks: Look[], readonly max = 40) { this.rack = new Rack(max); this.kinds = looks.map(look => ({ look, lod: [], robe: [], hair: [], ready: false, asked: false })); this.group.add(this.chip(looks[0])); }
   private once<T>(f: string, g: () => Promise<T>) { let p = this.files.get(f) as Promise<T> | undefined; if (!p) this.files.set(f, p = g()); return p; }
   get idle() { return !this.busy; }
   /** Tải một kiểu người; dịch và vẽ nháp xong mới cho hiện. Hỏng thì bỏ qua. */
@@ -50,8 +56,10 @@ export class Cast {
     try {
       const mesh = (f: string) => this.once(`${f}.bin`, () => levels(`${f}.bin`)), pic = (f: string) => this.once<THREE.Texture>(`${f}.avif`, () => colour(`${f}.avif`)), bump = (f: string) => this.once<THREE.Texture>(`${f}-n.avif`, () => relief(`${f}-n.avif`)), [a, b, map, nor, map2, nor2] = await Promise.all([mesh(body), mesh(head), pic(paint), bump(body), pic(head), bump(head)]);
       const [m, d] = this.dress(k.look, map, nor, map2, nor2), tmp = new THREE.Group();
-      k.lod = a.map((q, j) => { const g = join(q, b[Math.min(j, b.length - 1)]); g.setAttribute('iSelf', new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4).setUsage(THREE.DynamicDrawUsage)); const o = new THREE.InstancedMesh(g, m, this.max); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.castShadow = j < 2; o.receiveShadow = j < 2; o.customDepthMaterial = d; o.count = 1; o.setMatrixAt(0, M.makeTranslation(0, -900, 0)); tmp.add(o); return o; });
-      await ripen(tmp); for (const o of k.lod) { o.count = 0; this.group.add(o); } k.ready = true;
+      for (const [j, q] of a.entries()) { await frame(); const g = join(q, b[Math.min(j, b.length - 1)]); g.setAttribute('iSelf', new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4).setUsage(THREE.DynamicDrawUsage)); const o = new THREE.InstancedMesh(g, m, this.max); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.castShadow = j < 2; o.receiveShadow = j < 2; o.customDepthMaterial = d; o.count = 1; o.setMatrixAt(0, M.makeTranslation(0, -900, 0)); tmp.add(o); k.lod.push(o); }
+      await frame(); if (k.look.garb) { const g = k.look.garb, [c, cd] = silk(this.loom, await pic(k.look.gown ?? 'hero/gown'), g.inner, k.look.thin ?? 0.8); outdoors(c); k.robe = [1, 0.55].map(f => { const q = pattern(g.pleat, f); q.setAttribute('iSelf', new THREE.InstancedBufferAttribute(new Float32Array(WORN * 4), 4).setUsage(THREE.DynamicDrawUsage)); const o = new THREE.InstancedMesh(q, c, WORN); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.customDepthMaterial = cd; o.count = 1; o.setMatrixAt(0, M.makeTranslation(0, -900, 0)); tmp.add(o); return o; }); }
+      if (k.look.garb) { const [c, cd] = silkHair({ ...limbs(k.look.rest), uBones: { value: this.rack.tex } }, k.look.garb.hair ?? INK); Object.assign(c, { envMapIntensity: 0.9 }); outdoors(c); await frame(); const back = nape(k.look.rest, a[0], b[0], k.look.garb.edge); for (const [j, f] of [1, 0.5].entries()) { await frame(); const q = tresses(k.look.rest, back, k.look.garb.edge, f, i); q.setAttribute('iSelf', k.lod[j].geometry.getAttribute('iSelf')); const o = new THREE.InstancedMesh(q, c, this.max); o.instanceMatrix = k.lod[j].instanceMatrix; o.frustumCulled = false; o.castShadow = !j; o.receiveShadow = true; o.customDepthMaterial = cd; o.count = 1; tmp.add(o); k.hair.push(o); } }
+      await ripen(tmp); for (const o of [...k.lod, ...k.robe, ...k.hair]) { o.count = 0; this.group.add(o); } k.ready = true;
     } catch (e) { console.warn(`Không tải được hình ${body}`, e); } this.busy = false;
   }
   private dress(l: Look, map: THREE.Texture, nor: THREE.Texture, map2: THREE.Texture, nor2: THREE.Texture): [THREE.Material, THREE.Material] {
@@ -64,7 +72,7 @@ export class Cast {
       flesh(q); q.fragmentShader = q.fragmentShader.replace('varying vec3 vRest, vRound; ', '').replace('uniform float uBlink,', `${VARY}\n#define uBlink vWear.z\nuniform sampler2D uMap2, uNor2; uniform float uThin, uMany; uniform vec3 uTan; vec4 pick(sampler2D a, sampler2D b, vec2 p){ vec2 x = dFdx(p), y = dFdy(p); return vWear.y > 0.5 ? textureGrad(b, p, x, y) : textureGrad(a, p, x, y); }\nuniform float`)
         .replace('texture2D(map, vMapUv)', 'pick(map, uMap2, vMapUv)').replace('#include <normal_fragment_maps>', 'vec3 mapN = pick(normalMap, uNor2, vNormalMapUv).xyz * 2.0 - 1.0; mapN.xy *= normalScale; normal = normalize(tbn * mapN);')
         // da tay ăn nắng y như da mặt, và cùng một màu với mặt
-        .replace('roughnessFactor = mix(roughnessFactor, 0.62, skinK);', 'float handK = smoothstep(0.35, 0.75, vHand) * smoothstep(0.05, 0.12, c.r) * smoothstep(1.10, 1.30, c.r / max(c.b, 1e-3)) * (1.0 - smoothstep(4.0, 5.5, c.r / max(c.b, 1e-3))); diffuseColor.rgb *= mix(vec3(1.0), uTan, handK); skinK = max(skinK, handK); hairK *= 1.0 - handK; roughnessFactor = mix(roughnessFactor, 0.62, skinK);')
+        .replace('roughnessFactor = mix(roughnessFactor, 0.62, skinK);', 'float handK = smoothstep(0.35, 0.75, vHand) * smoothstep(0.05, 0.12, c.r) * smoothstep(1.10, 1.30, c.r / max(c.b, 1e-3)) * (1.0 - smoothstep(4.0, 5.5, c.r / max(c.b, 1e-3))); diffuseColor.rgb *= mix(vec3(1.0), uTan, handK); skinK = max(skinK, handK); hairK *= (1.0 - handK) * step(0.5, vWear.y); roughnessFactor = mix(roughnessFactor, 0.62, skinK);')
         // áo mỗi người một sắc hơi khác; lụa mỏng ngược nắng thì nắng xuyên qua
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\ndiffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.86, 0.93, 1.05), vec3(1.06, 1.0, 0.95), vWear.w), uMany * (1.0 - skinK) * (1.0 - hairK)); diffuseColor.rgb *= 1.0 + 0.3 * hairK;')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -83,13 +91,15 @@ export class Cast {
   }
   /** Cho mọi người cử động rồi xếp chỗ vẽ. Ai ở gần thì vải tính thật, ở xa thì vải buông theo thân, ngoài khung nhìn thì lâu lâu mới tính. */
   update(dt: number, cam: THREE.Camera, all: readonly Actor[]) {
-    const eye = cam.position; F.setFromProjectionMatrix(P.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const k of this.kinds) for (const o of k.lod) o.count = 0; let row = 0, live = false;
+    const eye = cam.position; F.setFromProjectionMatrix(P.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const k of this.kinds) { for (const o of k.lod) o.count = 0; for (const o of k.robe) o.count = 0; for (const o of k.hair) o.count = 0; } BREEZE.value = performance.now() * 0.001; let row = 0, live = false, worn = 0, near = NEAR, /** Hai người sát máy quay nhất thì vải tính kỹ gấp đôi; xa hơn mắt không phân biệt được. */ close = 99;
+    { const q = this.line; q.length = 0; for (const a of all) { const d = eye.distanceTo(a.m.pos); if (!a.hide && d < NEAR + 3 && (a.seen || d < 12)) q.push(d); } if (q.length > 2) { q.sort((x, y) => x - y); close = q[1]; if (q.length > WORN) near = Math.min(NEAR, q[WORN] - 0.01); } }
     for (let n = 0; n < all.length; n++) {
       const a = all[n], k = this.kinds[a.kind]; a.d = eye.distanceTo(a.m.pos); if (a.hide || a.d > FAR[2]) { a.owe = Math.min(0.2, a.owe + dt); a.seen = false; continue; } S.center.copy(a.m.pos); S.center.y += 0.9; S.radius = 3 + Math.min(8, a.d * 0.1); a.seen = F.intersectsSphere(S);
-      a.owe += dt; const gap = a.seen ? (a.d < 60 ? 0 : a.d < 160 ? 0.018 : 0.045) : a.d < 12 ? 0 : 0.05; if (a.owe >= gap) { a.m.cloth = a.d < 38 && (a.seen || a.d < 12) ? 1 : 0; a.body.update(Math.min(a.owe, 0.05), a.m); a.owe = 0; let s = 0; const r = a.body.row; for (let i = 0; i < r.length; i += 3) s += r[i]; if (!Number.isFinite(s)) a.body.reset(); /* vải lỡ tính hỏng thì buông lại từ đầu */ }
+      a.owe += dt; const gap = a.seen ? (a.d < 60 ? 0 : a.d < 160 ? 0.018 : 0.045) : a.d < 12 ? 0 : 0.05; if (a.owe >= gap) { a.m.cloth = a.d < (near < NEAR ? near : a.body.worn ? NEAR + 3 : NEAR) && (a.seen || a.d < 12) ? 1 : 0; if (a.m.cloth && k?.look.garb) { if (!a.body.robe) a.body.wear(k.look.garb); a.body.robe!.finer(a.d < 6 && a.d <= close ? 2 : 1); } a.body.update(Math.min(a.owe, 0.05), a.m); a.owe = 0; let s = 0; const r = a.body.row; for (let i = 0; i < r.length; i += 3) s += r[i]; if (!Number.isFinite(s)) a.body.reset(); /* vải lỡ tính hỏng thì buông lại từ đầu */ }
       a.wait -= dt * (1 + a.wink * 40); if (a.wait < 0) { a.wink = 0; a.blink += dt / 0.17; if (a.blink >= 1) { a.blink = 0; a.wait = Math.random() < 0.18 ? 0.12 : 1.8 + Math.random() * 3.6; } }
-      if (!a.seen || !k?.ready || row >= this.max) continue; const L = Math.min(k.lod.length - 1, a.d < FAR[0] ? 0 : a.d < FAR[1] ? 1 : 2), o = k.lod[L], i = o.count++; o.setMatrixAt(i, M.makeTranslation(a.m.pos.x, a.m.pos.y, a.m.pos.z)); (o.geometry.getAttribute('iSelf') as THREE.InstancedBufferAttribute).setXYZW(i, row, a.blink ? Math.min(1, Math.sin(a.blink * Math.PI) * 1.25) : 0, a.tint, a.seed); this.rack.put(row++, a.body.row); live = true;
+      if (!a.seen || !k?.ready || row >= this.max) continue; const b = a.body, clad = !k.robe.length || (b.worn && b.robe !== null && worn < WORN), L = Math.min(k.lod.length - 1, !clad ? 2 : a.d < FAR[0] ? 0 : a.d < FAR[1] ? 1 : 2), o = k.lod[L], i = o.count++; o.setMatrixAt(i, M.makeTranslation(a.m.pos.x, a.m.pos.y, a.m.pos.z)); (o.geometry.getAttribute('iSelf') as THREE.InstancedBufferAttribute).setXYZW(i, row, a.blink ? Math.min(1, Math.sin(a.blink * Math.PI) * 1.25) : 0, a.tint, a.seed); this.rack.put(row++, a.body.row); live = true;
+      if (k.robe.length && clad && L < 2) { const o = k.robe[a.d < FAR[0] ? 0 : 1], i = o.count++; o.setMatrixAt(i, M.makeTranslation(a.m.pos.x, a.m.pos.y, a.m.pos.z)); (o.geometry.getAttribute('iSelf') as THREE.InstancedBufferAttribute).setXYZW(i, worn, 0, a.tint, a.seed); b.robe!.write(this.loom.data, worn++, b.q[HIP], b.j[HIP], b.grow); }
     }
-    for (const k of this.kinds) for (const o of k.lod) if (o.count) { o.instanceMatrix.needsUpdate = true; o.geometry.getAttribute('iSelf').needsUpdate = true; } if (live) this.rack.send();
+    if (worn) this.loom.tex.needsUpdate = true; for (const k of this.kinds) k.hair.forEach((o, j) => (o.count = k.lod[j].count)); for (const k of this.kinds) for (const o of [...k.lod, ...k.robe]) if (o.count) { o.instanceMatrix.needsUpdate = true; o.geometry.getAttribute('iSelf').needsUpdate = true; } if (live) this.rack.send();
   }
 }
