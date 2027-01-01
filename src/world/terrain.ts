@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ISLETS, islandHeight, walkDist, PADS, padWeight } from './layout';
 import { fbm2, noise3, ridged2, rng, sstep, clamp } from '../core/noise';
 import type { Patch } from './ground';
@@ -28,6 +28,9 @@ function patch(cx: number, cz: number, half: number, cell: number, hf: (x: numbe
   return { g, info: { cx, cz, half, cell, n, H } as Patch };
 }
 
+/** Xa hơn chừng này mét thì một vật không thể đổ bóng vào vùng bóng nét quanh người chơi nữa. */
+export const SHADE = 430;
+
 export function buildTerrain(mat: THREE.Material, inner: THREE.Material) {
   const group = new THREE.Group(), hollow = new THREE.Group(); hollow.visible = false;
   const all = [patch(0, 0, 286, 1.75, islandHeight)];
@@ -40,7 +43,10 @@ export function buildTerrain(mat: THREE.Material, inner: THREE.Material) {
     m.receiveShadow = m.castShadow = true;
     group.add(m); hollow.add(new THREE.Mesh(g, inner));
   }
-  return { group, hollow, geos, patches: all.map(a => a.info) };
+  // đứng xa hẳn quần đảo thì mấy chục mảnh đất vẽ gom một lượt
+  const whole = new THREE.Mesh(mergeGeometries(geos.map(g => { const q = g.index!.array instanceof Uint32Array ? g : g.clone(); if (q !== g) q.setIndex(new THREE.BufferAttribute(new Uint32Array(g.index!.array), 1)); return q; }))!, mat), balls = geos.map(g => { g.computeBoundingSphere(); return g.boundingSphere!; }), parts = [...group.children]; whole.receiveShadow = true; whole.visible = false; group.add(whole);
+  const update = (p: THREE.Vector3) => { const far = balls.every(b => b.center.distanceTo(p) - b.radius > SHADE); if (far === whole.visible) return; whole.visible = far; for (const m of parts) m.visible = !far; };
+  return { group, hollow, geos, patches: all.map(a => a.info), update };
 }
 
 /** Một hòn đảo treo: mặt trên lấy đúng độ cao của `floatTop`, dưới là khối đá thắt dần thành nhiều mũi nhọn. */
@@ -169,6 +175,11 @@ export function buildRocks(mat: THREE.Material, inner: THREE.Material) {
     for (const mm of l) { at.setFromMatrixPosition(mm); const k = `${Math.round(at.x / 420)},${Math.round(at.z / 420)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(mm); colliders.push(variants[i].clone().applyMatrix4(mm)); }
     for (const c of cells.values()) { const two = [variants[i], rough[i]].map(g => { const m = new THREE.InstancedMesh(g, mat, c.length); c.forEach((mm, k) => m.setMatrixAt(k, mm)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); group.add(m); return m; }); two[1].visible = false; const h = new THREE.InstancedMesh(variants[i], inner, 0); h.count = c.length; h.instanceMatrix = two[0].instanceMatrix; h.boundingSphere = two[0].boundingSphere; hollow.add(h); cellsAll.push(two as [THREE.InstancedMesh, THREE.InstancedMesh]); }
   });
-  const update = (p: THREE.Vector3) => { for (const [a, b] of cellsAll) { const s = a.boundingSphere!, far = s.center.distanceTo(p) - s.radius > 170; a.visible = !far; b.visible = far; } };
+  // ô xa hẳn, không còn đổ bóng tới chỗ người chơi, thì mỗi kiểu đá gom một lượt vẽ
+  const lump = lists.map((l, i) => { const m = new THREE.InstancedMesh(rough[i], mat, l.length); l.forEach((mm, k) => m.setMatrixAt(k, mm)); m.receiveShadow = true; m.computeBoundingSphere(); m.visible = false; group.add(m); return m; }), step: number[] = cellsAll.map(() => 0);
+  const update = (p: THREE.Vector3) => {
+    let moved = false; cellsAll.forEach(([a, b], i) => { const s = a.boundingSphere!, d = s.center.distanceTo(p) - s.radius, k = d > SHADE + (step[i] === 2 ? 0 : 25) ? 2 : d > 170 ? 1 : 0; if ((k === 2) !== (step[i] === 2)) moved = true; step[i] = k; a.visible = k === 0; b.visible = k === 1; }); if (!moved) return;
+    for (const m of lump) { let n = 0; cellsAll.forEach(([, b], i) => { if (step[i] !== 2 || b.geometry !== m.geometry) return; (m.instanceMatrix.array as Float32Array).set(b.instanceMatrix.array as Float32Array, n * 16); n += b.count; }); m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }
+  };
   hollow.visible = false; return { group, hollow, colliders, update };
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { uTime } from '../core/shading';
 import type { World } from './world';
 import { haloTex } from './orbs';
+import { Pillars } from './glow';
 import { lay, REGION, YARDS, HEAVEN, type Theme } from './wild/regions';
 import { DAIS, FLOATS, GLADES, gladeY, landHeight, LODGE } from './lands';
 
@@ -39,7 +40,10 @@ export class Veins {
   /** Quầng sáng quanh người đang tĩnh toạ. */
   private aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: 0xffe2a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); private lit = 0;
 
+  /** Cột sáng của mọi linh mạch, để nhìn thấy từ xa; đứng gần thì mờ đi. Vẽ gom một lượt. */
+  private beams = new Pillars(VEINS.length, 2.6, 80, `float uK = vV.x, uId = vV.y, uEye = vV.z, x = sin(vU.x * 3.14159), a = pow(max(0.0, 1.0 - vU.y), 1.6) * x * x * (0.75 + 0.25 * sin(uTime * 1.3 + vU.y * 9.0 + uId)); gl_FragColor = vec4(${GOLD} * a * 0.55 * smoothstep(0.05, 0.5, uK) * smoothstep(14.0, 60.0, vD), 1.0);`);
   constructor(private world: World) {
+    this.group.add(this.beams.mesh);
     this.aura.scale.setScalar(4.6); this.aura.renderOrder = 4; this.group.add(this.aura);
     const ray = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
     VEINS.forEach(([, x, y, z, , min = 0, land], i) => {
@@ -67,9 +71,7 @@ export class Veins {
           float k = fract(position.x + uTime * (0.05 + 0.05 * position.y) * (1.0 + uOn)), a = position.z * 6.283 + uTime * 0.5 + k * 5.0, r = ${VEIN.r.toFixed(1)} * (0.95 - 0.75 * k * mix(0.4, 1.0, uOn)) * (0.5 + 0.5 * position.y);
           vec4 m = viewMatrix * modelMatrix * vec4(cos(a) * r, 0.1 + k * mix(9.0, 5.0, uOn), sin(a) * r, 1.0); vA = smoothstep(0.0, 0.12, k) * (1.0 - k) * step(position.y, 0.15 + uK); gl_Position = projectionMatrix * m; gl_PointSize = clamp((0.09 + 0.12 * position.z) * projectionMatrix[1][1] * 420.0 / max(-m.z, 0.3), 1.0, 26.0); }`,
         fragmentShader: `varying float vA; uniform float uK, uEye; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(mix(${GOLD}, ${PALE}, 0.35) * vA * pow(max(0.0, 1.0 - d), 2.0) * 1.7, 1.0); }` }));
-      // cột sáng để nhìn thấy từ xa; đứng gần thì mờ đi
-      const bm = new THREE.ShaderMaterial({ ...add, uniforms: u, vertexShader: `varying vec2 vU; varying float vD; void main(){ vU = uv; ${WORLD} }`, fragmentShader: `varying vec2 vU; varying float vD; uniform float uTime, uK, uId, uEye; void main(){ float x = sin(vU.x * 3.14159); float a = pow(max(0.0, 1.0 - vU.y), 1.6) * x * x * (0.75 + 0.25 * sin(uTime * 1.3 + vU.y * 9.0 + uId)); gl_FragColor = vec4(${GOLD} * a * 0.55 * smoothstep(0.05, 0.5, uK) * smoothstep(14.0, 60.0, vD), 1.0); }` });
-      g.add(m0, m1); for (const q of [0, Math.PI / 2]) g.add(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 80).translate(0, 40, 0).rotateY(q), bm));
+      g.add(m0, m1);
       g.children.forEach(c => { c.renderOrder = 5; c.frustumCulled = false; }); this.group.add(g); this.items.push({ u, g });
     });
   }
@@ -91,7 +93,7 @@ export class Veins {
     this.items.forEach(({ u, g }, i) => {
       if (i !== on) this.left[i] = Math.min(1, this.left[i] + dt / VEIN.refill);
       u.uK.value += (this.left[i] - u.uK.value) * Math.min(1, dt * 3); u.uOn.value += ((i === on ? 1 : 0) - u.uOn.value) * Math.min(1, dt * 1.6);
-      const near = this.at[i].distanceTo(cam) < 420; g.children[0].visible = g.children[1].visible = near;
+      const near = this.at[i].distanceTo(cam) < 420; g.children[0].visible = g.children[1].visible = near; this.beams.put(i, g.position, g.visible, u.uK.value, i * 1.7, VEINS[i][5] ? 1 : 0);
     });
   }
 }

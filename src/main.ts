@@ -78,6 +78,13 @@ const canvas = $<HTMLCanvasElement>('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+{ // lưới đang có 0 bản hay 0 mặt: three vẫn đổi chất liệu, nối dữ liệu cho nó rồi mới thấy là không có gì để vẽ, mỗi khung tốn mấy chục lượt như vậy. Lần đầu với mỗi chất liệu thì vẫn cho qua, để chương trình và ảnh được đưa lên card từ trước
+  const raw = renderer.renderBufferDirect, met = new WeakMap<object, WeakSet<object>>();
+  renderer.renderBufferDirect = (cam, scene, g, mat, o, part) => {
+    if ((o as THREE.InstancedMesh).count === 0 && (o as THREE.InstancedMesh).isInstancedMesh || g.drawRange.count === 0 || (g as THREE.InstancedBufferGeometry).instanceCount === 0) { const k = met.get(o) ?? met.set(o, new WeakSet()).get(o)!; if (k.has(mat)) return; k.add(mat); }
+    raw(cam, scene, g, mat, o, part);
+  };
+}
 const cam = new THREE.PerspectiveCamera(58, 1, 0.2, 11000);
 const START = new THREE.Vector3(9, 72, 49), START_YAW = Math.PI + 0.12;
 

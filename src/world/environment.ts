@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { U } from './plant';
 import { SKY_GLSL, uTime } from '../core/shading';
 import { GROUND_GLSL } from './ground';
@@ -61,7 +62,7 @@ export function buildUpdrafts() {
         float n = texture2D(uNoise, q).b * 0.62 + texture2D(uNoise, q * vec2(2.0, 1.9) + vec2(0.3, -T * 0.06)).b * 0.38, a = smoothstep(0.42, 0.74, n) * smoothstep(0.05, 0.80, f);
         a *= smoothstep(0.0, 0.12, vU.y) * smoothstep(1.0, 0.45, vU.y) * smoothstep(6.0, 40.0, d) * mix(1.0, 0.45, smoothstep(70.0, 260.0, d)); gl_FragColor = vec4(applyAir(mix(vec3(0.62,0.90,0.86), vec3(0.98,1.0,0.94), n), ray, cameraPosition.y), a * 0.24); }`,
   });
-  for (const u of UPDRAFTS) for (const k of [0.95, 0.6]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(u.r * k * 1.35, u.r * k * 0.7, u.y1 - u.y0, 40, 1, true), veil); m.position.set(u.x, (u.y0 + u.y1) / 2, u.z); m.rotation.y = k * 9; m.renderOrder = 5; g.add(m); }
+  const tubes = mergeGeometries(UPDRAFTS.flatMap(u => [0.95, 0.6].map(k => new THREE.CylinderGeometry(u.r * k * 1.35, u.r * k * 0.7, u.y1 - u.y0, 40, 1, true).rotateY(k * 9).translate(u.x, (u.y0 + u.y1) / 2, u.z))))!, all = new THREE.Mesh(tubes, veil); all.renderOrder = 5; g.add(all); // gom một lượt vẽ
   const pg = new THREE.InstancedBufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); pg.setIndex([0, 1, 2, 0, 2, 3]);
   pg.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(P), 4)); pg.setAttribute('aQ', new THREE.InstancedBufferAttribute(new Float32Array(Q), 4));
   const petals = new THREE.Mesh(pg, new THREE.ShaderMaterial({
