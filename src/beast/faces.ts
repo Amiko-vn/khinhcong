@@ -100,4 +100,12 @@ export const HEADS: Record<string, { spec: FaceSpec; light: number; shine?: stri
       jaw: { at: [0.275, 0.439], shut: 0, wide: 0.36, rest: 0 }, fierce: 0, droop: 0.16,
     },
   },
+  quy: { // đầu long quy: sừng nai, nanh dài, râu bạc mọc rêu, mắt hổ phách lim dim
+    light: 1.35, mouth: [0, 0.7034, 0.5101], shine: 'vec3(0.10, 0.80, 0.40) * smoothstep(0.05, 0.20, c.g - c.r) * (0.22 + 0.14 * sin(uTime * 1.1))',
+    spec: {
+      eyes: [{ at: [0.0493, 0.7643, 0.4964], out: [0.86, 0.05, 0.5], w: 0.0150, h: 0.0098, tilt: 0.05 }, { at: [-0.0493, 0.7643, 0.4964], out: [-0.86, 0.05, 0.5], w: 0.0150, h: 0.0098, tilt: 0.05 }], nose: [0, 0.77, 0.5774],
+      iris: [0.85, 0.48, 0.04], core: [1.2, 0.95, 0.30], lid: [0.03, 0.06, 0.055], glow: [0.9, 1.3, 0.35], pupil: 1, fill: 0.95, lit: [0.35, 1.5],
+      jaw: { at: [0.6926, 0.4597], shut: -0.86, wide: 0.06, rest: 0.05 }, ears: { at: [[0.072, 0.7466, 0.4021], [-0.072, 0.7466, 0.4021]], back: 0.5 }, soft: 0.006, fierce: 0.6, droop: 0.22,
+    },
+  },
 };
