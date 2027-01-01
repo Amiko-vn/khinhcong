@@ -18,13 +18,13 @@ const V = THREE.Vector3, DOWN = new V(0, -1, 0), wrap = (a: number) => Math.atan
 type Kind = 'huou' | 'cao' | 'khi' | 'rua' | 'trau' | 'gau';
 type Model = 'loc' | 'ly' | 'vien' | 'quy' | 'nguu' | 'hung';
 /** `size`: cỡ con trưởng thành và con non (mét); `coats`: các sắc lông; `shy`: giật mình từ xa bao nhiêu mét khi người đi thường; `walk`, `run`: tốc độ. */
-interface Sort { model: Model; name: string; size: [number, number]; coats: [number, number, number][]; shy: number; walk: number; run: number; hue: Hue; gentle: { lit: [number, number]; pupil?: number }; breed?: Partial<Breed> }
+interface Sort { model: Model; name: string; size: [number, number]; coats: [number, number, number][]; shy: number; walk: number; run: number; hue: Hue; gentle: { lit: [number, number]; pupil?: number; /** Khép miệng thêm bao nhiêu radian so với loài dữ. */ shut?: number; iris?: [number, number, number]; core?: [number, number, number]; glow?: [number, number, number] }; breed?: Partial<Breed> }
 const SORTS: Record<Kind, Sort> = {
   huou: { model: 'loc', name: 'Linh Lộc', size: [1.5, 0.86], coats: [[1, 1, 1], [1.04, 0.84, 0.62], [0.98, 0.72, 0.48], [0.80, 0.88, 1.0]], shy: 8, walk: 1.25, run: 10.5, hue: [0.75, 1.5, 1.35], gentle: { lit: [0.15, 0.5] } },
   cao: { model: 'ly', name: 'Tiểu Linh Hồ', size: [1.15, 0.72], coats: [[1, 1, 1], [1.06, 0.90, 0.70], [0.82, 0.88, 1.0]], shy: 7, walk: 1.15, run: 9, hue: [1.9, 0.9, 0.5], gentle: { lit: [0.2, 0.6] } },
-  khi: { model: 'vien', name: 'Kim Mao Viên', size: [1.55, 0.95], coats: [[1.10, 0.76, 0.36], [1.05, 0.84, 0.52], [0.96, 0.66, 0.34]], shy: 7, walk: 1.2, run: 8, hue: [2.0, 1.35, 0.5], gentle: { lit: [0.15, 0.4], pupil: 0 } },
+  khi: { model: 'vien', name: 'Kim Mao Viên', size: [1.55, 0.95], coats: [[1.45, 0.78, 0.22], [1.55, 0.98, 0.36], [1.25, 0.60, 0.18]], shy: 7, walk: 1.2, run: 8, hue: [2.0, 1.35, 0.5], gentle: { lit: [0.15, 0.4], pupil: 0, shut: -0.14, iris: [0.42, 0.17, 0.03], core: [1.0, 0.62, 0.20], glow: [1.3, 0.75, 0.25] } },
   rua: { model: 'quy', name: 'Tiểu Linh Quy', size: [1.5, 0.8], coats: [[1, 1, 1], [0.92, 1.02, 0.88], [1.05, 0.96, 0.82]], shy: 5, walk: 0.42, run: 0.9, hue: [0.6, 1.6, 0.6], gentle: { lit: [0.15, 0.4], pupil: 0 } },
-  trau: { model: 'nguu', name: 'Thanh Ngưu', size: [2.7, 1.5], coats: [[0.86, 1.0, 0.94], [0.94, 0.94, 0.94], [1.0, 0.90, 0.80]], shy: 6, walk: 1.1, run: 8.5, hue: [0.6, 1.2, 1.1], gentle: { lit: [0.1, 0.3], pupil: -1 }, breed: { shine: 'vec3(0.0)', light: 1.9 } },
+  trau: { model: 'nguu', name: 'Linh Ngưu', size: [2.7, 1.5], coats: [[0.86, 1.0, 0.94], [0.94, 0.94, 0.94], [1.0, 0.90, 0.80]], shy: 6, walk: 1.1, run: 8.5, hue: [0.6, 1.2, 1.1], gentle: { lit: [0.1, 0.3], pupil: -1 }, breed: { shine: 'vec3(0.0)', light: 1.9 } },
   gau: { model: 'hung', name: 'Tuyết Hùng con', size: [2.0, 1.3], coats: [[1, 1, 1], [0.96, 0.98, 1.0]], shy: 6, walk: 1.0, run: 7.5, hue: [0.7, 1.35, 1.9], gentle: { lit: [0.2, 0.5], pupil: 0 } },
 };
 /** Một đàn: `x`, `z` là toạ độ so với gốc khối đất, `r` là tầm đi quanh, `n` con trưởng thành và `young` con non, `sip` là chỗ uống nước. */
@@ -136,5 +136,5 @@ export class Herds {
   get shown() { return [...this.flocks.values()].flat().flatMap(f => f.all.filter(b => b.q).map(b => ({ kind: f.plan.kind, ...b }))); }
 }
 /** Hình dùng chung với yêu thú cùng loài, chỉ gương mặt hiền đi: mắt mở tròn, không rực. */
-async function tame(m: Model): Promise<QuadArt> { const a = await loadQuad(m), S = Object.values(SORTS).find(s => s.model === m)!; return a.face ? { ...a, face: { ...a.face, spec: { ...a.face.spec, fierce: 0, droop: Math.max(0.12, a.face.spec.droop ?? 0), lit: S.gentle.lit, pupil: S.gentle.pupil ?? a.face.spec.pupil } } } : a; }
+async function tame(m: Model): Promise<QuadArt> { const a = await loadQuad(m), { shut = 0, ...g } = Object.values(SORTS).find(s => s.model === m)!.gentle; if (!a.face) return a; const F = a.face.spec; return { ...a, face: { ...a.face, spec: { ...F, ...g, pupil: g.pupil ?? F.pupil, fierce: 0, droop: Math.max(0.12, F.droop ?? 0), jaw: F.jaw && { ...F.jaw, shut: F.jaw.shut + shut, rest: shut ? 0 : F.jaw.rest } } } }; }
 const breedOf = (s: Sort, size: number, coat: [number, number, number]): Breed => ({ ...BREED[s.model], ...s.breed, size, coat, walk: BREED[s.model].walk * Math.sqrt(size / BREED[s.model].size), run: BREED[s.model].run * Math.sqrt(size / BREED[s.model].size) });
