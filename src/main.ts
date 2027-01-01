@@ -30,7 +30,7 @@ import { rankOf } from './player/regalia';
 import { Hole, HOLE, VOID } from './play/hole';
 import { Sound } from './core/audio';
 import { Orbs, ORB_SITES } from './world/orbs';
-import { LOOKS } from './world/wild/isles';
+import { titleOf } from './world/wild/isles';
 import { Voyage } from './play/voyage';
 import { Veins, VEINS } from './world/veins';
 import { clamp, damp } from './core/noise';
@@ -248,8 +248,8 @@ function point(id: string, p: THREE.Vector3 | null, name: string, dist = '') {
 }
 /** Tên vùng vừa bay tới thì hiện lên một lần, và lời nhắc khi sắp hết khí trên kiếm. */
 function roam(dt: number) {
-  const w = wildAt(player.pos.x, player.pos.y, player.pos.z), o = w ? null : world.wild.isle, r = w?.name ?? o?.name ?? region(player.pos.x, player.pos.y, player.pos.z); landT = r === land ? 0 : landT + dt; windT -= dt; if (w && !lesson.on) way.reach(w.id);
-  if (landT > 0.6) { const first = !land; land = r; landT = 0; if (r && !first && !lesson.on && !storm.on && toastT < 0) toast(w ? `${r}. ${w.say}` : o ? `${r}. ${LOOKS[o.look].say}` : r, w || o ? 4.5 : 2.8); }
+  const w = wildAt(player.pos.x, player.pos.y, player.pos.z), o = w ? null : world.wild.isle, q = o && titleOf(o, player.pos.x, player.pos.z), r = w?.name ?? q?.name ?? region(player.pos.x, player.pos.y, player.pos.z); landT = r === land ? 0 : landT + dt; windT -= dt; if (w && !lesson.on) way.reach(w.id);
+  if (landT > 0.6) { const first = !land; land = r; landT = 0; if (r && !first && !lesson.on && !storm.on && toastT < 0) toast(w ? `${r}. ${w.say}` : q ? `${r}. ${q.say}` : r, w || q ? 4.5 : 2.8); }
   if (player.mode === 'sword' && player.qi < 18 && player.gift.sword[0] && windT < 0) { windT = 8; toast('Khí sắp cạn, tìm chỗ đáp kiếm', 2.2); }
 }
 /** Bản đồ lớn: đang mở thì cảnh đứng yên và chuột được thả ra để bấm chọn; nhấn R để về chùa. */

@@ -1,15 +1,17 @@
 import { clamp, fbm2, mix, noise2, ridged2, rng, sstep } from '../../core/noise';
 import { floatTop, type Float } from '../lands';
 import { LOOP, REGIONS, wrap } from './regions';
+import { LAM, lamHeight, ZONES, zoneAt } from './lam';
+import { thuShore } from '../lands';
 
 /** Đảo lẻ trên biển vô tận. Thế giới chia ô `CELL` mét, mỗi ô có thể có một đảo; hình dáng tính từ số thứ tự ô nên lúc nào quay lại cũng gặp đúng đảo ấy.
  *  Mỗi đảo mang một `look`: địa hình, mặt đất, cây, kiến trúc, thú ở đó đều theo kiểu ấy. Hai đảo ở gần nhau không bao giờ trùng kiểu. Tệp này chỉ có số liệu và hàm độ cao, luồng chính và luồng nền dùng chung; cất nhà trồng cây ở `isle-set.ts`. */
 export const CELL = 1000;
-export type Look = 'truc' | 'dao' | 'phong' | 'hanh' | 'thach' | 'hoa' | 'bang' | 'san' | 'cot' | 'kiem' | 'tich' | 'loi' | 'nguyet' | 'treo' | 'sa' | 'quy' | 'mon' | 'bach' | 'tung';
+export type Look = 'truc' | 'dao' | 'phong' | 'hanh' | 'thach' | 'hoa' | 'bang' | 'san' | 'cot' | 'kiem' | 'tich' | 'loi' | 'nguyet' | 'treo' | 'sa' | 'quy' | 'mon' | 'bach' | 'tung' | /** Phần nới của Vạn Thú Lâm, chỉ có một. */ 'lam';
 export interface Isle { key: string; i: number; j: number; seed: number; /** Tâm, đã quy về trong khoảng nửa vòng thế giới. */ x: number; z: number; R: number; h: number; /** 2 là đảo treo, 0 là đảo mọc từ biển. */ kind: number; look: Look; name: string; /** Hướng mặt tiền: về phía quần đảo cũ. */ a: number }
 /** Một kiểu đảo. `say`: câu hiện dưới tên khi vừa tới; `R`: bán kính nhỏ nhất, lớn nhất; `h`: cao độ đỉnh; `near`: hay gặp quanh miền nào; `names`: tên từng đảo. */
 interface Kind { say: string; R: [number, number]; h: [number, number]; near?: string; names: string }
-export const LOOKS: Record<Look, Kind> = {
+export const LOOKS: Record<Exclude<Look, 'lam'>, Kind> = {
   truc: { say: 'Trúc xanh kín đảo, gió qua nghe như tiếng tiêu', R: [92, 140], h: [26, 40], names: 'Tiêu Tương Trúc Đảo,Thanh Trúc Châu,Tử Trúc Đảo,Trúc Âm Đảo,Lục Yên Đảo,Thuý Trúc Châu,Trúc Phong Đảo,Bích Tiêu Đảo,Trúc Mộng Châu' },
   dao: { say: 'Đào nở quanh năm bên vịnh nước trong', R: [95, 140], h: [28, 44], names: 'Đào Hoa Đảo,Lạc Anh Đảo,Hồng Vũ Châu,Đào Nguyên Đảo,Phi Hồng Đảo,Xuân Thuỷ Châu,Yên Chi Đảo,Tàng Xuân Đảo,Vô Lăng Đảo' },
   phong: { say: 'Ruộng đá bậc thang nhuộm lá phong đỏ', R: [90, 135], h: [56, 92], names: 'Xích Diệp Đảo,Đan Phong Đảo,Tịch Chiếu Đảo,Hồng Diệp Châu,Thu Thanh Đảo,Lưu Đan Đảo,Vãn Thu Đảo,Sương Diệp Đảo,Phong Kiều Châu' },
@@ -30,14 +32,14 @@ export const LOOKS: Record<Look, Kind> = {
   bach: { say: 'Hoa dại trải thảm từ bờ cát lên tới đỉnh gò', R: [90, 128], h: [22, 34], names: 'Bách Hoa Đảo,Phương Phi Đảo,Hoa Triều Châu,Cẩm Tú Đảo,Diễm Dương Đảo,Mẫu Đơn Châu,Điệp Vũ Đảo,Thiên Hương Đảo,Quần Phương Châu' },
   tung: { say: 'Một ngọn cô phong, tùng già bám vách mây', R: [80, 118], h: [130, 210], names: 'Cô Phong Đảo,Vân Tùng Đảo,Nghênh Khách Phong,Lãnh Vân Đảo,Độc Tú Phong,Thương Tùng Đảo,Tuyệt Bích Đảo,Hạc Lệ Phong,Tiên Chưởng Phong' },
 };
-const KEYS = Object.keys(LOOKS) as Look[], M = LOOP / CELL, mod = (a: number) => ((a % M) + M) % M;
+const KEYS = Object.keys(LOOKS) as Exclude<Look, 'lam'>[], M = LOOP / CELL, mod = (a: number) => ((a % M) + M) % M;
 /** Cả bảng đảo của thế giới, xếp một lần: ô sau né kiểu của các đảo đã xếp quanh nó trong tầm mắt. */
 let table: (Isle | null)[] | null = null;
 function chart() {
-  const T: (Isle | null)[] = Array(M * M).fill(null), used = Object.fromEntries(KEYS.map(k => [k, 0])) as Record<Look, number>, list: Isle[] = [], cells = Array.from({ length: M * M }, (_, k) => [k % M, Math.floor(k / M)]).map(([i, j]) => [i, j, Math.hypot(wrap((i + 0.5) * CELL), wrap((j + 0.5) * CELL))]).sort((a, b) => a[2] - b[2] || a[0] - b[0] || a[1] - b[1]); // từ gần nhà ra xa, để quanh nhà đủ mọi kiểu nhất
+  const T: (Isle | null)[] = Array(M * M).fill(null), used = Object.fromEntries(KEYS.map(k => [k, 0])) as Record<Exclude<Look, 'lam'>, number>, list: Isle[] = [], cells = Array.from({ length: M * M }, (_, k) => [k % M, Math.floor(k / M)]).map(([i, j]) => [i, j, Math.hypot(wrap((i + 0.5) * CELL), wrap((j + 0.5) * CELL))]).sort((a, b) => a[2] - b[2] || a[0] - b[0] || a[1] - b[1]); // từ gần nhà ra xa, để quanh nhà đủ mọi kiểu nhất
   for (const [i, j] of cells) {
     const r = rng(i * 48271 + j * 69621 + 77), x = wrap((i + 0.22 + r() * 0.56) * CELL), z = wrap((j + 0.22 + r() * 0.56) * CELL); if (r() < 0.38 || Math.hypot(x, z) < 1640) continue;
-    const close = REGIONS.map(q => [q.id, Math.hypot(wrap(x - q.x), wrap(z - q.z)) - q.R] as const); if (close.some(q => q[1] < 250)) continue; let look: Look = 'truc', best = 1e9;
+    const close = REGIONS.map(q => [q.id, Math.hypot(wrap(x - q.x), wrap(z - q.z)) - q.R] as const); if (close.some(q => q[1] < 250) || Math.hypot(wrap(x - LAM.x), wrap(z - LAM.z)) < LAM.R + 420) continue; let look: Exclude<Look, 'lam'> = 'truc', best = 1e9;
     for (const k of KEYS) { let s = used[k] * 0.9 + r() * 1.6; for (const o of list) if (o.look === k) { const d = Math.hypot(wrap(o.x - x), wrap(o.z - z)); if (d < 3100) s += 40 * (1 - d / 3100) + 6; } const n = LOOKS[k].near, near = n ? close.find(q => q[0] === n)![1] : 0; if (n) s += near < 1700 ? -2.6 : k === 'bang' || k === 'hoa' ? 1.4 : 0; if (k === 'bang' && close.some(q => (q[0] === 'huyet' || q[0] === 'chien') && q[1] < 1500)) s += 30; if (k === 'hoa' && close.some(q => q[0] === 'bang' && q[1] < 1500)) s += 30; if (s < best) { best = s; look = k; } }
     const K = LOOKS[look], n = K.names.split(','), c = used[look]++, R = mix(...K.R, r()), h = mix(...K.h, r()), o: Isle = { key: `${i},${j}`, i, j, seed: i * 91 + j * 1741, x, z, R, h, kind: look === 'treo' ? 2 : 0, look, name: (c >= n.length ? 'Tiểu ' : '') + n[c % n.length], a: Math.atan2(-z, -x) };
     T[j * M + i] = o; list.push(o);
@@ -46,7 +48,7 @@ function chart() {
 }
 export const isleAt = (ci: number, cj: number): Isle | null => (table ??= chart())[mod(cj) * M + mod(ci)];
 /** Hết các đảo của thế giới. */
-export const allIsles = () => (table ??= chart()).filter((o): o is Isle => !!o);
+export const allIsles = () => [LAM, ...(table ??= chart()).filter((o): o is Isle => !!o)];
 
 /** Dung nham, mặt băng hay vũng nước tại chỗ vừa hỏi `isleHeight`: 0 tới 1. */
 export let glow = 0;
@@ -69,7 +71,7 @@ export const cove = (o: Isle) => (o.look === 'dao' ? { x: Math.cos(o.a) * o.R * 
 export const SHELF = new Set<Look>(['truc', 'dao', 'san', 'sa', 'bach', 'tich', 'cot']);
 /** Độ cao trên đảo nhỏ, toạ độ tính từ tâm đảo; ngoài biển là -28. */
 export function isleHeight(o: Isle, x: number, z: number): number {
-  glow = 0; const R = o.R, d = Math.hypot(x, z); if (d > R * 1.32) return -28; const n = (o.seed % 977) * 1.37, q = (d / R) * (1 + noise2(x * 0.022 + n, z * 0.022) * 0.26 + noise2(x * 0.07, z * 0.07 + n) * 0.09); if (q >= (SHELF.has(o.look) ? 1.2 : 1)) return -28;
+  glow = 0; if (o.look === 'lam') return lamHeight(x, z); const R = o.R, d = Math.hypot(x, z); if (d > R * 1.32) return -28; const n = (o.seed % 977) * 1.37, q = (d / R) * (1 + noise2(x * 0.022 + n, z * 0.022) * 0.26 + noise2(x * 0.07, z * 0.07 + n) * 0.09); if (q >= (SHELF.has(o.look) ? 1.2 : 1)) return -28;
   const f = (k: number, oct = 3) => fbm2(x * k + n, z * k, oct), rg = (k: number, oct = 4) => ridged2(x * k + n, z * k, oct), up = (h: number, steep: number) => -28 + (h + 28) * (1 - sstep(steep, 1, q)),
     /** Bờ thoải: đất thấp dần thành bãi cát, rồi lài xuống biển. */ beach = (h: number, from: number) => { const k = sstep(from, 0.9, q), low = 4.6 - 9.5 * Math.pow(clamp((q - 0.8) / 0.2, 0, 1.6), 1.15) + f(0.05, 2) * 1.4; return q > 1 ? Math.max(-28, -5 - (q - 1) * 120) : mix(h, Math.min(h, low), k); };
   switch (o.look) {
@@ -102,5 +104,7 @@ export function isleHeight(o: Isle, x: number, z: number): number {
 /** Đảo treo ngoài khơi, theo kiểu của `Float`. */
 export const isleFloat = (o: Isle): Float => ({ x: 0, z: 0, R: o.R, top: o.h, deep: o.R * 1.55, flat: 0.34 });
 export const isleTop = (o: Isle, x: number, z: number) => (o.kind === 2 ? floatTop(isleFloat(o), x, z) : isleHeight(o, x, z));
+/** Tên và câu giới thiệu của đảo; trong Vạn Thú Lâm thì theo từng khu. */
+export const titleOf = (o: Isle, x: number, z: number) => { if (o.look !== 'lam') return { name: o.name, say: LOOKS[o.look].say }; const q = ZONES[zoneAt(wrap(x - o.x), wrap(z - o.z))]; return { name: q.name, say: q.say }; };
 /** Đảo lẻ dưới chân (x, z), để báo tên khi vừa tới. */
-export function isleUnder(x: number, y: number, z: number): Isle | null { const o = isleAt(Math.floor(x / CELL), Math.floor(z / CELL)); return o && Math.hypot(wrap(x - o.x), wrap(z - o.z)) < o.R * 1.05 && y < (o.kind === 2 ? o.h + 90 : Math.max(60, o.h + 60)) && (o.kind !== 2 || y > o.h - 40) ? o : null; }
+export function isleUnder(x: number, y: number, z: number): Isle | null { if (Math.hypot(wrap(x - LAM.x), wrap(z - LAM.z)) < LAM.R * 1.1 && y < 260 && thuShore(x, z) < 0.93 && lamHeight(wrap(x - LAM.x), wrap(z - LAM.z)) > -8) return LAM; const o = isleAt(Math.floor(x / CELL), Math.floor(z / CELL)); return o && Math.hypot(wrap(x - o.x), wrap(z - o.z)) < o.R * 1.05 && y < (o.kind === 2 ? o.h + 90 : Math.max(60, o.h + 60)) && (o.kind !== 2 || y > o.h - 40) ? o : null; }

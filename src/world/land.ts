@@ -38,20 +38,21 @@ float petals(vec2 p, float k, float px){
 `;
 
 /** Sắc đất của một kiểu đảo lẻ. `leaf`: màu lá rụng, cánh hoa phủ đất, và phủ dày tới đâu; `bed`: phần lá mục, đất trần, cát, rêu đá; `grass`, `rock`, `sand`: màu nhân vào. */
-export interface Turf { leaf: [number, number, number, number]; bed: [number, number, number, number]; grass: [number, number, number]; rock: [number, number, number]; sand: [number, number, number] }
+export interface Turf { leaf: [number, number, number, number]; bed: [number, number, number, number]; grass: [number, number, number]; rock: [number, number, number]; sand: [number, number, number]; /** Ba tấm màu trải theo bản đồ thay cho `leaf`, `bed`, `grass` (Vạn Thú Lâm, mỗi khu một màu đất): nửa cạnh, và tâm ở đâu trong thế giới. */ map?: { leaf: THREE.Texture; bed: THREE.Texture; grass: THREE.Texture; half: number; at: { value: THREE.Vector2 } } }
 /** Đất, vách đá của cả quần đảo (`terrain`), tảng đá (`rock`), núi xa (`far`), và mặt trong của vách (`inner`): chỉ vẽ khi máy quay nằm trong lòng đá, từ sau lưng người trở ra xa, để vách không thủng nhìn ra trời biển. */
 export function landMaterial(art: Art, mode: 'terrain' | 'rock' | 'far' | 'inner', turf?: Turf) {
   const I = mode === 'inner', m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: I ? THREE.BackSide : THREE.FrontSide }), T = mode === 'terrain', F = mode === 'far';
   m.onBeforeCompile = (s: any) => {
-    Object.assign(s.uniforms, { uLand: { value: art.land }, uLandN: { value: art.landN }, uNoise: U.uNoise, uGH: U.uGH, uGM: U.uGM, uGF: U.uGF, uTime: U.uTime, ...(I ? { uHeroV: U.uHeroV, uSunk: U.uSunk } : {}), ...(turf ? { uLeaf: { value: turf.leaf }, uBed: { value: turf.bed }, uGrassT: { value: turf.grass }, uRockT: { value: turf.rock }, uSandT: { value: turf.sand } } : {}) });
+    Object.assign(s.uniforms, { uLand: { value: art.land }, uLandN: { value: art.landN }, uNoise: U.uNoise, uGH: U.uGH, uGM: U.uGM, uGF: U.uGF, uTime: U.uTime, ...(I ? { uHeroV: U.uHeroV, uSunk: U.uSunk } : {}), ...(turf ? { uLeaf: { value: turf.leaf }, uBed: { value: turf.bed }, uGrassT: { value: turf.grass }, uRockT: { value: turf.rock }, uSandT: { value: turf.sand } } : {}), ...(turf?.map ? { uLeafM: { value: turf.map.leaf }, uBedM: { value: turf.map.bed }, uGrassM: { value: turf.map.grass }, uSoilAt: turf.map.at, uSoilH: { value: turf.map.half } } : {}) });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; varying vec3 vWN;${F ? ' attribute float aCav; varying float vCav;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       mat4 wm = modelMatrix;
       #ifdef USE_INSTANCING
         wm = modelMatrix * instanceMatrix;
       #endif
       vWP = (wm * vec4(position, 1.0)).xyz; vWN = ${I ? '-' : ''}mat3(wm) * (normal / vec3(dot(wm[0].xyz, wm[0].xyz), dot(wm[1].xyz, wm[1].xyz), dot(wm[2].xyz, wm[2].xyz))); // tảng đá giãn không đều nên pháp tuyến phải chia cho bình phương tỉ lệ${F ? ' vCav = aCav;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${F ? 'varying float vCav;\n' : ''}${COMMON}${T ? GROUND_GLSL + MEADOW_GLSL : ''}\nvec3 lN; float lRough, lAO, lSky = 1.0;${I ? ' uniform vec3 uHeroV; uniform float uSunk;' : ''}${turf ? ' uniform vec4 uLeaf, uBed; uniform vec3 uGrassT, uRockT, uSandT;' : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${F ? 'varying float vCav;\n' : ''}${COMMON}${T ? GROUND_GLSL + MEADOW_GLSL : ''}\nvec3 lN; float lRough, lAO, lSky = 1.0;${I ? ' uniform vec3 uHeroV; uniform float uSunk;' : ''}${turf ? (turf.map ? ' uniform sampler2D uLeafM, uBedM, uGrassM; uniform vec2 uSoilAt; uniform float uSoilH; uniform vec3 uRockT, uSandT; vec4 uLeaf, uBed; vec3 uGrassT;' : ' uniform vec4 uLeaf, uBed; uniform vec3 uGrassT, uRockT, uSandT;') : ''}`)
       .replace('#include <map_fragment>', `${I ? 'if (vViewPosition.z < uHeroV.z + 0.45 || uSunk <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;' : ''}
+        ${turf?.map ? '{ vec2 sq = (vWP.xz - uSoilAt) / (uSoilH * 2.0) + 0.5; uLeaf = texture2D(uLeafM, sq); uLeaf.rgb *= uLeaf.rgb; uBed = vec4(texture2D(uBedM, sq).rgb, 1.0); uGrassT = texture2D(uGrassM, sq).rgb * 2.0; }' : ''}
         vec3 N = normalize(vWN), w = pow(abs(N), vec3(6.0)); w /= w.x + w.y + w.z; w = max(w - 0.03, 0.0); w /= w.x + w.y + w.z; vec3 sg = sign(N); float dist = distance(vWP, cameraPosition);
         vec4 nb = mottle(vWP * 0.0085, w), nm = mottle(vWP * 0.047 + 0.31, w);
         ${F ? `
@@ -84,9 +85,9 @@ export function landMaterial(art: Art, mode: 'terrain' | 'rock' | 'far' | 'inner
           vec3 gc = mc * ${turf ? 'uGrassT * ' : ''}mix(1.0, gl * 5.2, 0.85) * 0.92; gc = mix(gc, g.c * mc * 5.0, 0.25); vec2 gn = g.n; float gh = g.h, ga = g.ao;
           float fs = smoothstep(0.42, 0.62, gk.g + (nm.r - 0.5) * 0.35 + (0.5 - g.h) * 0.25), ds = smoothstep(0.38, 0.62, gk.b + (nm.g - 0.5) * 0.45 + (0.5 - g.h) * 0.3);
           if (fs > 0.01) { Tx t = tile(FOREST, gp * 0.29, gx * 0.29, gy * 0.29); gc = mix(gc, t.c * vec3(0.92, 0.98, 0.86), fs * 0.85); gn = mix(gn, t.n, fs); ga = mix(ga, t.ao, fs); }
-          if (ds > 0.01) { Tx t = tile(DIRT, gp * 0.31, gx * 0.31, gy * 0.31); gc = mix(gc, t.c * 1.05, ds); gn = mix(gn, t.n, ds); ga = mix(ga, t.ao, ds); }
+          if (ds > 0.01) { Tx t = tile(DIRT, gp * 0.31, gx * 0.31, gy * 0.31); gc = mix(gc, t.c * ${turf?.map ? 'vec3(0.42, 0.42, 0.38)' : '1.05'}, ds); gn = mix(gn, t.n, ds); ga = mix(ga, t.ao, ds); }
           ${turf ? `{ // cát: bờ biển thoải, hay cả đảo
-            float sd = max(uBed.z, 1.0 - smoothstep(4.2, 6.6, vWP.y + (nm.r - 0.5) * 3.0 + (nb.b - 0.5) * 2.0)); if (sd > 0.01) { Tx t = tile(DIRT, gp * 0.23, gx * 0.23, gy * 0.23); float tl = dot(t.c, vec3(0.3, 0.6, 0.1)) / max(dot(textureLod(uLand, vec3(0.5, 0.5, DIRT), 20.0).rgb, vec3(0.3, 0.6, 0.1)), 0.02), rp = sin((gp.x * 1.7 + gp.y * 0.8 + nb.b * 30.0 + nm.b * 5.0) * 2.4) * (1.0 - smoothstep(14.0, 60.0, dist)) * (1.0 - step(0.9, uBed.z)); vec3 sc = uSandT * mix(1.0, tl, 0.30) * (0.94 + nm.g * 0.14 + rp * 0.03); sd = smoothstep(0.25, 0.75, sd + (0.5 - g.h) * 0.3); gc = mix(gc, sc, sd); gn = mix(gn, t.n * 0.35 + vec2(0.9, 0.42) * rp * 0.12, sd); ga = mix(ga, 1.0, sd * 0.7); ff.a *= 1.0 - sd; } }
+            float sd = max(uBed.z, 1.0 - smoothstep(${turf.map ? '0.5, 1.5, vWP.y + (nm.r - 0.5) * 1.6 + (nb.b - 0.5) * 1.2' : '4.2, 6.6, vWP.y + (nm.r - 0.5) * 3.0 + (nb.b - 0.5) * 2.0'})); if (sd > 0.01) { Tx t = tile(DIRT, gp * 0.23, gx * 0.23, gy * 0.23); float tl = dot(t.c, vec3(0.3, 0.6, 0.1)) / max(dot(textureLod(uLand, vec3(0.5, 0.5, DIRT), 20.0).rgb, vec3(0.3, 0.6, 0.1)), 0.02), rp = sin((gp.x * 1.7 + gp.y * 0.8 + nb.b * 30.0 + nm.b * 5.0) * 2.4) * (1.0 - smoothstep(14.0, 60.0, dist)) * (1.0 - step(0.9, uBed.z)); vec3 sc = uSandT * mix(1.0, tl, 0.30) * (0.94 + nm.g * 0.14 + rp * 0.03); sd = smoothstep(0.25, 0.75, sd + (0.5 - g.h) * 0.3); gc = mix(gc, sc, sd); gn = mix(gn, t.n * 0.35 + vec2(0.9, 0.42) * rp * 0.12, sd); ga = mix(ga, 1.0, sd * 0.7); ff.a *= 1.0 - sd; } }
             gc = mix(gc, uLeaf.rgb * (0.55 + 0.5 * nt), min(ff.a, 1.0) * mix(0.16, 0.50, smoothstep(12.0, 90.0, dist)));
           ` : ''}float pt = petals(gp, ff.a, fw); gc = mix(gc, ff.rgb * ff.rgb * 0.95, pt);
           col = mix(col, gc, gm); lN = normalize(mix(lN, normalize(N + vec3(gn.x, 0.0, gn.y) * 0.75), gm)); lAO = mix(lAO, ga * mix(1.0, 0.84, gk.g), gm); lRough = mix(lRough, 0.96, gm); lSky = 1.0 + gm * 0.9;
@@ -100,5 +101,5 @@ export function landMaterial(art: Art, mode: 'terrain' | 'rock' | 'far' | 'inner
     if (F) s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb = applyAir(gl_FragColor.rgb, vFogRay * 0.46, cameraPosition.y);\n#endif'); // vòng núi xa đã đẩy ra gấp hơn hai lần: tính sương như khi còn ở gần
     farLit(s);
   };
-  m.customProgramCacheKey = () => `dat-${mode}${turf ? '-dao' : ''}`; return m;
+  m.customProgramCacheKey = () => `dat-${mode}${turf ? (turf.map ? '-lam' : '-dao') : ''}`; return m;
 }

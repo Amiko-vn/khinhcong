@@ -51,6 +51,8 @@ const shore = (l: Land, x: number, z: number, steep: number) => {
 };
 const pad = (p: { x: number; z: number; hw: number; hd: number }, x: number, z: number, fall: number) => 1 - sstep(0, fall, Math.hypot(Math.max(0, Math.abs(x - p.x) - p.hw), Math.max(0, Math.abs(z - p.z) - p.hd)));
 
+/** Nền đất của rừng cũ kéo dài ra ngoài bờ, và chỗ này còn bao nhiêu phần đất liền của rừng cũ: cho phần rừng nới thêm nối vào (`wild/lam.ts`). */
+export const oldWood = (x: number, z: number) => base.thu(x, z) + fbm2(x * 0.04, z * 0.04, 3) * 4, thuShore = (x: number, z: number) => shore(LANDS.thu, x, z, 0.80);
 /** Độ cao mặt đất ở các vùng mới; ngoài biển trả về -28. */
 export function landHeight(x: number, z: number) {
   const { thu, thuoc, kiem } = LANDS, off = (l: Land) => Math.abs(x - l.x) > l.R * 1.35 || Math.abs(z - l.z) > l.R * 1.35;

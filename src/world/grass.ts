@@ -16,18 +16,33 @@ vec3 meadow(sampler2D n, vec2 p, float wet){
 `;
 const KEEP = 'float keepAt(float d){ return d < 9.0 ? 1.0 : d < 24.0 ? mix(1.0, 0.30, pow((d - 9.0) / 15.0, 0.7)) : d < 52.0 ? mix(0.30, 0.075, (d - 24.0) / 28.0) : 0.075 * (1.0 - smoothstep(60.0, 100.0, d)); }\n';
 
+/** Bãi cỏ của một đảo lẻ, tính ở luồng nền: lưới `n` × `n` ô `cell` mét trùng với đỉnh của mặt đất, góc đầu ở (-half, -half) so với tâm đảo. `h`: độ cao; `m`: bốn số như `uGM` (dày, lá rừng, đất trần, ẩm); `tiles`: các ô 8 m có cỏ [cột, hàng, thấp nhất, cao nhất]; `tint`: màu nhân vào cỏ, một tấm `tn` × `tn` phủ nửa cạnh `th`, 128 là giữ nguyên. */
+export interface Lawn { n: number; cell: number; half: number; h: Float32Array; m: Uint8Array; tiles: Float32Array; tint: Uint8Array; tn: number; th: number }
+/** Như `GROUND_GLSL` nhưng đọc lưới của đảo lẻ, chia tam giác đúng như mặt đất để gốc cỏ không hở. */
+const LAWN_GLSL = /* glsl */ `
+uniform highp sampler2D uGH; uniform sampler2D uGM, uTint; uniform vec4 uLawn; uniform vec3 uTintAt;
+vec2 gUv(vec2 p){ return ((p - uLawn.xy) / uLawn.z + 0.5) / uLawn.w; }
+vec4 gHeightN(vec2 p){
+  vec2 q = clamp((p - uLawn.xy) / uLawn.z, vec2(0.0), vec2(uLawn.w - 1.01)); ivec2 i = ivec2(q); vec2 f = q - vec2(i);
+  float a = texelFetch(uGH, i, 0).r, b = texelFetch(uGH, i + ivec2(1, 0), 0).r, c = texelFetch(uGH, i + ivec2(0, 1), 0).r, d = texelFetch(uGH, i + ivec2(1, 1), 0).r;
+  float h = abs(a - d) < abs(b - c) ? (f.x > f.y ? a + (b - a) * f.x + (d - b) * f.y : a + (d - c) * f.x + (c - a) * f.y) : (f.x + f.y < 1.0 ? a + (b - a) * f.x + (c - a) * f.y : d + (c - d) * (1.0 - f.x) + (b - d) * (1.0 - f.y));
+  return vec4(normalize(vec3(a - b + c - d, 2.0 * uLawn.z, a - c + b - d)), h);
+}`;
+
 /** Thảm cỏ: từng lá cỏ là một dải cong, mọc quanh camera, rạp theo gió và theo bước chân. */
 export class Grass {
   group = new THREE.Group(); private lods: { m: THREE.Mesh; a: THREE.InstancedBufferAttribute; n: number }[] = []; private tiles = new Map<number, { x: number; z: number; y0: number; y1: number }>();
   private frustum = new THREE.Frustum(); private pv = new THREE.Matrix4(); private ball = new THREE.Sphere();
   static quality = 1;
-  constructor(g: Ground) {
-    for (let j = 0; j < GH / S; j++) for (let i = 0; i < GW / S; i++) {
+  private x0 = GX; private z0 = GZ; private u = { uGH: { value: null as THREE.Texture | null }, uGM: { value: null as THREE.Texture | null }, uTint: { value: null as THREE.Texture | null }, uLawn: { value: new THREE.Vector4(0, 0, 1, 2) }, uTintAt: { value: new THREE.Vector3(0, 0, 1) } }; private whose: Lawn | null = null;
+  /** `g`: mặt đất quần đảo cũ; không có thì là cỏ của đảo lẻ, đưa bãi cỏ vào bằng `hold`. */
+  constructor(g: Ground | null) {
+    if (g) for (let j = 0; j < GH / S; j++) for (let i = 0; i < GW / S; i++) {
       let m = 0, a = 1e9, b = -1e9;
       for (let v = 0; v < S; v += 2) for (let u = 0; u < S; u += 2) { const k = (j * S + v) * GW + i * S + u, d = g.mask[k * 4]; if (d > 8) { m = Math.max(m, d); a = Math.min(a, g.h[k]); b = Math.max(b, g.h[k]); } }
       if (m) this.tiles.set(j * 1000 + i, { x: GX + i * S, z: GZ + j * S, y0: a, y1: b });
     }
-    const mat = this.material(), r = rng(515);
+    const mat = this.material(!g), r = rng(515);
     // chia lá theo bụi: các lá cùng bụi ngả và cao gần giống nhau
     const cl = Array.from({ length: 90 }, () => [r(), r(), r() * 6.283, 0.65 + r() * 0.7]), all: number[][] = [];
     for (let i = 0; i < FULL; i++) {
@@ -45,11 +60,18 @@ export class Grass {
       const m = new THREE.Mesh(e, mat); m.frustumCulled = false; m.receiveShadow = true; this.group.add(m); this.lods.push({ m, a, n: 0 });
     }
   }
-  private material() {
+  /** Nhận bãi cỏ của đảo lẻ đang ở gần; `at`: tâm đảo. */
+  hold(l: Lawn | null, at?: THREE.Vector3) {
+    const U = this.u; if (l && at) { this.x0 = at.x - l.half; this.z0 = at.z - l.half; U.uLawn.value.set(this.x0, this.z0, l.cell, l.n); U.uTintAt.value.set(at.x, at.z, l.th); } if (l === this.whose) return; this.whose = l; this.tiles.clear(); for (const k of ['uGH', 'uGM', 'uTint'] as const) { U[k].value?.dispose(); U[k].value = null; } if (!l) return;
+    const tex = (d: Float32Array | Uint8Array, n: number, f: THREE.PixelFormat, t: THREE.TextureDataType) => { const q = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, n, n, f, t); q.magFilter = q.minFilter = t === THREE.FloatType ? THREE.NearestFilter : THREE.LinearFilter; q.needsUpdate = true; return q; };
+    U.uGH.value = tex(l.h, l.n, THREE.RedFormat, THREE.FloatType); U.uGM.value = tex(l.m, l.n, THREE.RGBAFormat, THREE.UnsignedByteType); U.uTint.value = tex(l.tint, l.tn, THREE.RGBAFormat, THREE.UnsignedByteType);
+    for (let i = 0; i < l.tiles.length; i += 4) { const [a, b, y0, y1] = l.tiles.subarray(i, i + 4); this.tiles.set(b * 1000 + a, { x: a * S, z: b * S, y0, y1 }); }
+  }
+  private material(isle: boolean) {
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 });
     m.onBeforeCompile = (s: any) => {
-      Object.assign(s.uniforms, { uTime: U.uTime, uNoise: U.uNoise, uGH: U.uGH, uGM: U.uGM, uGF: U.uGF, uHero: U.uHero, uSunk: U.uSunk });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aA; attribute vec2 aB; attribute vec3 aTile; uniform vec3 uHero; uniform float uSunk; varying vec3 vG; varying vec2 vS;\n' + WIND_GLSL + GROUND_GLSL + MEADOW_GLSL + KEEP)
+      Object.assign(s.uniforms, { uTime: U.uTime, uNoise: U.uNoise, uGH: U.uGH, uGM: U.uGM, uGF: U.uGF, uHero: U.uHero, uSunk: U.uSunk }, isle ? this.u : {});
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aA; attribute vec2 aB; attribute vec3 aTile; uniform vec3 uHero; uniform float uSunk; varying vec3 vG; varying vec2 vS;\n' + WIND_GLSL + (isle ? LAWN_GLSL : GROUND_GLSL) + MEADOW_GLSL + KEEP)
         .replace('#include <beginnormal_vertex>', `
           vec2 q = aA.xy - 0.5; if (aTile.z > 2.5) q = vec2(q.y, -q.x); else if (aTile.z > 1.5) q = -q; else if (aTile.z > 0.5) q = vec2(-q.y, q.x);
           vec2 P = aTile.xy + (q + 0.5) * ${S.toFixed(1)}; vec4 hn = gHeightN(P), gm = texture2D(uGM, gUv(P)); vec3 root = vec3(P.x, hn.w, P.y);
@@ -65,7 +87,7 @@ export class Grass {
           vec3 vw = normalize(cameraPosition - root); vec2 sd = vec2(-dir.y, dir.x), sv = normalize(vec2(-vw.z, vw.x) + 1e-4); sd = normalize(mix(sd * sign(dot(sd, sv) + 1e-4), sv, 0.45 + 0.4 * smoothstep(8.0, 40.0, dc)));
           vec3 bladePos = root + spine + vec3(sd.x, 0.0, sd.y) * position.x * wd - vec3(0.0, 0.02, 0.0);
           vec3 fn = normalize(vec3(ld.x, 0.0, ld.y) * -0.55 + up + vec3(sd.x, 0.0, sd.y) * position.x * 0.5); vec3 objectNormal = normalize(mix(hn.xyz, fn, 0.55 * (1.0 - smoothstep(25.0, 70.0, dc)) + 0.1));
-          vec3 mc = meadow(uNoise, P, gm.a); float hu = fract(aB.y * 7.31);
+          vec3 mc = meadow(uNoise, P, gm.a)${isle ? ' * texture2D(uTint, (P - uTintAt.xy) / (uTintAt.z * 2.0) + 0.5).rgb * 2.0' : ''}; float hu = fract(aB.y * 7.31);
           vG = mc * mix(vec3(0.82, 0.92, 0.9), vec3(1.28, 1.12, 0.95), hu) * mix(0.62, 1.42, t); vG = mix(vG, vec3(0.36, 0.30, 0.12), step(0.955, fract(aB.y * 13.7)) * t * 0.7);
           vS = vec2(t, mix(1.0, 0.80, gm.g) * mix(0.50, 1.0, smoothstep(0.0, 0.75, t + smoothstep(25.0, 80.0, dc) * 0.5)));`)
         .replace('#include <begin_vertex>', 'vec3 transformed = bladePos;');
@@ -74,16 +96,17 @@ export class Grass {
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
       farLit(s);
     };
-    m.customProgramCacheKey = () => 'co'; return m;
+    m.customProgramCacheKey = () => (isle ? 'co-dao' : 'co'); return m;
   }
   update(cam: THREE.PerspectiveCamera) {
+    if (!this.tiles.size) { for (const l of this.lods) l.m.visible = false; return; }
     this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.pv);
-    const p = cam.position, R = Math.ceil(REACH / S), ci = Math.floor((p.x - GX) / S), cj = Math.floor((p.z - GZ) / S); for (const l of this.lods) l.n = 0;
+    const p = cam.position, R = Math.ceil(REACH / S), O = this.whose ? 1 : 0, ox = O * this.x0, oz = O * this.z0, ci = Math.floor((p.x - this.x0) / S), cj = Math.floor((p.z - this.z0) / S); for (const l of this.lods) l.n = 0;
     for (let j = cj - R; j <= cj + R; j++) for (let i = ci - R; i <= ci + R; i++) {
-      const t = this.tiles.get(j * 1000 + i); if (!t || i < 0) continue;
-      const dx = Math.max(t.x - p.x, 0, p.x - t.x - S), dz = Math.max(t.z - p.z, 0, p.z - t.z - S), dy = Math.max(t.y0 - p.y, 0, p.y - t.y1 - 0.8), d = Math.hypot(dx, dy, dz); if (d > REACH - 4) continue;
-      this.ball.center.set(t.x + S / 2, (t.y0 + t.y1) / 2 + 0.3, t.z + S / 2); this.ball.radius = Math.hypot(S * 0.72, (t.y1 - t.y0) / 2 + 0.6); if (!this.frustum.intersectsSphere(this.ball)) continue;
-      const l = this.lods[d < 24 ? 0 : d < 52 ? 1 : 2]; if (l.n >= 900) continue; (l.a.array as Float32Array).set([t.x, t.z, ((i * 7 + j * 13) >>> 0) % 4], l.n++ * 3);
+      const t = this.tiles.get(j * 1000 + i); if (!t || i < 0) continue; const tx = t.x + ox, tz = t.z + oz;
+      const dx = Math.max(tx - p.x, 0, p.x - tx - S), dz = Math.max(tz - p.z, 0, p.z - tz - S), dy = Math.max(t.y0 - p.y, 0, p.y - t.y1 - 0.8), d = Math.hypot(dx, dy, dz); if (d > REACH - 4) continue;
+      this.ball.center.set(tx + S / 2, (t.y0 + t.y1) / 2 + 0.3, tz + S / 2); this.ball.radius = Math.hypot(S * 0.72, (t.y1 - t.y0) / 2 + 0.6); if (!this.frustum.intersectsSphere(this.ball)) continue;
+      const l = this.lods[d < 24 ? 0 : d < 52 ? 1 : 2]; if (l.n >= 900) continue; (l.a.array as Float32Array).set([tx, tz, ((i * 7 + j * 13) >>> 0) % 4], l.n++ * 3);
     }
     for (const l of this.lods) { (l.m.geometry as THREE.InstancedBufferGeometry).instanceCount = l.n; l.m.visible = l.n > 0; l.a.clearUpdateRanges(); l.a.addUpdateRange(0, l.n * 3); l.a.needsUpdate = true; }
   }

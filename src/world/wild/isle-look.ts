@@ -5,6 +5,8 @@ import { billboards } from '../environment';
 import { skyFalls } from '../water';
 import { isleFloat, type Isle, type Look } from './isles';
 import type { Mood } from './air';
+import { zoneAt, type Zone } from './lam';
+import type { soilMap } from './lam-set';
 import type { Theme } from './regions';
 import { rng } from '../../core/noise';
 
@@ -30,11 +32,21 @@ export const FACE: Record<Look, Face> = {
   quy: { turf: turf({ rock: [0.52, 0.56, 0.60], bed: [0.1, 0, 0, 1.5], grass: [0.95, 1.05, 0.8] }) },
   mon: { turf: turf({ rock: [1.15, 1.04, 0.90], bed: [0.1, 0, 0, 0.9] }) },
   bach: { turf: turf({ leaf: [0.85, 0.55, 0.62, 0.3], grass: [1.15, 1.25, 0.85], sand: WHITE }), air: 'bach' },
+  lam: { turf: turf({ sand: [0.36, 0.30, 0.20] }) },
   tung: { turf: turf({ rock: [1.0, 1.0, 1.05], bed: [0.3, 0, 0, 1] }) },
 };
 const dirt = new Map<string, THREE.Material>();
 /** Đất của kiểu đảo, mỗi kiểu một chất liệu dùng chung cho mọi đảo cùng kiểu. */
 export const isleLand = (art: Art, look: Look, mode: 'terrain' | 'rock') => dirt.get(look + mode) ?? dirt.set(look + mode, landMaterial(art, mode, FACE[look].turf ?? turf({}))).get(look + mode)!;
+/** Đất của Vạn Thú Lâm: màu trải theo bản đồ từng khu, `at` là tâm khu đất trong thế giới. */
+export const SOIL_AT = { value: new THREE.Vector2() };
+export function lamLand(art: Art, m: ReturnType<typeof soilMap>) {
+  const key = 'lam*', tex = (d: Uint8Array) => { const t = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, m.n, m.n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+  return dirt.get(key) ?? dirt.set(key, landMaterial(art, 'terrain', { ...FACE.lam.turf!, map: { leaf: tex(m.leaf), bed: tex(m.bed), grass: tex(m.grass), half: m.half, at: SOIL_AT } })).get(key)!;
+}
+const AIRS: Partial<Record<Zone, Mood>> = { co: 'tich', truc: 'truc', dao: 'dao', phong: 'phong', trach: 'cot', nguyen: 'bach', ho: 'bach' };
+/** Không khí tại một chỗ trên đảo. */
+export const airOf = (o: Isle, x: number, z: number) => (o.look === 'lam' ? AIRS[zoneAt(x, z)] : FACE[o.look].air) ?? null;
 /** Mây, thác, khói riêng của đảo; toạ độ tính từ tâm đảo. */
 export function isleAir(o: Isle): THREE.Object3D[] {
   const r = rng(o.seed + 5), V = THREE.Vector3, puff = (n: number, d: [number, number], y: [number, number], s: [number, number], a: [number, number]) => Array.from({ length: n }, () => { const w = r() * 6.283, e = (d[0] + Math.sqrt(r()) * (d[1] - d[0])) * o.R; return { p: new V(Math.cos(w) * e, y[0] + r() * (y[1] - y[0]), Math.sin(w) * e), s: s[0] + r() * (s[1] - s[0]), a: a[0] + r() * (a[1] - a[0]) }; });

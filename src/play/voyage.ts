@@ -12,7 +12,7 @@ const V = THREE.Vector3, rnd = (a: number, b: number) => a + Math.random() * (b 
 const LORE: Record<Look, string> = {
   truc: 'Trúc rỗng ruột nên gió qua được', dao: 'Hoa rụng mà cành không tiếc', phong: 'Lá đỏ nhất lúc sắp lìa cành', hanh: 'Vạn năm cũng từ một hạt mà ra', thach: 'Sóng mài vạn năm, trụ vẫn đứng', hoa: 'Lửa trong lòng đất chưa từng vội', bang: 'Lạnh tới tận cùng thì trong suốt',
   san: 'Biển lớn cũng chịu nằm yên trong một vòng cát', cot: 'Rồng thiêng rồi cũng về với đất', kiem: 'Kiếm gãy, kiếm ý còn đây', tich: 'Tông môn đã mất, đạo vẫn lưu trên đá', loi: 'Sét chỉ đánh kẻ đứng cao', nguyet: 'Trăng khuyết mới có chỗ cho nước vào', treo: 'Buông được đất thì gặp trời',
-  sa: 'Giữa vạn dặm cát vẫn có một mạch nước', quy: 'Chậm mà bền, đó là đạo của rùa', mon: 'Cửa vốn mở, chỉ thiếu người qua', bach: 'Trăm hoa chẳng hoa nào đợi hoa nào', tung: 'Tùng bám đá mà cao hơn mây',
+  sa: 'Giữa vạn dặm cát vẫn có một mạch nước', quy: 'Chậm mà bền, đó là đạo của rùa', mon: 'Cửa vốn mở, chỉ thiếu người qua', bach: 'Trăm hoa chẳng hoa nào đợi hoa nào', tung: 'Tùng bám đá mà cao hơn mây', lam: 'Thú dữ thú lành uống chung một hồ nước',
 };
 interface Mark { g: THREE.Group; core: THREE.Object3D; halo: THREE.Object3D; key: string; at: THREE.Vector3 }
 /** Ngao du bốn bể: mỗi đảo lẻ có một luồng đạo vận ở chỗ đẹp nhất, chạm vào thì ngộ thêm tu vi, mỗi đảo một lần. Lo luôn những chuyện tự xảy ra trên đảo, như sét đánh xuống Lôi đảo. */

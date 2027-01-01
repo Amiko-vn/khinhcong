@@ -8,13 +8,13 @@ import { clamp, fbm2, noise2, rng } from '../../core/noise';
 
 /** Cất nhà, trồng cây, rải hoa cỏ trên đảo lẻ; chỉ chạy ở luồng nền. */
 const V = THREE.Vector3, TAU = 6.28318;
-type Mix = Partial<Record<TreeSpot['sp'], number>>;
+export type Mix = Partial<Record<TreeSpot['sp'], number>>;
 /** Các khóm hoa cỏ nhỏ, thứ tự khớp với số ô gửi về luồng chính. */
 export const CLUMPS = ['grass', 'reed', 'fern', 'lily0', 'lily1', 'cosmos', 'daisy', 'violet', 'mum'] as const;
-type Clump = (typeof CLUMPS)[number];
+export type Clump = (typeof CLUMPS)[number];
 /** Cây cỏ từng kiểu đảo. `trees`: tỉ lệ các loài; `n`: số cây cho đảo bán kính 100 m; `s`: cỡ; `low`, `m`: bụi thấp và số bụi; `herbs`: khóm hoa cỏ, `k` nghìn khóm; `bare`: cây mọc thưa thành đám (0) hay phủ đều (1); `steep`: dốc tới đâu còn mọc. */
 interface Flora { trees: Mix; n: number; s: [number, number]; low?: Mix; m?: number; herbs?: Partial<Record<Clump, number>>; k?: number; even?: number; steep?: number; tint?: [number, number, number] }
-const FLORA: Record<Look, Flora> = {
+const FLORA: Record<Exclude<Look, 'lam'>, Flora> = {
   truc: { trees: { bamboo: 1 }, n: 760, s: [0.95, 1.5], low: { bush: 1, azalea: 0.15 }, m: 90, herbs: { fern: 1, grass: 0.5, violet: 0.2 }, k: 8, even: 0.75 },
   dao: { trees: { peach: 1, pear: 0.22, willow: 0.12 }, n: 300, s: [1.05, 1.6], low: { peony: 0.6, azalea: 0.6 }, m: 90, steep: 1.1, herbs: { grass: 1, daisy: 0.35, cosmos: 0.3 }, k: 9, even: 0.4 },
   phong: { trees: { maple: 1, pine: 0.12 }, n: 210, s: [1.05, 1.7], low: { bush: 1 }, m: 90, herbs: { grass: 1, fern: 0.4, mum: 0.35 }, k: 8, even: 0.5 },
@@ -40,15 +40,17 @@ const SKY: Mix[] = [{ peach: 1, pine: 0.5 }, { maple: 1, wildpine: 0.5 }, { pear
 /** Số liệu gửi về: vật lớn, cây, đá ghép thêm, hoa cỏ (mỗi khóm 8 số: x, y, z, cỡ, hướng, loài, màu gói, xanh lam; xếp theo ô 12 m, `bins` ghi [ô, từ khóm nào, mấy khóm, thấp nhất, cao nhất]), chỗ kỳ ngộ. */
 export interface IsleSet { props: PropSpot[]; trees: TreeSpot[]; stones: THREE.Matrix4[]; herbs: Float32Array; bins: Float32Array; spot: [number, number, number]; open: [number, number, number][] }
 
-const lantern = (b: Builder, x: number, y: number, z: number, k = 1) => b.at(x, y, z, 0, () => { b.cyl('stone', 0.42 * k, 0.3 * k, 0.5 * k, 0, -0.1, 0, 6); b.cyl('stone', 0.17 * k, 0.15 * k, 1.4 * k, 0, 0.3 * k, 0, 6); b.box('lantern', 0.54 * k, 0.56 * k, 0.54 * k, 0, 1.68 * k, 0); b.lathe('stone', [[0.78, 0], [0.4, 0.3], [0.12, 0.45], [0, 0.78]].map(q => q.map(v => v * k)), 0, 2.2 * k, 0, 6); });
+export const lantern = (b: Builder, x: number, y: number, z: number, k = 1) => b.at(x, y, z, 0, () => { b.cyl('stone', 0.42 * k, 0.3 * k, 0.5 * k, 0, -0.1, 0, 6); b.cyl('stone', 0.17 * k, 0.15 * k, 1.4 * k, 0, 0.3 * k, 0, 6); b.box('lantern', 0.54 * k, 0.56 * k, 0.54 * k, 0, 1.68 * k, 0); b.lathe('stone', [[0.78, 0], [0.4, 0.3], [0.12, 0.45], [0, 0.78]].map(q => q.map(v => v * k)), 0, 2.2 * k, 0, 6); });
 const stump = (b: Builder, r: () => number, x: number, y: number, z: number, h: number) => b.at(x, y - 1, z, r() * 3, () => { b.cyl('stone', 1.6, 1.5, 1.7, 0, 0, 0, 8); b.cyl('stone', 1.12, 1.0, h, 0, 1.5, 0, 14); if (h > 8) b.cyl('stone', 1.5, 1.3, 0.8, 0, h + 1.4, 0, 8); });
 /** Kiếm khổng lồ cắm nghiêng, cao `len` mét, chìm `sink` phần. */
 const giant = (b: Builder, x: number, y: number, z: number, len: number, w: number, lean: number, a: number, sink = 0.24, blade: MatName = 'steel') => { const q = swordParts(len, w, w * 0.2), m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, a, 0, 'YXZ')).setPosition(x, y + len * (1 - sink), z); for (const [g, k] of [[q.blade, blade], [q.guard, 'bronze'], [q.grip, 'ridge'], [q.pommel, 'bronze']] as [THREE.BufferGeometry, MatName][]) b.add(k, g.applyMatrix4(m)); };
 /** Đình trên bệ đá đủ sâu để không hở chân ở đất dốc. */
-const seat = (b: Builder, x: number, y: number, z: number, k: number, yaw: number, deep = 9) => b.at(x, y, z, yaw, () => { b.cyl('stone', 9.2 * k, 9.8 * k, deep, 0, -deep - 1.2, 0, 8); kiosk(b, k); });
+export const seat = (b: Builder, x: number, y: number, z: number, k: number, yaw: number, deep = 9) => b.at(x, y, z, yaw, () => { b.cyl('stone', 9.2 * k, 9.8 * k, deep, 0, -deep - 1.2, 0, 8); kiosk(b, k); });
+/** Hai cây cùng loài cách nhau ít nhất chừng này mét, ở cỡ 1. */
+export const GAP: Mix = { bamboo: 2.7, peach: 5.6, pear: 5.6, pine: 5, wildpine: 4.6, maple: 6, camphor: 8, ginkgo: 7, willow: 6.5, azalea: 1.9, peony: 1.8, bush: 2.1 };
 const ringRail = (b: Builder, x: number, y: number, z: number, r: number, gaps: number[], gap: number) => { const n = Math.round((r * TAU) / 2.3); let run: THREE.Vector3[] = []; const end = () => { if (run.length > 1) b.balustrade(run, 0); run = []; }; for (let i = 0; i <= n; i++) { const a = (i / n) * TAU; if (gaps.some(g => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) < gap)) { end(); continue; } run.push(new V(x + Math.cos(a) * r, y, z + Math.sin(a) * r)); } end(); };
 
-export function dress(o: Isle, b: Builder): IsleSet {
+export function dress(o: Isle & { look: Exclude<Look, 'lam'> }, b: Builder): IsleSet {
   const r = rng(o.seed * 31 + 7), R = o.R, H = (x: number, z: number) => Math.max(-28, isleTop(o, x, z)), fx = Math.cos(o.a), fz = Math.sin(o.a), yaw = Math.atan2(fx, fz), F = o.look === 'treo' ? { ...FLORA.treo, trees: SKY[o.seed % SKY.length] } : FLORA[o.look];
   const props: PropSpot[] = [], trees: TreeSpot[] = [], stones: THREE.Matrix4[] = [], open: [number, number, number][] = []; let spot: [number, number, number] = [0, H(0, 0), 0];
   const out = (t: number, s = 0): [number, number] => [fx * t - fz * s, fz * t + fx * s], slope = (x: number, z: number) => Math.hypot(H(x + 1.5, z) - H(x - 1.5, z), H(x, z + 1.5) - H(x, z - 1.5)) / 3;
@@ -95,7 +97,7 @@ export function dress(o: Isle, b: Builder): IsleSet {
   }
   // cây: mọc thành đám theo nhiễu, chừa chỗ nhà cửa; không chen nhau
   const area = (R / 100) ** 2, pick = (m: Mix) => { let t = 0; for (const k in m) t += m[k as TreeSpot['sp']]!; let u = r() * t; for (const k in m) if ((u -= m[k as TreeSpot['sp']]!) <= 0) return k as TreeSpot['sp']; return 'wildpine' as const; }, grid = new Map<string, [number, number, number][]>(), room = (x: number, z: number, g: number) => { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let u = i - 1; u <= i + 1; u++) for (let v = j - 1; v <= j + 1; v++) for (const q of grid.get(`${u},${v}`) ?? []) if (Math.hypot(q[0] - x, q[1] - z) < (q[2] + g) / 2) return false; const k = `${i},${j}`; (grid.get(k) ?? grid.set(k, []).get(k)!).push([x, z, g]); return true; };
-  const GAP: Mix = { bamboo: 2.7, peach: 5.6, pear: 5.6, pine: 5, wildpine: 4.6, maple: 6, camphor: 8, ginkgo: 7, willow: 6.5, azalea: 1.9, peony: 1.8, bush: 2.1 }, steep = F.steep ?? 0.85;
+  const steep = F.steep ?? 0.85;
   const sow = (m: Mix, want: number, s: [number, number], even: number, st: number) => { if (!Object.keys(m).length) return; for (let i = 0, t = 0; i < want && t < want * 14; t++) { const a = r() * TAU, d = Math.sqrt(r()) * R * 0.97, x = Math.cos(a) * d, z = Math.sin(a) * d, y = H(x, z); if (y < 3.4 || glow > 0.05 || open.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2])) continue; if (fbm2(x * 0.028 + o.seed, z * 0.028, 2) * 0.9 + 0.5 < (1 - even) * 0.62 + (r() - 0.5) * 0.2) continue; const sl = slope(x, z); if (sl > st) continue; const sp = pick(m), k = s[0] + r() * (s[1] - s[0]); if (!room(x, z, (GAP[sp] ?? 5) * k)) continue; trees.push({ sp, x, y: y - 0.15 - sl * 0.25, z, s: k, yaw: r() * TAU, tint: F.tint && sp !== 'bush' ? F.tint : [1, 1, 1] }); i++; } };
   sow(F.trees, Math.round(F.n * area), F.s, F.even ?? 0.5, steep); if (F.low) sow(F.low, Math.round((F.m ?? 0) * area), [0.75, 1.5], 0.7, steep * 1.15);
   // hoa cỏ: cỏ phủ nền, hoa mọc từng vạt theo loài
