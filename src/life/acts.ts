@@ -14,7 +14,7 @@ const FORM: [PoseName, number, number][] = [['ch8', 1.5, 2.4], ['ch9', 1.4, 2.2]
 const CUTS: [string, number, number, PoseName | null][] = [['xi', 0.5, 0.34, null], ['ng', 0.4, 0.40, null], ['bo', 0.6, 0.85, 'kthe2'], ['li', 0.3, 0.42, null], ['xi', 0.4, 0.34, null], ['da', 0.9, 0.95, 'kthe'], ['qn', 0.1, 0.45, null], ['ng', 0.2, 0.40, null], ['li', 0.4, 0.80, 'kgiau'], ['da', 0.7, 0.38, null], ['xi', 0.2, 0.36, null], ['bo', 0.5, 1.10, 'kthe3']];
 
 /** Đứng chơi một lúc: ngắm trời, vươn vai, che tay nhìn xa, chống cằm nghĩ, rồi lại đứng yên. */
-export function* idle(b: Being, t: number, list: PoseName[] = ['ngong', 'vuon', 'nghi', 'chap2', 'ao1', 'ao1', 'toc1']): Act {
+export function* idle(b: Being, t: number, list: PoseName[] = ['ngong', 'vuon', 'nghi', 'ao1', 'ao1', 'toc1']): Act {
   yield* b.wait(some(1.2, 3)); if (Math.random() < 0.75) { const n = pick(list); if (n === 'vuon') yield* b.act([{ t: 0, p: 'vuon' }, { t: 1.5, p: 'vuon' }, { t: 2.1, p: 'dung' }], 3); else if (n === 'ao1' && b.b.rest.slim) yield* b.wait(1); else if (n === 'ao1' || n === 'toc1') { const m = (n === 'ao1' ? 'ao2' : 'toc2') as PoseName; yield* b.act([{ t: 0, p: n }, { t: 0.7, p: n }, { t: 1.35, p: m }, { t: 1.7, p: m }], 3.6); } else { b.set = true; try { yield* b.pose(n, some(2.6, 5.5), 3); } finally { b.set = false; } } } yield* b.wait(Math.max(0.5, t - 4));
 }
 /** Thong thả đi một vòng rồi dừng lại ngắm. */

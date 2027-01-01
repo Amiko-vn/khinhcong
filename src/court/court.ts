@@ -57,7 +57,7 @@ export class Court {
   // ---- ai ở đâu, làm gì ----
   /** Đang là ngày đại tỷ thí: cả cung kéo ra Đăng Tiên Đài. */
   private get fair() { return save.court.act === Act.Contest || (save.court.act > Act.Contest && this.venue); }
-  private stand: Live = s => idle(s.b, some(5, 11), ['chap2', 'nghi', 'ngong', 'ao1', 'dung']);
+  private stand: Live = s => idle(s.b, some(5, 11), ['nghi', 'ngong', 'ao1', 'ao2', 'dung']);
   private walk: Live = s => stroll(s.b, this.life.spot, s.at, 6);
   private drill: Live = function* (this: Court, s: Soul): Play { s.b.face = s.yaw; yield* s.b.turn(s.yaw); yield* swords(s.b, 1); yield* this.stand(s); }.bind(this);
   private form: Live = function* (this: Court, s: Soul): Play { yield* s.b.turn(s.yaw); yield* palms(s.b); yield* this.stand(s); }.bind(this);
@@ -65,7 +65,7 @@ export class Court {
   private broom: Live = s => sweep(s.b, this.life.spot, s.at, 5, some(30, 60));
   private pluck: Live = s => herbs(s.b, [-2.6, 0, 2.6].map(x => on(ISLE.thao, -9 + x, 0.3, 4.3 + x * -0.2)), some(40, 70));
   /** Ngồi khán đài: mắt theo trận đấu, lâu lâu chống cằm, che tay, thì thầm. */
-  private watch: Live = function* (this: Court, s: Soul): Play { const b = s.b; b.eye = this.focus; b.set = true; try { yield* b.turn(s.yaw); for (let n = 3; n > 0; n--) { const p = pick(['dung', 'khep', 'nghi', 'chap2', 'che', 'nang', 'dung'] as PoseName[]); b.b.hold(p, 3); b.b.pose(p, 3); yield* b.wait(some(3, 8)); } } finally { b.eye = null; b.set = false; b.b.rest_(4); } }.bind(this);
+  private watch: Live = function* (this: Court, s: Soul): Play { const b = s.b; b.eye = this.focus; b.set = true; try { yield* b.turn(s.yaw); for (let n = 3; n > 0; n--) { const p = pick(['dung', 'khep', 'nghi', 'ao1', 'che', 'nang', 'dung'] as PoseName[]); b.b.hold(p, 3); b.b.pose(p, 3); yield* b.wait(some(3, 8)); } } finally { b.eye = null; b.set = false; b.b.rest_(4); } }.bind(this);
   private focus = ring.clone().setY(ring.y + 1.3);
   /** Việc và chỗ của từng người theo hồi đang diễn. */
   private post(s: Soul, i: number): [Spot, Live] {
@@ -231,7 +231,7 @@ export class Court {
   /** Phá Anh Đan: khí tím bốc lên, tu vi vọt qua một cảnh giới. */
   private swallow(s: Soul) { const p = s.b.m.pos.clone(), B = this.fx.burst; B.pillar(p.clone(), 90, 5, VIOLET, 1.8); B.rune(p.clone().setY(p.y + 0.08), UP, 5.5, VIOLET, 2.4, 1.1); B.flash(p.clone().setY(p.y + 1.2), 7, VIOLET, 0.4); for (const r of [6, 13, 24]) this.fx.ring(p.clone().setY(p.y + 0.1), r, undefined, VIOLET); this.sound.ascend(true); this.sound.thunder(0.6, 0); this.call.kick(0.9); this.call.slow(0.8); this.crowd(CROWD.pill); }
   /** Cả khán đài nhổm dậy. */
-  private cheer() { for (const s of this.souls) if (!s.held && !s.chat && s.b.on === 'dat' && flat(s.b.m.pos, ring) < 60) s.b.begin((function* (b: Being, eye: THREE.Vector3): Play { b.eye = eye; try { yield* b.wait(some(0, 0.5)); if (Math.random() < 0.5) yield* b.leap(b.m.pos.clone(), some(0.18, 0.4)); yield* b.act([{ t: 0, p: 'vuon' }, { t: 0.9, p: 'vuon' }, { t: 1.5, p: 'chap' }, { t: 2.4, p: 'chap' }], 7); } finally { b.eye = null; } })(s.b, this.eye)); }
+  private cheer() { for (const s of this.souls) if (!s.held && !s.chat && s.b.on === 'dat' && flat(s.b.m.pos, ring) < 60) s.b.begin((function* (b: Being, eye: THREE.Vector3): Play { b.eye = eye; try { yield* b.wait(some(0, 0.5)); if (Math.random() < 0.5) yield* b.leap(b.m.pos.clone(), some(0.18, 0.4)); yield* b.act([{ t: 0, p: 'vuon' }, { t: 0.9, p: 'vuon' }, { t: 1.5, p: 'khep' }, { t: 2.4, p: 'khep' }], 7); } finally { b.eye = null; } })(s.b, this.eye)); }
   /** Lộ tu vi thật: kẻ quỳ, người chắp tay, cả sân lặng đi; rồi Cung chủ ra mặt. */
   private *awe(seen = false): Play {
     const q = save.court, here = this.souls.filter(s => s.b.m.pos.distanceTo(this.player.pos) < 75 && s.id !== 'cung'); for (const s of here) { s.held = true; if (s.b.on === 'dat' && !(seen && s.b.doing)) { const proud = s.id === 'tuyet' || s.id === 'nghiem' || s.id === 'dao' || s.id === 'phong'; s.b.begin(this.bow(s.b, !proud)); } }

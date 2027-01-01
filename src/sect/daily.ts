@@ -28,7 +28,7 @@ export class Yard {
     const W = this.who, yaw = NEST.yaw, L = this.life; if (up) { yield* this.home(); }
     for (;;) {
       yield* this.each((b, i) => b.walkTo(this.slots[i], some(1.1, 1.4), undefined, yaw)); yield* this.each(b => b.wait(some(0.6, 1.4))); yield* this.each((b, i) => (function* (): Act { yield* b.wait(i * 0.04); yield* b.salute(6); })());
-      yield* this.each((b, i) => swords(b, 2, [0, 0.03, 0.06, 0.05, 0.08, 0.04][i], true)); yield* this.each(b => idle(b, some(3, 6), ['vuon', 'nghi', 'chap2']));
+      yield* this.each((b, i) => swords(b, 2, [0, 0.03, 0.06, 0.05, 0.08, 0.04][i], true)); yield* this.each(b => idle(b, some(3, 6), ['vuon', 'nghi', 'ao1']));
       // ba cặp, mỗi cặp một góc sân
       const c = [0, 1, 2].map(k => inside(YARD, Math.sin(k * 2.094 + 0.5) * 5.4, 0.6, 2 + Math.cos(k * 2.094 + 0.5) * 5.4)), g = [0, 1, 2].map(() => some(-1.5, 1.5)), mate = [0, 3, 1, 4, 2, 5];
       yield* this.each((_, i) => { const k = mate.indexOf(i), n = k >> 1, s = k % 2 ? 1 : -1, b = W[i], y = yaw + g[n]; return b.walkTo(new V(c[n].x + Math.sin(y) * 1.5 * s, c[n].y, c[n].z + Math.cos(y) * 1.5 * s), some(1.1, 1.4), undefined, y + (s > 0 ? Math.PI : 0)); });
@@ -57,7 +57,7 @@ export class Stroller {
   *live(others: Stroller[]): Act {
     const b = this.b, L = this.life; if (b.on === 'kiem') { const [c, r] = this.home; yield* flight(b, { from: b.f.p.clone(), to: (L.spot(c, c, 1, r) ?? c).clone().setY(c.y + 0.34), dir: 0, R: 0, high: 4, T: 3 + b.f.p.distanceTo(c) / 11 }); }
     for (;;) { const [c, r] = this.home; this.free = true; yield* b.wait(some(0.6, 2)); this.free = false;
-      if (this.left-- > 0) { const q = Math.random(); if (q < 0.26 && !this.at) yield* sweep(b, L.spot, c, r, some(14, 26)); else if (q < 0.46) yield* read(b, some(12, 22)); else if (q < 0.56) yield* flute(b, some(12, 20), n => this.pipe(b, n)); else if (q < 0.68) yield* swords(b, 1); else { yield* stroll(b, L.spot, c, r, pick(['dung', 'chap', 'khep'] as PoseName[])); this.free = true; yield* idle(b, some(4, 8)); this.free = false; } continue; }
+      if (this.left-- > 0) { const q = Math.random(); if (q < 0.26 && !this.at) yield* sweep(b, L.spot, c, r, some(14, 26)); else if (q < 0.46) yield* read(b, some(12, 22)); else if (q < 0.56) yield* flute(b, some(12, 20), n => this.pipe(b, n)); else if (q < 0.68) yield* swords(b, 1); else { yield* stroll(b, L.spot, c, r, pick(['dung', 'nang', 'khep'] as PoseName[])); this.free = true; yield* idle(b, some(4, 8)); this.free = false; } continue; }
       this.left = Math.floor(some(2, 5)); let k = this.at; const o = others.filter(s => s !== this && s.at !== this.at && s.b.on === 'dat'); if (o.length && Math.random() < 0.6) k = pick(o).at; while (k === this.at) k = Math.floor(Math.random() * PLACES.length); const [d, R] = PLACES[k], to = L.spot(d, d, 1, R); if (!to) continue; const go = L.route(b.m.pos, to); if (!go) continue; this.at = k; yield* flight(b, go);
     }
   }
@@ -69,9 +69,9 @@ export function gather(life: Life, l: Stroller[]) {
 
 /** Tống Hành Chu trông sơn môn: đi lại trước cổng, đứng khoanh tay nhìn trời, giở sổ ra xem. `guest`: có khách đứng gần thì chỉ đứng đó. */
 export function* keeper(b: Being, life: Life, home: THREE.Vector3, yaw: number, guest: () => boolean): Act {
-  for (;;) { const r = Math.random(); if (guest()) { b.face = yaw; yield* idle(b, some(3, 6), ['chap2', 'nghi']); } else if (r < 0.40) { yield* stroll(b, life.spot, home, 4.6, pick(['chap', 'chap', 'dung'] as PoseName[]), some(0.8, 1.05)); yield* idle(b, some(3, 6), ['ngong', 'chap2', 'nghi']); } else if (r < 0.62) { yield* b.walkTo(home, 1, 'chap', yaw); yield* read(b, some(10, 18)); } else if (r < 0.80) { b.set = true; try { yield* b.pose('khoanh', some(5, 10), 3.4); } finally { b.set = false; } } else yield* idle(b, some(4, 8), ['ngong', 'vuon', 'nghi']); }
+  for (;;) { const r = Math.random(); if (guest()) { b.face = yaw; yield* idle(b, some(3, 6), ['ao1', 'nghi']); } else if (r < 0.40) { yield* stroll(b, life.spot, home, 4.6, pick(['dung', 'nang', 'dung'] as PoseName[]), some(0.8, 1.05)); yield* idle(b, some(3, 6), ['ngong', 'ao1', 'nghi']); } else if (r < 0.62) { yield* b.walkTo(home, 1, 'dung', yaw); yield* read(b, some(10, 18)); } else if (r < 0.80) { b.set = true; try { yield* b.pose('khoanh', some(5, 10), 3.4); } finally { b.set = false; } } else yield* idle(b, some(4, 8), ['ngong', 'vuon', 'nghi']); }
 }
 /** Tiểu Mãn mỏi chân: hạ thấp xuống, nhảy khỏi kiếm, thở một lúc rồi lại trèo lên. */
 export function* rest(b: Being, life: Life): Act {
-  const f = b.f, y = life.ground(f.p.x, f.p.z, f.p.y + 0.6, 6); if (y === null) return; const low = f.p.clone().setY(y + 0.42); let t = 0; while (t < 1.1) { const dt = yield; t += dt; f.chase(dt, low, ZERO, 3, 20, f.yaw); } yield* b.dismount(f.p.clone().setY(y)); yield* b.wait(some(0.5, 1)); yield* b.pose(pick(['nghi', 'vuon'] as PoseName[]), some(1.8, 3)); yield* idle(b, some(4, 7), ['vuon', 'nghi', 'ngong']); if (Math.random() < 0.5) { b.face = b.m.yaw + some(-1.5, 1.5); yield* b.wait(1.4); yield* b.pose('chap2', some(2, 3.5)); } yield* b.mount(); t = 0; const up = f.p.clone().setY(f.p.y + 0.6); while (t < 0.6) { const dt = yield; t += dt; f.chase(dt, up, ZERO, 2.4, 14, f.yaw); }
+  const f = b.f, y = life.ground(f.p.x, f.p.z, f.p.y + 0.6, 6); if (y === null) return; const low = f.p.clone().setY(y + 0.42); let t = 0; while (t < 1.1) { const dt = yield; t += dt; f.chase(dt, low, ZERO, 3, 20, f.yaw); } yield* b.dismount(f.p.clone().setY(y)); yield* b.wait(some(0.5, 1)); yield* b.pose(pick(['nghi', 'vuon'] as PoseName[]), some(1.8, 3)); yield* idle(b, some(4, 7), ['vuon', 'nghi', 'ngong']); if (Math.random() < 0.5) { b.face = b.m.yaw + some(-1.5, 1.5); yield* b.wait(1.4); yield* b.pose('khep', some(2, 3.5)); } yield* b.mount(); t = 0; const up = f.p.clone().setY(f.p.y + 0.6); while (t < 0.6) { const dt = yield; t += dt; f.chase(dt, up, ZERO, 2.4, 14, f.yaw); }
 }

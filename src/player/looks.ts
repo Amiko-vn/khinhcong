@@ -32,6 +32,9 @@ function strands(lanes: boolean) {
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat); t.wrapS = lanes ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 16; t.needsUpdate = true; return t;
 }
 
+let fibre: THREE.DataTexture | undefined;
+/** Ảnh sợi tóc chia làn, làm một lần rồi dùng chung cho nhân vật chính và các đạo hữu. */
+export const lanes = () => (fibre ??= strands(true));
 export interface Looks { gown: THREE.Material; tassel: THREE.Material; hair: THREE.MeshLambertMaterial; hairLong: THREE.MeshLambertMaterial; fuzz: THREE.MeshLambertMaterial; comb: THREE.MeshLambertMaterial }
 
 /** Ảnh cắt từ bản vẽ mẫu trong `tripo-ref/`, nằm ở `public/hero/`. */
@@ -52,7 +55,7 @@ export function makeLooks(): Looks {
       .replace('#include <opaque_fragment>', 'outgoingLight += vec3(0.030, 0.036, 0.006); // ánh lụa: trong bóng râm màu lam không xỉn và gắt\n{ float top = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); if (top > 0.62) outgoingLight *= (0.62 + 0.34 * (1.0 - exp((0.62 - top) / 0.34))) / top; } // lụa trắng ngoài nắng không loá, còn thấy nếp\n#include <opaque_fragment>');
   };
   gown.customProgramCacheKey = () => 'hero-gown';
-  const lock = strands(true), comb = strands(false), tress = (map: THREE.Texture, k: number, o: THREE.MeshLambertMaterialParameters = {}) => { const m = lit(new THREE.MeshLambertMaterial({ map, color: HAIR.clone().multiplyScalar(k), side: THREE.DoubleSide, ...o }), 'hair'); m.userData.shade = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false, fog: false }); return m; }, card = { alphaToCoverage: true };
+  const lock = lanes(), comb = strands(false), tress = (map: THREE.Texture, k: number, o: THREE.MeshLambertMaterialParameters = {}) => { const m = lit(new THREE.MeshLambertMaterial({ map, color: HAIR.clone().multiplyScalar(k), side: THREE.DoubleSide, ...o }), 'hair'); m.userData.shade = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false, fog: false }); return m; }, card = { alphaToCoverage: true };
   // dây ngọc bội: màu theo đỉnh, độ nhám và ánh kim theo thuộc tính `gloss`
   const tassel = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 })), plain = tassel.onBeforeCompile;
   tassel.onBeforeCompile = (q, r) => {

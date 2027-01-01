@@ -11,7 +11,7 @@ export interface Walk { pos: THREE.Vector3; yaw: number; vel: THREE.Vector3; g: 
  *  Đang đi, đang chạy thì hai chân theo một nhịp chung (`phase`): gót chạm trước, bàn chân áp xuống, thân lăn qua, gót nhấc rồi mũi chân đẩy đất; chạy thì có lúc cả hai chân rời đất.
  *  Đứng xoay người, nhích một bước, đấu kiếm thì hễ chân nào lệch chỗ đứng quá mới nhấc. */
 export class Steps {
-  readonly feet: [Foot, Foot] = [this.foot(), this.foot()]; private clock = 9; private turn = 0; private going = false; private born = true; /** Chân trái ở trước chân phải bao nhiêu mét. */ stride = 0; /** Sức nặng nằm ở đâu: -1 dồn cả sang chân phải, 1 dồn cả sang chân trái. */ sway = 0; /** Nhanh cỡ nào so với đi bộ. */ pace = 0;
+  readonly feet: [Foot, Foot] = [this.foot(), this.foot()]; private clock = 9; private turn = 0; private going = false; private born = true; /** Một bước dài bao nhiêu giây. Hãm lại gấp thì nhịp chân không chậm theo ngay, kẻo chân đang nhấc treo lơ lửng. */ private tempo = 9; /** Chân trái ở trước chân phải bao nhiêu mét. */ stride = 0; /** Sức nặng nằm ở đâu: -1 dồn cả sang chân phải, 1 dồn cả sang chân trái. */ sway = 0; /** Nhanh cỡ nào so với đi bộ. */ pace = 0;
   /** Nhịp hai bước, 0 tới 1: chân trái chạm đất ở 0, chân phải ở 0,5. */ phase = 0; /** Đang theo nhịp đi mấy phần; đang chạy mấy phần. */ gait = 0; run = 0; /** Chân ở trên đất mấy phần của nhịp. */ duty = 0.62;
   constructor(private sole: number, private toe: number) {}
   private foot(): Foot { return { w: new V(), yaw: 0, s: -1, T: 0.4, from: new V(), fy: 0, high: 0.05, pitch: 0, p0: 0, at: new V(), load: 0.5, fall: false }; }
@@ -26,10 +26,11 @@ export class Steps {
   private lift(i: number, T: number, high: number) { const f = this.feet[i]; f.from.copy(f.w); f.fy = f.yaw; f.s = 0; f.T = T; f.high = high; f.p0 = f.pitch; f.fall = false; this.clock = 0; this.turn = 1 - i; }
   private down(S: Walk, f: Foot, v: number) { f.s = -1; S.land?.(f.w, clamp(v / 4, 0.12, 1)); }
   update(dt: number, S: Walk) {
-    const F = this.feet, g = S.g, v = Math.hypot(S.vel.x, S.vel.z) / g, step = clamp(0.565 * Math.max(v, 0.05) ** -0.45, 0.25, 0.80); this.pace = v; this.clock += dt; const free = !S.dash;
+    const F = this.feet, g = S.g, v = Math.hypot(S.vel.x, S.vel.z) / g, step = (this.tempo = Math.min(clamp(0.565 * Math.max(v, 0.05) ** -0.45, 0.25, 0.80), this.going ? this.tempo + 0.35 * dt : 9)); this.pace = v; this.clock += dt; const free = !S.dash;
     if (this.born) { this.born = false; F.forEach((f, i) => { f.w.copy(this.goal(S, i, 0)); f.w.y = S.floor(f.w.x, f.w.z, S.pos.y); f.yaw = S.yaw + S.home[i * 3 + 2]; f.s = -1; f.pitch = 0; f.load = 0.5; }); }
     const err = F.map((f, i) => { if (f.s >= 0) return 0; const h = this.goal(S, i, 0); return Math.max(Math.hypot(h.x - f.w.x, h.z - f.w.z) / g / 0.085, Math.abs(wrap(S.yaw + S.home[i * 3 + 2] - f.yaw)) / 0.52); });
     this.run += ((free ? sstep(1.9, 3.1, v) : 0) - this.run) * (1 - Math.exp(-7 * dt)); const run = this.run, D = (this.duty = mix(0.62, 0.34, run)), on = free && v > 0.14; this.gait += ((on ? sstep(0.14, 0.6, v) : 0) - this.gait) * (1 - Math.exp(-9 * dt));
+    this.beat = 2 * step; if (v > 0.14) this.ahead += ((Math.sin(S.yaw) * S.vel.x + Math.cos(S.yaw) * S.vel.z) / (v * g) - this.ahead) * (1 - Math.exp(-9 * dt));
     if (on) {
       if (!this.going) { // vào nhịp: chân nào đang ở sau thì bước trước; chân đang nhấc dở thì cứ đi tiếp
         this.going = true; const d = (f: Foot) => (f.w.x - S.pos.x) * S.vel.x + (f.w.z - S.pos.z) * S.vel.z, up = F[0].s >= 0 ? 0 : F[1].s >= 0 ? 1 : -1, a = d(F[0]), b = d(F[1]), i = up >= 0 ? up : Math.abs(a - b) > 0.02 * v ? (a < b ? 0 : 1) : this.turn; this.phase = D + (up >= 0 ? F[i].s * (1 - D) : 0) - i * 0.5;
@@ -57,5 +58,6 @@ export class Steps {
   }
   /** Người đang ở đâu trong một bước: 1 lúc thân đi qua ngay trên chân trụ, -1 lúc hai chân xa nhau nhất (chạy thì là lúc bay). */
   get bob() { return Math.cos(4 * Math.PI * (this.phase - this.duty / 2)); }
+  /** Một nhịp hai bước dài bao nhiêu giây. */ beat = 1; /** Đang đi tới (1) hay lùi (-1) so với hướng mặt. */ ahead = 1;
   get stepping() { return this.feet[0].s >= 0 || this.feet[1].s >= 0; }
 }
