@@ -100,6 +100,14 @@ export const HEADS: Record<string, { spec: FaceSpec; light: number; shine?: stri
       jaw: { at: [0.275, 0.439], shut: 0, wide: 0.36, rest: 0 }, fierce: 0, droop: 0.16,
     },
   },
+  vien: { // đầu thần viên: mặt đen, ấn lam ngọc giữa trán, hai dải râu bạc
+    light: 0.86, fur: { k: 0.5, mask: 'smoothstep(0.16, 0.34, c.g) * smoothstep(0.30, 0.15, c.b - c.r)' }, mouth: [0, 0.5744, 0.4144], shine: 'vec3(0.20, 1.0, 1.6) * smoothstep(0.18, 0.34, c.b - c.r) * smoothstep(0.55, 0.80, c.g) * (0.7 + 0.3 * sin(uTime * 1.7))',
+    spec: {
+      eyes: [{ at: [0.0484, 0.7149, 0.4462], out: [0.35, -0.024, 0.931], w: 0.0150, h: 0.0080, tilt: 0.16 }, { at: [-0.0484, 0.7149, 0.4462], out: [-0.35, -0.024, 0.931], w: 0.0150, h: 0.0080, tilt: 0.16 }], nose: [0, 0.692, 0.4985],
+      iris: [0.03, 0.28, 0.75], core: [0.45, 0.90, 1.1], lid: [0.03, 0.035, 0.045], glow: [0.20, 0.95, 1.8], pupil: 0, fill: 0.95, lit: [0.45, 1.5],
+      jaw: { at: [0.6107, 0.3489], shut: -0.94, wide: 0.05, rest: 0.03 }, ears: { at: [[0.1178, 0.6911, 0.3554], [-0.1178, 0.6911, 0.3554]], back: 0.3 }, soft: 0.010, fierce: 0.8,
+    },
+  },
   quy: { // đầu long quy: sừng nai, nanh dài, râu bạc mọc rêu, mắt hổ phách lim dim
     light: 1.35, mouth: [0, 0.7034, 0.5101], shine: 'vec3(0.10, 0.80, 0.40) * smoothstep(0.05, 0.20, c.g - c.r) * (0.22 + 0.14 * sin(uTime * 1.1))',
     spec: {

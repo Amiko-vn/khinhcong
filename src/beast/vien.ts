@@ -13,7 +13,7 @@ import { swordParts } from '../world/sword';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4, UP = new V(0, 1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** Thông Tý Kiếm Viên: vượn trắng ở Vạn Kiếm Phong, sau lưng cắm bảy thanh cổ kiếm nhặt trong núi. `fist`, `slam`, `blade`, `back`, `rain`: sát thương đấm, nhảy giáng, phi kiếm, kiếm bay về, kiếm trận; `leap`: tốc độ nhảy. */
-export const VIEN = { hp: 440, see: 48, leash: 170, fist: 17, slam: 30, blade: 15, back: 13, rain: 12, leap: 27, rest: 1.3 };
+export const VIEN = { hp: 700, see: 48, leash: 170, fist: 20, slam: 34, blade: 17, back: 15, rain: 14, leap: 27, rest: 1.3 };
 const STEEL: Hue = [0.85, 1.45, 2.2], SNOW: Hue = [1.9, 2.1, 2.4], DUST: [number, number, number] = [0.62, 0.62, 0.60];
 /** Một thanh cổ kiếm đúc liền: gốc ở chắn tay, lưỡi dài 1 chĩa xuống (-y), chuôi ở trên. Chất liệu thứ nhất cho chuôi, thứ hai cho lưỡi. */
 export interface VienArt extends QuadArt { blade: THREE.BufferGeometry; steel: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] }

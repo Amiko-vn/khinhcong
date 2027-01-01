@@ -9,7 +9,7 @@ import { enchant } from './skin';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** Kim Nghê: sư tử vàng canh Cửu Thiên Thiên Cung, chạy trên mây như trên đất. `pounce`, `paw`, `roar`, `ball`, `fire`, `pillar`: sát thương vồ, tát, tiếng rống, tú cầu, kim diễm, cột lửa; `leap`: tốc độ vồ; `back`: đánh bật tú cầu về trúng nó thì mất mấy phần khí huyết. */
-export const NGHE = { hp: 500, see: 60, leash: 120, pounce: 25, paw: 18, roar: 19, ball: 27, fire: 10, pillar: 20, leap: 34, back: 0.07, rest: 1.2 };
+export const NGHE = { hp: 720, see: 60, leash: 120, pounce: 25, paw: 18, roar: 19, ball: 27, fire: 10, pillar: 20, leap: 34, back: 0.07, rest: 1.2 };
 const GOLD: Hue = [2.2, 1.35, 0.38], TEAL: Hue = [0.35, 1.6, 1.35], CLOUD: [number, number, number] = [0.96, 0.90, 0.78];
 /** Khối và chất liệu tú cầu, đường kính 1. */
 export interface NgheArt extends QuadArt { ball: THREE.BufferGeometry; brass: THREE.MeshStandardMaterial }
