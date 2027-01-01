@@ -3,7 +3,7 @@ import type { DragonArt, SerpentArt } from './dragon';
 import type { EagleArt } from './eagle';
 import { rig, type ConArt, type KunForm } from './con';
 import type { NgheArt } from './nghe';
-import type { VienArt } from './vien';
+import { ancient, type VienArt } from './vien';
 import { seat, type LuanArt } from './loan';
 import type { FaceSpec } from './face';
 import { HEADS } from './faces';
@@ -44,7 +44,7 @@ const M = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMat
 export const LOAD: { [K in keyof Art]: () => Promise<Art[K]> } = {
   ho: () => loadQuad('ho'), ly: () => loadQuad('ly'), lang: () => loadQuad('lang'), hung: () => loadQuad('hung'), nguu: () => loadQuad('nguu'),
   quy: () => loadQuad('quy'),
-  vien: async () => { const [q, blade, map, normalMap] = await Promise.all([loadQuad('vien'), shape('kiem/ck1.bin'), image('kiem/ck1.avif', true), image('kiem/ck1-n.avif', false)]); return { ...q, blade, steel: M({ map, normalMap, roughness: 0.38, metalness: 0.55 }) }; },
+  vien: async () => { const [q, blade, map, normalMap] = await Promise.all([loadQuad('vien'), shape('kiem/ck1.bin'), image('kiem/ck1.avif', true), image('kiem/ck1-n.avif', false)]); return { ...q, ...ancient(blade, M({ map, normalMap, roughness: 0.38, metalness: 0.55 })) }; },
   nghe: async () => { const [q, ball, map, normalMap] = await Promise.all([loadQuad('nghe'), shape('cau.bin'), image('cau.avif', true), image('cau-n.avif', false)]); return { ...q, ball, brass: M({ map, normalMap, roughness: 0.34, metalness: 0.45 }) }; },
   con: async () => { const [geo, map, normalMap] = await Promise.all([shape('con.bin'), image('con.avif', true), image('con-n.avif', false)]); return { geo: rig(geo, CON_FORM), mat: M({ map, normalMap, roughness: 0.34, side: THREE.DoubleSide }), form: CON_FORM }; },
   cungky: () => loadQuad('cungky'), daongot: () => loadQuad('daongot'), thaothiet: () => loadQuad('thaothiet'), hondon: () => loadQuad('hondon'),

@@ -6,16 +6,30 @@ import type { Arena, Lair } from './foe';
 import type { QuadArt } from './quad';
 import { BREED, Thu } from './thu';
 import { enchant } from './skin';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { uTime } from '../core/shading';
+import { runes } from '../play/flysword';
+import { swordParts } from '../world/sword';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4, UP = new V(0, 1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** Thông Tý Kiếm Viên: vượn trắng ở Vạn Kiếm Phong, sau lưng cắm bảy thanh cổ kiếm nhặt trong núi. `fist`, `slam`, `blade`, `back`, `rain`: sát thương đấm, nhảy giáng, phi kiếm, kiếm bay về, kiếm trận; `leap`: tốc độ nhảy. */
 export const VIEN = { hp: 440, see: 48, leash: 170, fist: 17, slam: 30, blade: 15, back: 13, rain: 12, leap: 27, rest: 1.3 };
 const STEEL: Hue = [0.85, 1.45, 2.2], SNOW: Hue = [1.9, 2.1, 2.4], DUST: [number, number, number] = [0.62, 0.62, 0.60];
-/** Khối và chất liệu một thanh cổ kiếm: dài 1, chuôi ở trên (+y), mũi ở dưới. */
-export interface VienArt extends QuadArt { blade: THREE.BufferGeometry; steel: THREE.MeshStandardMaterial }
+/** Một thanh cổ kiếm đúc liền: gốc ở chắn tay, lưỡi dài 1 chĩa xuống (-y), chuôi ở trên. Chất liệu thứ nhất cho chuôi, thứ hai cho lưỡi. */
+export interface VienArt extends QuadArt { blade: THREE.BufferGeometry; steel: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] }
+/** Ghép lưỡi thép xanh cổ, rãnh khắc linh văn sáng lên từng đợt, vào chuôi `hilt`. */
+export function ancient(hilt: THREE.BufferGeometry, skin: THREE.MeshStandardMaterial): Pick<VienArt, 'blade' | 'steel'> {
+  const plain = (g: THREE.BufferGeometry) => { const o = new THREE.BufferGeometry(), P = g.getAttribute('position'), n = P.count, U = g.getAttribute('uv'), N = g.getAttribute('normal'), p = new Float32Array(n * 3), m = new Float32Array(n * 3), u = new Float32Array(n * 2); for (let i = 0; i < n; i++) { p.set([P.getX(i), P.getY(i), P.getZ(i)], i * 3); m.set([N.getX(i), N.getY(i), N.getZ(i)], i * 3); u.set([U.getX(i), U.getY(i)], i * 2); } o.setAttribute('position', new THREE.BufferAttribute(p, 3)); o.setAttribute('normal', new THREE.BufferAttribute(m, 3)); o.setAttribute('uv', new THREE.BufferAttribute(u, 2)); o.setIndex(Array.from(g.index!.array)); return o; };
+  const iron = new THREE.MeshStandardMaterial({ color: 0x76909c, roughness: 0.30, metalness: 0.86, envMapIntensity: 1.2 }); iron.onBeforeCompile = s => {
+    s.uniforms.uTime = uTime; s.uniforms.uRune = { value: runes() }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL; uniform float uTime; uniform sampler2D uRune;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nfloat pat = 0.5 + 0.5 * sin(vL.y * 61.0 + sin(vL.x * 90.0 + vL.y * 17.0) * 2.0); roughnessFactor += 0.22 * pat; diffuseColor.rgb *= mix(vec3(0.62, 0.78, 0.74), vec3(1.0), pat);')
+      .replace('#include <emissivemap_fragment>', `float z = -vL.y, x = abs(vL.x) / ${WIDE.toFixed(3)} / (1.0 - 0.22 * z), gl = texture2D(uRune, vec2(z * 1.15, clamp(0.5 + vL.x / ${(WIDE * 0.62).toFixed(4)}, 0.0, 1.0))).a * step(x, 0.31) * smoothstep(0.03, 0.08, z) * smoothstep(0.90, 0.80, z), wave = pow(0.5 + 0.5 * sin(z * 6.0 - uTime * 2.0), 3.0); totalEmissiveRadiance += vec3(0.22, 0.85, 1.55) * gl * (0.35 + 1.7 * wave) + vec3(0.10, 0.22, 0.34) * smoothstep(0.66, 0.98, x);\n#include <emissivemap_fragment>`);
+  }; const blade = mergeGeometries([plain(hilt).scale(HILT, HILT, HILT), plain(swordParts(1, WIDE, WIDE * 0.18).blade)], true)!; return { blade, steel: [skin, iron] };
+}
+const WIDE = 0.078, HILT = 0.36;
 const MANY = 7;
 /** Bảy thanh kiếm cắm trên lưng: chỗ cắm trên khối gốc, nghiêng sang bên, ngả ra sau. */
-export const SLOTS = Array.from({ length: MANY }, (_, i) => { const u = (i - 3) / 3; return { p: [u * 0.13, 0.80 - u * u * 0.05, 0.015 - Math.abs(u) * 0.02] as [number, number, number], side: u * 0.55, back: 0.62 + 0.12 * (i % 2) }; });
+export const SLOTS = Array.from({ length: MANY }, (_, i) => { const u = (i - 3) / 3; return { p: [u * 0.25, 0.925 - u * u * 0.11, -0.065 - Math.abs(u) * 0.01] as [number, number, number], side: u * 0.78, back: 0.56 + 0.16 * (i % 2) }; });
 
 interface Sword { way: 'lung' | 'bay' | 'cam' | 've' | 'tran' | 'chan'; p: THREE.Vector3; q: THREE.Quaternion; v: THREE.Vector3; t: number; late: number; hit: boolean; len: number }
 
@@ -23,8 +37,8 @@ export class Vien extends Thu {
   readonly hue = STEEL; private all = new THREE.Group(); private z: number; private done = 0; private last = ''; private way = Math.random() < 0.5 ? 1 : -1; private land = 0; private steel: THREE.InstancedMesh; private swords: Sword[] = []; private m = new M4(); private s = new V(); private e = new THREE.Euler(); private drum = 0; private mad = false; private chain = 0; private o = new V();
   constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: VienArt) {
     super(lair, home, a, art, { ...BREED.vien, size: BREED.vien.size * (lair.big ?? 1) }); this.z = this.breed.size; this.max = this.hp = VIEN.hp; this.ride = true;
-    this.steel = new THREE.InstancedMesh(art.blade, enchant(art.steel.clone(), this.q.glow, 'vec3(0.7, 1.3, 2.0)', [0.7, 1.9]), MANY); this.steel.frustumCulled = false; this.steel.castShadow = true; this.all.add(this.q.group, this.steel);
-    for (let i = 0; i < MANY; i++) this.swords.push({ way: 'lung', p: new V(), q: new Q(), v: new V(), t: 0, late: 0, hit: false, len: this.z * 0.46 }); this.go('tuan', 1);
+    this.steel = new THREE.InstancedMesh(art.blade, art.steel.map((m, i) => { const o = enchant(m.clone(), this.q.glow, 'vec3(0.7, 1.3, 2.0)', [0.7, 1.9]); o.customProgramCacheKey = () => `co-kiem-${i}`; return o; }), MANY); this.steel.frustumCulled = false; this.steel.castShadow = true; this.all.add(this.q.group, this.steel);
+    for (let i = 0; i < MANY; i++) this.swords.push({ way: 'lung', p: new V(), q: new Q(), v: new V(), t: 0, late: 0, hit: false, len: this.z * 0.44 }); this.go('tuan', 1);
   }
   get name() { return (this.lair.big ?? 1) > 1.15 ? 'Thông Tý Kiếm Viên Vương' : 'Thông Tý Kiếm Viên'; }
   get group() { return this.all as THREE.Group; }
@@ -102,7 +116,7 @@ export class Vien extends Thu {
   show(dt: number, near: boolean) {
     this.all.visible = near; super.show(dt, near); if (!near) return; const g = this.pos;
     this.swords.forEach((s, i) => {
-      let k = s.len; if (s.way === 'lung') this.slot(i, s.p, s.q); else if (s.way === 'chan') { const u = sstep(0, 0.35, s.t); s.p.lerp(this.o.set(g.x, g.y - 0.12, g.z), mix(0.2, 1, u)); s.q.slerp(new Q().setFromEuler(this.e.set(-Math.PI / 2, 0, 0)).premultiply(new Q().setFromAxisAngle(UP, this.yaw)), damp(14, dt)); k = s.len * mix(1, 2.5, u); }
+      let k = s.len; if (s.way === 'lung') this.slot(i, s.p, s.q); else if (s.way === 'chan') { const u = sstep(0, 0.35, s.t); s.p.lerp(this.o.set(g.x - this.dir.x * this.z * 0.5, g.y - 0.12, g.z - this.dir.z * this.z * 0.5), mix(0.2, 1, u)); s.q.slerp(new Q().setFromEuler(this.e.set(-Math.PI / 2, 0, 0)).premultiply(new Q().setFromAxisAngle(UP, this.yaw)), damp(14, dt)); k = s.len * mix(1, 2.5, u); }
       this.steel.setMatrixAt(i, this.m.compose(s.p, s.q, this.s.setScalar(k)));
     }); this.steel.instanceMatrix.needsUpdate = true;
   }
