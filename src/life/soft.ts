@@ -8,9 +8,9 @@ export interface Feel {
 const T = new Float64Array(9);
 /** Một tấm vải treo: `C` cột, `R` hàng, hàng trên buộc vào người. Vị trí tính theo trục thế giới, gốc ở chân người. */
 export class Sheet {
-  readonly n: number; readonly p: Float64Array; private v: Float64Array; private q: Float64Array; private down: Float64Array; private wide: Float64Array; private F0: Float64Array; private far: Float64Array; private out: Float64Array; /** Từ chỗ buộc xuống tới mỗi điểm dài bao nhiêu. */ private run: Float64Array; fresh = true;
+  readonly n: number; readonly p: Float64Array; private v: Float64Array; private q: Float64Array; private down: Float64Array; private wide: Float64Array; private F0: Float64Array; private far: Float64Array; private out: Float64Array; /** Riêng tóc: tốc độ của từng điểm trước khi bị kéo đẩy; chỗ buộc lần trước ở đâu, vừa vung nhanh cỡ nào. */ private got: Float64Array; private held = new Float64Array(3); private whip = 0; /** Từ chỗ buộc xuống tới mỗi điểm dài bao nhiêu. */ private run: Float64Array; fresh = true;
   constructor(readonly C: number, readonly R: number, readonly ring: boolean, private rest: Float64Array, private tie0: Float64Array, private k: Feel) {
-    const n = (this.n = C * R); this.p = new Float64Array(n * 3); this.v = new Float64Array(n * 3); this.q = new Float64Array(n * 3); this.down = new Float64Array(n); this.wide = new Float64Array(n); this.F0 = new Float64Array(n * 9); this.far = new Float64Array(n * 9); this.out = new Float64Array(n * 3); this.run = new Float64Array(n);
+    const n = (this.n = C * R); this.p = new Float64Array(n * 3); this.v = new Float64Array(n * 3); this.q = new Float64Array(n * 3); this.down = new Float64Array(n); this.wide = new Float64Array(n); this.F0 = new Float64Array(n * 9); this.far = new Float64Array(n * 9); this.out = new Float64Array(n * 3); this.run = new Float64Array(n); this.got = new Float64Array(n);
     for (let c = 0; c < C; c++) for (let r = 0; r < R; r++) { const i = c * R + r, a = r ? rest : tie0, j = r ? i - 1 : c, m = ((c + 1) % C) * R + r; this.down[i] = Math.hypot(rest[i * 3] - a[j * 3], rest[i * 3 + 1] - a[j * 3 + 1], rest[i * 3 + 2] - a[j * 3 + 2]); this.wide[i] = Math.hypot(rest[i * 3] - rest[m * 3], rest[i * 3 + 1] - rest[m * 3 + 1], rest[i * 3 + 2] - rest[m * 3 + 2]); }
     for (let i = 0; i < n; i++) this.run[i] = this.down[i] + (i % R ? this.run[i - 1] : 0); this.p.set(rest); this.base(null);
   }
@@ -29,7 +29,7 @@ export class Sheet {
     }
   }
   /** Bày lại từ đầu theo dáng gốc `goal`. */
-  lay(goal: Float64Array) { this.p.set(goal); this.v.fill(0); this.fresh = false; }
+  lay(goal: Float64Array) { this.p.set(goal); this.v.fill(0); this.whip = 0; this.fresh = false; }
   /** Người ở xa: vải nằm ngay ở dáng gốc, riêng váy thì được chân đẩy ra cho khỏi lòi chân. */
   cover(goal: Float64Array, face: Float64Array, pills: Pill[]) {
     this.lay(goal); const { p, R, n } = this; for (let i = 0; i < n; i++) { const o = i * 3, c = (i / R) | 0, nx = face[c * 2], nz = face[c * 2 + 1]; for (let g = 0; g < pills.length; g++) { const s = pills[g], ex = s[3] - s[0], ey = s[4] - s[1], ez = s[5] - s[2], len = Math.hypot(ex, ey, ez) || 1e-6, u = ((p[o] - s[0]) * ex + (p[o + 1] - s[1]) * ey + (p[o + 2] - s[2]) * ez) / (len * len); if (u < -0.15 || u > 1.15) continue; const x = p[o] - s[0] - ex * u, z = p[o + 2] - s[2] - ez * u, r = s[6] + this.k.skin + 0.02, side = x * nz - z * nx, rr = r * r - side * side; if (rr <= 0) continue; const e = Math.sqrt(rr) - (x * nx + z * nz); if (e > 0) { p[o] += nx * e; p[o + 2] += nz * e; } } }
@@ -53,14 +53,14 @@ export class Sheet {
       const o = i * 3, r = i % R, c = (i / R) | 0, u = (r + 1) / R, a = t * (3.1 + Math.min(9, sp * 0.8)) - r * 1.5 + c * 1.9, g = fl * u * (k.wave ?? 1); let vx = v[o], vy = v[o + 1], vz = v[o + 2];
       vx += (wx - vx) * air + (bx - vx) * calm + (goal[o] - p[o]) * k.keep * h; vy += (wy - vy) * air + (by - vy) * calm + (goal[o + 1] - p[o + 1]) * k.keep * h * 0.6 - 9.8 * h; vz += (wz - vz) * air + (bz - vz) * calm + (goal[o + 2] - p[o + 2]) * k.keep * h;
       if (back) { /* người nhún lên xuống làm mái tóc dài tự đưa ngang mỗi lúc một mạnh như con lắc: ghìm riêng chiều ngang vai lại */ const d = (goal[o] - p[o]) * sx + (goal[o + 2] - p[o + 2]) * sz, w = (vx - bx) * sx + (vz - bz) * sz, e = d * 34 * h - w * yank; vx += sx * e; vz += sz * e; }
-      vx += Math.sin(a) * g * h * 2.4; vz += Math.cos(a * 0.83 + 1.3) * g * h * 2.4; vy += Math.sin(a * 1.21 + c) * g * h * 1.3; q[o] = p[o] + vx * h; q[o + 1] = p[o + 1] + vy * h; q[o + 2] = p[o + 2] + vz * h;
+      vx += Math.sin(a) * g * h * 2.4; vz += Math.cos(a * 0.83 + 1.3) * g * h * 2.4; vy += Math.sin(a * 1.21 + c) * g * h * 1.3; if (back) this.got[i] = Math.hypot(vx - bx, vy - by, vz - bz); q[o] = p[o] + vx * h; q[o + 1] = p[o + 1] + vy * h; q[o + 2] = p[o + 2] + vz * h;
     }
-    const low = k.fold; out.fill(0);
+    if (back) { const a = this.held, leap = Math.hypot(tie[0] - a[0], tie[1] - a[1], tie[2] - a[2]) / h; this.whip = Math.max(leap < 60 ? leap : 0, this.whip * Math.exp(-12 * h)); a[0] = tie[0]; a[1] = tie[1]; a[2] = tie[2]; } const low = k.fold; out.fill(0);
     for (let it = 0; it < 4; it++) {
       for (let c = 0; c < C; c++) for (let r = 0; r < R; r++) { const i = c * R + r, o = i * 3; if (!r) { const a = c * 3, x = q[o] - tie[a], y = q[o + 1] - tie[a + 1], z = q[o + 2] - tie[a + 2], l = Math.hypot(x, y, z) || 1e-6, L = down[i], e = l > L ? L / l : l < L * 0.86 ? (L * 0.86) / l : 1; if (e !== 1) { q[o] = tie[a] + x * e; q[o + 1] = tie[a + 1] + y * e; q[o + 2] = tie[a + 2] + z * e; } }
         else { const a = o - 3, x = q[o] - q[a], y = q[o + 1] - q[a + 1], z = q[o + 2] - q[a + 2], l = Math.hypot(x, y, z) || 1e-6, L = down[i], e = l > L ? (l - L) / l : l < L * 0.86 ? (l - L * 0.86) / l : 0; if (e) { const w = 0.24; q[a] += x * e * w; q[a + 1] += y * e * w; q[a + 2] += z * e * w; q[o] -= x * e * (1 - w); q[o + 1] -= y * e * (1 - w); q[o + 2] -= z * e * (1 - w); } } }
       // vải cong chứ không gập đôi: hai điểm cách nhau một điểm thì không được lại gần quá
-      for (let c = 0; c < C; c++) for (let r = 1; r < R; r++) { const o = (c * R + r) * 3, a = o - 6, T = r === 1, L = (down[c * R + r] + down[c * R + r - 1]) * k.stiff, x = q[o] - (T ? tie[c * 3] : q[a]), y = q[o + 1] - (T ? tie[c * 3 + 1] : q[a + 1]), z = q[o + 2] - (T ? tie[c * 3 + 2] : q[a + 2]), l = Math.hypot(x, y, z) || 1e-6; if (l < L) { const e = (L / l - 1) * (T ? 0.7 : 0.45); q[o] += x * e; q[o + 1] += y * e; q[o + 2] += z * e; if (!T) { q[a] -= x * e * 0.55; q[a + 1] -= y * e * 0.55; q[a + 2] -= z * e * 0.55; } } }
+      for (let c = 0; c < C; c++) for (let r = 1; r < R; r++) { const o = (c * R + r) * 3, a = o - 6, T = r === 1, L = (down[c * R + r] + down[c * R + r - 1]) * k.stiff, x = q[o] - (T ? tie[c * 3] : q[a]), y = q[o + 1] - (T ? tie[c * 3 + 1] : q[a + 1]), z = q[o + 2] - (T ? tie[c * 3 + 2] : q[a + 2]), l = Math.hypot(x, y, z) || 1e-6; if (l < L) { const e = (L / l - 1) * (T ? 0.7 : 0.45); q[o] += x * e; q[o + 1] += y * e; q[o + 2] += z * e; if (!T) { q[a] -= x * e * 0.55; q[a + 1] -= y * e * 0.55; q[a + 2] -= z * e * 0.55; }  } }
       if (C > 1) for (let c = 0; c < (this.ring ? C : C - 1); c++) for (let r = 0; r < R; r++) { const i = c * R + r, m = ((c + 1) % C) * R + r, o = i * 3, a = m * 3, x = q[a] - q[o], y = q[a + 1] - q[o + 1], z = q[a + 2] - q[o + 2], l = Math.hypot(x, y, z) || 1e-6, L = wide[i], top = 1.02 + (k.open * (r + 1)) / R, e = l > L * top ? (l - L * top) / l : l < L * low ? ((l - L * low) / l) * 0.5 : 0; if (e) { const w = e * 0.5; q[o] += x * w; q[o + 1] += y * w; q[o + 2] += z * w; q[a] -= x * w; q[a + 1] -= y * w; q[a + 2] -= z * w; } }
       for (let i = 0; i < n; i++) { const o = i * 3;
         if (face) { // váy luôn phủ ngoài chân: cột vải quay mặt về đâu thì xoay theo khúc chân ấy, rồi chỉ bị đẩy ra đúng phía mình. Chân nhấc cao thì vạt trước vắt trên đùi, vạt sau nằm dưới đùi
@@ -79,7 +79,7 @@ export class Sheet {
         if (roof) { const w = roof(q[o], q[o + 2]) + k.skin; if (q[o + 1] < w) { out[o + 1] += w - q[o + 1]; q[o + 1] = w; } } if (q[o + 1] < floor) q[o + 1] = floor; }
     }
     if (hold > 0) { const e = Math.min(1, hold * hold * h * 34); for (let o = 0; o < n * 3; o++) q[o] += (goal[o] - q[o]) * e; }
-    const inv = 1 / h, cap = 14; for (let o = 0; o < n * 3; o += 3) { let x = (q[o] - p[o] - out[o] * 0.9) * inv - bx, y = (q[o + 1] - p[o + 1] - out[o + 1] * 0.9) * inv - by, z = (q[o + 2] - p[o + 2] - out[o + 2] * 0.9) * inv - bz; const l = Math.hypot(x, y, z); if (l > cap) { x *= cap / l; y *= cap / l; z *= cap / l; } v[o] = x + bx; v[o + 1] = y + by; v[o + 2] = z + bz; p[o] = q[o]; p[o + 1] = q[o + 1]; p[o + 2] = q[o + 2]; }
+    const inv = 1 / h; let cap = 14; for (let o = 0; o < n * 3; o += 3) { let x = (q[o] - p[o] - out[o] * 0.9) * inv - bx, y = (q[o + 1] - p[o + 1] - out[o + 1] * 0.9) * inv - by, z = (q[o + 2] - p[o + 2] - out[o + 2] * 0.9) * inv - bz; const l = Math.hypot(x, y, z); if (back) cap = Math.min(14, Math.max(this.got[o / 3], this.whip * 1.2)); /* lưng đẩy, lọn tóc duỗi chỉ đổi hướng bay chứ không sinh thêm tốc độ: không thì tóc tự bốc lên dù người đứng yên. Chỉ cái đầu vung mới quất tóc đi */ if (l > cap) { x *= cap / l; y *= cap / l; z *= cap / l; } v[o] = x + bx; v[o + 1] = y + by; v[o + 2] = z + bz; p[o] = q[o]; p[o + 1] = q[o + 1]; p[o + 2] = q[o + 2]; }
   }
   /** Ghi ma trận 3×4 của từng điểm vào `row`, bắt đầu từ khúc `b`. */
   write(row: Float32Array, b: number, tie: Float64Array, ref: Float64Array | null, grow: number) {

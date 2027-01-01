@@ -8,6 +8,7 @@ import { along, type Loop, type Spot } from './acts';
 import { Being, some, Turf, type Air } from './being';
 import { Bout, type Duelist, type Stage } from './bout';
 import { Cast } from './cast';
+import { GARB } from './garb';
 import { LOOKS, type LookName } from './looks';
 import type { PoseName } from './poses';
 import { Props } from './props';
@@ -21,7 +22,7 @@ export interface Match { p: [Being, Being]; bout: Bout; over: boolean }
 
 /** Đời sống của mọi đạo hữu và môn sinh: ai cũng có xương khớp, vải vóc, biết đi đứng, nhìn nhau, nhường nhau, cầm đồ, tỉ thí. Hội nào có người thì xin thêm người ở đây, rồi tự soạn việc cho họ làm. */
 export class Life {
-  readonly group = new THREE.Group(); readonly beings: Being[] = []; readonly cast = new Cast(NAMES.map(n => LOOKS[n])); readonly props = new Props(); readonly slash = new Slash(); readonly turf: Turf; readonly air: Air; readonly matches: Match[] = [];
+  readonly group = new THREE.Group(); readonly beings: Being[] = []; readonly cast = new Cast(NAMES.map(n => ({ ...LOOKS[n], garb: GARB[n], gown: `nguoi/${n === 'chu' ? 'nam' : n}-ao` }))); readonly props = new Props(); readonly slash = new Slash(); readonly turf: Turf; readonly air: Air; readonly matches: Match[] = [];
   private begun = false; private wind = new V(); private t = 0; private look = 0; private heed = new Map<Being, number>(); private head = new V(); private rang = 0;
   constructor(private world: World, private player: Player, private sound: Sound, private fx: Effects) {
     const o = new V(), me = player.pos, near = (p: THREE.Vector3, r: number) => clamp(1 - p.distanceTo(me) / r, 0, 1) ** 2; this.turf = new Turf((x, y, z) => { const h = world.raycast(o.set(x, y, z), DOWN, 3.4); return h ? h.point.y : null; });
