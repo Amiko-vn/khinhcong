@@ -3,7 +3,7 @@ import { U } from '../world/plant';
 import { clamp } from './noise';
 
 /** Nước bắn trên mặt biển. Mỗi tia là ảnh `nuoc.avif` dựng đứng trên mặt nước, luôn quay mặt về máy: bật lên, xoè ra rồi rã thành giọt. Vòng sóng loang thì mặt biển tự vẽ theo `uRip`. */
-const N = 28, LEFT = [0.664, 0.586];
+const N = 72, LEFT = [0.664, 0.586];
 export class Spray {
   /** Chỗ đứng và chiều cao; bề ngang (âm là lật gương), tuổi (1 là hết), ô ảnh. */ private at = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); private how = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4);
   private go = Array.from({ length: N }, () => ({ x: 0, z: 0, life: 1 })); private i = 0; private k = 0; private force = U.uRip.value.map(() => 0); private right = new THREE.Vector3(1, 0, 0); private hush = 0;
@@ -27,10 +27,12 @@ export class Spray {
   }
 
   /** Một tia nước hắt về hướng (x, z), cao `h` mét. */
-  private jet(p: THREE.Vector3, x: number, z: number, h: number, life: number, vx: number, vz: number) {
+  private jet(p: THREE.Vector3, x: number, z: number, h: number, life: number, vx: number, vz: number, y = 0) {
     const i = this.i = (this.i + 1) % N, s = (x * this.right.x + z * this.right.z) / Math.max(0.01, Math.hypot(x, z) * Math.hypot(this.right.x, this.right.z)); // tia trong ảnh hắt sang trái màn hình
-    this.at.setXYZW(i, p.x, 0, p.z, h * (0.85 + Math.random() * 0.3)); this.how.setXYZW(i, (s > 0 ? -1 : 1) * (0.6 + 0.4 * Math.abs(s)), 0, 0, Math.random() < 0.5 ? 0 : 1); Object.assign(this.go[i], { x: vx, z: vz, life });
+    this.at.setXYZW(i, p.x, y, p.z, h * (0.85 + Math.random() * 0.3)); this.how.setXYZW(i, (s > 0 ? -1 : 1) * (0.6 + 0.4 * Math.abs(s)), 0, 0, Math.random() < 0.5 ? 0 : 1); Object.assign(this.go[i], { x: vx, z: vz, life });
   }
+  /** Vật khổng lồ ra vào mặt nước: `n` tia cao chừng `h` mét mọc quanh vòng bán kính `r`; cột càng cao thì rơi càng lâu. */
+  burst(p: THREE.Vector3, r: number, h: number, n: number) { const a0 = Math.random() * 6.283, life = clamp(Math.sqrt(h) * 0.62, 0.6, 2.4); for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283, x = Math.cos(a), z = Math.sin(a), q = r * (0.75 + Math.random() * 0.4); this.jet(new THREE.Vector3(p.x + x * q, 0, p.z + z * q), x, z, h * (0.6 + Math.random() * 0.5), life, x * (1 + r * 0.5), z * (1 + r * 0.5), Math.max(0, p.y)); } if (p.y < 1) this.ripple(p, 1.7); }
   /** Vòng sóng loang ra từ `p`. */
   ripple(p: THREE.Vector3, force: number) { const k = this.k = (this.k + 1) % this.force.length; U.uRip.value[k].set(p.x, p.z, 0, 0); this.force[k] = force; }
   /** Một bàn chân đạp xuống nước lúc đang chạy; `side` là 1 với chân trái, -1 với chân phải. */

@@ -2,7 +2,8 @@ import type { World } from '../world/world';
 import type { Player } from '../player/controller';
 import { DAIS, FIELDS, FLOATS, LANDS, LODGE, NEST, rim, SKY_ISLE } from '../world/lands';
 import { GW, GX, GZ } from '../world/ground';
-import { CELL, isleAt, isleTop, REGIONS, wrap, type Theme } from '../world/wild/regions';
+import { CELL, isleAt, isleTop, type Look } from '../world/wild/isles';
+import { REGIONS, wrap, type Theme } from '../world/wild/regions';
 import { VEINS, type Veins } from '../world/veins';
 import { KINS } from '../beast/spirit';
 import { PEOPLE } from '../folk/people';
@@ -20,6 +21,8 @@ const NAMES: [string, number, number, number?][] = [['Quần đảo Đạp Vân'
 
 /** Bản đồ rộng: cả các miền ngoài khơi. Ra quá xa quần đảo thì lấy người làm tâm. */
 const FAR = 2820, INK: Record<Theme, [number, number, number]> = { huyet: [112, 62, 54], minh: [82, 104, 98], bang: [206, 222, 232], chien: [186, 148, 104], thien: [150, 178, 120] };
+/** Màu đảo lẻ theo kiểu; không ghi là màu cỏ. */
+const TINT: Partial<Record<Look, [number, number, number]>> = { truc: [112, 142, 88], dao: [214, 158, 166], phong: [190, 92, 58], hanh: [216, 172, 70], hoa: [104, 58, 50], bang: INK.bang, san: [226, 214, 182], cot: [104, 114, 98], kiem: [138, 140, 144], tich: [128, 136, 104], loi: [82, 82, 102], sa: [206, 168, 112], quy: [110, 124, 122], bach: [206, 168, 190] };
 /** Bản đồ lớn (phím Tab). Mở ra thì game dừng lại, không ai rơi trong lúc xem đường. */
 export class Atlas {
   open = false; wide = false; private drawn = false; private dots: HTMLElement[] = []; private far = document.createElement('canvas'); private c = { x: 1e9, z: 0 }; private p: Player | null = null; private altar: { x: number; z: number } | null = null; private lands: { e: HTMLElement; x: number; z: number; id: Theme | null }[] = []; private rows: HTMLElement[] = []; /** Lần trước xem tờ nào thì mở lại tờ ấy; lần đầu là bản đồ bốn bể, để biết ngoài khơi có gì. */ private last = true; private live: HTMLElement[] = []; private folk: HTMLElement[] = [];
@@ -64,7 +67,7 @@ export class Atlas {
     const area = (X: number, Z: number, R: number, h: (x: number, z: number) => number, ink: [number, number, number], e: number) => { const ox = wrap(X - cx), oz = wrap(Z - cz); for (let j = Math.max(0, Math.floor((oz - R + FAR) / k)); j < Math.min(N, (oz + R + FAR) / k); j++) for (let i = Math.max(0, Math.floor((ox - R + FAR) / k)); i < Math.min(N, (ox + R + FAR) / k); i++) { const lx = (i + 0.5) * k - FAR - ox, lz = (j + 0.5) * k - FAR - oz, y = h(lx, lz); if (y > 0.4) put(i, j, y, h(lx + e, lz) - h(lx - e, lz), h(lx, lz + e) - h(lx, lz - e), e * 2, ink); else if (y > -26) { const o = (j * N + i) * 4, s = sstep(-26, -1, y) * 0.8; D[o] = mix(D[o], 96, s); D[o + 1] = mix(D[o + 1], 146, s); D[o + 2] = mix(D[o + 2], 150, s); } } };
     area(0, 0, 1020, (X, Z) => { const i = Math.round(X - GX), j = Math.round(Z - GZ); return i < 0 || j < 0 || i >= GW || j >= GW ? -28 : H[j * GW + i]; }, [126, 150, 104], 6);
     for (const s of this.world.wild.sites) if (s.chart && s.theme) { const { n, half, h } = s.chart; area(s.x, s.z, half, (X, Z) => { const u = clamp((X / half * 0.5 + 0.5) * n - 0.5, 0, n - 1.001), v = clamp((Z / half * 0.5 + 0.5) * n - 0.5, 0, n - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j; return mix(mix(h[j * n + i], h[j * n + i + 1], a), mix(h[(j + 1) * n + i], h[(j + 1) * n + i + 1], a), b); }, INK[s.theme], 7); }
-    const m = Math.ceil(FAR / CELL) + 1, ci = Math.round(cx / CELL), cj = Math.round(cz / CELL); for (let j = -m; j <= m; j++) for (let i = -m; i <= m; i++) { const o = isleAt(ci + i, cj + j); if (o) area(o.x, o.z, o.R * 1.25, (X, Z) => isleTop(o, X, Z), [132, 148, 116], 5); }
+    const m = Math.ceil(FAR / CELL) + 1, ci = Math.round(cx / CELL), cj = Math.round(cz / CELL); for (let j = -m; j <= m; j++) for (let i = -m; i <= m; i++) { const o = isleAt(ci + i, cj + j); if (o) area(o.x, o.z, o.R * 1.25, (X, Z) => isleTop(o, X, Z), TINT[o.look] ?? [132, 148, 116], 5); }
     x.putImageData(I, 0, 0); this.seen = this.world.wild.sites.filter(s => s.chart).length; this.full = this.seen === this.world.wild.sites.length;
   }
   private draw() {

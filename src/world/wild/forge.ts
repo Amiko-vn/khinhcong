@@ -7,7 +7,9 @@ import { read, unwrap } from '../../core/unpack';
 import { Builder } from '../builder';
 import { floatTop } from '../lands';
 import { floating, rockGeo } from '../terrain';
-import { FRONT, HEAVEN, REGION, YARDS, isleFloat, isleTop, lay, mark, wildHeight, type Isle, type Theme } from './regions';
+import { FRONT, HEAVEN, REGION, YARDS, lay, mark, wildHeight, type Theme } from './regions';
+import { glow, isleFloat, isleTop, type Isle } from './isles';
+import { dress } from './isle-set';
 import { furnish, type PropName, type PropSpot, type TreeSpot } from './sites';
 
 /** Luồng dựng nền: tính mặt đất, cất nhà, xếp khối va chạm của một miền rồi gửi về, để luồng chính lúc nào cũng rảnh mà vẽ. */
@@ -16,15 +18,16 @@ export interface Built {
   id: string; /** Mặt đất, kèm các mảnh để khuất mảnh nào thì khỏi vẽ mảnh ấy: [bắt đầu, số chỉ số, tâm x, y, z, bán kính]. */ land: Geo[]; tiles: number[][];
   /** Công trình gom theo vật liệu; `fine` là chi tiết nhỏ, chỉ hiện khi tới gần. */ build: [string, Geo][]; fine: [string, Geo][];
   props: PropSpot[]; trees: TreeSpot[]; rocks: Float32Array[]; /** Khối va chạm, và từ đỉnh nào trở đi là công trình, là tấm vô hình. */ solid: { pos: Float32Array; bvh: SerializedBVH; built: number; ghost: number } | null;
+  /** Khóm hoa cỏ trên đảo lẻ, tám số một khóm, xếp theo ô (xem `isle-set.ts`), và chỗ có kỳ ngộ. */ herbs?: Float32Array; bins?: Float32Array; spot?: [number, number, number];
   /** Độ cao thô quanh miền, để vẽ bọt sóng ven bờ và bản đồ: `n` ô mỗi cạnh, `half` mét từ tâm ra mép. */ chart: { n: number; half: number; h: Float32Array };
 }
 export type Job = { id: string; base: string } & ({ kind: 'far' | 'near'; theme: Theme } | { kind: 'isle'; isle: Isle });
 
 const V = THREE.Vector3;
 /** Mặt đất từ một hàm độ cao, kèm nắng khuất núi và độ hõm tính sẵn ở từng đỉnh. */
-function relief(half: number, cell: number, hf: (x: number, z: number) => number, cut = 5): { geo: Geo; tiles: number[][]; n: number; H: Float32Array } {
+function relief(half: number, cell: number, hf: (x: number, z: number) => number, cut = 5, lit0: () => number = () => mark): { geo: Geo; tiles: number[][]; n: number; H: Float32Array } {
   const n = Math.round((half * 2) / cell) + 1, H = new Float32Array(n * n), M = new Uint8Array(n * n), full = new Int32Array(n * n).fill(-1);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; H[k] = hf(i * cell - half, j * cell - half); M[k] = H[k] > -20 ? mark * 255 : 0; }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; H[k] = hf(i * cell - half, j * cell - half); M[k] = H[k] > -20 ? lit0() * 255 : 0; }
   const at = (i: number, j: number) => H[clamp(j, 0, n - 1) * n + clamp(i, 0, n - 1)], get = (x: number, z: number) => { const u = (x + half) / cell, v = (z + half) / cell, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= n - 1 || j >= n - 1) return -28; const f = u - i, g = v - j, k = j * n + i; return (H[k] * (1 - f) + H[k + 1] * f) * (1 - g) + (H[k + n] * (1 - f) + H[k + n + 1] * f) * g; };
   // chỉ giữ các ô nhô khỏi mặt biển, gom theo mảnh
   const step = Math.ceil((n - 1) / cut), idx: number[] = [], tiles: number[][] = [], P: number[] = [], use = (k: number) => { if (full[k] < 0) { full[k] = P.length / 3; P.push((k % n) * cell - half, H[k], Math.floor(k / n) * cell - half); } return full[k]; };
@@ -68,11 +71,12 @@ function boulders(seed: number, n: number, R: number, f: (x: number, z: number) 
 async function forge(j: Job): Promise<Built> {
   const none = { build: [], fine: [], props: [], trees: [], rocks: [], solid: null };
   if (j.kind === 'isle') {
-    const o = j.isle, f = (x: number, z: number) => isleTop(o, x, z), r = rng(o.seed * 13 + 5); let land: Geo, tiles: number[][];
-    if (o.kind === 2) { const g = floating(isleFloat(o)); land = plain(g); g.computeBoundingSphere(); const s = g.boundingSphere!; tiles = [[0, land.idx.length, s.center.x, s.center.y, s.center.z, s.radius]]; } else { const q = relief(o.R * 1.34, o.R < 90 ? 1.7 : 2.2, f, 1); land = q.geo; tiles = q.tiles; }
-    const st = boulders(o.seed + 3, o.kind === 2 ? 5 : 16, o.R * 1.02, (x, z) => Math.max(-30, f(x, z)), (_x, y, _z, sl) => sl < 2.4 && y > -4 && y < 1e4, 5), trees: TreeSpot[] = []; const want = Math.round(o.R * (o.kind === 1 ? 0.16 : o.kind === 3 ? 0.36 : 0.3));
-    for (let i = 0, t = 0; i < want && t < want * 30; t++) { const a = r() * 6.283, d = Math.sqrt(r()) * o.R * 0.95, x = Math.cos(a) * d, z = Math.sin(a) * d, y = f(x, z); if (y < 5 || Math.hypot(f(x + 1.5, z) - y, f(x, z + 1.5) - y) / 1.5 > 1.1) continue; trees.push({ sp: r() < 0.45 ? 'pine' : 'wildpine', x, y: y - 0.2, z, s: 0.8 + r() * 0.8, yaw: r() * 6.28, tint: [1, 1, 1] }); i++; }
-    return { ...none, id: j.id, land: [land], tiles, trees, rocks: st.list, solid: solid([land], st.hit, [], []), chart: chartOf(o.R * 1.4, 64, (x, z) => (o.kind === 2 ? -28 : f(x, z))) };
+    const o = j.isle, f = (x: number, z: number) => isleTop(o, x, z); let land: Geo, tiles: number[][];
+    if (o.kind === 2) { const g = floating(isleFloat(o)); land = plain(g); g.computeBoundingSphere(); const s = g.boundingSphere!; tiles = [[0, land.idx.length, s.center.x, s.center.y, s.center.z, s.radius]]; } else { const q = relief(o.R * 1.34, o.look === 'quy' || o.look === 'tung' ? 1.45 : o.R < 90 ? 1.7 : 2.1, f, 1, () => glow); land = q.geo; tiles = q.tiles; }
+    const b = new Builder(), d = dress(o, b), soft = o.look === 'san' || o.look === 'sa' || o.look === 'bach' || o.look === 'quy', st = boulders(o.seed + 3, o.kind === 2 ? 5 : soft ? 7 : 20, o.R * 1.02, (x, z) => Math.max(-30, f(x, z)), (x, y, z, sl) => sl < 2.4 && y > -4 && glow < 0.05 && d.open.every(q => Math.hypot(q[0] - x, q[1] - z) > q[2] + 2), soft ? 3 : 5.5);
+    d.stones.forEach((m, i) => { const k = i % 3, a = new Float32Array(st.list[k].length + 16); a.set(st.list[k]); a.set(m.elements, st.list[k].length); st.list[k] = a; st.hit.push(ROCK[k].clone().applyMatrix4(m)); });
+    const props: THREE.BufferGeometry[] = []; for (const s of d.props) { const g = await hull(j.base, s.p); if (g) props.push(g.clone().applyMatrix4(propMatrix(s))); }
+    return { id: j.id, land: [land], tiles, ...pack(b), props: d.props, trees: d.trees, rocks: st.list, herbs: d.herbs, bins: d.bins, spot: d.spot, solid: solid([land], [...st.hit, ...props], b.colliders.filter(g => !b.ghosts.has(g)), [...b.ghosts]), chart: chartOf(o.R * 1.4, 64, (x, z) => (o.kind === 2 ? -28 : f(x, z))) };
   }
   const id = j.theme, L = REGION[id];
   if (id === 'thien') {

@@ -16,7 +16,9 @@ const V = THREE.Vector3, DOWN = new V(0, -1, 0);
 /** Những thứ yêu thú cần để đánh nhau. `hit`: đánh vào người chơi, trả về true nếu trúng. */
 export interface Arena { world: World; player: Player; fx: Effects; sound: Sound; shots: Shots; chest: THREE.Vector3; /** Cọ vẽ chiêu thức và đồ nghề của phe ác, yêu thú miền xa mượn dùng; chưa dựng xong thì chưa có. */ brush?: Brush; perils?: Perils; /** Hố đen của Hỗn Độn. */ abyss?(): Hole; /** Chiêu lớn đang làm trời tối cỡ nào, tự sáng lại. */ gloom: number; hit(dmg: number, from: THREE.Vector3, push: number): boolean }
 /** Bốn loài của bốn miền ngoài khơi: hình chỉ tải khi người chơi tới gần. */
-export type Far = 'lang' | 'hung' | 'nguu' | 'xa';
+export type Far = 'lang' | 'hung' | 'nguu' | 'xa' | Van;
+/** Bốn loài ở bốn chỗ xưa nay vắng thú: rùa núi ở Linh Dược Cốc, vượn trắng ở Vạn Kiếm Phong, sư tử vàng ở Cửu Thiên Thiên Cung, Côn ngoài biển khơi. */
+export type Van = 'quy' | 'vien' | 'nghe' | 'con';
 /** Tứ Đại Hung Thú (`tuhung.ts`): chưa tới cảnh giới của chúng thì chúng còn bị phong ấn, không thấy đâu. */
 export type Tu = 'cungky' | 'daongot' | 'thaothiet' | 'hondon';
 /** Một chỗ yêu thú ở: loài, toạ độ mặt đất, cảnh giới của nó (cách viết ở `src/play/rank.ts`; không ghi là luôn ngang người chơi: Tâm Ma, người nhà tỉ thí), tu vi cho khi hạ, và mấy giây thì có con khác tới. */

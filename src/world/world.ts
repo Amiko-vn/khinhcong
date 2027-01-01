@@ -101,7 +101,7 @@ export class World {
     // vòng núi xa trôi theo người một phần nên không bao giờ tới nơi, và nối liền khi vòng quanh thế giới; mặt biển đi theo máy
     { const c = cam.position, u = (v: number) => v - 850 * Math.sin((v / LOOP) * Math.PI * 2); this.ring.position.set(u(c.x), 0, u(c.z)); this.ocean.position.set(Math.round(c.x / 50) * 50, 0, Math.round(c.z / 50) * 50); }
     for (const h of this.hollow) h.visible = U.uSunk.value > 0.01; this.rocks(cam.position); cam.updateMatrixWorld(); this.eye.copy(cam.matrixWorld); U.uCloudT.value.set(U.uTime.value * 0.0052, U.uTime.value * 0.0024); U.uHero.value.copy(hero); U.uHeroV.value.set(hero.x, hero.y + 1, hero.z).applyMatrix4(cam.matrixWorldInverse).negate();
-    const v = this.veg, sh = this.sun.shadow; v.forest.update(cam, U.uSunk.value, this.buried); v.forest.shadows(this.sun.target.position); v.grass.update(cam); v.flowers.update(cam); this.detail(cam.position);
+    const v = this.veg, sh = this.sun.shadow; v.forest.update(cam, U.uSunk.value, this.buried); v.forest.shadows(this.sun.target.position); v.grass.update(cam); v.flowers.update(cam); v.isle.update(cam); this.detail(cam.position);
     this.sun.updateMatrixWorld(); this.sun.target.updateMatrixWorld(); sh.updateMatrices(this.sun);
     const n = sh.matrix.elements, f = this.farM.elements, S = U.uFarS.value, O = U.uFarO.value, p = this.sun.target.position, at = (e: number[], i: number) => e[i] * p.x + e[4 + i] * p.y + e[8 + i] * p.z + e[12 + i];
     S.set(Math.hypot(f[0], f[4], f[8]) / Math.hypot(n[0], n[4], n[8]), Math.hypot(f[1], f[5], f[9]) / Math.hypot(n[1], n[5], n[9]), Math.hypot(f[2], f[6], f[10]) / Math.hypot(n[2], n[6], n[10]));

@@ -11,7 +11,7 @@ import { MOVES, type Move, type MoveName } from './moves';
 import type { Perils } from './perils';
 import type { Fiend } from './roster';
 /** Mỗi phái rút hồn vía ra thành thứ gì. */
-const SOUL: Record<Sect, string> = { huyet: 'huyet', quy: 'quy', bang: 'han', chien: 'huyet', kiem: 'am', chinh: 'am' };
+const SOUL: Record<Sect, string> = { huyet: 'huyet', quy: 'quy', bang: 'han', chien: 'huyet', kiem: 'am', chinh: 'am', hai: 'am' };
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0), RED: Hue = [1.7, 0.16, 0.10];
 /** Những thứ một ma đầu cần hỏi cả đám: chiêu thức chung, khí huyết người chơi, xin lượt đánh, gọi thêm quân, báo đổi giai đoạn.

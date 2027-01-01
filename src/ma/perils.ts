@@ -28,7 +28,7 @@ class Flux {
   show(kind: number, c: Hue, a: number) { this.u.uKind.value = kind; const g = Math.min(1, 0.8 / (c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722)); this.u.uC.value.setRGB(c[0] * g, c[1] * g, c[2] * g); this.u.uA.value = a; this.m.visible = a > 0.004; }
 }
 interface Wave { p: THREE.Vector3; put(p: THREE.Vector3, a: number): void; end(): void; v: THREE.Vector3; r: THREE.Vector3; w: number; t: number; dmg: number; c: Hue; hit: boolean }
-interface Tide { p: THREE.Vector3; d: THREE.Vector3; w: number; v: number; t: number; dmg: number; c: Hue; hit: boolean; put(a: number): void }
+interface Tide { p: THREE.Vector3; d: THREE.Vector3; w: number; v: number; t: number; dmg: number; c: Hue; hit: boolean; /** Sóng biển chứ không phải sóng máu. */ sea: boolean; put(a: number): void }
 interface Chop { p: THREE.Vector3; d: THREE.Vector3; len: number; t: number; late: number; dmg: number; c: Hue; done: boolean }
 interface Zone { kind: 'cot' | 'bang' | 'no' | 'tay'; sect: Sect; p: THREE.Vector3; r: number; t: number; late: number; dmg: number; c: Hue; f: Flux | null; ice: number; live: number; hit: boolean; hold: (() => THREE.Vector3) | null }
 interface Ring { p: THREE.Vector3; r: number; v: number; max: number; dmg: number; c: Hue; f: Flux | null; hit: boolean }
@@ -36,7 +36,7 @@ interface Ray { a: () => THREE.Vector3; d: THREE.Vector3; f: Flux | null; core: 
 
 /** Mọi thứ nguy hiểm phe ác ném ra ngoài đạn thường: kiếm khí, cột nổ dưới chân, băng trụ, vòng sóng, luồng sáng, lực hút. Thứ nào cũng báo trước bằng trận đồ hay vệt sáng mảnh. */
 export class Perils {
-  group = new THREE.Group(); private flux: Flux[] = []; private waves: Wave[] = []; private tides: Tide[] = []; private chops: Chop[] = []; private zones: Zone[] = []; private rings: Ring[] = []; private rays: Ray[] = []; private ice: THREE.InstancedMesh | null = null; private pull: { p: () => THREE.Vector3; t: number; k: number; r: number } | null = null; /** Rung máy. */ kick = 0; private asked = false;
+  group = new THREE.Group(); private flux: Flux[] = []; private waves: Wave[] = []; private tides: Tide[] = []; private chops: Chop[] = []; private zones: Zone[] = []; private rings: Ring[] = []; private rays: Ray[] = []; private ice: THREE.InstancedMesh | null = null; private pull: { p: () => THREE.Vector3; t: number; k: number; r: number; c: Hue } | null = null; /** Rung máy. */ kick = 0; private asked = false;
   constructor(private a: Arena, private brush: Brush) {
     const g = new THREE.CylinderGeometry(1, 1, 1, 48, 6, true).translate(0, 0.5, 0); for (let i = 0; i < 22; i++) { const f = new Flux(g); this.flux.push(f); this.group.add(f.m); }
   }
@@ -51,7 +51,7 @@ export class Perils {
     if (this.waves.length > 13) return; const f = d.clone().normalize(), x = new V().crossVectors(UP, f); if (x.lengthSq() < 1e-3) x.set(1, 0, 0); x.normalize(); const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new V().crossVectors(f, x), f)).multiply(new THREE.Quaternion().setFromAxisAngle(Z, roll)); this.waves.push({ ...this.brush.fly(art, q, w, c, 1.7), p: p.clone(), v: f.multiplyScalar(speed), r: new V(1, 0, 0).applyQuaternion(q), w, t: 0, dmg, c, hit: false });
   }
   /** Sóng máu: tường cao chừng bốn mét rộng `w`, tràn theo `d`; bay lên hoặc lướt xuyên qua thì thoát. */
-  tide(p: THREE.Vector3, d: THREE.Vector3, w: number, v: number, dmg: number, c: Hue) { const at = p.clone(); this.tides.push({ p: at, d: d.clone(), w, v, t: 0, dmg, c, hit: false, put: this.brush.wave(at, d, w, 2.4) }); }
+  tide(p: THREE.Vector3, d: THREE.Vector3, w: number, v: number, dmg: number, c: Hue, art: 'huyet' | 'hai' = 'huyet') { const at = p.clone(); this.tides.push({ p: at, d: d.clone(), w, v, t: 0, dmg, c, hit: false, sea: art === 'hai', put: this.brush.wave(at, d, w, 2.4, art === 'hai' ? 'song-hai' : 'song') }); }
   /** Đao ảnh dài `len` mét bổ dọc theo `d` sau `late` giây; vệt sáng trên đất chỉ chỗ sắp trúng. */
   great(p: THREE.Vector3, d: THREE.Vector3, len: number, late: number, dmg: number, c: Hue) { this.chops.push({ p: p.clone(), d: d.clone(), len, t: 0, late, dmg, c, done: false }); this.brush.great(p, d, len, late); for (let i = 1; i <= 5; i++) this.brush.sigil('chien', p.clone().addScaledVector(d, (len * i) / 5.4).setY(p.y + 0.1), 2.1, c, late + 0.1); }
   /** Chỗ sắp nổ: trận đồ hiện trước `late` giây. 'cot': cột khí cao; 'bang': băng trụ đâm lên; 'no': cầu nổ quanh `p`. */
@@ -63,7 +63,7 @@ export class Perils {
   /** Luồng sáng từ `a` theo hướng `d`: mảnh trong `late` giây để báo trước rồi mới bùng lên, bám theo người chậm chậm. */
   ray(a: () => THREE.Vector3, d: THREE.Vector3, late: number, live: number, dmg: number, c: Hue, turn = 0.6) { this.rays.push({ a, d: d.clone().normalize(), f: this.flow(), core: this.flow(), t: 0, late, live, dmg, c, next: 0, turn, len: 70 }); }
   /** Hút người chơi về phía `p`. */
-  drag(p: () => THREE.Vector3, t: number, k: number, r: number) { this.pull = { p, t, k, r }; }
+  drag(p: () => THREE.Vector3, t: number, k: number, r: number, c: Hue = [1.9, 0.25, 0.2]) { this.pull = { p, t, k, r, c }; }
   /** Dời mọi thứ khi đi vòng quanh thế giới. */
   carry(d: THREE.Vector3) { for (const l of [this.waves, this.tides, this.chops, this.zones, this.rings]) for (const x of l) x.p.add(d); }
   clear() { for (const z of this.zones) this.free(z.f); for (const r of this.rings) this.free(r.f); for (const r of this.rays) { this.free(r.f); this.free(r.core); } for (const w of this.waves) w.end(); this.waves = []; this.tides = []; this.chops = []; this.brush.clear(); this.zones = []; this.rings = []; this.rays = []; this.pull = null; if (this.ice) { const M = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < 24; i++) this.ice.setMatrixAt(i, M); this.ice.instanceMatrix.needsUpdate = true; this.ice.visible = false; } }
@@ -79,7 +79,7 @@ export class Perils {
     this.waves = this.waves.filter(w => w.t <= 1.7);
     for (const w of this.tides) {
       w.t += dt; w.p.addScaledVector(w.d, w.v * sstep(0, 0.4, w.t) * dt); w.p.y += (this.ground(w.p) - w.p.y) * Math.min(1, dt * 9); w.put(sstep(0, 0.35, w.t) * (1 - sstep(1.9, 2.4, w.t))); this.kick = Math.max(this.kick, 0.10 * clamp(1.3 - w.p.distanceTo(chest) / 30, 0, 1));
-      for (let i = 0; i < 2; i++) { const x = (Math.random() - 0.5) * w.w * 0.8, q = w.p.clone().add(new V(-w.d.z * x, 0.3 + Math.random() * 3, w.d.x * x)); fx.mote(q, w.d.clone().multiplyScalar(w.v * 0.6).setY(2 + Math.random() * 5), 0.2, 0.6, w.c); } if (Math.random() < dt * 30) { const x = (Math.random() - 0.5) * w.w * 0.8; fx.puff(w.p.clone().add(new V(-w.d.z * x, 0.2, w.d.x * x)), 2, { v: 4, up: 3, size: 1.3, a: 0.28, c: [0.30, 0.04, 0.04] }); }
+      for (let i = 0; i < 2; i++) { const x = (Math.random() - 0.5) * w.w * 0.8, q = w.p.clone().add(new V(-w.d.z * x, 0.3 + Math.random() * 3, w.d.x * x)); fx.mote(q, w.d.clone().multiplyScalar(w.v * 0.6).setY(2 + Math.random() * 5), 0.2, 0.6, w.c); } if (Math.random() < dt * 30) { const x = (Math.random() - 0.5) * w.w * 0.8; fx.puff(w.p.clone().add(new V(-w.d.z * x, 0.2, w.d.x * x)), 2, { v: 4, up: w.sea ? 5 : 3, size: 1.3, a: 0.28, c: w.sea ? [0.88, 0.95, 0.98] : [0.30, 0.04, 0.04] }); }
       d.subVectors(chest, w.p); const f = d.dot(w.d), side = Math.abs(d.x * w.d.z - d.z * w.d.x); if (!w.hit && w.t > 0.25 && w.t < 2.1 && Math.abs(f) < 1.1 + w.v * dt && side < w.w * 0.42 && foot < w.p.y + w.w * 0.20 && foot > w.p.y - 3) { w.hit = true; this.a.hit(w.dmg, w.p.clone(), 14); }
     }
     this.tides = this.tides.filter(w => w.t < 2.4);
@@ -114,6 +114,6 @@ export class Perils {
       if (k >= 1) for (const f of [r.f, r.core]) if (f) { f.m.quaternion.identity(); this.free(f); }
     }
     this.rays = this.rays.filter(r => r.t < r.late + r.live);
-    if (this.pull) { const q = this.pull, p = q.p(); d.subVectors(p, P.pos); const l = d.length(); if (l < q.r && l > 1.5 && P.dash <= 0) P.vel.addScaledVector(d.divideScalar(l), q.k * dt * (P.mode === 'ground' ? 1.6 : 1)); for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = 5 + Math.random() * q.r * 0.6, s = p.clone().add(new V(Math.cos(a) * r, Math.random() * 5, Math.sin(a) * r)); fx.mote(s, p.clone().sub(s).multiplyScalar(1.3), 0.16, 0.7, [1.9, 0.25, 0.2]); } if ((q.t -= dt) <= 0) this.pull = null; }
+    if (this.pull) { const q = this.pull, p = q.p(); d.subVectors(p, P.pos); const l = d.length(); if (l < q.r && l > 1.5 && P.dash <= 0) P.vel.addScaledVector(d.divideScalar(l), q.k * dt * (P.mode === 'ground' ? 1.6 : 1)); for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = 5 + Math.random() * q.r * 0.6, s = p.clone().add(new V(Math.cos(a) * r, Math.random() * 5, Math.sin(a) * r)); fx.mote(s, p.clone().sub(s).multiplyScalar(1.3), 0.16, 0.7, q.c); } if ((q.t -= dt) <= 0) this.pull = null; }
   }
 }

@@ -152,6 +152,8 @@ export class Effects {
   }
   /** Giọt nước văng lên rồi rơi. */
   private drops(p: THREE.Vector3, v: THREE.Vector3, n: number, up: number) { this.puff(p.clone().setY(0.05), n, { v: 1.9, up, size: 0.017, a: 0.8, c: [0.95, 1.0, 1.02], g: 13, life: 0.55, dir: v.clone().multiplyScalar(0.32) }); }
+  /** Nước tung lên khi vật khổng lồ ra vào mặt biển: `r` là nửa bề ngang chỗ nước vỡ, `h` là tia cao mấy mét. */
+  splash(p: THREE.Vector3, r: number, h: number, n = 9) { this.spray.burst(p, r, h, n); if (n < 4) return; const y = Math.max(0.1, p.y); this.puff(p.clone().setY(y), 26, { v: 2 + r, up: h * 1.2, size: 0.10 + h * 0.012, a: 0.75, c: [0.95, 1, 1.02], g: 13, life: 1.5, r }); this.puff(p.clone().setY(y), 16, { v: 1.5 + r * 0.7, up: h * 0.45, size: 1.1 + h * 0.13, a: 0.30, c: [0.88, 0.95, 0.98], life: 1.7, r }); }
   /** Một hạt sáng nhỏ bay theo vận tốc cho trước. */
   mote(p: THREE.Vector3, v: THREE.Vector3, size: number, life: number, c?: number[]) { // có màu riêng thì là đốm linh khí: nhỏ gọn, không nở ra như khói
     const i = this.head = (this.head + 1) % this.N; this.pos.set([p.x, p.y, p.z], i * 3); this.vel.set([v.x, v.y, v.z], i * 3); this.life[i] = 1; this.max[i] = life; this.dat[i * 2] = size; this.dat[i * 2 + 1] = 0; this.grav[i] = c ? 1e-4 : 0; this.col.set(c ?? [1.0, 1.25, 1.35], i * 3); (this.pts.userData.a ??= new Float32Array(this.N))[i] = 0.8;

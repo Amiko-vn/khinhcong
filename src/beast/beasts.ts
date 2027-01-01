@@ -21,8 +21,12 @@ import { Giao, GIAO } from './giao';
 import { Ho, HO, Ly, LY } from './thu';
 import { FAR, FAR_BRUSH, FAR_HP, FAR_PULL, FAR_TONE, huge, isFar } from './far';
 import { Lang } from './lang';
+import { Con } from './con';
 import { Hung } from './hung';
+import { Nghe } from './nghe';
 import { Nguu } from './nguu';
+import { Quy } from './quy';
+import { Vien } from './vien';
 import { Xa } from './xa';
 import { GLADES, gladeY } from '../world/lands';
 import { HOLE, Hole } from '../play/hole';
@@ -61,7 +65,7 @@ const awake = (l: Lair) => !isTu(l.kind) || truth() >= realmOf(l.rank!);
 const REACH = 700;
 const fiend = (l: Lair, h: THREE.Vector3, a: Arena, g: Art['cungky']) => new TuHung(l, h, a, g);
 /** Mỗi loài sinh ra thế nào. */
-const BORN: { [K in keyof Art]: (l: Lair, home: THREE.Vector3, a: Arena, art: Art[K]) => Foe } = { dieu: (l, h, a, g) => new Dieu(l, h, a, g), giao: (l, h, a, g) => new Giao(l, h, a, g), ho: (l, h, a, g) => new Ho(l, h, a, g), ly: (l, h, a, g) => new Ly(l, h, a, g), lang: (l, h, a, g) => new Lang(l, h, a, g), hung: (l, h, a, g) => new Hung(l, h, a, g), nguu: (l, h, a, g) => new Nguu(l, h, a, g), xa: (l, h, a, g) => new Xa(l, h, a, g), cungky: fiend, daongot: fiend, thaothiet: fiend, hondon: fiend };
+const BORN: { [K in keyof Art]: (l: Lair, home: THREE.Vector3, a: Arena, art: Art[K]) => Foe } = { dieu: (l, h, a, g) => new Dieu(l, h, a, g), giao: (l, h, a, g) => new Giao(l, h, a, g), ho: (l, h, a, g) => new Ho(l, h, a, g), ly: (l, h, a, g) => new Ly(l, h, a, g), lang: (l, h, a, g) => new Lang(l, h, a, g), hung: (l, h, a, g) => new Hung(l, h, a, g), nguu: (l, h, a, g) => new Nguu(l, h, a, g), xa: (l, h, a, g) => new Xa(l, h, a, g), quy: (l, h, a, g) => new Quy(l, h, a, g), vien: (l, h, a, g) => new Vien(l, h, a, g), nghe: (l, h, a, g) => new Nghe(l, h, a, g), con: (l, h, a, g) => new Con(l, h, a, g), cungky: fiend, daongot: fiend, thaothiet: fiend, hondon: fiend };
 
 interface Pill { great?: boolean; g: THREE.Group; t: number; v: THREE.Vector3; gain: number; name: string }
 

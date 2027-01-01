@@ -30,6 +30,8 @@ import { rankOf } from './player/regalia';
 import { Hole, HOLE, VOID } from './play/hole';
 import { Sound } from './core/audio';
 import { Orbs, ORB_SITES } from './world/orbs';
+import { LOOKS } from './world/wild/isles';
+import { Voyage } from './play/voyage';
 import { Veins, VEINS } from './world/veins';
 import { clamp, damp } from './core/noise';
 import { Tuning } from './ui/tuning';
@@ -82,7 +84,7 @@ const aura = new Aura(); let titan: Titan, ghosts: Ghosts, ascent: Ascent, /** P
 const core = new Core(), infant = new Infant(), blade = new FlySword();
 let horde: Horde, cardT = 0; let atlas: Atlas, herbs: Herbs, reach: { s: Spot; t: number } | null = null, land = '', landT = 0, windT = 0, burnT = 0;
 let veins: Veins, path: Path, storm: Storm, sat = 0, here = -1, glory = 0, savedT = 0;
-let spirits: Spirits, life: Life, sect: Sect, folk: Folk, /** Khúc Thanh Tâm: còn mấy giây hút linh khí nhanh gấp rưỡi. */ calm = 0;
+let voyage: Voyage, spirits: Spirits, life: Life, sect: Sect, folk: Folk, /** Khúc Thanh Tâm: còn mấy giây hút linh khí nhanh gấp rưỡi. */ calm = 0;
 let beasts: Beasts, vital: Vital, arts: Arts, fell = false, /** Hình khựng lại lúc trúng đòn, và chậm lại lúc hạ được yêu thú. */ stop = 0, slow = 0, wound = 0, /** Vừa tự tay bỏ khoá thì một lúc không tự khoá lại; và bao lâu nữa thì lại báo bị phát hiện. */ freeT = 0, foeT = 0, hintT = 0, /** Đã chỉ cách đỡ đòn phe ác một lần chưa. */ taught = false;
 let lesson: Lesson, /** Đã nhắc cách ngự không mấy lần. */ soared = 0, playing = false, finished = false, dim = 0;
 const most = Math.min(devicePixelRatio, 1.5), pace = new Pace(most, most, () => post?.scale(pace.pr / most));
@@ -246,8 +248,8 @@ function point(id: string, p: THREE.Vector3 | null, name: string, dist = '') {
 }
 /** Tên vùng vừa bay tới thì hiện lên một lần, và lời nhắc khi sắp hết khí trên kiếm. */
 function roam(dt: number) {
-  const w = wildAt(player.pos.x, player.pos.y, player.pos.z), r = w?.name ?? region(player.pos.x, player.pos.y, player.pos.z); landT = r === land ? 0 : landT + dt; windT -= dt; if (w && !lesson.on) way.reach(w.id);
-  if (landT > 0.6) { const first = !land; land = r; landT = 0; if (r && !first && !lesson.on && !storm.on && toastT < 0) toast(w ? `${r}. ${w.say}` : r, w ? 4.5 : 2.8); }
+  const w = wildAt(player.pos.x, player.pos.y, player.pos.z), o = w ? null : world.wild.isle, r = w?.name ?? o?.name ?? region(player.pos.x, player.pos.y, player.pos.z); landT = r === land ? 0 : landT + dt; windT -= dt; if (w && !lesson.on) way.reach(w.id);
+  if (landT > 0.6) { const first = !land; land = r; landT = 0; if (r && !first && !lesson.on && !storm.on && toastT < 0) toast(w ? `${r}. ${w.say}` : o ? `${r}. ${LOOKS[o.look].say}` : r, w || o ? 4.5 : 2.8); }
   if (player.mode === 'sword' && player.qi < 18 && player.gift.sword[0] && windT < 0) { windT = 8; toast('Khí sắp cạn, tìm chỗ đáp kiếm', 2.2); }
 }
 /** Bản đồ lớn: đang mở thì cảnh đứng yên và chuột được thả ra để bấm chọn; nhấn R để về chùa. */
@@ -348,7 +350,7 @@ function step(dt: number) {
       const up = path.add(BELL); keep(); finished = orbs.got.size === ORB_SITES.length; if (!storm.on) toast(finished ? 'Đủ mười bốn Phong Linh' : up ? `Ngộ đạo, ${path.ripe ? 'tu vi viên mãn' : path.title}` : path.full ? ORB_SITES[f][0] : `Ngộ đạo, tu vi thêm ${BELL}`, finished ? 6 : 2.4);
     }
   }
-  world.wild.update(dt, player.pos, cam.position); post.tone.copy(world.wild.motes.tone); if (world.wild.here !== 'thien' && player.pos.y > 700) post.tone.lerp(HIGH, clamp((player.pos.y - 700) / 500, 0, 1) * 0.6); storm.update(dt, cam.position); post.dark = storm.dark; post.flash = storm.flash; post.gold = Math.max(0, post.gold - dt * 0.45);
+  world.wild.update(dt, player.pos, cam.position); voyage.update(dt, player.pos, cam.position, playing && !lesson.on && !storm.on); post.tone.copy(world.wild.motes.tone); if (world.wild.here !== 'thien' && player.pos.y > 700) post.tone.lerp(HIGH, clamp((player.pos.y - 700) / 500, 0, 1) * 0.6); storm.update(dt, cam.position); post.dark = storm.dark; post.flash = storm.flash; post.gold = Math.max(0, post.gold - dt * 0.45);
   if (glory > 0) { glory -= dt; for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = 0.6 + Math.random() * 1.2; fx.mote(new THREE.Vector3(Math.cos(a) * r, Math.random() * 0.6, Math.sin(a) * r).add(player.pos), new THREE.Vector3(-Math.sin(a) * 3, 5 + Math.random() * 6, Math.cos(a) * 3), 0.16, 1.3, save.realm > 4 ? [1.1, 1.1, 2.1] : [1.7, 1.3, 0.6]); } }
   calm = Math.max(0, calm - (playing ? dt : 0)); folk.update(dt, cam.position, playing && !lesson.on && !storm.on); spirits.update(dt, cam.position, playing && !lesson.on && !storm.on, beasts.focus?.friendly ? null : beasts.lock ?? beasts.focus); if (!lesson.on) { sect.update(dt, cam.position, playing && !storm.on); spar.show(dt); life.update(dt, cam, playing && !storm.on); sect.paint(dt, cam.position, VIEW.h); }
   veins.update(dt, playing && sat > 1 && drinking() ? here : -1, cam.position, player.pos);
@@ -404,6 +406,7 @@ async function boot() {
   spirits = new Spirits(world, player, fx, sound, { toast, heal: k => vital.heal(k), touch: (id, p, r, k, d) => beasts.touch(id, p, r, k, d) }); world.scene.add(spirits.group);
   life = new Life(world, player, sound, fx); world.scene.add(life.group); folk = new Folk(life, player, sound, gift); world.scene.add(folk.group);
   tags = new Tags($('foe'), world);
+  voyage = new Voyage(world, fx, sound, { toast: (s, t) => { toast(s, t); player.qi = 100; keep(); }, gain: part => { if (path.full) return ''; const n = Math.max(1, Math.ceil(path.realm.need * part)), up = path.add(n); if (up) sound.ascend(false); return path.ripe ? 'tu vi viên mãn' : up ? path.title : `tu vi thêm ${n}`; } }); world.scene.add(voyage.group);
   sect = new Sect(world, player, sound, fx, beasts, life, folk, {
     toast, keep, kick: k => follow.kick(k), near: () => { let b: THREE.Vector3 | null = null, d = 1e9; for (const f of beasts.foes) if (f && !f.dead) { const q = f.pos.distanceTo(player.pos); if (q < d) { d = q; b = f.pos; } } return b; },
     gain: part => { if (path.full) return ''; const n = Math.max(1, Math.ceil(path.realm.need * part)), up = path.add(n); if (up) sound.ascend(false); return path.ripe ? 'tu vi viên mãn' : up ? path.title : `tu vi thêm ${n}`; },

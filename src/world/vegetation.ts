@@ -42,6 +42,8 @@ const ZONES: Zone[] = [
   { x: -30, z: 345, r: 70, d: 1, mix: { peach: 0.6, pear: 0.4, ginkgo: 0.12 } }, { x: -345, z: 100, r: 52, d: 1, mix: { peach: 0.6, willow: 0.25, maple: 0.3 } }, { x: 330, z: 390, r: 110, d: 1, mix: { maple: 0.8, ginkgo: 0.35, pine: 0.2 } }, { x: 440, z: -60, r: 105, d: 0.9, mix: { camphor: 0.6, maple: 0.25, pine: 0.4 } }, { x: -380, z: -200, r: 125, d: 1, mix: { pine: 0.9, camphor: 0.3, wild: 0.2 } }, { x: -270, z: 335, r: 55, d: 1, mix: { bamboo: 0.5, camphor: 0.4, peach: 0.3 } },
 ];
 
+/** Số cây từng loài còn trồng thêm được lúc đang chơi: rừng các miền ngoài khơi và đảo lẻ quanh người. */
+const ROOM: Partial<Record<Species, number>> = { pine: 900, wild: 1900, peach: 900, pear: 420, maple: 800, ginkgo: 420, camphor: 420, bamboo: 1900, willow: 420, azalea: 1400, peony: 900, bush: 1500 };
 /** Đất đã cày trong linh điền. */
 const tilled = (x: number, z: number) => (FIELDS.some(f => Math.abs(x - f.x) < f.hw && Math.abs(z - f.z) < f.hd) ? 1 : 0);
 /** Mặt hồ dưới chân thác. */
@@ -99,7 +101,7 @@ export function buildVegetation(g: Ground, covered: (x: number, z: number, r: nu
 
   // quanh tượng: bỏ cây sau khi đã gieo xong, nên cả rừng còn lại không đổi chỗ
   const free = <T extends { x: number; z: number }>(a: T[], r: (q: T) => number) => a.filter(q => !clearing(q.x, q.z, r(q)));
-  const forest = new Forest(kinds.map(k => k.geo), free(spots, q => DEF[kinds[q.kind].sp].top > 0 ? 2.4 * q.s : 1.0), k => (kinds[k].sp === 'pine' || kinds[k].sp === 'wild' ? 420 : 0)); group.add(forest.group);
+  const forest = new Forest(kinds.map(k => k.geo), free(spots, q => DEF[kinds[q.kind].sp].top > 0 ? 2.4 * q.s : 1.0), k => Math.round((ROOM[kinds[k].sp] ?? 0) / DEF[kinds[k].sp].make.length)); group.add(forest.group);
 
   // 4. mật độ cỏ
   const M = g.mask;
@@ -127,8 +129,8 @@ export function buildVegetation(g: Ground, covered: (x: number, z: number, r: nu
   for (let i = -22; i <= 22; i++) for (let j = -22; j <= 22; j++) if (clearing(PADS.statue.x + i, PADS.statue.z + j, 0.5)) M[g.idx(PADS.statue.x + i, PADS.statue.z + j) * 4] = 0;
   // sen ở hồ Linh Dược Cốc, dồn về bờ tây
   { const r = rng(616); for (let i = 0; i < 90; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 20, x = POND.x + Math.cos(a) * d, z = POND.z + Math.sin(a) * d; if (noise2(x * 0.12, z * 0.12) < 0.06 || g.height(x, z) > POND.y - 0.15) continue; const v = 0.88 + r() * 0.2, up = r() < 0.7; list.push({ x, y: POND.y, z, s: up ? 1.0 + r() * 0.5 : 0.6 + r() * 0.25, yaw: r() * 6.283, cell: up ? 'lotusup' : 'lotus', tint: [v, v, v], sink: up ? 0.25 : 0.12 }); } }
-  const wild = free(list, () => 0.4), flowers = new Flowers(wild); g.upload(); const grass = new Grass(g); group.add(grass.group, flowers.mesh);
-  return { group, first, tops: free(tops, () => 2.4), forest, grass, flowers, count: n, blooms: wild.filter(c => c.cell !== 'fern' && c.cell !== 'grass' && c.cell !== 'reed') };
+  const wild = free(list, () => 0.4), flowers = new Flowers(wild); g.upload(); const grass = new Grass(g); const isleFlowers = new Flowers([], 92, 9000); group.add(grass.group, flowers.mesh, isleFlowers.mesh);
+  return { group, first, forms: Object.fromEntries(Object.entries(DEF).map(([k, d]) => [k, d.make.length])) as Record<Species, number>, isle: isleFlowers, tops: free(tops, () => 2.4), forest, grass, flowers, count: n, blooms: wild.filter(c => c.cell !== 'fern' && c.cell !== 'grass' && c.cell !== 'reed') };
 }
 
 type Put = (sp: Species, x: number, z: number, o?: { size?: number; free?: boolean; steep?: number; clear?: number }) => boolean;

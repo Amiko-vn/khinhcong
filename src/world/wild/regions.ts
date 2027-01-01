@@ -87,26 +87,6 @@ export function wildGround(id: Theme, x: number, z: number, y0 = 1e9) {
   if (id !== 'thien') return wildHeight(id, x, z); let h = -28; for (const f of HEAVEN) { const y = floatTop(f, x, z); if (y < y0) h = Math.max(h, y); } return h;
 }
 
-/** Biển vô tận: thế giới chia ô `CELL` mét, mỗi ô có thể có một đảo nhỏ, hình dáng tính từ số thứ tự ô nên lúc nào quay lại cũng gặp đúng đảo ấy. */
-export const CELL = 1000;
-export interface Isle { key: string; i: number; j: number; seed: number; /** Tâm, đã quy về trong khoảng nửa vòng thế giới. */ x: number; z: number; R: number; h: number; /** 0 đảo núi, 1 cụm cột đá, 2 đảo treo, 3 bãi thấp. */ kind: number }
-const M = LOOP / CELL, mod = (a: number) => ((a % M) + M) % M;
-export function isleAt(ci: number, cj: number): Isle | null {
-  const i = mod(ci), j = mod(cj), r = rng(i * 48271 + j * 69621 + 77), x = wrap((i + 0.22 + r() * 0.56) * CELL), z = wrap((j + 0.22 + r() * 0.56) * CELL); if (r() < 0.16) return null;
-  const u = r(), kind = u < 0.42 ? 0 : u < 0.62 ? 1 : u < 0.84 ? 2 : 3, R = kind === 2 ? 34 + r() * 44 : kind === 3 ? 60 + r() * 50 : 62 + r() * 78, h = kind === 2 ? 150 + r() * 420 : kind === 3 ? 12 + r() * 10 : kind === 1 ? 90 + r() * 130 : 80 + r() * 150;
-  if (Math.hypot(x, z) < 1500 + R || REGIONS.some(q => Math.hypot(x - q.x, z - q.z) < q.R * 1.25 + R + 90)) return null; return { key: `${i},${j}`, i, j, seed: i * 91 + j * 1741, x, z, R, h, kind };
-}
-/** Độ cao trên đảo nhỏ, toạ độ tính từ tâm đảo. */
-export function isleHeight(o: Isle, x: number, z: number) {
-  const d = Math.hypot(x, z); if (d > o.R * 1.32) return -28; const n = (o.seed % 977) * 1.37, q = (d / o.R) * (1 + noise2(x * 0.022 + n, z * 0.022) * 0.3 + noise2(x * 0.07, z * 0.07 + n) * 0.1); if (q >= 1) return -28;
-  if (o.kind === 1) { const y = spires(x + 500, z + 500, 46, o.seed, (r, cx, cz) => { const e = Math.hypot(cx - 500, cz - 500) / o.R; return e > 0.72 ? null : { r: 17 + r() * 13, h: o.h * (0.45 + r() * 0.75) * (1 - e * 0.55), k: 0.3 }; }), b = (1 - sstep(0.55, 1, q)) * 34; return -28 + b + y + (ridged2(x * 0.05 + n, z * 0.05, 3) - 0.5) * 7 * sstep(0, 20, y); }
-  if (o.kind === 3) return -28 + (28 + o.h * 0.55 + fbm2(x * 0.02 + n, z * 0.02, 3) * o.h * 0.8) * (1 - sstep(0.62, 1, q));
-  const ax = (o.seed % 7) / 7 * 6.28, off = Math.hypot(x - Math.cos(ax) * o.R * 0.22, z - Math.sin(ax) * o.R * 0.22) / (o.R * 0.62), rg = ridged2(x * 0.016 + n, z * 0.016, 4), pk = 1 - sstep(0.1, 1, off + (0.5 - rg) * 0.35); return -28 + (28 + 13 + fbm2(x * 0.025, z * 0.025 + n, 3) * 14 + pk * o.h * (0.72 + rg * 0.5) + (ridged2(x * 0.05, z * 0.05 + n, 3) - 0.5) * 7) * (1 - sstep(0.7, 1, q));
-}
-/** Đảo treo ngoài khơi, theo kiểu của `Float`. */
-export const isleFloat = (o: Isle): Float => ({ x: 0, z: 0, R: o.R, top: o.h, deep: o.R * 1.55, flat: 0.3 });
-export const isleTop = (o: Isle, x: number, z: number) => (o.kind === 2 ? floatTop(isleFloat(o), x, z) : isleHeight(o, x, z));
-
 /** Đang ở miền nào, để đổi sắc trời và báo tên. */
 export function wildAt(x: number, y: number, z: number): Region | null {
   for (const r of REGIONS) if (y < r.top + 160 && (r.id !== 'thien' || y > CLOUDS - 130) && Math.hypot(wrap(x - r.x), wrap(z - r.z)) < r.R * 1.06) return r; return null;

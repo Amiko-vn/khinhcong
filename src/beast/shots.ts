@@ -5,7 +5,7 @@ import type { World } from '../world/world';
 import type { Effects } from '../core/fx';
 
 const V = THREE.Vector3;
-export type ShotKind = 'lua' | 'thuy' | 'ma' | 'ho' | 'huyet' | 'quy' | 'han' | 'am' | 'luan' | 'doc';
+export type ShotKind = 'lua' | 'thuy' | 'ma' | 'ho' | 'huyet' | 'quy' | 'han' | 'am' | 'luan' | 'doc' | 'bao' | 'sao';
 /** Người vẽ đạn bằng tranh thay cho hạt sáng: đầu lâu máu, oan hồn, giáo băng. */
 export interface Painter { paints(kind: string): boolean; bolt(kind: string, p: THREE.Vector3, d: THREE.Vector3, size: number, a: number): void }
 /** `r`: chạm trong tầm này là trúng; `turn`: bám theo người, radian mỗi giây; `size`: cỡ hạt sáng. */
@@ -14,6 +14,7 @@ const KIND: Record<ShotKind, { r: number; turn: number; life: number; size: numb
   thuy: { r: 1.5, turn: 0.85, life: 5.5, size: 0.62, core: [1.6, 2.4, 2.8], rim: [0.15, 0.9, 1.5], long: 1 },
   ma: { r: 1.1, turn: 0.75, life: 3.4, size: 0.34, core: [1.6, 3.0, 3.2], rim: [0.10, 1.15, 1.50], long: 2.2 }, ho: { r: 1.0, turn: 0.95, life: 3.2, size: 0.26, core: [3.4, 2.1, 1.2], rim: [2.2, 0.46, 0.22], long: 2.0 },
   doc: { r: 1.0, turn: 0.25, life: 2.6, size: 0.30, core: [1.9, 3.0, 1.5], rim: [0.22, 1.35, 0.55], long: 2.1 }, // nọc U Minh Mãng
+  bao: { r: 1.0, turn: 1.25, life: 4.2, size: 0.26, core: [2.6, 3.0, 1.5], rim: [0.75, 1.5, 0.40], long: 1.15 }, sao: { r: 1.1, turn: 0.7, life: 3.4, size: 0.24, core: [2.4, 3.1, 3.4], rim: [0.35, 1.45, 2.0], long: 3.0 }, // bào tử linh chi của Huyền Quy, sao trời rụng từ lưng Côn
   // đạn của phe ác: huyết đan, quỷ hoả (bám theo người), băng nhận, ám khí
   huyet: { r: 1.1, turn: 0.35, life: 3.2, size: 0.34, core: [3.0, 0.9, 0.7], rim: [2.0, 0.08, 0.06], long: 1.5 }, quy: { r: 1.1, turn: 1.5, life: 6.5, size: 0.42, core: [1.4, 2.8, 2.0], rim: [0.08, 1.35, 0.70], long: 1.2 },
   han: { r: 0.9, turn: 0.1, life: 2.4, size: 0.20, core: [2.4, 2.9, 3.3], rim: [0.25, 1.0, 2.2], long: 6 }, am: { r: 0.9, turn: 0.2, life: 2.4, size: 0.18, core: [2.2, 1.5, 3.0], rim: [0.75, 0.18, 1.9], long: 5 }, luan: { r: 1.3, turn: 1.15, life: 4.2, size: 0.5, core: [2.4, 2.9, 3.3], rim: [0.25, 1.0, 2.2], long: 1 },
