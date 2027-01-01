@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Builder } from '../builder';
 import { gate } from '../sites';
 import { CLUMPS, GAP, lantern, seat, type Clump, type IsleSet, type Mix } from './isle-set';
-import { BRIDGE, CLEARS, LAKE, LAM, lamHeight, river, ZONES, zones, type Zone } from './lam';
+import { BRIDGE, CLEARS, GATE, LAKE, LAM, lamHeight, river, ZONES, zones, type Zone } from './lam';
 import type { PropSpot, TreeSpot } from './sites';
 import { landHeight } from '../lands';
 import { clamp, fbm2, noise2, rng } from '../../core/noise';
@@ -20,14 +20,14 @@ const FLORA: Record<Zone, { trees: Mix; n: number; s: [number, number]; low: Mix
   trach: { trees: { willow: 0.5, camphor: 0.25 }, n: 0.08, s: [0.9, 1.3], low: { bush: 1 }, m: 0.2, herbs: { reed: 1, fern: 0.35 }, k: 0.75, leaf: [0.1, 0.08, 0.03, 0.4], bed: [0.5, 0.95, 0], grass: [0.50, 0.58, 0.40], steep: 0.8, tint: [0.72, 0.74, 0.62] },
   ho: { trees: { willow: 1, peach: 0.3 }, n: 0.3, s: [1.2, 1.8], low: { peony: 0.3, bush: 0.6 }, m: 0.2, herbs: { reed: 0.9, grass: 1, lily0: 0.35, lily1: 0.35 }, k: 0.95, leaf: [0.85, 0.5, 0.56, 0.12], bed: [0, 0, 0], grass: [1.0, 1.1, 0.85], steep: 0.8 },
 };
-/** Chỗ dựng cổng, tháp, đình. */
-const GATE: [number, number] = [-220, 296], TOWER: [number, number] = [26, 142];
+/** Chỗ dựng tháp. */
+const TOWER: [number, number] = [26, 142];
 
 export function dressLam(b: Builder): IsleSet {
   const r = rng(81277), R = LAM.R, H = (x: number, z: number) => Math.max(-28, lamHeight(x, z)), props: PropSpot[] = [], trees: TreeSpot[] = [], open: [number, number, number][] = CLEARS.map(([x, z, q]) => [x, z, q + 2]), slope = (x: number, z: number) => Math.hypot(H(x + 1.5, z) - H(x - 1.5, z), H(x, z + 1.5) - H(x, z - 1.5)) / 3;
   const yaw = Math.atan2(Math.cos(LAM.a), Math.sin(LAM.a));
   // cổng vào từ rừng cũ, hai hàng đèn đá dẫn xuống hồ
-  { const [x, z] = GATE, y = H(x, z); b.at(x, y + 0.1, z, yaw, () => gate(b, 15, 12)); open.push([x, z, 13]); for (let i = 1; i < 12; i++) { const t = i / 12, X = x + (LAKE.x - 40 - x) * t + Math.sin(t * 7) * 12, Z = z + (LAKE.z + 84 - z) * t; open.push([X, Z, 5.5]); if (i % 2) for (const s of [-1, 1]) lantern(b, X + s * 3.4, H(X + s * 3.4, Z + s * 2), Z + s * 2, 1.15); } }
+  { const [x, z] = GATE, y = H(x, z); b.at(x, y + 0.1, z, yaw, () => gate(b, 15, 12)); open.push([x, z, 21]); for (let i = 1; i < 12; i++) { const t = i / 12, X = x + (LAKE.x - 40 - x) * t + Math.sin(t * 7) * 12, Z = z + (LAKE.z + 84 - z) * t; open.push([X, Z, 5.5]); if (i % 2) for (const s of [-1, 1]) lantern(b, X + s * 3.4, H(X + s * 3.4, Z + s * 2), Z + s * 2, 1.15); } }
   { const [x, z] = TOWER, y = H(x, z); b.at(x, y + 0.2, z, yaw, () => { b.cyl('stone', 11, 12, 8, 0, -8, 0, 8); b.tile = 'glaze'; b.hall({ w: 11, d: 11, tiers: 5, base: 1.8, fh: 4.8, over: 2.2, shrink: 0.9, square: true, roofH: 8, lamps: 6 }); b.tile = 'roof'; }); open.push([x, z, 16]); }
   // đình giữa hồ và cầu đá vào bờ phía tây; cầu bắc qua sông
   const kx = 22, kz = -32, ky = Math.max(2.2, H(kx, kz) + 0.5); seat(b, kx, ky, kz, 0.9, Math.PI / 2, 12); { let t = 12; while (t < 130 && H(kx - t, kz + t * 0.12) < ky + 0.4) t += 1; const e = t + 3, E = new V(kx - e, Math.max(ky + 0.6, H(kx - e, kz + e * 0.12) + 0.2), kz + e * 0.12); b.walkway(new THREE.CatmullRomCurve3([new V(kx - 7.4, ky + 0.6, kz), new V(kx - e * 0.5, ky + 2.0, kz + 12), E]), 3.6, H); open.push([E.x, E.z, 8]); }

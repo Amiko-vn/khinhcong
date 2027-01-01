@@ -28,6 +28,9 @@ export function river(x: number, z: number) { const X = x + noise2(z * 0.03, 4) 
 export const CLEARS: [number, number, number, number][] = [
   [-205, -150, 27, 50], [-120, -262, 22, 58], [-18, -208, 24, 56], [62, -300, 25, 74], [190, -190, 23, 22], [255, -262, 21, 24], [262, 52, 25, 30], [318, -52, 22, 32], [210, -62, 22, 26], [-262, 62, 26, 5], [-300, -62, 24, 5], [62, 268, 30, 15], [212, 172, 27, 14], [-58, 74, 20, 10], [-120, 190, 24, 40], [-40, 318, 24, 38],
 ];
+/** Chỗ dựng cổng vào từ rừng cũ; đất quanh cổng san bằng để hai chân cột cùng chạm đất. */
+export const GATE: [number, number] = [-206, 262];
+const FLAT: typeof CLEARS = [...CLEARS, [GATE[0], GATE[1], 15, 44]];
 /** Mỗi khu nặng bao nhiêu phần tại một chỗ, cộng lại là 1; ranh giới lượn theo nhiễu. */
 const W = new Float32Array(KEYS.length);
 export function zones(x: number, z: number) { const X = x + fbm2(x * 0.011 + 3, z * 0.011, 2) * 62, Z = z + fbm2(x * 0.011, z * 0.011 + 7, 2) * 62; let t = 0; KEYS.forEach((k, i) => { const q = ZONES[k], d = ((X - q.x) ** 2 + (Z - q.z) ** 2) / (q.s * q.s); t += W[i] = Math.exp(-d / 5200); }); if (t < 1e-9) { let b = 0, m = 1e9; KEYS.forEach((k, i) => { const d = Math.hypot(X - ZONES[k].x, Z - ZONES[k].z); if (d < m) { m = d; b = i; } W[i] = 0; }); W[b] = t = 1; } for (let i = 0; i < W.length; i++) W[i] /= t; return W; }
@@ -52,7 +55,7 @@ export function lamHeight(x: number, z: number): number {
     }
   }
   h += f(0.045, 2) * 2.2;
-  for (const [cx, cz, r, y] of CLEARS) { const e = Math.hypot(x - cx, z - cz); if (e > r + 24) continue; const k = 1 - sstep(r, r + 20, e + noise2(x * 0.08, z * 0.08) * 5); if (k > 0) h = mix(h, y + f(0.03, 2) * 1.2, k); }
+  for (const [cx, cz, r, y] of FLAT) { const e = Math.hypot(x - cx, z - cz); if (e > r + 24) continue; const k = 1 - sstep(r, r + 20, e + noise2(x * 0.08, z * 0.08) * 5); if (k > 0) h = mix(h, y + f(0.03, 2) * 1.2, k); }
   const l = Math.hypot(x - LAKE.x, z - LAKE.z) + noise2(x * 0.024, z * 0.024 + 3) * 15 - LAKE.r, bank = (e: number, w0: number) => (e < 0 ? Math.max(-7, -0.6 + e * 0.34) : 0.25 + e * w0 + e * e * 0.0016); // bờ thoải, lên xa dần thì hết cản
   if (l < 130) h = Math.min(h, bank(l, 0.11)); const v = river(x, z); if (v < 110) h = Math.min(h, bank(v, 0.16)); { const m = Math.hypot(x - 22, z + 32); if (m < 24) h = Math.max(h, 3.4 * (1 - sstep(8, 21, m + noise2(x * 0.1, z * 0.1) * 3)) - 2); }
   // giáp rừng cũ: nằm ngay dưới mặt đất cũ, chỉ nối tiếp từ chỗ vách cũ sụp xuống biển
