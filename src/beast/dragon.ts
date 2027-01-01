@@ -23,7 +23,7 @@ export interface SerpentArt { head: THREE.BufferGeometry; headMat: THREE.MeshSta
 export interface DragonArt extends SerpentArt { leg: THREE.BufferGeometry; legMat: THREE.MeshStandardMaterial; hair: THREE.MeshStandardMaterial }
 /** Hình dáng của một loài thân dài. `girth`: bán kính ở chỗ `k` (0 là cổ, 1 là chót đuôi); `drop`: thân nối vào đầu thấp hơn tâm đầu mấy mét; `crawl`: loài bò sát đất, thân nặng rơi xuống nằm trên đất chứ không lượn giữa trời; `mouth`: chỗ miệng trên khối đầu. */
 export interface Form { len: number; joints: number; sides: number; rings: number; turn: number; girth(k: number): number; face: FaceSpec; tone: string; drop: number; crawl: boolean; mouth: THREE.Vector3; /** Khối đầu phóng to gấp mấy; không ghi là 1. */ z?: number }
-const GIAO_FORM: Form = { ...LONG, turn: 2 * Math.PI * LONG.girth, girth: girthGiao, face: FACE, tone: 'vec3(0.25, 1.5, 1.2)', drop: 0.95, crawl: false, mouth: new V(0, 0, 2.9) };
+export const GIAO_FORM: Form = { ...LONG, turn: 2 * Math.PI * LONG.girth, girth: girthGiao, face: FACE, tone: 'vec3(0.25, 1.5, 1.2)', drop: 0.95, crawl: false, mouth: new V(0, 0, 2.9) };
 
 /** Một lọn bờm: gốc ở đâu trên thân, chĩa ra góc nào quanh thân, dài rộng bao nhiêu, xoay mặt bao nhiêu. */
 interface Lock { k: number; a: number; len: number; w: number; roll: number; lift: number; ph: number }
@@ -46,7 +46,7 @@ export class Dragon {
   private t = Math.random() * 20; private look = new THREE.Quaternion(); face: Face; private mood = mood(); private eye = new V();
   /** Uốn mạnh hay nhẹ; đầu quay nhanh cỡ nào; đầu nghiêng theo khúc lượn; cả thân oằn khi trúng đòn; nhịp thở; khí dồn từ bụng lên họng. */
   private coilA: Pair = [1, 0]; private av = 0; private bankS: Pair = [0, 0]; private wince: Pair = [0, 0]; private wasHit = 0; private breath = Math.random() * 6; private gulp = 0; private wasDir = new V(0, 0, 1);
-  /** Há miệng cỡ nào; để số âm thì há theo cơn giận. */ gape = -1; /** Đang chui dưới đất: đốt nào còn ở dưới thì mặc cho đi xuyên. */ under = false;
+  /** Há miệng cỡ nào; để số âm thì há theo cơn giận. */ gape = -1; /** Nhìn ai (toạ độ trong thế giới); để trống thì lúc giận nhìn theo hướng lao tới. */ gaze: THREE.Vector3 | null = null; /** Đang vui cỡ nào. */ joy = 0; /** Đang chui dưới đất: đốt nào còn ở dưới thì mặc cho đi xuyên. */ under = false;
   constructor(art: DragonArt | SerpentArt, private world: World, private F: Form = GIAO_FORM) {
     const { joints: J, sides: S, rings: R } = F, STEP = F.len / (J - 1); this.room = new Float32Array(J); this.gy = new Float32Array(J).fill(-1e4); this.face = new Face(F.face);
     const tone = F.tone, own = (m: THREE.MeshStandardMaterial) => enchant(m.clone(), this.glow, tone);
@@ -115,7 +115,7 @@ export class Dragon {
     this.head.quaternion.copy(this.look); this.head.position.copy(P[0]);
     { const b = this.ball; b.center.set(0, 0, 0); for (const p of P) b.center.addScaledVector(p, 1 / J); b.radius = 0; for (const p of P) b.radius = Math.max(b.radius, p.distanceTo(b.center)); b.radius += 5; }
     this.skin(); if (this.mane) this.hair(this.mane, t, speed); if (this.whisk) this.whiskers(this.whisk, dt, t, snap);
-    { const M = this.mood, g = this.glow, r = g.uRage.value; M.rage = r; M.roar = this.gape >= 0 ? this.gape : sstep(0.55, 1, r); M.hit = clamp(g.uHit.value, 0, 1); M.dead = g.uDie.value; M.pant = clamp(speed / 40, 0, 0.6); M.look = r > 0.04 ? this.eye.copy(dir).multiplyScalar(40).add(this.head.position) : null; this.head.updateMatrixWorld(); this.face.update(dt, this.head, M); } // mắt nhìn theo hướng sắp lao tới, đi trước cái đầu một nhịp
+    { const M = this.mood, g = this.glow, r = g.uRage.value; M.rage = r; M.roar = this.gape >= 0 ? this.gape : sstep(0.55, 1, r); M.hit = clamp(g.uHit.value, 0, 1); M.dead = g.uDie.value; M.pant = clamp(speed / 40, 0, 0.6); M.joy = this.joy; if (this.group.scale.x !== 1) this.group.updateMatrixWorld(); M.look = this.gaze ?? (r > 0.04 ? this.eye.copy(dir).multiplyScalar(40).add(this.head.position).applyMatrix4(this.group.matrixWorld) : null); this.head.updateMatrixWorld(); this.face.update(dt, this.head, M); } // mắt nhìn theo hướng sắp lao tới, đi trước cái đầu một nhịp
     for (const l of this.legs) { const f = this.at(l.k), sw = Math.sin(t * 2.2 + l.k * 9 + (l.s > 0 ? 0 : 1.9)) * (0.16 + 0.16 * sstep(3, 16, speed) * (1 - 0.6 * sstep(22, 36, speed))) - G.uRage.value * 0.35 * (l.k < 0.3 ? 1 : 0.3), back = 0.55 + clamp(speed * 0.022, 0, 0.55); // chân thả xuôi về sau, đạp gió nhè nhẹ
       const m = new THREE.Matrix4().makeBasis(f.b, f.n, f.t); l.m.quaternion.setFromRotationMatrix(m).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(back + sw, 0, l.s * 0.42, 'ZXY'))); l.m.position.copy(f.p).addScaledVector(f.b, l.s * f.r * 0.62).addScaledVector(f.n, -f.r * 0.2); }
   }

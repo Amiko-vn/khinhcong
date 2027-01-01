@@ -6,6 +6,14 @@ import { BODY } from './vital';
 /** Cảnh giới của đối thủ viết gọn trong một số: phần nguyên là cảnh giới (0 Luyện Khí tới 9 Đại Đế), phần lẻ là đã đi được bao xa trong cảnh giới ấy. 3.6 là Nguyên Anh, sáu phần mười chặng, tức trung kỳ.
  *  Mỗi đối thủ giữ nguyên cảnh giới của mình, không lớn lên theo người chơi: ai tu cao hơn thì đè được kẻ thấp hơn. */
 export const realmOf = (rank: number) => clamp(Math.floor(rank), 0, REALMS.length - 1);
+/** Thiên quy: chỉ người mới chứng đế được. Thú mạnh tới đâu, dù là hung thú hay linh thú theo chủ, cũng dừng ở đỉnh phong Độ Kiếp. */
+export const BEAST_TOP = REALMS.length - 1 - 0.01;
+/** Cảnh giới của một con thú, đã chặn dưới ngôi đế. */
+export const tame = (rank: number) => Math.min(rank, BEAST_TOP);
+/** Cảnh giới của linh thú đi theo: lớn lên cùng chủ, tới đỉnh phong Độ Kiếp thì thôi. */
+export const kinRank = () => tame(truth() + clamp((veil.on ? veil.power : save.power) / REALMS[Math.min(truth(), REALMS.length - 1)].need, 0, 0.999));
+/** Linh thú đánh theo sức của chủ; chủ đã chứng đế thì nó vẫn chỉ có sức của Độ Kiếp. */
+export const kinMight = () => Math.min(1, BODY[realmOf(BEAST_TOP)].might / BODY[realmOf(save.realm)].might);
 const part = (rank: number) => clamp(rank - realmOf(rank), 0, 0.999);
 export const titleOf = (rank: number) => { const r = REALMS[realmOf(rank)]; return `${r.name} ${r.steps[Math.floor(part(rank) * r.steps.length)]}`; };
 /** Tu vi trong cảnh giới ấy, cùng cách đếm với dòng tu vi của người chơi. */

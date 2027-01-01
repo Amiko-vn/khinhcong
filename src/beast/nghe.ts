@@ -4,7 +4,7 @@ import type { Hue } from '../core/burst';
 import type { PalmKind } from '../player/palm';
 import type { Arena, Lair } from './foe';
 import type { QuadArt } from './quad';
-import { BREED, Thu } from './thu';
+import { BREED, Thu, type Mood } from './thu';
 import { enchant } from './skin';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -21,6 +21,7 @@ export class Nghe extends Thu {
     super(lair, home, a, art, { ...BREED.nghe, size: BREED.nghe.size * (lair.big ?? 1) }); this.z = this.breed.size; this.max = this.hp = NGHE.hp; this.cau.r = this.z * 0.17;
     this.orb = new THREE.Mesh(art.ball, enchant(art.brass.clone(), this.q.glow, 'vec3(0.5, 1.6, 1.1)')); this.orb.scale.setScalar(this.cau.r * 2); this.orb.castShadow = true; this.all.add(this.q.group, this.orb); this.cau.p.copy(this.rest()); this.go('ngoi', rnd(8, 18));
   }
+  protected readonly moods: Mood[] = ['ngap', 'vuon', 'ngo', 'nam'];  protected readonly poised = 'vong';
   get name() { return (this.lair.big ?? 1) > 1.15 ? 'Trấn Thiên Kim Nghê' : 'Kim Nghê'; }
   get group() { return this.all; }
   private get wild() { return this.hp < this.max * 0.5; }

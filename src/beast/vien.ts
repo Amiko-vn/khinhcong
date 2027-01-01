@@ -4,7 +4,7 @@ import type { Hue } from '../core/burst';
 import type { PalmKind } from '../player/palm';
 import type { Arena, Lair } from './foe';
 import type { QuadArt } from './quad';
-import { BREED, Thu } from './thu';
+import { BREED, Thu, type Mood } from './thu';
 import { enchant } from './skin';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { uTime } from '../core/shading';
@@ -40,6 +40,7 @@ export class Vien extends Thu {
     this.steel = new THREE.InstancedMesh(art.blade, art.steel.map((m, i) => { const o = enchant(m.clone(), this.q.glow, 'vec3(0.7, 1.3, 2.0)', [0.7, 1.9]); o.customProgramCacheKey = () => `co-kiem-${i}`; return o; }), MANY); this.steel.frustumCulled = false; this.steel.castShadow = true; this.all.add(this.q.group, this.steel);
     for (let i = 0; i < MANY; i++) this.swords.push({ way: 'lung', p: new V(), q: new Q(), v: new V(), t: 0, late: 0, hit: false, len: this.z * 0.44 }); this.go('tuan', 1);
   }
+  protected readonly moods: Mood[] = ['dam', 'ngo', 'hit', 'ngap'];  protected readonly poised = 'vong';
   get name() { return (this.lair.big ?? 1) > 1.15 ? 'Thông Tý Kiếm Viên Vương' : 'Thông Tý Kiếm Viên'; }
   get group() { return this.all as THREE.Group; }
   private get wild() { return this.hp < this.max * 0.55; }
@@ -88,7 +89,7 @@ export class Vien extends Thu {
       }
       case 'dam': { // ba quyền nối nhau, quyền cuối hai tay giáng xuống
         const L = 0.46 * quick, k = Math.min(2, Math.floor(this.t / L)), u = (this.t - k * L) / L; this.danger = this.t < L * 3; rage = 0.8; q.look = p; A.beat = 0; A.heave = k === 2 ? (u < 0.5 ? 1 : 0) : 0; A.swipe = k < 2 ? (k ? -1 : 1) * (u < 0.45 ? u / 0.45 : u < 0.7 ? 1 - ((u - 0.45) / 0.25) * 2 : 0) : 0; A.rear = k < 2 ? 0.28 : 0; this.run(flat.clone().multiplyScalar(dist > z * 0.75 ? 10 : 0).addScaledVector(pl.vel, 0.35), 7, dt, chase, this.yawTo(p));
-        if (this.done <= k && u > (k === 2 ? 0.62 : 0.5)) { this.done = k + 1; const c = this.pos.clone().addScaledVector(this.dir, z * 0.62).setY(this.pos.y + z * 0.4); fx.burst.slash(c, z * (k === 2 ? 1.7 : 1.2), k === 2 ? SNOW : STEEL, 0.28); S.whoosh(0.7); if (k === 2) { S.thud(0.9); this.quake(0.8); if (!this.fly) { this.a.brush?.crack(this.pos.clone().addScaledVector(this.dir, z * 0.5), z * 0.6, STEEL); this.dust(c.clone().setY(this.pos.y), 22, 7); } } if (dist < z * (k === 2 ? 1.3 : 1.15) && flat.dot(this.dir) > 0) this.a.hit(VIEN.fist * (k === 2 ? 1.35 : 1) * this.fierce, this.pos, k === 2 ? 17 : 9); } if (this.t > L * 3 + 0.12) { this.quiet(); this.go('tho', VIEN.rest * 0.7); } break;
+        if (this.done <= k && u > (k === 2 ? 0.62 : 0.5)) { this.done = k + 1; const c = this.pos.clone().addScaledVector(this.dir, z * 0.62).setY(this.pos.y + z * 0.4); this.rip(c, z * (k === 2 ? 1.8 : 1.3), k === 2 ? SNOW : STEEL, k % 2 ? -1 : 1); S.whoosh(0.7); if (k === 2) { S.thud(0.9); this.quake(0.8); if (!this.fly) { this.a.brush?.crack(this.pos.clone().addScaledVector(this.dir, z * 0.5), z * 0.6, STEEL); this.dust(c.clone().setY(this.pos.y), 22, 7); } } if (dist < z * (k === 2 ? 1.3 : 1.15) && flat.dot(this.dir) > 0) this.a.hit(VIEN.fist * (k === 2 ? 1.35 : 1) * this.fierce, this.pos, k === 2 ? 17 : 9); } if (this.t > L * 3 + 0.12) { this.quiet(); this.go('tho', VIEN.rest * 0.7); } break;
       }
       case 'nhay': { // thu mình, nhảy vút lên, hai tay giơ quá đầu rồi giáng xuống
         this.danger = true; const T = (this.chain ? 0.36 : 0.7) * quick; rage = clamp(this.t / 0.35, 0, 1); q.look = p; if (this.t < T) { A.crouch = 1; this.run(new V(), 7, dt, this.fly ? chase : null, this.yawTo(p)); break; }

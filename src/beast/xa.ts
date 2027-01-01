@@ -4,6 +4,7 @@ import type { Hue } from '../core/burst';
 import type { PalmKind } from '../player/palm';
 import type { FaceSpec } from './face';
 import { Dragon, type Form, type SerpentArt } from './dragon';
+import type { Rite } from './feats';
 import { Foe, type Arena, type Lair } from './foe';
 import { Cry } from './aura';
 
@@ -24,6 +25,7 @@ const grown = (z: number): Form => ({ ...XA_FORM, len: LEN * z, turn: XA_FORM.tu
 export class Xa extends Foe {
   readonly body: Dragon; private seen = new V(0, 0, 1); private way = Math.random() < 0.5 ? 1 : -1; private done = 0; private n = 0; private last = ''; private mid = new V(); private hide = 0; private shown = true; private pools: { p: THREE.Vector3; t: number; next: number }[] = []; private lift = 2.6; private drift = Math.random() * 9; private apex = 10; private fall0 = 0; private z: number;
   constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: SerpentArt) { super(lair, home, a); this.z = lair.big ?? 1; this.body = new Dragon(art, a.world, grown(this.z)); this.max = this.hp = XA.hp; this.nest(); this.go('cuon'); }
+  protected readonly poised = 'truon';
   get name() { return (this.lair.big ?? 1) > 1.15 ? 'U Minh Mãng Vương' : 'U Minh Mãng'; }
   get group() { return this.body.group; }
   private get wild() { return this.hp < this.max * 0.5; }
@@ -45,6 +47,10 @@ export class Xa extends Foe {
   private stare(p: THREE.Vector3, k: number, dt: number) { this.seen.lerp(new V().subVectors(p, this.pos).normalize(), damp(k, dt)).normalize(); }
   private spit(v: THREE.Vector3) { this.a.shots.fire('doc', this.body.mouth(), v, XA.venom * this.fierce); }
 
+  get maw() { return this.body.mouth(); } get girth() { return 4.6 * this.z; }
+  /** Diễn tuyệt kỹ: dựng đầu lên thật cao, phồng mang, lắc lư rồi bổ gập xuống theo nhịp của xà vương. */
+  protected stance(dt: number, _r: Rite, t: number) { const b = this.body, p = this.a.chest, to = new V().subVectors(p, this.pos), flat = Math.hypot(to.x, to.z), up = sstep(0.1, 1, t) * (1 - sstep(1.78, 1.95, t)), s = Math.sin(t * 3.4) * 2.2 * up; this.soak(dt); this.slide(new V(to.z, 0, -to.x).setLength(s).addScaledVector(to.clone().setY(0).normalize(), flat < 12 ? -4 * up : 0), 2 + 5 * up, 5, dt); this.stare(p, 9, dt); b.gape = mix(Math.max(0, b.gape), t < 1.1 ? 0.35 : t < 2.2 ? 1 : 0.2, damp(12, dt)); b.glow.uRage.value = mix(b.glow.uRage.value, 1, damp(8, dt)); b.glow.uHit.value *= 1 - damp(9, dt); this.hide = 0; b.glow.uDie.value = 0; b.chain[0].copy(this.pos); }
+
   think(dt: number) {
     const A = this.a, p = A.chest, P = A.player, fx = A.fx, to = new V().subVectors(p, this.pos), flat = Math.hypot(to.x, to.z), d = to.length(), b = this.body, g = b.glow; this.t += dt; this.drift += dt; this.danger = false; let rage = this.wild && this.angry ? 0.2 : 0, gape = 0, hide = 0; const high = p.y - this.ground(p.x, p.z, p.y + 1), tall = this.wild ? 1.15 : 1;
     if (!this.dead && this.angry && p.distanceTo(this.home) > XA.leash) this.calm(); this.soak(dt);
@@ -64,7 +70,7 @@ export class Xa extends Foe {
       }
       case 'mo': { // phóng đầu ra táp
         this.danger = true; rage = 1; gape = this.done ? 0.1 : 1; this.seen.copy(this.vel).normalize(); const step = this.vel.length() * dt, h = A.world.raycast(this.pos, this.seen, step + 1.3); if (h) { this.vel.multiplyScalar(0.2); fx.puff(h.point, 22, { v: 5, up: 3, size: 1, a: 0.3 }); A.sound.thud(0.7); this.go('thu', 0.7); break; } this.pos.addScaledVector(this.vel, dt); if (Math.random() < dt * 90) fx.mote(b.mouth(), this.vel.clone().multiplyScalar(0.1), 0.15, 0.4, JADE);
-        if (!this.done && b.mouth().distanceTo(p) < 2.2 * this.z) { this.done = 1; if (A.hit(XA.fang * this.fierce, this.pos, 13)) { fx.burst.slash(p.clone(), 4, JADE, 0.28); A.brush?.gash(p.clone(), this.vel, JADE, 1.1); } this.go('thu', 0.7); break; } if (this.t > this.apex) this.go('thu', 0.7); break;
+        if (!this.done && b.mouth().distanceTo(p) < 2.2 * this.z) { this.done = 1; if (A.hit(XA.fang * this.fierce, this.pos, 13)) { this.rip(p, 4.6, JADE, 1, this.vel); A.brush?.gash(p.clone(), this.vel, JADE, 1.1); } this.go('thu', 0.7); break; } if (this.t > this.apex) this.go('thu', 0.7); break;
       }
       case 'thu': this.slide(this.seen.clone().setY(0).normalize().multiplyScalar(-7 * (1 - this.t / this.wait)), 2.6, 5, dt); this.stare(p, 6, dt); gape = 0.15; if (this.t > this.wait) { if (this.wild && this.n++ < 1 && d < 20) this.go('co'); else this.go('met', XA.rest); } break;
       case 'met': this.slide(new V(), 1.8, 4, dt); this.stare(p, 4, dt); if (this.t > this.wait) this.go('truon', rnd(0.6, 1.4)); break;
@@ -89,7 +95,7 @@ export class Xa extends Foe {
       }
       case 'troi': { // vọt lên trời, ngả ra rồi rơi xuống trườn tiếp
         this.danger = this.vel.y > 0; rage = 1; gape = this.vel.y > -4 ? 1 : 0.2; this.vel.y -= 34 * dt; const f = new V(this.vel.x, 0, this.vel.z); if (this.vel.y < 6 && f.length() < 9) { f.setLength(f.length() + 16 * dt); this.vel.x = f.x; this.vel.z = f.z; } this.pos.addScaledVector(this.vel, dt); this.seen.lerp(this.vel.clone().normalize(), damp(12, dt)).normalize(); if (Math.random() < dt * 60) fx.mote(this.pos.clone(), new V(rnd(-2, 2), rnd(-1, 2), rnd(-2, 2)), 0.18, 0.6, JADE);
-        if (!this.done && this.vel.y > -6 && (b.mouth().distanceTo(p) < 2.7 * this.z || (Math.hypot(p.x - this.pos.x, p.z - this.pos.z) < 2.3 && p.y < this.pos.y + 1.5 && p.y > this.mid.y - 1))) { this.done = 1; if (A.hit(XA.burst * this.fierce, this.pos.clone().setY(p.y - 3), 11)) fx.burst.slash(p.clone(), 4.5, JADE, 0.3); }
+        if (!this.done && this.vel.y > -6 && (b.mouth().distanceTo(p) < 2.7 * this.z || (Math.hypot(p.x - this.pos.x, p.z - this.pos.z) < 2.3 && p.y < this.pos.y + 1.5 && p.y > this.mid.y - 1))) { this.done = 1; if (A.hit(XA.burst * this.fierce, this.pos.clone().setY(p.y - 3), 11)) this.rip(p, 5, JADE); }
         const gy = this.ground(this.pos.x, this.pos.z, this.pos.y + 3); if (this.vel.y < 0 && this.pos.y < gy + 2.2) { this.pos.y = gy + 2.2; fx.puff(this.pos.clone().setY(gy), 24, { v: 6, up: 2, size: 1.2, a: 0.3, life: 1.1 }); A.sound.thud(0.7); this.vel.multiplyScalar(0.4).setY(0); this.fall0 = 0.9; this.go('met', XA.rest); } break;
       }
       case 'choang': this.slide(new V(Math.sin(this.t * 5), 0, Math.cos(this.t * 5)).multiplyScalar(2 * Math.max(0, 1 - this.t / this.wait)), 0.9, 3, dt); this.seen.lerp(this.vel.clone().setY(-0.8).normalize(), damp(3, dt)).normalize(); gape = 0.35; if (this.t > this.wait) this.go('truon', 0.6); break;
@@ -109,6 +115,6 @@ export class Xa extends Foe {
   private owed = 0; private skip = 0; private cry = new Cry(); private due = 0;
   show(dt: number, near: boolean, far = 0) {
     if (near && !this.shown && !this.angry && !this.dead) { this.nest(); this.go('cuon'); } this.shown = near; const b = this.body; b.group.visible = near && !(this.hide >= 1); if (!near) return; this.owed += dt; if (!this.angry && !this.dead && far > 90 && ++this.skip < (far > 200 ? 4 : 2)) return; this.skip = 0; b.pose(Math.min(0.05, this.owed), this.seen, this.vel.length()); const d = this.pos.distanceTo(this.a.player.pos), fx = this.a.fx, r = b.glow.uRage.value;
-    if (d < 80 && this.hide < 0.5 && !this.dead) { this.cry.update(this.owed, fx, b.gape, b.mouth(), this.seen, 2.2, [...JADE], 40); this.due += this.owed * (6 + 22 * r) * clamp(1.4 - d / 60, 0.2, 1); while (this.due >= 1) { this.due -= 1; const q = b.joints[Math.floor(Math.random() * (b.joints.length - 5))]; if (Math.random() < 0.35) fx.puff(q, 1, { v: 0.4, up: 0.7, size: 1.3, a: 0.12, life: 1.6, c: [0.30, 0.48, 0.40] }); else fx.mote(q.clone().add(new V(rnd(-0.8, 0.8), rnd(0, 0.9), rnd(-0.8, 0.8))), new V(rnd(-0.3, 0.3), rnd(0.4, 1.5), rnd(-0.3, 0.3)), rnd(0.06, 0.13), rnd(0.8, 1.5), JADE); } } this.owed = 0;
+    if (d < 80 && this.hide < 0.5 && !this.dead) { if (this.cry.update(this.owed, fx, b.gape, b.mouth(), this.seen, 2.2, [...JADE], 40)) this.blare(5 * this.z, JADE, 2); this.due += this.owed * (6 + 22 * r) * clamp(1.4 - d / 60, 0.2, 1); while (this.due >= 1) { this.due -= 1; const q = b.joints[Math.floor(Math.random() * (b.joints.length - 5))]; if (Math.random() < 0.35) fx.puff(q, 1, { v: 0.4, up: 0.7, size: 1.3, a: 0.12, life: 1.6, c: [0.30, 0.48, 0.40] }); else fx.mote(q.clone().add(new V(rnd(-0.8, 0.8), rnd(0, 0.9), rnd(-0.8, 0.8))), new V(rnd(-0.3, 0.3), rnd(0.4, 1.5), rnd(-0.3, 0.3)), rnd(0.06, 0.13), rnd(0.8, 1.5), JADE); } } this.owed = 0;
   }
 }

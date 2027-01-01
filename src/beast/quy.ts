@@ -4,7 +4,7 @@ import type { Hue } from '../core/burst';
 import type { PalmKind } from '../player/palm';
 import type { Arena, Lair } from './foe';
 import type { QuadArt } from './quad';
-import { BREED, Thu } from './thu';
+import { BREED, Thu, type Mood } from './thu';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** Linh Chi Huyền Quy: con rùa núi canh Linh Dược Cốc, trên mai mọc linh chi. Hiền, không đánh trước; chọc vào thì nó mới đứng dậy. `stomp`, `root`, `bite`, `spin`, `seed`: sát thương giậm, rễ đâm, táp, xoay mai, bào tử; `turn`: xoay mai mấy giây; `heal`: dưỡng thương được mấy phần khí huyết nếu không ai phá. */
@@ -14,6 +14,7 @@ const JADE: Hue = [0.5, 1.7, 0.75], GOLD: Hue = [2.1, 1.35, 0.4], SOIL: [number,
 export class Quy extends Thu {
   readonly hue = JADE; private done = 0; private last = ''; private z: number; private way = Math.random() < 0.5 ? 1 : -1; private go3 = new V(0, 0, 1); private since = 0; private took = 0; private ring = 0; /** Vừa dưỡng thương, mấy giây nữa mới làm lại được. */ private full = 0;
   constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: QuadArt) { super(lair, home, a, art, { ...BREED.quy, size: BREED.quy.size * (lair.big ?? 1) }); this.z = this.breed.size; this.max = this.hp = QUY.hp; this.go('ngu', rnd(20, 40)); }
+  protected readonly moods: Mood[] = ['ngap', 'ngo', 'hit'];  protected readonly poised = 'ap';
   get name() { return (this.lair.big ?? 1) > 1.15 ? 'Linh Chi Huyền Quy Vương' : 'Linh Chi Huyền Quy'; }
   private get wild() { return this.hp < this.max * 0.5; }
   /** Đang rút trong mai: đánh vào như gõ lên đá. */

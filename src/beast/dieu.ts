@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp } from '../core/noise';
 import type { PalmKind } from '../player/palm';
 import { Eagle, SPAN, type EagleArt } from './eagle';
+import type { Rite } from './feats';
 import { Foe, type Arena, type Lair } from './foe';
 import { Cry } from './aura';
 
@@ -15,6 +16,10 @@ export class Dieu extends Foe {
   get group() { return this.e.group; }
   balls(): [THREE.Vector3, number, number][] { const s = new V(this.dir.z, 0, -this.dir.x).normalize(); return [[this.pos, 1.5, 1], [this.pos.clone().addScaledVector(s, SPAN * 0.5), 1.1, 1], [this.pos.clone().addScaledVector(s, -SPAN * 0.5), 1.1, 1]]; }
   calm() { if (this.dead) return; this.angry = this.danger = false; this.hp = this.max; this.go('tuan'); }
+
+  protected readonly poised = 'rinh'; get maw() { return this.pos.clone().addScaledVector(this.dir.clone().normalize(), SPAN * 0.42); } get girth() { return 3; }
+  /** Diễn tuyệt kỹ: vút lên cao, dang rộng cánh đứng giữa trời mà quạt lửa xuống. */
+  protected stance(dt: number, r: Rite, t: number) { const p = this.a.chest, w = this.e.wing, g = this.e.glow, to = new V().subVectors(p, this.pos), back = to.clone().setY(0); back.setLength(clamp(back.length() - 11, -6, 6)); this.steer(back.addScaledVector(this.a.player.vel, 0.6).setY(clamp(p.y + 9.5 - this.pos.y, -7, 11)), 3.4, dt); this.dir.lerp(to.normalize(), damp(8, dt)); const hit = Math.max(0, Math.sin(t * 9)); w.beat = t < r.wind ? 1 : 0.55 + 0.45 * hit; w.rate = t < r.wind ? 12 : 9; w.rear = 0.7; w.fold = 0; g.uRage.value += (1 - g.uRage.value) * damp(10, dt); g.uHit.value *= 1 - damp(9, dt); this.e.feel.look = p; }
 
   think(dt: number) {
     const p = this.a.chest, to = new V().subVectors(p, this.pos), d = to.length(), w = this.e.wing, g = this.e.glow; this.t += dt; this.danger = false; let rage = 0;
@@ -35,7 +40,7 @@ export class Dieu extends Foe {
       case 'bo': { // cụp cánh bổ nhào
         this.danger = true; rage = 1; const v = this.vel.clone().normalize(); if (d > 7) { const n = to.clone().divideScalar(d), a = v.angleTo(n); if (a < 0.9) v.lerp(n, Math.min(1, (0.75 * dt) / Math.max(a, 1e-3))).normalize(); } this.vel.copy(v).multiplyScalar(DIEU.dive); const h = this.a.world.raycast(this.pos, v, DIEU.dive * dt + 1.6); this.dir.copy(v); w.beat = 0.05; w.rate = 3; w.fold = 0.9; w.rear = 0;
         if (Math.random() < dt * 50) this.a.fx.mote(this.pos.clone().add(new V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(3)), v.clone().multiplyScalar(6), 0.2, 0.6, [2.2, 0.7, 0.12]);
-        if (!this.hitYet && d < 2.3) { this.hitYet = true; this.a.hit(DIEU.claw * this.fierce, this.pos, 13); }
+        if (!this.hitYet && d < 2.3) { this.hitYet = true; if (this.a.hit(DIEU.claw * this.fierce, this.pos, 13)) this.rip(p, 4.6, [2.3, 0.9, 0.2], this.way); }
         if (h) { this.vel.reflect(h.normal).multiplyScalar(0.3).setY(6); this.a.fx.puff(h.point, 22, { v: 5, size: 0.8, a: 0.25, life: 1 }); this.go('choang', 1.1); } else { this.pos.addScaledVector(this.vel, dt); if (this.pos.y < 1.5) this.go('duoi', DIEU.rest); else if (this.t > this.wait || (d > 6 && to.dot(v) < 0)) this.go('duoi', DIEU.rest); } break;
       }
       case 'duoi': // bổ hụt: lướt là là, đập cánh nặng nhọc, dễ bị đánh nhất
@@ -62,7 +67,7 @@ export class Dieu extends Foe {
   private cry = new Cry(); private due = 0;
   /** Khí thế: thét thì sóng khí bật khỏi mỏ; tàn lửa rơi từ hai cánh, nổi giận thì cháy bùng lên. */
   private might(dt: number) {
-    const g = this.e.glow, r = g.uRage.value, fx = this.a.fx, d = this.pos.distanceTo(this.a.player.pos); if (d > 80 || g.uDie.value > 0) return; const f = this.dir.clone().normalize(); this.cry.update(dt, fx, r, this.pos.clone().addScaledVector(f, SPAN * 0.42), f, 1.9, [2.2, 0.8, 0.16]);
+    const g = this.e.glow, r = g.uRage.value, fx = this.a.fx, d = this.pos.distanceTo(this.a.player.pos); if (d > 80 || g.uDie.value > 0) return; const f = this.dir.clone().normalize(); if (this.cry.update(dt, fx, r, this.pos.clone().addScaledVector(f, SPAN * 0.42), f, 1.9, [2.2, 0.8, 0.16])) this.blare(4.5, [2.2, 0.9, 0.25], 2);
     this.due += dt * (4 + 26 * r) * clamp(1.4 - d / 60, 0.2, 1); while (this.due >= 1) { this.due -= 1; const x = new V(Math.random() * 1.8 - 0.9, 0.05, -0.12 - Math.random() * 0.2).multiplyScalar(SPAN).applyQuaternion(this.e.group.quaternion).add(this.pos); fx.mote(x, new V((Math.random() - 0.5) * 0.8, 0.2 - Math.random() * 1.2, (Math.random() - 0.5) * 0.8), 0.06 + Math.random() * 0.08, 0.7 + Math.random() * 0.7, [2.2, 0.75, 0.14]); }
   }
 }

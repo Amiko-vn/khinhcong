@@ -28,6 +28,22 @@ export async function loadLuan(): Promise<LuanArt> {
   const F = HEADS.loan, [plume, plumeN, geo, map, nor] = await Promise.all([image('loan-long.webp', true), image('loan-long-n.avif', false), shape('loan-dau.bin', true), image('loan-dau.webp', true), image('loan-dau-n.avif', false)]);
   return seat({ plume, plumeN, head: { geo, map, nor }, face: F.spec, light: F.light });
 }
+/** Chu Tước: cùng cách ghép từng sợi lông, khoác bộ lông lửa. */
+export async function loadTuoc(): Promise<LuanArt> {
+  const F = HEADS.tuoc, [plume, plumeN, geo, map, nor] = await Promise.all([image('tuoc-long.webp', true), image('loan-long-n.avif', false), shape('loan-dau.bin', true), image('tuoc-dau.webp', true), image('loan-dau-n.avif', false)]);
+  return seat({ plume, plumeN, head: { geo, map, nor }, face: F.spec, light: F.light, dress: 'tuoc' });
+}
+/** Rồng: khối đầu, khối chân, da vảy, bờm. `n`: bộ ảnh màu của loài nào (giao xanh lục, Thanh Long lam ngọc); khối và vân nổi thì chung. */
+async function wyrm(n: 'rong' | 'tlong', mane: number): Promise<DragonArt> {
+  const [head, hc, hn, leg, lc, ln, sc, sn, hair] = await Promise.all([shape('rong-dau.bin', true), image(`${n}-dau.avif`, true), image('rong-dau-n.avif', false), shape('rong-chan.bin'), image(`${n}-chan.avif`, true), image('rong-chan-n.avif', false), image(`${n}-da.avif`, true, true), image('rong-da-n.avif', false, true), image('rong-bom.webp', true)]);
+  return { head, leg, headMat: M({ map: hc, normalMap: hn, roughness: 0.48, metalness: 0.05, side: THREE.DoubleSide }), legMat: M({ map: lc, normalMap: ln, roughness: 0.42, metalness: 0.05, side: THREE.DoubleSide }), skin: M({ map: sc, normalMap: sn, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.34, metalness: 0.08 }), hair: M({ map: hair, color: mane, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.6 }) };
+}
+/** Thanh Long theo chủ. */
+export const loadLong = () => wyrm('tlong', 0xe9dcae);
+/** Tiểu Côn: thân của Côn, da non lam sáng, mắt to tròn. */
+export async function loadCalf(): Promise<ConArt> {
+  const [geo, map, normalMap] = await Promise.all([shape('con.bin'), image('tcon.avif', true), image('con-n.avif', false)]), F = CON_FORM.face; return { geo: rig(geo, CON_FORM), mat: M({ map, normalMap, roughness: 0.30, side: THREE.DoubleSide }), form: { ...CON_FORM, face: { ...F, eyes: F.eyes.map(e => ({ ...e, w: e.w * 1.75, h: e.h * 1.9 })), iris: [0.10, 0.42, 0.70], core: [0.80, 1.15, 1.15], fierce: 0, droop: 0.05, fill: 1.0 } } };
+}
 /** Chỗ nào trên ảnh màu ánh cam rực thì tự phát sáng (than hồng trong lông điêu). */
 function ember<T extends THREE.MeshStandardMaterial>(m: T) {
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 c = diffuseColor.rgb; float e = smoothstep(0.30, 0.75, c.r) * smoothstep(0.55, 0.85, 1.0 - c.b / max(c.r, 1e-3)) * smoothstep(0.10, 0.25, c.g); totalEmissiveRadiance += vec3(2.4, 0.75, 0.12) * e; }'); };
@@ -52,9 +68,6 @@ export const LOAD: { [K in keyof Art]: () => Promise<Art[K]> } = {
     const [head, hc, hn, sc, sn] = await Promise.all([shape('xa-dau.bin', true), image('xa-dau.avif', true), image('xa-dau-n.avif', false), image('xa-da.avif', true, true), image('xa-da-n.avif', false, true)]);
     return { head, headMat: M({ map: hc, normalMap: hn, roughness: 0.40, metalness: 0.06, side: THREE.DoubleSide }), skin: M({ map: sc, normalMap: sn, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.32, metalness: 0.08 }) };
   },
-  giao: async () => {
-    const [head, hc, hn, leg, lc, ln, sc, sn, hair] = await Promise.all([shape('rong-dau.bin', true), image('rong-dau.avif', true), image('rong-dau-n.avif', false), shape('rong-chan.bin'), image('rong-chan.avif', true), image('rong-chan-n.avif', false), image('rong-da.avif', true, true), image('rong-da-n.avif', false, true), image('rong-bom.webp', true)]);
-    return { head, leg, headMat: M({ map: hc, normalMap: hn, roughness: 0.48, metalness: 0.05, side: THREE.DoubleSide }), legMat: M({ map: lc, normalMap: ln, roughness: 0.42, metalness: 0.05, side: THREE.DoubleSide }), skin: M({ map: sc, normalMap: sn, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.34, metalness: 0.08 }), hair: M({ map: hair, color: 0x7d9a90, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.6 }) };
-  },
+  giao: () => wyrm('rong', 0x7d9a90),
   dieu: async () => { const [geo, map, normalMap] = await Promise.all([shape('dieu.bin'), image('dieu.avif', true), image('dieu-n.avif', false)]); return { geo, mat: ember(M({ map, normalMap, roughness: 0.72, side: THREE.DoubleSide })), face: DIEU_FACE }; },
 };

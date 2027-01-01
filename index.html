@@ -19,7 +19,7 @@
     <div class="guide threat" id="threat" hidden><i></i><span></span></div>
     <div class="wound" id="wound"></div>
     <div class="herald" id="card"><b id="card-name"></b><i id="card-title"></i><p id="card-say"></p></div>
-    <div class="foe" id="foe" hidden><b id="foe-name"></b><p class="rank" id="foe-rank"><span></span><i></i></p><div class="hp"><i id="foe-was"></i><i id="foe-hp"></i></div><div class="poise"><i id="foe-poise"></i></div></div>
+    <div class="foe" id="foe" hidden><b id="foe-name"></b><p class="rank" id="foe-rank"><span></span><i></i></p><div class="hp"><i id="foe-was"></i><i id="foe-hp"></i></div><div class="poise"><i id="foe-poise"></i></div><p class="art-of" id="foe-art"><span></span><u><i id="foe-wind"></i></u></p></div>
     <div class="veil" id="veil" hidden><b>Liễm Tức Thuật</b><p>Giấu xuống mức nào thì chỉ dùng được sức và chiêu thức của mức ấy</p><ol id="veil-list"></ol><small><span class="for-keys"><kbd>L</kbd> thôi</span><span class="for-pad"><kbd data-pad="Digit2"></kbd> <kbd data-pad="Digit3"></kbd> chọn, <kbd data-pad="KeyG"></kbd> nhận</span></small></div>
     <div class="gauge" id="gauge" hidden><b>Trắc linh</b><div><i></i><u></u><s></s><s></s><s></s><s></s><s></s></div><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="16" pathLength="100"/></svg></div>
     <div class="feat" id="feat"></div>
@@ -41,6 +41,8 @@
       <div class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M27 3L15 21h7l-3 12 13-18h-8z"/><path d="M11 10l-5 9h4l-2 7 7-10h-4zM40 9l-6 9h4l-2 8 8-11h-4z" opacity=".6"/><path d="M3 33c4-3 8-3 11 0s7 3 10 0 7-3 10 0 7 3 11 0v4c-4 3-8 3-11 0s-7-3-10 0-7 3-10 0-7-3-11 0zM8 42c5-2 9-1 12 0 3 1 6 1 9 0 4-1 7-2 12 0v3H8z" opacity=".75"/></svg><i></i><kbd class="for-keys">=</kbd><kbd class="for-pad" data-pad="Equal"></kbd><span>Lôi Trì</span></div>
       <div class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M44 5c-9 1-16 4-19 9-3 6 5 8 3 13-2 6-12 8-24 9 14 3 28 0 32-8 3-7-6-9-4-14 2-4 6-7 12-9z"/><path d="M4 41c13 3 31 1 38-9-1 10-14 15-25 14-6 0-11-2-13-5z" opacity=".6"/><path d="M10 8l1.300 3.200L14.500 12.500l-3.200 1.300L10 17l-1.300-3.200-3.200-1.300 3.200-1.300zM17 21l.9 2.100L20 24l-2.100.9L17 27l-.9-2.100L14 24l2.100-.9zM42 19l1 2.500 2.500 1-2.500 1L42 26l-1-2.500-2.500-1 2.500-1z" opacity=".8"/></svg><i></i><kbd class="for-keys wave">~</kbd><kbd class="for-pad" data-pad="Backquote"></kbd><span>Trường Hà</span></div>
     </div>
+    <div class="art pet" id="pet" hidden><img alt=""><i></i><kbd class="for-keys">Y</kbd><kbd class="for-pad" data-pad="KeyY"></kbd><span></span></div>
+    <div class="kins" id="kins" hidden><b>Linh thú</b><ol id="kins-list"></ol><p id="kins-say"></p><small><span class="for-keys"><kbd>N</kbd> đóng</span><span class="for-pad"><kbd data-pad="Digit2"></kbd> <kbd data-pad="Digit3"></kbd> chọn, <kbd data-pad="KeyG"></kbd> nhận, <kbd data-pad="KeyQ"></kbd> đóng</span></small></div>
     <div class="near" id="near" hidden><kbd id="near-key">G</kbd> <span id="near-say"></span></div>
     <div class="bag" id="bag" hidden></div>
     <div class="talk" id="talk" hidden><p class="name"><b id="talk-name"></b><span id="talk-role"></span></p><p class="line" id="talk-line"></p><ol class="ask" id="talk-ask" hidden></ol><p class="next"><kbd id="talk-key">G</kbd> <span id="talk-next"></span></p></div>
@@ -81,7 +83,7 @@
       <p><kbd>F</kbd> / chuột phải: đại khinh công</p>
       <p><kbd>B</kbd> ngự kiếm, <kbd>Space</kbd> lên <kbd>C</kbd> xuống</p>
       <p><kbd>G</kbd> tĩnh toạ, trò chuyện, hái và gieo tiên thảo</p>
-      <p><kbd>N</kbd> gọi hoặc đổi linh thú</p>
+      <p><kbd>N</kbd> bảng linh thú <kbd>Y</kbd> tuyệt kỹ của linh thú</p>
       <p data-fly hidden><kbd>L</kbd> giấu tu vi, bộc phát</p>
       <p><kbd>Tab</kbd> bản đồ, chọn nơi muốn tới</p>
       <p><kbd>C</kbd> lao xuống <kbd>H</kbd> ẩn bảng này</p>
@@ -100,6 +102,7 @@
       <p><kbd data-pad="KeyF"></kbd> đại khinh công <kbd data-pad="KeyC"></kbd> lao xuống</p>
       <p><kbd data-pad="KeyB"></kbd> ngự kiếm <kbd data-pad="PadBack"></kbd> bản đồ</p>
       <p><kbd data-pad="KeyG"></kbd> tĩnh toạ, trò chuyện</p>
+      <p><kbd data-pad="KeyY"></kbd> tuyệt kỹ linh thú <kbd data-pad="KeyN"></kbd> bảng linh thú</p>
       <p data-fly hidden><kbd data-pad="KeyL"></kbd> giấu tu vi, bộc phát</p>
       </div>
     </div>
@@ -129,7 +132,7 @@
         <div><dt>G</dt><dd>cạnh tiên thảo: hái; ở luống đất Linh Dược Cốc: gieo hạt, chín thì thu hoạch</dd></div>
         <div><dt>G</dt><dd>cạnh đạo hữu: trò chuyện, được chỉ đường và tặng quà</dd></div>
         <div><dt>G · 1 2 3</dt><dd>cạnh môn sinh Quy Nhạn Kiếm Tông: xin nhập môn, nhận việc · chọn câu đáp</dd></div>
-        <div><dt>G · N</dt><dd>cạnh linh thú: kết duyên, vuốt ve · gọi, đổi hoặc cho linh thú nghỉ</dd></div>
+        <div><dt>G · N · Y</dt><dd>cạnh linh thú: kết duyên, vuốt ve · bảng linh thú: gọi, đổi, cho nghỉ, chỉ đường tới con chưa gặp · gọi tuyệt kỹ của con đi cùng</dd></div>
         <div><dt>L</dt><dd>từ Nguyên Anh: giấu tu vi xuống mức thấp hơn, nhấn lần nữa thì bộc phát về tu vi thật; giấu xuống Trúc Cơ thì xin vào được Cửu Thiên Thiên Cung</dd></div>
         <div><dt>Tab</dt><dd>bản đồ lớn</dd></div>
         <div><dt>C · Z · R · M · T</dt><dd>lao xuống · đi bộ · về chùa · tắt tiếng · chỉnh cảm giác bay</dd></div>
@@ -150,6 +153,7 @@
         <div><dt><span data-pad="Digit0"></span> · <span data-pad="Minus"></span> · <span data-pad="Equal"></span> · <span data-pad="Backquote"></span></dt><dd>bí thuật cấp cao, mở dần từ Hợp Thể tới Đại Đế</dd></div>
         <div><dt><span data-pad="KeyV"></span></dt><dd>khoá mắt vào yêu thú; lướt đúng lúc thì né được đòn</dd></div>
         <div><dt><span data-pad="KeyG"></span></dt><dd>tĩnh toạ: ngồi ở linh mạch để tăng tu vi; cạnh tiên thảo hay luống đất thì hái, gieo, thu hoạch; cạnh đạo hữu, môn sinh Quy Nhạn thì trò chuyện</dd></div>
+        <div><dt><span data-pad="KeyY"></span></dt><dd>gọi tuyệt kỹ của linh thú đi cùng; giữ lâu thì mở bảng linh thú để gọi, đổi, cho nghỉ, chỉ đường tới con chưa gặp</dd></div>
         <div><dt><span data-pad="PadStart"></span> · <span data-pad="PadBack"></span></dt><dd>tạm dừng · bản đồ (về chùa cũng ở đó)</dd></div>
       </dl>
       <p class="pad-note for-keys" id="pad-note">Có tay cầm thì kết nối rồi nhấn một nút bất kỳ để dùng.</p>

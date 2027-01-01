@@ -4,6 +4,7 @@ import type { Hue } from '../core/burst';
 import type { PalmKind } from '../player/palm';
 import { uTime } from '../core/shading';
 import { Foe, type Arena, type Lair } from './foe';
+import type { Rite } from './feats';
 import { enchant, glow } from './skin';
 import { Face, mood, type FaceSpec } from './face';
 
@@ -30,21 +31,22 @@ export function rig(g: THREE.BufferGeometry, F: KunForm) {
 
 /** Thân Côn: mõm đi tới đâu các khớp sau theo tới đó, cộng nhịp quạt đuôi lên xuống. */
 export class Kun {
-  readonly group = new THREE.Group(); readonly glow = glow(); readonly chain: THREE.Vector3[] = []; readonly joints: THREE.Vector3[] = []; private bones: THREE.Bone[] = []; private ups: THREE.Vector3[] = []; private mesh: THREE.SkinnedMesh; private face: Face; private mood = mood(); private ball = new THREE.Sphere(new V(), 1);
-  private up = new V(0, 1, 0); private beat = Math.random() * 6; private strong = 1; private was = new V(0, 0, 1); private bank = 0; private flap = Math.random() * 6; private spread = 0; private T: THREE.Vector3[] = []; private u = { uStar: { value: 0.5 } }; private tail = 0; private tip: THREE.Vector3;
+  readonly group = new THREE.Group(); readonly glow = glow(); readonly chain: THREE.Vector3[] = []; readonly joints: THREE.Vector3[] = []; private bones: THREE.Bone[] = []; private ups: THREE.Vector3[] = []; private mesh: THREE.SkinnedMesh; readonly face: Face; private mood = mood(); private ball = new THREE.Sphere(new V(), 1); /** Khớp mang gương mặt. */ get brow() { return this.bones[1]; } /** Đang vui cỡ nào. */ joy = 0;
+  private up = new V(0, 1, 0); private beat = Math.random() * 6; private strong = 1; private was = new V(0, 0, 1); private bank = 0; private flap = Math.random() * 6; private spread = 0; private T: THREE.Vector3[] = []; private u = { uStar: { value: 0.5 }, /** Chỗ nào trên da đủ xanh sáng thì thành sao. */ uEdge: { value: new THREE.Vector2(0.055, 0.26) } }; private tail = 0; private tip: THREE.Vector3;
   /** Lật quanh trục thân, radian. */ twist = 0; /** Cong đuôi lên (1) hay quật xuống (-1). */ lash = 0; /** Xoè vây cỡ nào: 0 bơi thường, 1 dang rộng. */ wide = 0; /** Đang bơi trên trời. */ sky = 0; /** Tinh tú trên lưng sáng cỡ nào. */ star = 0.5; look: THREE.Vector3 | null = null; rest = 0; roar = 0; dead = 0;
   constructor(private art: ConArt, readonly len: number) {
     for (let i = 0; i < J; i++) { const b = new THREE.Bone(); b.position.set(0, 0, 0.5 - i * STEP); this.bones.push(b); this.group.add(b); this.chain.push(new V(0, 0, -i * STEP * len)); this.joints.push(new V()); this.ups.push(new V(0, 1, 0)); this.T.push(new V(0, 0, 1)); }
     const f = art.form.fin; this.tip = new V(...f.tip).sub(new V(...f.root)); this.finAt = Math.round((0.5 - f.root[2]) / STEP);
     for (const s of [1, -1]) { const a = new THREE.Bone(), b = new THREE.Bone(), spine = this.bones[this.finAt]; a.position.set(f.root[0] * s, f.root[1], f.root[2] - spine.position.z); b.position.set(this.tip.x * 0.48 * s, this.tip.y * 0.48, this.tip.z * 0.48); spine.add(a); a.add(b); this.bones.push(a, b); }
     this.face = new Face(art.form.face); this.face.origin.set(0, 0, 0.5 - STEP); const m = enchant(art.mat.clone(), this.glow, 'vec3(0.4, 1.5, 2.0)', [3, 9]), old = m.onBeforeCompile;
-    m.onBeforeCompile = (s, r) => { old.call(m, s, r); Object.assign(s.uniforms, this.u, { uTime }); s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uStar, uTime;\nvoid main() {').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 c = diffuseColor.rgb; float s = smoothstep(0.055, 0.26, c.g - c.r) * smoothstep(0.13, 0.42, c.b), w = 0.72 + 0.28 * sin(uTime * 1.7 + vWas.x * 5.0 + vWas.y * 7.0); totalEmissiveRadiance += vec3(0.25, 1.25, 1.75) * s * w * uStar; }'); };
+    m.onBeforeCompile = (s, r) => { old.call(m, s, r); Object.assign(s.uniforms, this.u, { uTime }); s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uStar, uTime; uniform vec2 uEdge;\nvoid main() {').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 c = diffuseColor.rgb; float s = smoothstep(uEdge.x, uEdge.y, c.g - c.r) * smoothstep(0.13, 0.42, c.b), w = 0.72 + 0.28 * sin(uTime * 1.7 + vWas.x * 5.0 + vWas.y * 7.0); totalEmissiveRadiance += vec3(0.25, 1.25, 1.75) * s * w * uStar; }'); };
     const key = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => `kun-${key()}`; this.face.dress(m);
     this.group.updateMatrixWorld(true); const q = this.mesh = new THREE.SkinnedMesh(art.geo, m); this.group.add(q); q.updateMatrixWorld(true); q.bind(new THREE.Skeleton(this.bones), new THREE.Matrix4()); q.castShadow = true; q.receiveShadow = true; q.boundingSphere = this.ball;
   }
   private finAt: number;
   /** Nửa bề dày thân ở khớp `i`, mét. */
   thick(i: number) { return this.art.form.thick[i] * this.len; }
+  /** Da sáng màu thì nâng ngưỡng lên, kẻo cả thân hoá thành sao. */ starry(a: number, b: number) { this.u.uEdge.value.set(a, b); }
   /** Đặt cả thân nằm thẳng sau mõm theo hướng `d`. */
   lay(nose: THREE.Vector3, d: THREE.Vector3) { const f = d.clone().normalize(); this.chain.forEach((c, i) => c.copy(nose).addScaledVector(f, -i * STEP * this.len)); this.was.copy(f); this.up.copy(UP).addScaledVector(f, -f.y); if (this.up.lengthSq() < 0.05) this.up.set(f.z, 0, -f.x).cross(f).normalize(); if (this.up.lengthSq() < 0.05) this.up.set(1, 0, 0); this.up.normalize(); }
   /** Một điểm trên khối gốc thuộc khúc thân `i` giờ ở đâu. */
@@ -66,13 +68,13 @@ export class Kun {
     // vây: bơi dưới nước thì lái nhẹ, trên trời thì vỗ như cánh
     this.spread = mix(this.spread, this.wide, damp(3.5, dt)); this.flap += dt * mix(0.9, 2.0, this.sky) * (36 / this.len) ** 0.5; const f = Math.sin(this.flap), g = Math.sin(this.flap - 0.9), A = mix(0.13, 0.42, this.sky), back = 0.28 * clamp(spd / 30, 0, 1) * (1 - this.spread) * (1 - this.sky * 0.5);
     for (const s of [1, -1]) { const a = this.bones[J + (s > 0 ? 0 : 2)], b = this.bones[J + (s > 0 ? 1 : 3)]; a.rotation.set(-0.14 * g * A * 2, s * (back + this.bank * 0.2), s * (f * A + this.spread * 0.42 - 0.06 + this.bank * s * 0.25), 'YZX'); b.rotation.set(-0.1 * g, s * back * 0.7, s * (g * A * 1.25 + this.spread * 0.12), 'YZX'); }
-    this.u.uStar.value = mix(this.u.uStar.value, this.star, damp(2.5, dt)); this.ball.center.copy(this.joints[6]); this.ball.radius = this.len * 0.72; const M = this.mood; M.rage = this.glow.uRage.value; M.roar = this.roar; M.hit = Math.min(1, this.glow.uHit.value); M.rest = this.rest; M.dead = this.dead; M.look = this.look; this.bones[1].updateMatrixWorld(true); this.face.update(dt, this.bones[1], M);
+    this.u.uStar.value = mix(this.u.uStar.value, this.star, damp(2.5, dt)); this.ball.center.copy(this.joints[6]); this.ball.radius = this.len * 0.72; const M = this.mood; M.rage = this.glow.uRage.value; M.roar = this.roar; M.hit = Math.min(1, this.glow.uHit.value); M.rest = this.rest; M.joy = this.joy; M.dead = this.dead; M.look = this.look; this.bones[1].updateMatrixWorld(true); this.face.update(dt, this.bones[1], M);
   }
   private raw = new V(); private m = new THREE.Matrix4();
 }
 
 export class Con extends Foe {
-  readonly hue = SEA; readonly body: Kun; private L: number; private fwd = new V(0, 0, 1); private om = new V(); private spd = 5; private way = Math.random() < 0.5 ? 1 : -1; private a0 = Math.random() * 6.283; private done = 0; private last = ''; private air = 0; private spoutT = rnd(5, 14); private jetT = 0; private show0 = rnd(25, 60); private goal = new V(); private hitT = 0; private wet: boolean[] = []; private bow = 0; private calmT = 0; private chain = 0; private high = 0; private rollTo = 0;
+  readonly hue = SEA; protected readonly poised = 'vong'; get maw() { return this.body.joints[0].clone(); } get girth() { return 9; } get facing() { return Math.atan2(this.fwd.x, this.fwd.z); } readonly body: Kun; private L: number; private fwd = new V(0, 0, 1); private om = new V(); private spd = 5; private way = Math.random() < 0.5 ? 1 : -1; private a0 = Math.random() * 6.283; private done = 0; private last = ''; private air = 0; private spoutT = rnd(5, 14); private jetT = 0; private show0 = rnd(25, 60); private goal = new V(); private hitT = 0; private wet: boolean[] = []; private bow = 0; private calmT = 0; private chain = 0; private high = 0; private rollTo = 0;
   constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: ConArt) { super(lair, home, a); this.L = CON.len * (lair.big ?? 1); this.body = new Kun(art, this.L); this.max = this.hp = CON.hp; this.fwd.set(Math.cos(this.a0) * this.way, 0, -Math.sin(this.a0) * this.way); this.pos.copy(home).add(new V(Math.sin(this.a0) * 50, 0, Math.cos(this.a0) * 50)).setY(this.keel); this.body.lay(this.pos, this.fwd); this.wet = this.body.chain.map(() => true); this.go('boi'); }
   get name() { const k = (this.lair.big ?? 1) > 1.15; return this.sky ? (k ? 'Côn Hoá Bằng Vương' : 'Côn Hoá Bằng') : k ? 'Bắc Minh Côn Vương' : 'Bắc Minh Côn'; }
   get group() { return this.body.group; }
@@ -83,7 +85,7 @@ export class Con extends Foe {
   get top() { const B = this.body, p = B.joints[2]; return p.clone().setY(Math.max(p.y, 0) + B.thick(2) + 1.6); }
   /** Lặn khuất dưới nước thì không khoá, không đánh tới. */
   private get under() { return this.body.joints[3].y < -this.body.thick(3) * 1.2 && this.body.joints[0].y < -1; }
-  calm() { if (this.dead) return; this.angry = this.danger = false; this.hp = this.max; this.calmT = 0; this.body.lash = this.body.wide = 0; this.go('ve'); }
+  calm() { if (this.dead) return; this.breakOff(); this.angry = this.danger = false; this.hp = this.max; this.calmT = 0; this.body.lash = this.body.wide = 0; this.go('ve'); }
   private splash(p: THREE.Vector3, r: number, h: number) { this.a.fx.splash(p, r, h); if (p.distanceTo(this.a.chest) < 260) { this.a.sound.thud(clamp(1.2 - p.distanceTo(this.a.chest) / 220, 0.1, 1)); this.a.sound.whoosh(clamp(1 - p.distanceTo(this.a.chest) / 200, 0.1, 0.9)); } this.quake(h / 14, p); }
   private quake(k: number, p = this.pos) { const P = this.a.perils; if (P) P.kick = Math.max(P.kick, k * clamp(1.3 - p.distanceTo(this.a.chest) / 70, 0, 1)); }
   /** Bơi về phía `to`: bẻ hướng nhanh nhất `turn` radian mỗi giây, có đà. */
@@ -178,6 +180,8 @@ export class Con extends Foe {
     B.sky = mix(B.sky, this.sky ? 1 : 0, damp(1.5, dt)); const g = B.glow; g.uRage.value += (rage - g.uRage.value) * damp(6, dt); g.uHit.value *= 1 - damp(8, dt); if (this.sky && !this.dead && Math.random() < dt * 30) fx.mote(B.joints[Math.floor(rnd(2, J))].clone().add(new V(rnd(-3, 3), rnd(-2, 2), rnd(-3, 3))), new V(0, -1.2, 0), 0.22, 1.4, STAR);
   }
   private spot = new V();
+  /** Gọi Đại Côn: lượn quanh người chơi, hát, sao trên lưng rực lên. */
+  protected stance(dt: number, _r: Rite, t: number) { const B = this.body, p = this.a.chest; B.look = p; B.lash = 0; B.wide = 0.8; B.roar = t > 0.4 && t < 2.4 ? 1 : 0; B.star = 3; B.twist = mix(B.twist, 0, damp(1.6, dt)); this.hitT = Math.max(0, this.hitT - dt); this.orbit(p, this.L * 1.1, this.sky ? Math.max(p.y + 4, B.thick(4) + 1.5) : this.keel, 9, 0.8, dt); B.sky = mix(B.sky, this.sky ? 1 : 0, damp(1.5, dt)); B.glow.uRage.value += (0.9 - B.glow.uRage.value) * damp(5, dt); B.glow.uHit.value *= 1 - damp(8, dt); if (!this.sky && t < dt * 1.5 && B.blow.y > 0) this.blowNow(1); }
   private floorY(p: THREE.Vector3) { const h = this.a.world.raycast(new V(p.x, p.y + 2, p.z), new V(0, -1, 0), 160); return Math.max(0, h ? h.point.y : 0); }
   show(dt: number, near: boolean, far = 0) { const on = near || far < 1500; this.body.group.visible = on && !this.ghost; if (!on) return; this.body.pose(dt, this.pos, this.fwd, this.spd); this.surf(dt, far); }
   /** Cả thân nằm dưới nước thì khỏi vẽ. */

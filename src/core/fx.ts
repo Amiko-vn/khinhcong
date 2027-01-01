@@ -1,3 +1,4 @@
+import { Gaze } from '../beast/gaze';
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -111,9 +112,9 @@ export class Effects {
   private head = 0; private N = 1100; private pts: THREE.Points; private trails: Trail[] = []; private rings: { m: THREE.Mesh; t: number; s: number }[] = [];
   private streak: THREE.LineSegments; private sp: THREE.Vector3[] = []; private alpha = 0; private tint = { value: 0 }; private hue = { value: new THREE.Color(1, 1, 1) }; private mist = 0;
 
-  /** Chớp, vết chém, trận đồ, cột sáng, cánh hoa. */ burst: Burst; private spray: Spray; /** Bàn chân nào đang chìm dưới mặt nước. */ private wet = [true, true];
+  /** Nhãn quang của muôn thú. */ gaze = new Gaze(); /** Chớp, vết chém, trận đồ, cột sáng, cánh hoa. */ burst: Burst; private spray: Spray; /** Bàn chân nào đang chìm dưới mặt nước. */ private wet = [true, true];
   constructor(scene: THREE.Scene) {
-    this.burst = new Burst(scene); this.spray = new Spray(scene); const N = this.N; this.pos = new Float32Array(N * 3); this.vel = new Float32Array(N * 3); this.life = new Float32Array(N); this.max = new Float32Array(N).fill(1); this.dat = new Float32Array(N * 2); this.col = new Float32Array(N * 3); this.grav = new Float32Array(N);
+    scene.add(this.gaze.mesh); this.burst = new Burst(scene); this.spray = new Spray(scene); const N = this.N; this.pos = new Float32Array(N * 3); this.vel = new Float32Array(N * 3); this.life = new Float32Array(N); this.max = new Float32Array(N).fill(1); this.dat = new Float32Array(N * 2); this.col = new Float32Array(N * 3); this.grav = new Float32Array(N);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('aD', new THREE.BufferAttribute(this.dat, 2)); g.setAttribute('aC', new THREE.BufferAttribute(this.col, 3));
     this.pts = new THREE.Points(g, new THREE.ShaderMaterial({
@@ -179,6 +180,7 @@ export class Effects {
   }
 
   update(dt: number, p: Player, ch: Character, cam: THREE.PerspectiveCamera, h: number) {
+    this.gaze.update(dt, cam.position);
     this.burst.update(dt, cam); (this.pts.material as THREE.ShaderMaterial).uniforms.uH.value = h / (2 * Math.tan((cam.fov * Math.PI) / 360));
     const al = this.pts.userData.a as Float32Array | undefined;
     for (let i = 0; i < this.N; i++) {
