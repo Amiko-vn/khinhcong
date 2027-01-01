@@ -9,7 +9,7 @@ import { enchant } from './skin';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4, UP = new V(0, 1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** Thông Tý Kiếm Viên: vượn trắng ở Vạn Kiếm Phong, sau lưng cắm bảy thanh cổ kiếm nhặt trong núi. `fist`, `slam`, `blade`, `back`, `rain`: sát thương đấm, nhảy giáng, phi kiếm, kiếm bay về, kiếm trận; `leap`: tốc độ nhảy. */
-export const VIEN = { hp: 300, see: 48, leash: 170, fist: 17, slam: 30, blade: 15, back: 13, rain: 12, leap: 27, rest: 1.3 };
+export const VIEN = { hp: 440, see: 48, leash: 170, fist: 17, slam: 30, blade: 15, back: 13, rain: 12, leap: 27, rest: 1.3 };
 const STEEL: Hue = [0.85, 1.45, 2.2], SNOW: Hue = [1.9, 2.1, 2.4], DUST: [number, number, number] = [0.62, 0.62, 0.60];
 /** Khối và chất liệu một thanh cổ kiếm: dài 1, chuôi ở trên (+y), mũi ở dưới. */
 export interface VienArt extends QuadArt { blade: THREE.BufferGeometry; steel: THREE.MeshStandardMaterial }

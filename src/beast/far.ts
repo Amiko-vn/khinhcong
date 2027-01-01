@@ -25,9 +25,9 @@ export const FAR: Lair[] = [
   // Tứ Đại Hung Thú, mỗi cảnh giới từ Hợp Thể trở lên phá phong ấn một con
   { kind: 'cungky', land: 'minh', at: [-1374, 9.1, 1250.3], rank: 6.5, gain: 1600, back: 1200, k: 2 }, { kind: 'daongot', land: 'chien', at: [2168, 17, -616], rank: 7.5, gain: 2600, back: 1200, k: 2 }, { kind: 'thaothiet', land: 'bang', at: [-196, 58, -1888], rank: 8.5, gain: 4000, back: 1200, k: 2 }, { kind: 'hondon', land: 'huyet', at: [2098.9, 28.3, 1267], rank: 9.5, gain: 6400, back: 1200, k: 2 },
   // rùa núi ở Linh Dược Cốc, vượn trắng ở Vạn Kiếm Phong, sư tử vàng trên đảo mây của Cửu Thiên Thiên Cung, Côn ngoài biển khơi
-  { kind: 'quy', at: [-605, 33.4, 450], rank: 1.7, gain: 45, back: 420 }, { kind: 'quy', at: [-585, 38.3, 495], rank: 2.1, gain: 60, back: 420 }, { kind: 'quy', at: [-530, 47, 430], rank: 2.8, gain: 160, back: 600, k: 1.5, big: 1.3 },
+  { kind: 'quy', at: [-622, 32.9, 450], rank: 1.7, gain: 45, back: 420 }, { kind: 'quy', at: [-590, 36.1, 474], rank: 2.1, gain: 60, back: 420 }, { kind: 'quy', at: [-524, 51.9, 402], rank: 2.8, gain: 160, back: 600, k: 1.5, big: 1.3 },
   { kind: 'vien', at: [-660, 30.5, -645], rank: 2.1, gain: 60, back: 420 }, { kind: 'vien', at: [-680, 31.9, -475], rank: 2.6, gain: 80, back: 420 }, { kind: 'vien', at: [-520, 26.3, -480], rank: 3.5, gain: 260, back: 600, k: 1.5, big: 1.25 },
-  { kind: 'nghe', land: 'thien', at: [-1688, 963, -716], rank: 5.4, gain: 980, back: 420 }, { kind: 'nghe', land: 'thien', at: [-2096, 991, -538], rank: 5.8, gain: 1050, back: 420 }, { kind: 'nghe', land: 'thien', at: [-2070, 1031, -818], rank: 6.8, gain: 2100, back: 600, k: 1.6, big: 1.25 },
+  { kind: 'nghe', land: 'thien', at: [-1657, 962, -716], rank: 5.4, gain: 980, back: 420 }, { kind: 'nghe', land: 'thien', at: [-2066, 990, -525], rank: 5.8, gain: 1050, back: 420 }, { kind: 'nghe', land: 'thien', at: [-2075, 1030, -797], rank: 6.8, gain: 2100, back: 600, k: 1.6, big: 1.25 },
   { kind: 'con', at: [40, 0, 780], rank: 3.8, gain: 320, back: 600 }, { kind: 'con', at: [-1000, 0, -100], rank: 5.8, gain: 1500, back: 900, k: 1.5, big: 1.28 },
 ];
 /** Máu gốc, và màu cánh hoa lúc tan xác. */

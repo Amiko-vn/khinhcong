@@ -8,7 +8,7 @@ import { BREED, Thu } from './thu';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** Linh Chi Huyền Quy: con rùa núi canh Linh Dược Cốc, trên mai mọc linh chi. Hiền, không đánh trước; chọc vào thì nó mới đứng dậy. `stomp`, `root`, `bite`, `spin`, `seed`: sát thương giậm, rễ đâm, táp, xoay mai, bào tử; `turn`: xoay mai mấy giây; `heal`: dưỡng thương được mấy phần khí huyết nếu không ai phá. */
-export const QUY = { hp: 430, leash: 130, stomp: 23, root: 17, bite: 22, spin: 30, seed: 9, turn: 3.4, heal: 0.16, rest: 1.7 };
+export const QUY = { hp: 560, leash: 130, stomp: 23, root: 17, bite: 22, spin: 30, seed: 9, turn: 3.4, heal: 0.16, rest: 1.7 };
 const JADE: Hue = [0.5, 1.7, 0.75], GOLD: Hue = [2.1, 1.35, 0.4], SOIL: [number, number, number] = [0.46, 0.42, 0.30];
 
 export class Quy extends Thu {

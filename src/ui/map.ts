@@ -22,7 +22,7 @@ const lam = (x: number, z: number, ink?: number[]) => {
   const { n, h, c } = wood, u = (x / H * 0.5 + 0.5) * (n - 1), v = (z / H * 0.5 + 0.5) * (n - 1), i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= n - 1 || j >= n - 1) return -28; const a = u - i, b = v - j, k = j * n + i; if (ink) { const q = (j + Math.round(b)) * n + i + Math.round(a); for (let t = 0; t < 3; t++) ink[t] = c[q * 3 + t]; } return mix(mix(h[k], h[k + 1], a), mix(h[k + n], h[k + n + 1], a), b);
 };
 /** Bản đồ vẽ từ đúng bản đồ độ cao của cảnh: `SPAN` mét từ tâm ra mép, `PX` điểm ảnh mỗi cạnh; `MX`, `MZ`: tâm tờ bản đồ, lệch về phía Vạn Thú Lâm cho vừa cả rừng. */
-const SPAN = 1185, PX = 1290, MX = 170, MZ = -145, SVG = 'http://www.w3.org/2000/svg';
+const SPAN = 1185, PX = 1290, MX = 198, MZ = -145, SVG = 'http://www.w3.org/2000/svg';
 const at = (v: number, c: number) => `${((v - c + SPAN) / (SPAN * 2)) * 100}%`, inside = (x: number, z: number) => Math.max(Math.abs(x - MX), Math.abs(z - MZ)) < SPAN * 0.98;
 /** Tên vùng trên bản đồ: chữ to là vùng đất, chữ nhỏ là chỗ đáng tới. */
 const NAMES: [string, number, number, number?][] = [['Quần đảo Đạp Vân', 0, -292, 1], [LANDS.thu.name, LAM.x - 30, LAM.z - 392, 1], ...Object.values(ZONES).map((q): [string, number, number] => [q.name, LAM.x + q.x, LAM.z + q.z]), [LANDS.thuoc.name, LANDS.thuoc.x, LANDS.thuoc.z - 204, 1], [LANDS.kiem.name, LANDS.kiem.x, LANDS.kiem.z - 212, 1], [SKY_ISLE, FLOATS[0].x + 20, FLOATS[0].z - 190, 1], [NEST.name, NEST.x + 150, NEST.z + 118, 1], ['Kiếm đài', DAIS.x, DAIS.z + 52], ['Dược lư', LODGE.x + 6, LODGE.z - 28], ['Linh điền', FIELDS[1].x - 4, FIELDS[1].z - 2]];
