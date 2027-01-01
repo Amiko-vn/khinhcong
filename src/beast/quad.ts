@@ -15,7 +15,7 @@ const V = THREE.Vector3, X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0,
 export interface QuadHead { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; spec: FaceSpec; light: number; shine?: string; mouth?: [number, number, number]; fur?: Fur }
 export interface QuadArt { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; head: THREE.Vector3[]; tail: THREE.Vector3[]; face?: QuadHead }
 /** Dáng riêng của từng loài. `size`: cao gấp mấy khối gốc; `walk`, `run`: tới tốc độ nào thì đổi sang chạy nước kiệu, phi; `lift`: nhấc chân cao cỡ nào; `sway`: đuôi vẫy; `flex`: lưng cong duỗi lúc phi; `bow`: cúi đầu lúc phi; `soft`: lông đuôi, bờm phất phơ; `tone`: màu đốm tan; `shine`: chỗ nào trên da tự sáng, viết bằng GLSL (`c` là màu da), trả về vec3. */
-export interface Breed { size: number; walk: number; run: number; lift: number; /** Đuôi phất lên theo gió khi phi, khi vồ (sói, ngựa); thiếu là đuôi giữ nếp cũ. */ flag?: number; sway: number; flex: number; bow: number; soft: number; tone: string; shine: string; rough: number; /** Lúc đấm ngực, vung tay thì dựng người lên bao nhiêu radian (vượn); thiếu thì không dựng. */ stand?: number; /** Bụng cách đất mấy phần, để lúc rút vào mai thì mai chạm đất (rùa). */ belly?: number; /** Loài có móng guốc: lúc rảnh thì cào đất thay vì vươn vai. */ hoof?: boolean; /** Da sáng gấp mấy ảnh gốc. */ light: number; /** Lông mịn phủ thân; loài có vảy thì không ghi. */ fur?: Fur }
+export interface Breed { /** Màu lông nhân thêm vào ảnh (thú trong đàn mỗi con một sắc). */ coat?: [number, number, number]; size: number; walk: number; run: number; lift: number; /** Đuôi phất lên theo gió khi phi, khi vồ (sói, ngựa); thiếu là đuôi giữ nếp cũ. */ flag?: number; sway: number; flex: number; bow: number; soft: number; tone: string; shine: string; rough: number; /** Lúc đấm ngực, vung tay thì dựng người lên bao nhiêu radian (vượn); thiếu thì không dựng. */ stand?: number; /** Bụng cách đất mấy phần, để lúc rút vào mai thì mai chạm đất (rùa). */ belly?: number; /** Loài có móng guốc: lúc rảnh thì cào đất thay vì vươn vai. */ hoof?: boolean; /** Da sáng gấp mấy ảnh gốc. */ light: number; /** Lông mịn phủ thân; loài có vảy thì không ghi. */ fur?: Fur }
 
 /** Lông mịn dùng chung cho cả bầy: một tấm lông ngắn vẽ sẵn (`long-min.avif`, độ cao, 0.5 là phẳng), chiếu lên da theo ba phía ở tư thế gốc nên nhìn sát vẫn thấy từng sợi, lông mượt từ mũi về đuôi, từ lưng xuống chân. `mask`: chỗ nào có lông, viết bằng GLSL (`c` là màu da, `vAt` là chỗ trên thân gốc). */
 export interface Fur { k: number; mask: string }
@@ -33,7 +33,10 @@ void furAt(float k) { vec3 w = abs(normalize(vNat)); w *= w; w *= w; w /= w.x + 
   furH = k * (w.x * a.r + w.y * b.r + w.z * c.r); furG = k * (w.x * vec3(0.0, a.b * 0.80 - a.g * 0.60, a.g * 0.80 + a.b * 0.60) + w.y * vec3(b.g, 0.0, b.b) + w.z * vec3(c.g, c.b, 0.0)); }`;
 const PAR = [-1, 0, 1, 2, 3, 4, 2, 6, 7, 8, 2, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20, 0, 22, 23, 24, 25];
 let furLoad: Promise<THREE.Texture> | null = null;
-export async function loadQuad(n: string): Promise<QuadArt> {
+const held = new Map<string, Promise<QuadArt>>();
+/** Hình một loài, ai hỏi cũng nhận cùng một bản; tải hỏng thì lần sau tải lại. */
+export const loadQuad = (n: string) => held.get(n) ?? held.set(n, fetchQuad(n).catch(e => { held.delete(n); throw e; })).get(n)!;
+async function fetchQuad(n: string): Promise<QuadArt> {
   furMap.value ??= await (furLoad ??= loadFur());
   const [geo, map, nor, buf] = await Promise.all([shape(`${n}.bin`), image(`${n}.avif`, true), image(`${n}-n.avif`, false), bytes(`beast/${n}-xuong.bin`)]);
   const [k, m] = new Uint32Array(buf, 0, 2), F = new Float32Array(buf, 8, k * 6), at = (o: number) => Array.from({ length: k }, (_, i) => new V(F[o + i * 3], F[o + i * 3 + 1], F[o + i * 3 + 2])), b = 8 + k * 24;
@@ -81,7 +84,7 @@ export class Quad {
           .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ vec3 q = -vViewPosition, sx = dFdx(q), sy = dFdy(q), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec2 dh = vec2(dot(furG, dFdx(vAt)), dot(furG, dFdy(vAt))) * ${(fur.k * 2.4).toFixed(3)}; normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2)); }`);
       }
     };
-    mat.color.setScalar(light); enchant(mat, this.glow, S.tone, [0.7, 1.9]); mat.customProgramCacheKey = () => `quad-${S.tone}-${shine}-${fur?.k}-${fur?.mask}`; return mat; };
+    mat.color.setScalar(light); if (S.coat) mat.color.multiply(new THREE.Color(...S.coat)); enchant(mat, this.glow, S.tone, [0.7, 1.9]); mat.customProgramCacheKey = () => `quad-${S.tone}-${shine}-${fur?.k}-${fur?.mask}`; return mat; };
     const mat = dress(art.mat.clone(), S.light);
     const m = this.mesh = new THREE.SkinnedMesh(art.geo, mat); m.add(B[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(B)); m.scale.setScalar(S.size); m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new V(0, 0.5, 0), 1.6); m.frustumCulled = true; this.group.add(m); this.uSoft.value = S.soft; this.H = h[0].y;
     if (art.face) { // đầu riêng: cùng bộ xương với thân, thêm gương mặt sống

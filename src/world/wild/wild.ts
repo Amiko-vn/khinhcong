@@ -30,7 +30,7 @@ import type { PropName, PropSpot } from './sites';
 const V = THREE.Vector3;
 /** Một khối đất có va chạm riêng: quần đảo cũ, một miền, hay một đảo nhỏ. `at`: gốc toạ độ của khối trong thế giới; `R`: bán kính trụ đứng trùm hết khối. */
 export interface Body { id: string; at: THREE.Vector3; R: number; bvh: MeshBVH; built: number; ghost: number }
-interface Site { id: string; x: number; z: number; R: number; theme: Theme | null; isle: Isle | null; group: THREE.Group; /** Bản thô nhìn từ xa. */ far: THREE.Group | null; near: THREE.Group | null; fine: { m: THREE.Mesh; s: THREE.Sphere }[]; body: Body | null; state: 'idle' | 'asked' | 'raising' | 'here'; rise: number; chart: Built['chart'] | null; /** Tên các nhóm cây đã trồng. */ trees: string[]; /** Hoa cỏ và chỗ kỳ ngộ của đảo lẻ. */ turf: { herbs: Float32Array; bins: Float32Array } | null; lawn: Lawn | null; spot: [number, number, number] | null }
+interface Site { id: string; x: number; z: number; R: number; theme: Theme | null; isle: Isle | null; group: THREE.Group; /** Bản thô nhìn từ xa. */ far: THREE.Group | null; near: THREE.Group | null; fine: { m: THREE.Mesh; s: THREE.Sphere }[]; body: Body | null; state: 'idle' | 'asked' | 'raising' | 'here'; rise: number; chart: Built['chart'] | null; /** Tên các nhóm cây đã trồng. */ trees: string[]; /** Gốc cây theo ô 8 m, toạ độ trong khối đất: x, z, bán kính. */ wood: Map<number, [number, number, number][]>; /** Hoa cỏ và chỗ kỳ ngộ của đảo lẻ. */ turf: { herbs: Float32Array; bins: Float32Array } | null; lawn: Lawn | null; dens: [number, number, number][]; spot: [number, number, number] | null }
 /** Tới cách bìa miền chừng này mét thì bắt đầu dựng; đảo nhỏ dựng trong tầm `isle`, xa quá `drop` thì bỏ. */
 export const WILD = { near: 1500, isle: 2700, drop: 3300, tree: 900 };
 /** Hai đốm lửa trong hốc mắt đầu lâu trên cổng quỷ, theo toạ độ khối cao 1. */
@@ -50,7 +50,7 @@ export class Wild {
     const t = new THREE.DataArrayTexture(new Uint8Array(CN * CN * SLOT), CN, CN, SLOT); t.format = THREE.RedFormat; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; SHOAL.tex.value = t; this.green = { land: landMaterial(art, 'terrain'), rock: landMaterial(art, 'rock') };
     for (const r of REGIONS) this.sites.push(this.site(r.id, r.x, r.z, r.R * 1.24, r.id, null)); this.group.add(this.motes.mesh);
   }
-  private site(id: string, x: number, z: number, R: number, theme: Theme | null, isle: Isle | null): Site { const group = new THREE.Group(); group.position.set(x, 0, z); this.group.add(group); return { id, x, z, R, theme, isle, group, far: null, near: null, fine: [], body: null, state: 'idle', rise: 0, chart: null, trees: [], turf: null, lawn: null, spot: null }; }
+  private site(id: string, x: number, z: number, R: number, theme: Theme | null, isle: Isle | null): Site { const group = new THREE.Group(); group.position.set(x, 0, z); this.group.add(group); return { id, x, z, R, theme, isle, group, far: null, near: null, fine: [], body: null, state: 'idle', rise: 0, chart: null, trees: [], wood: new Map(), turf: null, lawn: null, dens: [], spot: null }; }
   /** Bắt đầu dựng: gọi khi đã vào game. */
   start(r: THREE.WebGLRenderer, cam: THREE.Camera, rt: THREE.WebGLRenderTarget) {
     this.kit = [r, cam, rt]; try { this.worker = new Worker(new URL('./forge.ts', import.meta.url), { type: 'module' }); } catch { return; }
@@ -75,7 +75,7 @@ export class Wild {
     const g = new THREE.Group(), T = s.theme, face = s.isle ? FACE[s.isle.look] : null, ground = T && T !== 'thien' ? T : face?.soil, tone = T ?? face?.tone, list: THREE.Mesh[] = [], r = this.kit![0]; let mats: Record<MatName, THREE.Material>, soil: THREE.Material, stone: THREE.Material; const add = (m: THREE.Mesh) => { list.push(m); g.add(m); };
     this.steps.push(async () => {
       if (ground) { const t = await this.soil(); for (const x of [t.land, t.landN]) { await new Promise(f => requestAnimationFrame(f)); r.initTexture(x); } const own = (k: typeof ground) => ({ land: wildLand(t, k), rock: wildLand(t, k, true) }), e = T ? own(ground) : this.earth.get(ground) ?? this.earth.set(ground, own(ground)).get(ground)!; soil = e.land; stone = e.rock; }
-      else if (s.isle) { soil = b.soil ? lamLand(this.art, b.soil) : isleLand(this.art, s.isle.look, 'terrain'); stone = isleLand(this.art, s.isle.look, 'rock'); } else { soil = this.green.land; stone = this.green.rock; } s.chart = b.chart; if (b.herbs && b.bins) { for (let i = 5; i < b.herbs.length; i += 8) b.herbs[i] = ORDER.indexOf(CLUMPS[b.herbs[i]]); s.turf = { herbs: b.herbs, bins: b.bins }; } s.spot = b.spot ?? null; s.lawn = b.lawn ?? null;
+      else if (s.isle) { soil = b.soil ? lamLand(this.art, b.soil) : isleLand(this.art, s.isle.look, 'terrain'); stone = isleLand(this.art, s.isle.look, 'rock'); } else { soil = this.green.land; stone = this.green.rock; } s.chart = b.chart; if (b.herbs && b.bins) { for (let i = 5; i < b.herbs.length; i += 8) b.herbs[i] = ORDER.indexOf(CLUMPS[b.herbs[i]]); s.turf = { herbs: b.herbs, bins: b.bins }; } s.spot = b.spot ?? null; s.lawn = b.lawn ?? null; s.dens = b.dens ?? [];
     });
     this.steps.push(() => { for (const m of this.ground(b, soil, !far)) add(m); });
     if (!far) {
@@ -90,7 +90,7 @@ export class Wild {
     if (!far && !s.isle) { g.visible = true; for (const m of list) m.visible = false; this.steps.push(() => { s.group.add(g); }); for (let i = 0; i < list.length; i += 3) this.steps.push(() => { for (const m of list.slice(i, i + 3)) m.visible = true; }); this.steps.push(() => { if (s.far) s.far.visible = false; s.near = g; s.state = 'here'; }); }
     else this.steps.push(() => { s.group.add(g); if (far) { s.far = g; if (s.near) g.visible = false; } else { s.near = g; s.state = 'here'; s.rise = s.isle === LAM ? 0 : 1; } });
     // rừng rộng thì chia từng mảnh, để mảnh nào khuất hay ở xa thì bỏ qua cả mảnh
-    const woods = new Map<string, Built['trees']>(); for (const t of b.trees) { const k = s.isle === LAM ? `${s.id}:${Math.floor(t.x / 170)},${Math.floor(t.z / 170)}` : s.id; (woods.get(k) ?? woods.set(k, []).get(k)!).push(t); } s.trees = [...woods.keys()];
+    const woods = new Map<string, Built['trees']>(); for (const t of b.trees) { const k = s.isle === LAM ? `${s.id}:${Math.floor(t.x / 170)},${Math.floor(t.z / 170)}` : s.id; (woods.get(k) ?? woods.set(k, []).get(k)!).push(t); } s.trees = [...woods.keys()]; for (const t of b.trees) { const k = Math.floor(t.x / 8) * 4096 + Math.floor(t.z / 8); (s.wood.get(k) ?? s.wood.set(k, []).get(k)!).push([t.x, t.z, 0.2 * t.s]); }
     for (const [tag, wood] of woods) this.steps.push(() => this.world.veg.forest.plant(tag, wood.map(t => ({ kind: this.world.veg.first[t.sp === 'wildpine' ? 'wild' : t.sp] + Math.floor(((t.yaw * 7.3) % 1) * this.world.veg.forms[t.sp === 'wildpine' ? 'wild' : t.sp]), x: t.x + s.group.position.x, y: t.y, z: t.z + s.group.position.z, s: t.s, yaw: t.yaw, tilt: 0.05, tint: new THREE.Color(...t.tint) }))));
   }
   private stand(p: PropName, a: { g: THREE.BufferGeometry; m: THREE.Texture; n: THREE.Texture }, l: PropSpot[], T?: Theme) {
@@ -129,8 +129,10 @@ export class Wild {
     this.slots.forEach((id, i) => { if (id && !l.some(s => s.id === id)) { this.slots[i] = ''; at[i].w = 0; } });
     for (const s of l) { let i = this.slots.indexOf(s.id); if (i < 0) { i = this.slots.indexOf(''); if (i < 0) continue; this.slots[i] = s.id; const t = SHOAL.tex.value!, D = t.image.data as Uint8Array, c = s.chart!, n = c.n; for (let y = 0; y < CN; y++) for (let x = 0; x < CN; x++) { const u = clamp((x + 0.5) / CN * n - 0.5, 0, n - 1.001), v = clamp((y + 0.5) / CN * n - 0.5, 0, n - 1.001), a = Math.floor(u), b = Math.floor(v), f = u - a, g = v - b, o = b * n + a, h = (c.h[o] * (1 - f) + c.h[o + 1] * f) * (1 - g) + (c.h[o + n] * (1 - f) + c.h[o + n + 1] * f) * g; D[(i * CN + y) * CN + x] = clamp((h + 28) / 30, 0, 1) * 255; } t.addLayerUpdate(i); t.needsUpdate = true; } at[i].set(s.group.position.x, s.group.position.z, s.chart!.half, s.theme === 'minh' || s.isle?.look === 'cot' || s.isle === LAM ? 2 : s.isle ? 1.25 : 1); }
   }
+  /** Gọi `out` cho từng gốc cây quanh `p` trên đảo lẻ. */
+  trunks(p: THREE.Vector3, out: (x: number, z: number, m: number) => void, r: number) { for (const s of this.isles.values()) { const q = s.group.position, x = p.x - q.x, z = p.z - q.z; if (!s.wood.size || Math.abs(x) > s.R || Math.abs(z) > s.R) continue; const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const t of s.wood.get(a * 4096 + b) ?? []) out(t[0] + q.x, t[1] + q.z, t[2] + r); } }
   /** Các đảo lẻ đã dựng xong quanh đây. */
-  near() { return [...this.isles.values()].filter(s => s.isle && s.body).map(s => ({ id: s.id, isle: s.isle!, at: s.group.position, spot: s.spot })); }
+  near() { return [...this.isles.values()].filter(s => s.isle && s.body).map(s => ({ id: s.id, isle: s.isle!, at: s.group.position, spot: s.spot, dens: s.dens })); }
   /** Số liệu để thử. */
   get stats() { return { steps: this.steps.length, busy: this.busy, isles: this.isles.size, bodies: this.world.bodies.length, sites: this.sites.map(s => `${s.id}:${s.state}${s.far ? '+xa' : ''}`) }; }
 }

@@ -171,6 +171,12 @@ export class World {
     if (n) { n.copy(h.face!.normal); if (n.y < 0) n.negate(); } return h.point.y;
   }
 
+  /** Đẩy `p` ra khỏi thân cây, chừa `r` mét: thú đi trong rừng không xuyên qua gốc cây. */
+  nudge(p: THREE.Vector3, r: number) {
+    const cx = Math.floor(p.x / 8), cz = Math.floor(p.z / 8), out = (x: number, z: number, m: number) => { const dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); if (l < m && l > 1e-4) { p.x = x + (dx / l) * m; p.z = z + (dz / l) * m; } };
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of this.treeGrid.get(`${cx + i},${cz + j}`) ?? []) out(t.x, t.z, t.r * 0.16 + r);
+    this.wild.trunks(p, out, r);
+  }
   treeTopNear(p: THREE.Vector3) {
     const cx = Math.floor(p.x / 8), cz = Math.floor(p.z / 8);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of this.treeGrid.get(`${cx + i},${cz + j}`) ?? []) {

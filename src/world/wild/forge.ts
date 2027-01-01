@@ -21,7 +21,7 @@ export interface Built {
   id: string; /** Mặt đất, kèm các mảnh để khuất mảnh nào thì khỏi vẽ mảnh ấy: [bắt đầu, số chỉ số, tâm x, y, z, bán kính]. */ land: Geo[]; tiles: number[][];
   /** Công trình gom theo vật liệu; `fine` là chi tiết nhỏ, chỉ hiện khi tới gần. */ build: [string, Geo][]; fine: [string, Geo][];
   props: PropSpot[]; trees: TreeSpot[]; rocks: Float32Array[]; /** Khối va chạm, và từ đỉnh nào trở đi là công trình, là tấm vô hình. */ solid: { pos: Float32Array; bvh: SerializedBVH; built: number; ghost: number } | null;
-  /** Khóm hoa cỏ trên đảo lẻ, tám số một khóm, xếp theo ô (xem `isle-set.ts`), và chỗ có kỳ ngộ. */ herbs?: Float32Array; bins?: Float32Array; lawn?: Lawn; /** Màu đất từng khu của Vạn Thú Lâm. */ soil?: ReturnType<typeof soilMap>; spot?: [number, number, number];
+  /** Khóm hoa cỏ trên đảo lẻ, tám số một khóm, xếp theo ô (xem `isle-set.ts`), và chỗ có kỳ ngộ. */ herbs?: Float32Array; bins?: Float32Array; lawn?: Lawn; dens?: [number, number, number][]; /** Màu đất từng khu của Vạn Thú Lâm. */ soil?: ReturnType<typeof soilMap>; spot?: [number, number, number];
   /** Độ cao thô quanh miền, để vẽ bọt sóng ven bờ và bản đồ: `n` ô mỗi cạnh, `half` mét từ tâm ra mép. */ chart: { n: number; half: number; h: Float32Array };
 }
 export type Job = { id: string; base: string } & ({ kind: 'far' | 'near'; theme: Theme } | { kind: 'isle'; isle: Isle });
@@ -80,7 +80,7 @@ async function forge(j: Job): Promise<Built> {
     d.stones.forEach((m, i) => { const k = i % 3, a = new Float32Array(st.list[k].length + 16); a.set(st.list[k]); a.set(m.elements, st.list[k].length); st.list[k] = a; st.hit.push(ROCK[k].clone().applyMatrix4(m)); });
     const props: THREE.BufferGeometry[] = []; for (const s of d.props) { const g = await hull(j.base, s.p); if (g) props.push(g.clone().applyMatrix4(propMatrix(s))); }
     const soil = lam ? soilMap() : undefined;
-    return { id: j.id, land: [land], tiles, lawn: lawnOf(o, grid, d.open, soil), ...pack(b), props: d.props, trees: d.trees, rocks: st.list, herbs: d.herbs, bins: d.bins, soil, spot: d.spot, solid: solid([land], [...st.hit, ...props], b.colliders.filter(g => !b.ghosts.has(g)), [...b.ghosts]), chart: chartOf(o.R * 1.4, lam ? 224 : 64, (x, z) => (o.kind === 2 ? -28 : f(x, z))) };
+    return { id: j.id, land: [land], tiles, lawn: lawnOf(o, grid, d.open, soil), ...pack(b), props: d.props, trees: d.trees, rocks: st.list, herbs: d.herbs, bins: d.bins, dens: d.dens, soil, spot: d.spot, solid: solid([land], [...st.hit, ...props], b.colliders.filter(g => !b.ghosts.has(g)), [...b.ghosts]), chart: chartOf(o.R * 1.4, lam ? 224 : 64, (x, z) => (o.kind === 2 ? -28 : f(x, z))) };
   }
   const id = j.theme, L = REGION[id];
   if (id === 'thien') {

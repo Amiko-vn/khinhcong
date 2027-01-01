@@ -22,7 +22,7 @@ export type Van = 'quy' | 'vien' | 'nghe' | 'con';
 /** Tứ Đại Hung Thú (`tuhung.ts`): chưa tới cảnh giới của chúng thì chúng còn bị phong ấn, không thấy đâu. */
 export type Tu = 'cungky' | 'daongot' | 'thaothiet' | 'hondon';
 /** Một chỗ yêu thú ở: loài, toạ độ mặt đất, cảnh giới của nó (cách viết ở `src/play/rank.ts`; không ghi là luôn ngang người chơi: Tâm Ma, người nhà tỉ thí), tu vi cho khi hạ, và mấy giây thì có con khác tới. */
-export interface Lair { kind: 'dieu' | 'giao' | 'ma' | 'ho' | 'ly' | Far | Tu; at: [number, number, number]; rank?: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number; /** Ở miền nào ngoài khơi: phải đợi miền ấy dựng xong mới có đất mà đứng. */ land?: Theme; /** To gấp mấy đồng loại: con đầu đàn. */ big?: number; /** Cùng số thì cùng một bầy. */ pack?: number }
+export interface Lair { kind: 'dieu' | 'giao' | 'ma' | 'ho' | 'ly' | Far | Tu; at: [number, number, number]; rank?: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number; /** Ở miền nào ngoài khơi: phải đợi miền ấy dựng xong mới có đất mà đứng. */ land?: Theme | `d${string}`; /** To gấp mấy đồng loại: con đầu đàn. */ big?: number; /** Cùng số thì cùng một bầy. */ pack?: number }
 
 /** Đòn nặng cỡ nào: chớp to, hình khựng và máy rung theo; hơn hẳn cảnh giới thì cũng theo đây mà đè. */
 export const WEIGHT: Record<PalmKind, number> = { 1: 0.9, 2: 0.9, 3: 1.5, 4: 1.2, 5: 2.2, 6: 0.6, 7: 1.4, 8: 3, 9: 1.7, 10: 3.6, 11: 1.6, 12: 1.3, 13: 1.4, 14: 1.6, 15: 1, 16: 3.6, 17: 1, 18: 1.2, 19: 2.2 };

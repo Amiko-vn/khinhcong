@@ -46,7 +46,7 @@ export function dressLam(b: Builder): IsleSet {
     (cells.get(key) ?? cells.set(key, []).get(key)!).push(x, y - 0.04, z, g, r() * TAU, CLUMPS.indexOf(c), Math.round((leaf ? v * tn[0] * 0.9 : v) * 100) + (leaf ? v * tn[1] : v) * 0.4, leaf ? v * tn[2] * 0.8 : v); n++;
   }
   const size = [...cells.values()].reduce((s, q) => s + q.length, 0), herbs = new Float32Array(size), bins: number[] = []; let at = 0; for (const [k, q] of cells) { let y0 = 1e9, y1 = -1e9; for (let i = 0; i < q.length; i += 8) { y0 = Math.min(y0, q[i + 1]); y1 = Math.max(y1, q[i + 1] + q[i + 3]); } bins.push(k, at / 8, q.length / 8, y0, y1); herbs.set(q, at); at += q.length; }
-  return { props, trees, stones: [], herbs, bins: new Float32Array(bins), spot: [kx, ky + 0.8, kz], open };
+  return { props, trees, stones: [], herbs, bins: new Float32Array(bins), spot: [kx, ky + 0.8, kz], open, dens: [] };
 }
 /** Bản đồ màu đất: ba tấm `n` × `n` phủ kín khu, mỗi ô là trung bình các khu theo phần nặng nhẹ. */
 export function soilMap(n = 160, half = LAM.R * 1.34) {
