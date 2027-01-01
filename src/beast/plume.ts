@@ -72,7 +72,7 @@ export function silky<T extends THREE.MeshStandardMaterial>(m: T, set = 'pfAO = 
 }
 
 /** Chất liệu lông: `size` là cỡ tấm ảnh, để bù độ đặc khi nhìn từ xa. */
-export function plumeMaterial(map: THREE.Texture, normalMap: THREE.Texture | null, air: Air, g: Glow, size: number, thin = 0.6) {
+export function plumeMaterial(map: THREE.Texture, normalMap: THREE.Texture | null, air: Air, g: Glow, size: number, thin = 0.6, /** Lông lửa: than hồng chạy dọc sợi lông từ cuống ra chóp. */ fire = false) {
   const m = new THREE.MeshStandardMaterial({ map, normalMap, side: THREE.DoubleSide, roughness: 0.7, alphaTest: 0.35, vertexColors: true }); m.alphaToCoverage = true; if (normalMap) m.normalScale.set(0.7, 0.7);
   m.onBeforeCompile = s => {
     s.uniforms.uAir = air; s.uniforms.uAirT = uTime;
@@ -82,8 +82,9 @@ export function plumeMaterial(map: THREE.Texture, normalMap: THREE.Texture | nul
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;').replace('#include <map_fragment>', `#include <map_fragment>
         { vec2 a = dFdx(vMapUv * ${size.toFixed(1)}), b = dFdy(vMapUv * ${size.toFixed(1)}); diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(a, a), dot(b, b)))) * 0.22; } // ảnh thu nhỏ ở xa thì mép lông thưa đi: bù lại`)
       .replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(alphaTest, alphaTest + max(fwidth(diffuseColor.a), 0.02), diffuseColor.a); if (diffuseColor.a <= 0.004) discard;');
+    if (fire) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{ vec3 c = diffuseColor.rgb; float hot = smoothstep(0.10, 0.60, c.g) * smoothstep(0.35, 0.95, c.r), lick = 0.5 + 0.5 * sin(vMapUv.y * 46.0 + vMapUv.x * 9.0 - uAirT * 5.2) * sin(vMapUv.y * 19.0 + uAirT * 2.3); totalEmissiveRadiance += (vec3(1.5, 0.42, 0.05) * hot + vec3(0.30, 0.02, 0.0) * smoothstep(0.1, 0.5, c.r)) * (0.16 + 0.62 * lick * lick); }`).replace('varying vec2 vQ;', 'varying vec2 vQ; uniform float uAirT;');
   };
-  silky(m, `pfAO = mix(vQ.y > 0.5 ? 0.44 : 0.52, 1.0, smoothstep(0.0, 1.0, vQ.x)); pfThin = ${thin.toFixed(2)} * mix(0.25, 1.0, vQ.y);`); enchant(m, g, 'vec3(0.5, 1.6, 1.8)'); const key = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => `long-${size}-${thin}-${!!normalMap}-${key()}`; return m;
+  silky(m, `pfAO = mix(vQ.y > 0.5 ? 0.44 : 0.52, 1.0, smoothstep(0.0, 1.0, vQ.x)); pfThin = ${thin.toFixed(2)} * mix(0.25, 1.0, vQ.y);`); enchant(m, g, fire ? 'vec3(2.3, 0.75, 0.12)' : 'vec3(0.5, 1.6, 1.8)'); const key = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => `long-${size}-${thin}-${!!normalMap}-${fire}-${key()}`; return m;
 }
 
 /** Một dải lông dài mọc từ `bone`: vị trí, hướng, mặt trên trong hệ của xương; dài và rộng tính theo mét. */

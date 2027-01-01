@@ -4,7 +4,7 @@ import type { Hue } from '../core/burst';
 import type { PalmKind } from '../player/palm';
 import type { Arena, Lair } from './foe';
 import type { QuadArt } from './quad';
-import { BREED, Thu } from './thu';
+import { BREED, Thu, type Mood } from './thu';
 
 const V = THREE.Vector3, rnd = (a: number, b: number) => a + Math.random() * (b - a), turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Lôi Giác Ngưu. `paw`: cào đất mấy giây trước khi húc; `rush`: tốc độ húc, `bend`: lúc húc bẻ lái được mấy radian mỗi giây; `horn`, `bolt`, `toss`: sát thương húc, sét, hất sừng; `daze`: húc vào đá thì choáng mấy giây. */
@@ -14,6 +14,7 @@ const VIO: Hue = [1.15, 0.55, 2.4];
 export class Nguu extends Thu {
   readonly hue = VIO; private done = 0; private runs = 0; private way = Math.random() < 0.5 ? 1 : -1; private last = ''; private go3 = new V(0, 0, 1); private far = 0; private bolts: { p: THREE.Vector3; t: number }[] = []; private z: number; private spark = 0; private hoof = 0;
   constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: QuadArt) { super(lair, home, a, art, { ...BREED.nguu, size: BREED.nguu.size * (lair.big ?? 1) }); this.z = this.breed.size; this.max = this.hp = NGUU.hp; this.go('tuan', 1); }
+  protected readonly moods: Mood[] = ['cao', 'ngo', 'hit'];  protected readonly poised = 'vong';
   get name() { return (this.lair.big ?? 1) > 1.15 ? 'Lôi Giác Ngưu Vương' : 'Lôi Giác Ngưu'; }
   private get wild() { return this.hp < this.max * 0.5; }
   calm() { super.calm(); this.bolts.length = 0; }

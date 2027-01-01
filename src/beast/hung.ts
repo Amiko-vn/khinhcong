@@ -4,7 +4,7 @@ import type { Hue } from '../core/burst';
 import type { PalmKind } from '../player/palm';
 import type { Arena, Lair } from './foe';
 import type { QuadArt } from './quad';
-import { BREED, Thu } from './thu';
+import { BREED, Thu, type Mood } from './thu';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** Huyền Băng Hùng: chậm mà nặng, đứng dưới đất chứ không đuổi lên trời. `rise`: chồm lên mấy giây trước khi giáng; `slam`, `spike`, `paw`, `cold`, `lance`: sát thương vòng chấn, măng băng, tát, hơi băng (mỗi nhịp), giáo băng; `far`: hơi băng phun xa mấy mét. */
@@ -14,6 +14,7 @@ const ICE: Hue = [0.45, 1.25, 2.1];
 export class Hung extends Thu {
   readonly hue = ICE; private done = 0; private last = ''; private puffT = 0; private aim = new V(0, 0, 1); private z: number;
   constructor(lair: Lair, home: THREE.Vector3, a: Arena, art: QuadArt) { super(lair, home, a, art, { ...BREED.hung, size: BREED.hung.size * (lair.big ?? 1) }); this.z = this.breed.size; this.max = this.hp = HUNG.hp; this.go('ngu', rnd(12, 26)); }
+  protected readonly moods: Mood[] = ['hit', 'cao', 'ngap', 'ngo'];  protected readonly poised = 'ap';
   get name() { return (this.lair.big ?? 1) > 1.15 ? 'Huyền Băng Hùng Vương' : 'Huyền Băng Hùng'; }
   private get wild() { return this.hp < this.max * 0.5; }
   calm() { super.calm(); if (!this.dead) this.go('ngu', rnd(12, 26)); }

@@ -12,10 +12,12 @@ import type { Perils } from '../ma/perils';
 import { damp } from '../core/noise';
 import { blow, bulk, gapOf, RANK, realmOf, wrath } from '../play/rank';
 import { seaAt } from '../world/wild/regions';
+import type { Cast, Feats, Rite } from './feats';
+import type { Hue } from '../core/burst';
 
 const V = THREE.Vector3, DOWN = new V(0, -1, 0);
 /** Những thứ yêu thú cần để đánh nhau. `hit`: đánh vào người chơi, trả về true nếu trúng. */
-export interface Arena { world: World; player: Player; fx: Effects; sound: Sound; shots: Shots; chest: THREE.Vector3; /** Cọ vẽ chiêu thức và đồ nghề của phe ác, yêu thú miền xa mượn dùng; chưa dựng xong thì chưa có. */ brush?: Brush; perils?: Perils; /** Hố đen của Hỗn Độn. */ abyss?(): Hole; /** Chiêu lớn đang làm trời tối cỡ nào, tự sáng lại. */ gloom: number; hit(dmg: number, from: THREE.Vector3, push: number): boolean }
+export interface Arena { world: World; player: Player; fx: Effects; sound: Sound; shots: Shots; chest: THREE.Vector3; /** Cọ vẽ chiêu thức và đồ nghề của phe ác, yêu thú miền xa mượn dùng; chưa dựng xong thì chưa có. */ brush?: Brush; perils?: Perils; /** Nét vẽ chung của muôn thú: vuốt cào, sóng gầm. */ art?: Feats; /** Hố đen của Hỗn Độn. */ abyss?(): Hole; /** Chiêu lớn đang làm trời tối cỡ nào, tự sáng lại. */ gloom: number; hit(dmg: number, from: THREE.Vector3, push: number): boolean }
 /** Bốn loài của bốn miền ngoài khơi: hình chỉ tải khi người chơi tới gần. */
 export type Far = 'lang' | 'hung' | 'nguu' | 'xa' | Van;
 /** Bốn loài ở bốn chỗ xưa nay vắng thú: rùa núi ở Linh Dược Cốc, vượn trắng ở Vạn Kiếm Phong, sư tử vàng ở Cửu Thiên Thiên Cung, Côn ngoài biển khơi. */
@@ -23,9 +25,11 @@ export type Van = 'quy' | 'vien' | 'nghe' | 'con';
 /** Tứ Đại Hung Thú (`tuhung.ts`): chưa tới cảnh giới của chúng thì chúng còn bị phong ấn, không thấy đâu. */
 export type Tu = 'cungky' | 'daongot' | 'thaothiet' | 'hondon';
 /** Một chỗ yêu thú ở: loài, toạ độ mặt đất, cảnh giới của nó (cách viết ở `src/play/rank.ts`; không ghi là luôn ngang người chơi: Tâm Ma, người nhà tỉ thí), tu vi cho khi hạ, và mấy giây thì có con khác tới. */
-export interface Lair { kind: 'dieu' | 'giao' | 'ma' | 'ho' | 'ly' | Far | Tu; at: [number, number, number]; rank?: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number; /** Ở miền nào ngoài khơi: phải đợi miền ấy dựng xong mới có đất mà đứng. */ land?: Theme | `d${string}`; /** To gấp mấy đồng loại: con đầu đàn. */ big?: number; /** Cùng số thì cùng một bầy. */ pack?: number }
+export interface Lair { kind: 'dieu' | 'giao' | 'ma' | 'ho' | 'ly' | Far | Tu; at: [number, number, number]; rank?: number; gain: number; back: number; /** Khoẻ gấp mấy đồng loại; không ghi là 1. */ k?: number; /** Ở miền nào ngoài khơi: phải đợi miền ấy dựng xong mới có đất mà đứng. */ land?: Theme | `d${string}`; /** To gấp mấy đồng loại: con đầu đàn. */ big?: number; /** Cùng số thì cùng một bầy. */ pack?: number; /** Hung thú còn bị phong ấn tới khi người chơi đạt cảnh giới này; không ghi là cảnh giới của chính nó. */ seal?: number; /** Đòn nặng gấp mấy đồng bậc. */ hit?: number }
 
 /** Đòn nặng cỡ nào: chớp to, hình khựng và máy rung theo; hơn hẳn cảnh giới thì cũng theo đây mà đè. */
+/** Tuyệt kỹ đã thành hình rồi vẫn còn chừng này giây phá được: chưởng nặng bay tới nơi cũng mất gần một giây. */
+export const LATE = 0.3;
 export const WEIGHT: Record<PalmKind, number> = { 1: 0.9, 2: 0.9, 3: 1.5, 4: 1.2, 5: 2.2, 6: 0.6, 7: 1.4, 8: 3, 9: 1.7, 10: 3.6, 11: 1.6, 12: 1.3, 13: 1.4, 14: 1.6, 15: 1, 16: 3.6, 17: 1, 18: 1.2, 19: 2.2 };
 /** Bí thuật làm yêu thú choáng như pháp thuật nào: chưởng của Pháp Tướng chỉ như kiếm khí, chứ không thì nó đứng khựng mãi. */
 const LIKE: Partial<Record<PalmKind, PalmKind>> = { 12: 6, 13: 6, 14: 9, 15: 7, 17: 6, 18: 7 };
@@ -44,6 +48,17 @@ export abstract class Foe {
   scale(hp: number, fierce: number) { const part = this.hp / this.max; this.max = hp; this.hp = hp * part; this.fierce = fierce; }
   /** Thế đã lung lay mấy phần; đầy thì vỡ thế, đứng choáng. Âm là loài này không có thế. */ strain = -1; /** Vừa trúng chỗ hiểm hay lúc đang lấy đà. */ soft = false; /** Còn bị đóng băng mấy giây. */ ice = 0;
   protected go(s: string, wait = 0) { this.state = s; this.t = 0; this.wait = wait; }
+  /** Tuyệt kỹ đang diễn, đã diễn mấy giây, và còn mấy giây nữa mới ra lại. */ rite: Rite | null = null; riteT = 0; riteCd = 7 + Math.random() * 7; cast: Cast | null = null;
+  /** Đang rảnh tay, ra tuyệt kỹ được: loài nào thì thế vờn của loài ấy. */ protected readonly poised: string = ''; get spare() { return this.angry && !this.dead && !this.friendly && this.ice <= 0 && this.state === this.poised; }
+  /** Vừa bị phá tuyệt kỹ. */ snapped = false;
+  invoke(r: Rite, c: Cast) { this.rite = r; this.riteT = 0; this.cast = c; this.danger = true; }
+  /** Bị đánh gãy chiêu, gục hay bỏ cuộc: mọi nét của chiêu tắt theo. */ breakOff() { if (this.cast) this.cast.dead = true; this.cast = null; this.rite = null; }
+  /** Một khung của tuyệt kỹ; diễn xong trả về true. */
+  chant(dt: number) { const r = this.rite!; this.riteT += dt; this.t += dt; this.danger = this.riteT < r.wind + 0.4; this.stance(dt, r, this.riteT); if (this.riteT < r.len) return false; this.rite = null; this.riteCd = r.rest[0] + Math.random() * (r.rest[1] - r.rest[0]); this.go(this.poised, 1.3); return true; }
+  /** Miệng, cỡ thân, hướng thân: để chiêu thức biết bắt đầu từ đâu. */ get maw() { return this.heart; } get girth() { return 4; } get facing() { return Math.atan2(this.dir.x, this.dir.z); }
+  /** Vệt vuốt cào qua `p`; `way`: từ trái hay từ phải sang. */ protected rip(p: THREE.Vector3, size: number, c: Hue, way = 1, d: THREE.Vector3 = this.dir) { if (this.a.art) this.a.art.claw(p.clone(), d, size, c, way); else this.a.fx.burst.slash(p.clone(), size, c, 0.28); }
+  /** Tiếng gầm đẩy một chùm sóng khí ra trước miệng. */ protected blare(size: number, c: Hue, n = 2) { const f = this.dir.clone(); this.a.art?.howl(() => this.maw, () => f, size, c, n); }
+  /** Con thú làm gì trong lúc diễn. */ protected stance(_dt: number, _r: Rite, _t: number) {}
   /** Các hình cầu để xét trúng chưởng: tâm, bán kính, sát thương nhân mấy. */
   abstract balls(): [THREE.Vector3, number, number][];
   /** Chỗ pháp thuật nhắm vào. */
@@ -58,7 +73,7 @@ export abstract class Foe {
     if (this.dead || this.marks.has(id)) return null; let b: [THREE.Vector3, number, number] | null = null;
     for (const q of this.balls()) if (q[0].distanceTo(p) < q[1] + r && (!b || q[2] > b[2])) b = q; if (!b) return null;
     this.marks.add(id); const k = kind > 5 ? 1 : b[2]; /* pháp thuật tự tìm tới đầu nên không được nhân chỗ hiểm */ this.soft = k > 1 || this.danger; if (this.marks.size > 40) this.marks.clear(); this.hp -= this.lair.rank === undefined ? dmg * k : blow(dmg * k, this.lair.rank, this.max, WEIGHT[kind], this.grand); this.angry = true; const at = b[0].clone().lerp(p, Math.min(0.9, b[1] / Math.max(0.01, b[0].distanceTo(p))));
-    if (this.hp <= 0) { this.hp = 0; this.dead = true; this.danger = false; this.go('chet'); this.fall(); } else if (this.ice <= 0) this.flinch(LIKE[kind] ?? kind, dir, b[2] > 1); return at;
+    if (this.hp <= 0) { this.hp = 0; this.dead = true; this.danger = false; this.go('chet'); this.breakOff(); this.fall(); } else if (this.ice <= 0) { const K = LIKE[kind] ?? kind, r = this.rite; if (!r) this.flinch(K, dir, b[2] > 1); else { const s = this.state, t = this.t, w = this.wait, v = this.vel.clone(); this.flinch(K, dir, b[2] > 1); if (this.riteT < r.wind + LATE && (WEIGHT[kind] >= 1.5 || (k > 1 && kind < 6))) { this.snapped = true; this.breakOff(); this.riteCd = 9; if (this.state !== 'choang') this.go('choang', 1.8); } else { this.state = s; this.t = t; this.wait = w; this.vel.copy(v); } } } return at;
   }
   /** Bẻ dần vận tốc về phía muốn bay, tránh đất và vách. */
   protected steer(want: THREE.Vector3, turn: number, dt: number, low = 3.5) {

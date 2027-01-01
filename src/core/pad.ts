@@ -5,6 +5,8 @@ export const PAD: Record<number, string> = {
 };
 /** Đang giữ nút lượn thì chữ thập đổi sang ba pháp thuật cao nhất và gọi Pháp Tướng; nhấn cần, nút bản đồ là ba bí thuật còn lại, nút tạm dừng là giấu tu vi. */
 const SHIFT: Record<string, string> = { Digit1: 'Digit6', Digit2: 'Digit4', Digit3: 'Digit5', KeyG: 'KeyX', KeyB: 'Digit7', KeyV: 'Digit8', PadBack: 'Digit9', PadStart: 'KeyL' };
+/** Có linh thú rồi thì giữ nút lượn rồi bấm nút này là gọi tuyệt kỹ của nó, giữ lâu hơn thì mở bảng linh thú. */
+const PET = 'KeyJ', HOLD = 420;
 /** Bốn bí thuật của bốn cảnh giới cao nhất: giữ nút lượn rồi nhấn nút này; chưa tới cảnh giới ấy thì nút vẫn làm việc cũ. */
 const LATE: Record<string, [string, number]> = { KeyC: ['Digit0', 6], KeyF: ['Minus', 7], KeyQ: ['Equal', 8], KeyE: ['Backquote', 9] };
 /** Tên nút in trên từng loại tay cầm, cùng thứ tự với `PAD`. */
@@ -24,9 +26,10 @@ export class Pad {
   on = false; down = new Set<string>(); left = stick(); right = stick();
   /** Tay cầm có tín hiệu nhưng trình duyệt không biết sơ đồ nút. */
   odd = ''; usedAt = -1e9; /** Cảnh giới của người chơi. */ rank = 0;
+  /** Đã có linh thú theo chưa. */ pet = false; private petT = 0;
   private id = -1; private kind: keyof typeof NAMES = 'xbox'; private nav = '';
 
-  label(code: string): string { const base = Object.keys(SHIFT).find(k => SHIFT[k] === code) ?? Object.keys(LATE).find(k => LATE[k][0] === code); if (base) return `${this.label('PadGlide')}+${this.label(base)}`; const i = Object.keys(PAD).find(k => PAD[+k] === code); return i ? NAMES[this.kind][+i] : code; }
+  label(code: string): string { if (code === 'KeyY' || code === 'KeyN') return `${code === 'KeyN' ? 'giữ ' : ''}${this.label('PadGlide')}+${this.label(PET)}`; const base = Object.keys(SHIFT).find(k => SHIFT[k] === code) ?? Object.keys(LATE).find(k => LATE[k][0] === code); if (base) return `${this.label('PadGlide')}+${this.label(base)}`; const i = Object.keys(PAD).find(k => PAD[+k] === code); return i ? NAMES[this.kind][+i] : code; }
   /** Trả về các nút vừa nhấn; `lost`: tay cầm đang dùng bị rút hay hết pin. */
   poll(now: number) {
     let all: (Gamepad | null)[] = []; try { all = navigator.getGamepads?.() ?? []; } catch { /* trang nhúng bị chặn quyền */ }
@@ -41,8 +44,9 @@ export class Pad {
     this.left = stick(g.axes[0], g.axes[1]); this.right = stick(g.axes[2], g.axes[3]);
     for (const i in PAD) {
       const c = PAD[i], b = g.buttons[i], was = this.down.has(c), is = !!b && Math.max(b.value, +b.pressed * 0.3) > (was ? 0.2 : 0.35) /* cò bóp dần: nhấn và nhả ở hai mức khác nhau cho khỏi chập chờn */;
-      if (is && !was) { this.down.add(c); const late = LATE[c]; fresh.push(this.down.has('PadGlide') ? (late && this.rank >= late[1] ? late[0] : SHIFT[c] ?? c) : c); } else if (!is && was) this.down.delete(c);
+      if (is && !was) { this.down.add(c); if (c === PET && this.pet && this.down.has('PadGlide')) { this.petT = now; continue; } const late = LATE[c]; fresh.push(this.down.has('PadGlide') ? (late && this.rank >= late[1] ? late[0] : SHIFT[c] ?? c) : c); } else if (!is && was) { this.down.delete(c); if (c === PET && this.petT) { this.petT = 0; fresh.push('KeyY'); } }
     }
+    if (this.petT && now - this.petT > HOLD) { this.petT = 0; fresh.push('KeyN'); }
     const nav = this.left.y < -0.6 ? 'NavUp' : this.left.y > 0.6 ? 'NavDown' : Math.abs(this.left.y) < 0.35 ? '' : this.nav; if (nav && nav !== this.nav) fresh.push(nav); this.nav = nav;
     return { fresh, lost: false };
   }

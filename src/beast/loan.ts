@@ -48,7 +48,13 @@ const armPull = (q: number, side: number): Pull => { const b = side > 0 ? 9 : 12
 const armAt = (q: number) => { const i = clamp(Math.floor(q), 0, 2); return ARM[i].clone().lerp(ARM[i + 1], q - i); };
 
 // Bảng màu: lưng cổ lam thẫm, sườn cổ xanh biếc, trước cổ ngọc lam sáng dần xuống ức ngọc bích, bụng trắng, hông về lại lam sâu
-const DEEP: RGB = [0.003, 0.100, 0.52], AZURE: RGB = [0.006, 0.220, 0.78], TEAL: RGB = [0.012, 0.62, 0.84], JADE: RGB = [0.30, 1.08, 0.98], PEARL: RGB = [1.30, 1.27, 1.22];
+type Dress = 'loan' | 'tuoc';
+/** Năm màu của từng loài, từ sẫm tới sáng, màu hửng ở chóp lông phủ, và bốn màu của đầu: trước trán, đỉnh đầu, má, họng. Chu Tước: son thẫm, son, chu sa, kim hoả, lửa trắng. */
+const PALETTE: Record<Dress, { five: [RGB, RGB, RGB, RGB, RGB]; lit: RGB; arm: RGB; head: [RGB, RGB, RGB, RGB] }> = {
+  loan: { five: [[0.003, 0.100, 0.52], [0.006, 0.220, 0.78], [0.012, 0.62, 0.84], [0.30, 1.08, 0.98], [1.30, 1.27, 1.22]], lit: [0.62, 1.30, 1.22], arm: [0.022, 0.15, 0.34], head: [[0.0066, 0.155, 0.477], [0.0036, 0.060, 0.343], [0.89, 0.93, 0.91], [0.089, 0.571, 0.656]] },
+  tuoc: { five: [[0.30, 0.006, 0.010], [0.62, 0.020, 0.012], [1.02, 0.115, 0.018], [1.28, 0.50, 0.060], [1.36, 0.98, 0.42]], lit: [1.42, 0.78, 0.16], arm: [0.28, 0.02, 0.01], head: [[0.42, 0.018, 0.010], [0.26, 0.006, 0.008], [0.98, 0.62, 0.20], [0.80, 0.16, 0.02]] },
+};
+let wear: Dress = 'loan', [DEEP, AZURE, TEAL, JADE, PEARL] = PALETTE.loan.five;
 const blend = (a: RGB, b: RGB, k: number): RGB => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)], ramp = (stops: [number, RGB][], u: number): RGB => { for (let i = 1; i < stops.length; i++) if (u <= stops[i][0]) return blend(stops[i - 1][1], stops[i][1], sstep(0, 1, (u - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]))); return stops.at(-1)![1]; };
 /** Màu lông thân tại `u`, `a`. */
 function dye(u: number, a: number, r: number): RGB {
@@ -56,7 +62,7 @@ function dye(u: number, a: number, r: number): RGB {
   const c = blend(back, belly, sstep(mix(0.22, 0.38, sstep(7, 9, u)), mix(0.72, 1.02, sstep(7, 9, u)), (1 - Math.cos(a)) / 2 + (r - 0.5) * 0.20)), k = 0.94 + 0.12 * r; return [c[0] * k, c[1] * k, c[2] * k];
 }
 
-export interface LuanArt { plume: THREE.Texture; plumeN: THREE.Texture | null; head: { geo: THREE.BufferGeometry; map: THREE.Texture; nor: THREE.Texture | null }; face: FaceSpec; light: number }
+export interface LuanArt { plume: THREE.Texture; plumeN: THREE.Texture | null; head: { geo: THREE.BufferGeometry; map: THREE.Texture; nor: THREE.Texture | null }; face: FaceSpec; light: number; /** Khoác bộ lông của loài nào; không ghi là Thanh Loan. */ dress?: Dress }
 
 /** Dựng bộ lông: thân, cổ phủ lông tơ xếp lớp; hai cánh từng sợi một. */
 function coat(head: THREE.BufferGeometry) {
@@ -90,8 +96,8 @@ const near = (p: THREE.Vector3, u: number) => { let b = u, d = 1e9; for (let q =
 
 /** Màu da đầu tại `p`, khớp với ảnh đầu do `dau.py` tô. */
 function hue(p: THREE.Vector3): RGB {
-  const o = own(p), y = o.y - 0.2915, z = o.z - 0.433, top = sstep(0.002, 0.020, y + 0.10 * (z - 0.01)), cheek = sstep(0.0175, 0.0060, Math.hypot((z - 0.004) * 0.62, y + 0.0155)) * 0.92, throat = sstep(-0.011, -0.024, y) * sstep(-0.03, 0.012, z) * 0.75 * (1 - cheek);
-  return blend(blend(blend([0.0066, 0.155, 0.477], [0.0036, 0.060, 0.343], top), [0.89, 0.93, 0.91], cheek), [0.089, 0.571, 0.656], throat).map(q => q * 1.75) as RGB;
+  const H = PALETTE[wear].head, o = own(p), y = o.y - 0.2915, z = o.z - 0.433, top = sstep(0.002, 0.020, y + 0.10 * (z - 0.01)), cheek = sstep(0.0175, 0.0060, Math.hypot((z - 0.004) * 0.62, y + 0.0155)) * 0.92, throat = sstep(-0.011, -0.024, y) * sstep(-0.03, 0.012, z) * 0.75 * (1 - cheek);
+  return blend(blend(blend(H[0], H[1], top), H[2], cheek), H[3], throat).map(q => q * 1.75) as RGB;
 }
 /** Lông tơ trên đầu: phủ từ sau trán, quanh má ra gáy, chừa mặt và mắt; mọc xuôi từ mỏ về gáy. */
 function crown(c: Coat, g: THREE.BufferGeometry, R: () => number) {
@@ -116,7 +122,7 @@ function wing(c: Coat, side: number, R: () => number) {
   /** Hướng lông bay tại `q` trên tay cánh: đầu cánh gần như chĩa ngang, vào trong thì quay dần về đuôi. */ const aim = (q: number) => ramp1([[0, 112], [0.6, 104], [1, 98], [1.6, 86], [2, 72], [2.35, 50], [2.7, 28], [3, 7]], q), long = (q: number) => ramp1([[0, 0.22], [0.6, 0.31], [1, 0.36], [2, 0.42], [2.3, 0.47], [2.7, 0.53], [2.9, 0.52], [3, 0.45]], q);
   const shade = (q: number, r: number): [RGB, RGB] => { const k = 0.88 + 0.24 * r; return [[k, k, k], [k, k, k]]; };
   { // ống tay cánh
-    const N = 8, ring = Array.from({ length: 19 }, (_, j) => { const q = (j / 18) * 3, p = armAt(q), r = rad(q); return Array.from({ length: N + 1 }, (_, i) => { const a = (i / N) * Math.PI * 2, n = v3(0, Math.sin(a), Math.cos(a)); return c.vert(p.clone().addScaledVector(n, r * 0.92).multiply(S), n, (da[0] + da[2]) / 2, (da[1] + da[3]) / 2, [0.022, 0.15, 0.34], [0, 0, 0, 0.3], armPull(q, side)); }); });
+    const N = 8, ring = Array.from({ length: 19 }, (_, j) => { const q = (j / 18) * 3, p = armAt(q), r = rad(q); return Array.from({ length: N + 1 }, (_, i) => { const a = (i / N) * Math.PI * 2, n = v3(0, Math.sin(a), Math.cos(a)); return c.vert(p.clone().addScaledVector(n, r * 0.92).multiply(S), n, (da[0] + da[2]) / 2, (da[1] + da[3]) / 2, PALETTE[wear].arm, [0, 0, 0, 0.3], armPull(q, side)); }); });
     for (let j = 0; j < 18; j++) for (let i = 0; i < N; i++) c.face(ring[j][i], ring[j + 1][i + 1], ring[j][i + 1], ring[j][i], ring[j + 1][i], ring[j + 1][i + 1]);
   }
   const qs: number[] = []; for (let i = 0; i < 10; i++) qs.push(3 - (i / 9.4)); for (let i = 0; i < 11; i++) qs.push(1.96 - (i / 11) * 0.98); for (let i = 0; i < 4; i++) qs.push(0.90 - i * 0.20);
@@ -136,7 +142,7 @@ function wing(c: Coat, side: number, R: () => number) {
     }
   };
   /** Lông phủ: trong ngọc, ngoài lam dần; sát vai chìm vào lam sâu; mỗi sợi gốc sẫm, chóp hửng sáng. */
-  const tone = (a: RGB, b: RGB, lit = 0.35, mess = 0.35) => (q: number, r: number): [RGB, RGB] => { const k = 0.84 + 0.32 * r, e = blend(blend(a, b, clamp(sstep(1.5, 2.9, q) + (r - 0.5) * mess, 0, 1)), AZURE, 0.75 * sstep(0.55, 0.05, q)), t = blend(e, [0.62, 1.30, 1.22], lit * (0.35 + 0.5 * r) * sstep(0.2, 0.9, q)); return [[e[0] * k * 0.62, e[1] * k * 0.66, e[2] * k * 0.74], [t[0] * k, t[1] * k, t[2] * k]]; };
+  const tone = (a: RGB, b: RGB, lit = 0.35, mess = 0.35) => (q: number, r: number): [RGB, RGB] => { const k = 0.84 + 0.32 * r, e = blend(blend(a, b, clamp(sstep(1.5, 2.9, q) + (r - 0.5) * mess, 0, 1)), AZURE, 0.75 * sstep(0.55, 0.05, q)), t = blend(e, PALETTE[wear].lit, lit * (0.35 + 0.5 * r) * sstep(0.2, 0.9, q)); return [[e[0] * k * 0.62, e[1] * k * 0.66, e[2] * k * 0.74], [t[0] * k, t[1] * k, t[2] * k]]; };
   const rim = (q: number, r: number): [RGB, RGB] => { const k = 0.92 + 0.16 * r; return [[k, k, k], [1.12 * k, 1.12 * k, 1.12 * k]]; };
   cover(105, 24, 0.52, 0.32, CELLS.kim, 0.2, 2.95, rim, 0.0060); cover(85, 28, 0.33, 0.36, CELLS.phu, 0.12, 2.9, tone(JADE, TEAL), 0.0065); cover(62, 34, 0.225, 0.42, CELLS.than, 0.05, 2.9, tone(JADE, TEAL, 0.25), 0.004); cover(38, 46, 0.155, 0.46, CELLS.la, 0, 2.9, tone(blend(TEAL, AZURE, 0.35), AZURE, 0.10, 0.15), 0.0015); cover(16, 60, 0.110, 0.50, CELLS.la, 0, 2.95, tone(AZURE, AZURE, 0.05, 0), 0.001); cover(0, 64, 0.090, 0.55, CELLS.la, 0, 2.95, tone(AZURE, blend(AZURE, DEEP, 0.5), 0.03, 0.2), 0.0007); cover(-14, 60, 0.088, 0.55, CELLS.la, 0, 2.95, tone(AZURE, blend(AZURE, DEEP, 0.5), 0.03, 0.2), 0.0005);
   cover(-105, 24, 0.52, 0.32, CELLS.kim, 0.2, 2.95, rim, 0.0060); cover(-88, 28, 0.33, 0.38, CELLS.phu, 0.05, 2.9, tone(JADE, TEAL), 0.0050); cover(-66, 34, 0.215, 0.44, CELLS.than, 0, 2.9, tone(JADE, TEAL, 0.25), 0.003); cover(-46, 46, 0.150, 0.48, CELLS.la, 0, 2.9, tone(blend(TEAL, AZURE, 0.35), AZURE, 0.10, 0.15), 0.001); cover(-28, 56, 0.105, 0.52, CELLS.la, 0, 2.9, tone(AZURE, blend(AZURE, DEEP, 0.5), 0.03, 0.2), 0.0005);
@@ -149,6 +155,13 @@ function wing(c: Coat, side: number, R: () => number) {
 /** Các dải lông dài. Đuôi: chổi lông lam dày ở gốc, bảy sợi dài mà ba sợi có mắt công, xen dải lụa mảnh màu ngọc; mào: bảy sợi mảnh vuốt cong về sau. */
 function strands(B: THREE.Bone[], k: number): Strand[] {
   const out: Strand[] = [], root = v3(0, spine(0.6).y, spine(0.6).z).sub(JP[B_TAIL]), R = rng(31), plume = (x: number, y: number, fan: number, lift: number, len: number, wide: number, cell: Cell, arc: number, wave: number, back = 0) => out.push({ bone: B[B_TAIL], at: root.clone().add(v3(x, y, back)), dir: v3(fan, lift, -1).normalize(), up: v3(fan * 0.8, 1, 0.05).normalize(), len: len * k, wide: wide * k, cell, hold: [0.30, 0.007], arc, wave });
+  if (wear === 'tuoc') { // Chu Tước: chín sợi đuôi lửa xoè quạt vểnh cao như ngọn lửa bốc, sợi giữa dài nhất; mào dựng thành vương miện
+    for (let i = -4; i <= 4; i++) { const a = Math.abs(i); plume(i * 0.011, 0.006 - a * 0.002, i * 0.205, 0.30 - a * 0.050, [1.52, 1.40, 1.24, 1.05, 0.86][a], 0.215 - a * 0.008, CELLS.duoi[a % 3], 0.62 - a * 0.10, 1.35 + 0.1 * a); }
+    for (let i = 0; i < 10; i++) { const e = (i - 4.5) / 4.5, a = Math.abs(e); plume(e * 0.040, 0.008 - a * 0.008, e * 0.72, 0.16 - a * 0.14 + (R() - 0.5) * 0.10, 0.80 - 0.28 * a + 0.12 * R(), 0.165, CELLS.choi[i % 2], 0.50 - 0.5 * a + (R() - 0.5) * 0.3, 1.1, 0.045); }
+    for (let i = 0; i < 8; i++) { const e = (i - 3.5) / 3.5; plume(e * 0.030, -0.006 + 0.012 * R(), e * 0.50, -0.05 + 0.26 * R(), 1.18 - 0.22 * Math.abs(e) + 0.18 * R(), 0.060, CELLS.lua[i % 2], (R() - 0.3) * 1.1, 2.0, 0.02); }
+    for (let i = -4; i <= 4; i++) { const a = Math.abs(i); out.push({ bone: B[HEAD], at: CREST.clone().add(v3(i * 0.0030, -a * 0.0014, (i % 2 ? -0.006 : 0.002) - a * 0.0022).multiplyScalar(GROW)), dir: v3(i * 0.17, 1.1 - a * 0.10, -0.30 - a * 0.10).normalize(), up: v3(i * 0.10, 0.35, 0.9).normalize(), len: [0.190, 0.175, 0.155, 0.125, 0.090][a] * GROW * k, wide: 0.026 * GROW * k, cell: CELLS.mao[a % CELLS.mao.length], hold: [0.78, 0.16], arc: -0.85 - a * 0.05, wave: 0.55 }); }
+    return out;
+  }
   for (let i = -3; i <= 3; i++) { const a = Math.abs(i); plume(i * 0.010, 0.004 - a * 0.002, i * 0.150, 0.08 - a * 0.045, [1.38, 1.22, 1.02, 0.80][a], 0.200 - a * 0.008, CELLS.duoi[a === 0 ? 0 : a === 2 ? 2 : 1], 0.26 - a * 0.13, 1.15 + 0.1 * a); }
   for (let i = 0; i < 8; i++) { const e = (i - 3.5) / 3.5, a = Math.abs(e); plume(e * 0.036, 0.010 - a * 0.008, e * 0.50, 0.05 - a * 0.10 + (R() - 0.5) * 0.08, 0.84 - 0.32 * a + 0.10 * R(), 0.150, CELLS.choi[i % 2], 0.24 - 0.5 * a + (R() - 0.5) * 0.3, 0.95, 0.045); }
   for (let i = 0; i < 6; i++) { const e = (i - 2.5) / 2.5; plume(e * 0.028, -0.006 + 0.012 * R(), e * 0.36, -0.10 + 0.16 * R(), 1.02 - 0.22 * Math.abs(e) + 0.16 * R(), 0.055, CELLS.lua[i % 2], (R() - 0.5) * 0.9, 1.6, 0.02); }
@@ -167,19 +180,22 @@ export class Luan {
   private wS: Record<keyof Wing, Pair> = { beat: [0.3, 0], rate: [5, 0], fold: [0, 0], rear: [0, 0] }; private body = new THREE.Group(); private bones: THREE.Bone[] = []; private eyes: Face; private air: Air = { value: new THREE.Vector4() }; private tail: Streamers;
   private ph = Math.random() * 6; private t = Math.random() * 9; private was = new V(0, 0, 1); private av = 0; private bank: Pair = [0, 0]; private turn: Pair = [0, 0]; private pitch: Pair = [0, 0]; private born = false; private last = new V(); private v = 0; private face = new THREE.Quaternion(); private yaw: Pair = [0, 0]; private nod: Pair = [0, 0]; private tilt: Pair = [0, 0]; private bow = 0; private gz = new V(); private inv = new THREE.Matrix4();
   constructor(art: LuanArt, private span = 2.9) {
+    wear = art.dress ?? 'loan'; [DEEP, AZURE, TEAL, JADE, PEARL] = PALETTE[wear].five; const fire = wear === 'tuoc', tone = fire ? 'vec3(2.3, 0.75, 0.12)' : 'vec3(0.5, 1.6, 1.8)';
     const B = this.bones, add = (p: THREE.Object3D | null, w: THREE.Vector3, o = new V()) => { const b = new THREE.Bone(); b.position.copy(w).sub(o); p?.add(b); B.push(b); return b; };
     // thứ tự xương: 0 gốc đuôi, 1 hông, 2 ngực (gốc của cả bộ), 3 tới 7 cổ, 8 đầu, 9 tới 11 cánh trái, 12 tới 14 cánh phải
     const chest = new THREE.Bone(); chest.position.copy(JP[B_CHEST]); const hip = new THREE.Bone(); hip.position.copy(JP[B_HIP]).sub(JP[B_CHEST]); const tail = new THREE.Bone(); tail.position.copy(JP[B_TAIL]).sub(JP[B_HIP]); chest.add(hip); hip.add(tail); B.push(tail, hip, chest);
     let p: THREE.Bone = chest; for (let i = NECK; i <= HEAD; i++) p = add(p, JP[i], JP[i - 1]);
     for (const s of [1, -1]) { let q: THREE.Bone = chest, at = JP[B_CHEST]; for (let i = 0; i < 3; i++) { const w = ARM[i].clone().multiply(v3(s, 1, 1)); q = add(q, w, at); at = w; } }
-    const mat = plumeMaterial(art.plume, art.plumeN, this.air, this.glow, SHEET), m = new THREE.SkinnedMesh(coat(art.head.geo), mat); m.add(chest); m.updateMatrixWorld(true); const sk = new THREE.Skeleton(B); m.bind(sk); m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new V(), 1.6); this.body.add(m);
-    this.eyes = new Face(art.face); this.eyes.origin.copy(JP[HEAD]); const hm = this.eyes.dress(enchant(silky(new THREE.MeshStandardMaterial({ map: art.head.map, normalMap: art.head.nor, roughness: 0.62 })), this.glow, 'vec3(0.5, 1.6, 1.8)')); hm.color.setScalar(art.light); { const key = hm.customProgramCacheKey.bind(hm); hm.customProgramCacheKey = () => `loan-${key()}`; }
+    const mat = plumeMaterial(art.plume, art.plumeN, this.air, this.glow, SHEET, 0.6, fire), m = new THREE.SkinnedMesh(coat(art.head.geo), mat); m.add(chest); m.updateMatrixWorld(true); const sk = new THREE.Skeleton(B); m.bind(sk); m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new V(), 1.6); this.body.add(m);
+    this.eyes = new Face(art.face); this.eyes.origin.copy(JP[HEAD]); const hm = this.eyes.dress(enchant(silky(new THREE.MeshStandardMaterial({ map: art.head.map, normalMap: art.head.nor, roughness: 0.62 })), this.glow, tone)); hm.color.setScalar(art.light); { const key = hm.customProgramCacheKey.bind(hm); hm.customProgramCacheKey = () => `${art.dress ?? 'loan'}-${key()}`; }
     const hg = art.head.geo; if (!hg.getAttribute('skinIndex')) { const P = hg.getAttribute('position'), n = P.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), q = new V(); for (let i = 0; i < n; i++) spinePull(P.getZ(i) > JP[HEAD].z + 0.03 || P.getY(i) > JP[HEAD].y + 0.01 ? TOP : near(q.fromBufferAttribute(P, i), TOP - 0.6)).forEach(([b, w], j) => { si[i * 4 + j] = b; sw[i * 4 + j] = w; }); hg.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); hg.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }
     const h = new THREE.SkinnedMesh(hg, hm); h.bind(sk, new THREE.Matrix4()); h.castShadow = h.receiveShadow = true; h.boundingSphere = m.boundingSphere; this.body.add(h); this.body.scale.setScalar(span);
     this.tail = new Streamers(strands(B, span), mat); this.group.add(this.body, this.tail.mesh);
   }
   /** Chỗ mỏ trong thế giới. */
   beak(out: THREE.Vector3) { const j = this.eyes.spec.nose; return out.set(j[0], j[1], j[2]).sub(JP[HEAD]).applyMatrix4(this.bones[HEAD].matrixWorld); }
+  /** Mắt thứ `i` đang ở đâu, và đang cháy cỡ nào. */
+  eye(i: number, out: THREE.Vector3) { return this.eyes.eye(i, this.bones[HEAD], out); } get blaze() { return this.eyes.fury * (1 - this.eyes.shut); } get eyeWide() { return this.eyes.spec.eyes[0].w * this.body.scale.x; }
   /** Chóp một trong hai sợi đuôi dài, để rắc linh quang. */
   tip(out: THREE.Vector3) { return this.tail.tip(2 + Math.floor(Math.random() * 3), out); }
   /** `dir`: hướng bay. */

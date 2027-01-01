@@ -91,6 +91,8 @@ export class Sound {
   growl(v: number) { const k = 0.9 + Math.random() * 0.2; this.voice([84 * k, 96 * k, 90 * k, 78 * k], 0.95, v * 0.5, 'sawtooth', 0.8, [260, 700]); }
   /** Bò rừng rống: đục, dồn hơi. */
   bellow(v: number) { const k = 0.92 + Math.random() * 0.16; this.voice([98 * k, 152 * k, 138 * k, 82 * k], 1.6, v * 0.7, 'sawtooth', 0.32, [190, 470, 980]); this.burst(300, 120, 1.2, v * 0.3, 0.9); }
+  /** Tiếng côn ca: dài, trầm, ngân lên rồi lả xuống như từ đáy biển vọng lại. */
+  song(v: number, high = 1) { const k = (0.94 + Math.random() * 0.12) * high; this.voice([128 * k, 246 * k, 228 * k, 322 * k, 300 * k, 158 * k], 2.8, v * 0.34, 'sine', 0.05, [320, 760]); }
   /** Rắn khè. */
   hiss(v: number) { this.burst(5600, 3400, 1.0, v * 0.42, 0.7); this.burst(2600, 1900, 0.8, v * 0.16, 1.2); }
   /** Tiếng băng, tinh quang: chuỗi nốt trong vút chạy lên (`up`) hay vỡ xuống. */
