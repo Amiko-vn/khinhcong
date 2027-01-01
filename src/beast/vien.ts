@@ -114,10 +114,10 @@ export class Vien extends Thu {
     this.blades(dt); this.settle(dt, rage);
   }
   show(dt: number, near: boolean) {
-    this.all.visible = near; super.show(dt, near); if (!near) return; const g = this.pos;
+    this.all.visible = near; if (this.fly > 0) { const A = this.q.act; A.leap = Math.min(A.leap, 0.16); A.crouch = Math.max(A.crouch, 0.18); } /* đứng trên kiếm thì chân bám lưỡi, không duỗi ra */ super.show(dt, near); if (!near) return; const g = this.pos;
     this.swords.forEach((s, i) => {
-      let k = s.len; if (s.way === 'lung') this.slot(i, s.p, s.q); else if (s.way === 'chan') { const u = sstep(0, 0.35, s.t); s.p.lerp(this.o.set(g.x - this.dir.x * this.z * 0.5, g.y - 0.12, g.z - this.dir.z * this.z * 0.5), mix(0.2, 1, u)); s.q.slerp(new Q().setFromEuler(this.e.set(-Math.PI / 2, 0, 0)).premultiply(new Q().setFromAxisAngle(UP, this.yaw)), damp(14, dt)); k = s.len * mix(1, 2.5, u); }
-      this.steel.setMatrixAt(i, this.m.compose(s.p, s.q, this.s.setScalar(k)));
+      let k = s.len, /** Thanh dưới chân hoá cự kiếm: bề ngang nhân thêm. */ w = 1; if (s.way === 'lung') this.slot(i, s.p, s.q); else if (s.way === 'chan') { const u = sstep(0, 0.35, s.t); s.p.lerp(this.o.set(g.x - this.dir.x * this.z * 0.66, this.q.sole - this.z * 0.03, g.z - this.dir.z * this.z * 0.66), mix(0.2, 1, u)); s.q.slerp(new Q().setFromEuler(this.e.set(-Math.PI / 2, 0, 0)).premultiply(new Q().setFromAxisAngle(UP, this.yaw)), damp(14, dt)); k = s.len * mix(1, 3.5, u); w = mix(1, 1.9, u); }
+      this.steel.setMatrixAt(i, this.m.compose(s.p, s.q, this.s.set(k * w, k, k * w)));
     }); this.steel.instanceMatrix.needsUpdate = true;
   }
   protected tread(d: number) { if (d < 70 && this.spd > 2) for (const s of this.q.steps) { this.dust(s, this.spd > 7 ? 4 : 1, 1.8); if (d < 32) this.a.sound.thud(0.03 + 0.07 * clamp(this.spd / 14, 0, 1)); } }

@@ -95,6 +95,8 @@ export class Quad {
   }
   /** Chỗ một khớp đang đứng, toạ độ thế giới. */
   at(i: number, out = new V()) { return this.B[i].getWorldPosition(out); }
+  /** Cao độ của gan bàn chân thấp nhất lúc này. */
+  get sole() { let y = 1e9; for (const L of this.legs) y = Math.min(y, this.at(L.b + 3).y - L.foot.y * this.S.size); return y; }
   /** Chỗ của một vật cài vào khớp `i`, `p` là toạ độ trên khối gốc lúc nghỉ. */
   mount(i: number, p: [number, number, number], out: THREE.Matrix4) { const h = this.art.head[i]; return out.makeTranslation(p[0] - h.x, p[1] - h.y, p[2] - h.z).premultiply(this.B[i].matrixWorld); }
   /** Cỡ con thú; và 0 tới 1 lúc đang thở ra. */
