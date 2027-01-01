@@ -103,7 +103,8 @@ export class Wild {
   }
 
   /** Bay quá nửa vòng thế giới thì dời mọi thứ về phía bên kia: trả về quãng dời, người và máy quay dời theo. */
-  turn(p: THREE.Vector3) { const x = Math.abs(p.x) > LOOP / 2 ? -Math.sign(p.x) * LOOP : 0, z = Math.abs(p.z) > LOOP / 2 ? -Math.sign(p.z) * LOOP : 0; if (!x && !z) return null; for (const s of this.isles.values()) { s.group.position.x += x; s.group.position.z += z; s.x += x; s.z += z; for (const k of s.trees) this.world.veg.forest.shift(k, x, z); } return new V(x, 0, z); }
+  turn(p: THREE.Vector3) { const x = Math.abs(p.x) > LOOP / 2 ? -Math.sign(p.x) * LOOP : 0, z = Math.abs(p.z) > LOOP / 2 ? -Math.sign(p.z) * LOOP : 0; if (!x && !z) return null; for (const s of this.isles.values()) this.shift(s, x, z); return new V(x, 0, z); }
+  private shift(s: Site, x: number, z: number) { s.group.position.x += x; s.group.position.z += z; s.x += x; s.z += z; for (const k of s.trees) this.world.veg.forest.shift(k, x, z); }
   update(dt: number, p: THREE.Vector3, cam: THREE.Vector3) {
     this.here = wildAt(p.x, p.y, p.z)?.id ?? null; this.isle = this.here ? null : isleUnder(p.x, p.y, p.z); this.motes.update(dt, this.here ?? (this.isle ? airOf(this.isle, wrap(p.x - this.isle.x), wrap(p.z - this.isle.z)) : null), cam, VIEW.h); if (!this.worker) return;
     if (!this.busy && this.steps.length) { const f = this.steps.shift()!; try { const x = f(); if (x) { this.busy = true; x.catch(e => console.warn('miền', e)).finally(() => { this.busy = false; }); } } catch (e) { console.warn('miền', e); } }
@@ -119,7 +120,7 @@ export class Wild {
   private spot = new V();
   private stream(ci: number, cj: number, p: THREE.Vector3) {
     const R = Math.ceil(WILD.isle / CELL), want: [number, Isle, number, number][] = []; for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const o = isleAt(ci + i, cj + j); if (!o) continue; const x = p.x + wrap(o.x - p.x), z = p.z + wrap(o.z - p.z), d = Math.hypot(x - p.x, z - p.z); if (d < WILD.isle + CELL * 0.5) want.push([d, o, x, z]); } { const x = p.x + wrap(LAM.x - p.x), z = p.z + wrap(LAM.z - p.z), d = Math.hypot(x - p.x, z - p.z); if (d < WILD.isle + LAM.R) want.push([d, LAM, x, z]); }
-    want.sort((a, b) => a[0] - b[0]); for (const [, o, x, z] of want) if (!this.isles.has(`d${o.key}`)) { const s = this.site(`d${o.key}`, x, z, o.R * 1.36, null, o); this.isles.set(s.id, s); s.state = 'asked'; this.ask({ id: s.id, base: this.base, kind: 'isle', isle: o }); }
+    want.sort((a, b) => a[0] - b[0]); for (const [, o, x, z] of want) { const old = this.isles.get(`d${o.key}`); if (old) { if (Math.abs(old.x - x) + Math.abs(old.z - z) > 1) this.shift(old, x - old.x, z - old.z); /* hồi sinh ở nửa bên kia thế giới: dời đảo theo */ continue; } const s = this.site(`d${o.key}`, x, z, o.R * 1.36, null, o); this.isles.set(s.id, s); s.state = 'asked'; this.ask({ id: s.id, base: this.base, kind: 'isle', isle: o }); }
     for (const [id, s] of this.isles) if (Math.hypot(s.x - p.x, s.z - p.z) > WILD.drop + CELL * 0.6 && s.state === 'here') this.drop(id, s);
   }
   private drop(id: string, s: Site) { this.isles.delete(id); this.group.remove(s.group); s.near?.traverse(o => { const m = o as THREE.InstancedMesh; if (!m.isMesh) return; if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose(); if ((m.material as THREE.ShaderMaterial).isShaderMaterial) (m.material as THREE.Material).dispose(); }); if (s.body) { const i = this.world.bodies.indexOf(s.body); if (i > 0) this.world.bodies.splice(i, 1); } for (const k of s.trees) this.world.veg.forest.clear(k); }

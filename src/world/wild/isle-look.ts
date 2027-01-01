@@ -12,7 +12,7 @@ import { rng } from '../../core/noise';
 
 /** Mặt mũi từng kiểu đảo: đất, sắc nhà, không khí. `soil`: mượn đất của một miền ngoài khơi; không có thì dùng đất quần đảo nhuộm theo `turf`. `tone`: nhà cửa nhuộm theo miền nào. */
 interface Face { soil?: Exclude<Theme, 'thien'>; turf?: Turf; tone?: Theme; air?: Mood }
-const turf = (t: Partial<Turf>): Turf => ({ leaf: [0.2, 0.16, 0.06, 0], bed: [0, 0, 0, 1], grass: [1, 1, 1], rock: [1, 1, 1], sand: [0.50, 0.43, 0.30], ...t }), WHITE: [number, number, number] = [0.72, 0.68, 0.58];
+const turf = (t: Partial<Turf>): Turf => ({ leaf: [0.2, 0.16, 0.06, 0], bed: [0, 0, 0, 1], grass: [1, 1, 1], rock: [1, 1, 1], sand: [0.50, 0.43, 0.30], ...t }), WHITE: [number, number, number] = [0.56, 0.50, 0.39];
 export const FACE: Record<Look, Face> = {
   truc: { turf: turf({ leaf: [0.36, 0.31, 0.10, 0.5], bed: [0.7, 0, 0, 1.3], grass: [0.82, 1.02, 0.8] }), air: 'truc' },
   dao: { turf: turf({ leaf: [0.86, 0.42, 0.50, 0.85], grass: [1.05, 1.12, 0.9], sand: WHITE }), air: 'dao' },
@@ -21,12 +21,12 @@ export const FACE: Record<Look, Face> = {
   thach: { turf: turf({ rock: [0.96, 1.0, 1.02], bed: [0.1, 0, 0, 1.5] }) },
   hoa: { soil: 'huyet', tone: 'huyet', air: 'hoa' },
   bang: { soil: 'bang', tone: 'bang', air: 'tuyet' },
-  san: { turf: turf({ bed: [0, 0, 0.34, 0.6], sand: [0.80, 0.76, 0.66], grass: [1.1, 1.15, 0.85] }) },
+  san: { turf: turf({ bed: [0, 0, 0.34, 0.6], sand: [0.56, 0.50, 0.38], grass: [1.1, 1.15, 0.85] }) },
   cot: { soil: 'minh', tone: 'minh', air: 'cot' },
   kiem: { turf: turf({ bed: [0, 0.62, 0, 0.35], grass: [1.15, 0.98, 0.72], rock: [0.74, 0.77, 0.84] }), tone: 'chien', air: 'kiem' },
   tich: { turf: turf({ leaf: [0.24, 0.17, 0.05, 0.4], bed: [0.42, 0.2, 0, 1.6], grass: [0.9, 1.0, 0.72] }), air: 'tich' },
   loi: { turf: turf({ bed: [0, 0, 1, 0], sand: [0.082, 0.083, 0.092], rock: [0.40, 0.41, 0.50] }), air: 'loi' },
-  nguyet: { turf: turf({ sand: [0.76, 0.75, 0.72], grass: [0.92, 1.08, 0.95] }) },
+  nguyet: { turf: turf({ sand: [0.58, 0.55, 0.47], grass: [0.92, 1.08, 0.95] }) },
   treo: { turf: turf({ grass: [0.95, 0.98, 0.8], rock: [1.06, 1.02, 0.96] }) },
   sa: { soil: 'chien', air: 'sa' },
   quy: { turf: turf({ rock: [0.52, 0.56, 0.60], bed: [0.1, 0, 0, 1.5], grass: [0.95, 1.05, 0.8] }) },
