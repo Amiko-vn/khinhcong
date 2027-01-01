@@ -13,9 +13,22 @@ function shades(g: THREE.Object3D) {
     if (m.isInstancedMesh) { const i = new THREE.InstancedMesh(m.geometry, d, 0); i.instanceMatrix = m.instanceMatrix; i.count = m.count; out.add(i); } else if (!(o as THREE.SkinnedMesh).isSkinnedMesh) out.add(new THREE.Mesh(m.geometry, d));
   }); return out;
 }
+/** Mỗi kiểu (chất liệu, loại lưới, những dữ liệu đỉnh nó có) lấy một lưới làm mẫu: soạn chương trình cho mấy chục lưới giống hệt nhau thì chỉ tốn công. */
+function kinds(g: THREE.Object3D) {
+  const had = new Set<string>(), out: THREE.Object3D[] = []; g.traverse(o => { const m = o as THREE.InstancedMesh & THREE.SkinnedMesh & THREE.Sprite; if (!m.material || !(m.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || m.isSprite)) return;
+    const k = `${[m.material].flat().map(a => a.uuid)}|${m.isInstancedMesh ? (m.instanceColor ? 2 : 1) : 0}${+!!m.isSkinnedMesh}${+!!m.receiveShadow}${o.type}|${m.geometry ? Object.keys(m.geometry.attributes).sort() + '|' + Object.entries(m.geometry.morphAttributes).map(([n, l]) => n + l.length) : ''}`; if (!had.has(k)) { had.add(k); out.push(o); } }); return out;
+}
+/** Soạn chương trình cho từng mẫu, hết chừng 3 phần nghìn giây thì nghỉ sang khung sau: soạn một lèo cả miền mất tới 20 phần nghìn giây, đang bay là khựng. */
+async function brew(r: THREE.WebGLRenderer, list: THREE.Object3D[], cam: THREE.Camera, scene: THREE.Scene, rt: THREE.WebGLRenderTarget | null, shade: boolean) {
+  for (let i = 0; i < list.length;) {
+    const old = r.getRenderTarget(), fog = scene.fog, end = performance.now() + 3; r.setRenderTarget(rt); if (shade) scene.fog = null; // lượt vẽ bóng không có sương
+    try { do { const o = list[i++], kids = o.children; o.children = []; try { r.compile(o, cam, scene); } finally { o.children = kids; } } while (i < list.length && performance.now() < end); } finally { scene.fog = fog; r.setRenderTarget(old); }
+    if (i < list.length) await frame();
+  }
+}
 /** Dịch trước mọi chương trình vẽ của `g` cho khung `rt`, rồi nhận từng cái một. `compileAsync` của three chỉ chờ chương trình cuối cùng của mỗi chất liệu, nên chất liệu dùng cho cả lưới thường lẫn lưới nhân bản thì hiện hình lần đầu vẫn khựng. */
 export async function warm(r: THREE.WebGLRenderer, g: THREE.Object3D, cam: THREE.Camera, scene: THREE.Scene, rt: THREE.WebGLRenderTarget | null) {
-  const old = r.getRenderTarget(), all = r.info.programs as unknown as Program[]; const dim = shades(g); r.setRenderTarget(rt); try { r.compile(g, cam, scene); if (dim.children.length) { const fog = scene.fog; scene.fog = null; /* lượt vẽ bóng không có sương */ try { r.compile(dim, cam, scene); } finally { scene.fog = fog; } } } finally { r.setRenderTarget(old); }
+  const all = r.info.programs as unknown as Program[], dim = shades(g); await brew(r, kinds(g), cam, scene, rt, false); if (dim.children.length) await brew(r, dim.children, cam, scene, rt, true);
   const mine = all.filter(p => !seen.has(p)); for (const end = performance.now() + 20000; mine.some(p => !p.isReady()) && performance.now() < end;) await frame();
   for (let i = 0; i < mine.length; i++) { const p = mine[i]; if (seen.has(p)) continue; seen.add(p); if (!all.includes(p)) continue; p.getUniforms(); p.getAttributes(); if (i % EACH === EACH - 1) await frame(); }
   await ink(r, g, cam, scene, rt);

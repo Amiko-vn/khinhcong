@@ -27,7 +27,7 @@ const VERT = 'varying vec2 vU; varying float vD; void main(){ vU = uv; vec4 m = 
 /** `uMode` 0: tranh thường; 1: vành kiếm khí, hiện dần theo góc quét; 2: trận đồ, hiện từ tâm ra; 3: tia sao loé; 4: hiện từ dưới lên; 5: trăng khuyết. `uMono`: chỉ lấy sáng tối của tranh rồi tô màu `uC`. `uGone`: tan dần, chỗ tối tan trước. */
 const TINT = `uniform sampler2D uMap; uniform float uTime, uA, uK, uGone, uWarp, uMono, uMode, uSeed, uDark, uDir; uniform vec3 uC; varying vec2 vU;
   float h2(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
-  vec4 ink(vec2 u, float a){ vec2 e = smoothstep(vec2(0.0), vec2(0.05), u) * smoothstep(vec2(1.0), vec2(0.95), u); vec3 c = texture2D(uMap, u).rgb; c = max(c - 0.035, 0.0) * 1.037; float l = max(c.r, max(c.g, c.b)); c = mix(c * c * 1.75, uC * l * l * 1.1 + vec3(0.62) * pow(l, 6.0), uMono); float g = n2(u * vec2(7.0, 7.0) + uSeed) * 0.6 + n2(u * 19.0 - uSeed) * 0.4, k = a * e.x * e.y * smoothstep(uGone * 1.35 - 0.35, uGone * 1.35, l * 0.65 + g * 0.45); return vec4(c * k, smoothstep(0.03, 0.42, l) * uDark * k); }`;
+  vec4 ink(vec2 u, float a){ vec2 e = smoothstep(vec2(0.0), vec2(0.05), u) * smoothstep(vec2(1.0), vec2(0.95), u); vec3 c = texture2D(uMap, u).rgb; c = max(c - 0.035, 0.0) * 1.037; float l = max(c.r, max(c.g, c.b)); if (l <= 0.0) discard; /* nền đen: ra đúng số 0, khỏi tính tiếp, khỏi trộn vào khung; tranh phủ kín màn hình thì phần này là phần lớn */ c = mix(c * c * 1.75, uC * l * l * 1.1 + vec3(0.62) * pow(l, 6.0), uMono); float k = a * e.x * e.y; if (uGone > 0.0) { float g = n2(u * vec2(7.0, 7.0) + uSeed) * 0.6 + n2(u * 19.0 - uSeed) * 0.4; k *= smoothstep(uGone * 1.35 - 0.35, uGone * 1.35, l * 0.65 + g * 0.45); } return vec4(c * k, smoothstep(0.03, 0.42, l) * uDark * k); }`;
 const FRAG = `${TINT} varying float vD;
   void main(){ vec2 u = vU, p = vU * 2.0 - 1.0; float a = uA * (uMode > 1.5 && uMode < 2.5 ? smoothstep(0.4, 2.2, vD) : smoothstep(1.4, 6.5, vD)); /* sát ống kính thì tan ra, khỏi che kín màn hình */ if (uWarp > 0.0) u += (vec2(n2(vU * vec2(5.0, 4.0) + vec2(uSeed, -uTime * 1.9)), n2(vU * vec2(6.0, 4.0) + vec2(-uSeed, -uTime * 1.6))) - 0.5) * uWarp;
     if (uMode > 2.5 && uMode < 3.5) { vec2 q = abs(p); float s = exp(-q.y * 34.0) * pow(max(0.0, 1.0 - q.x), 2.2) + exp(-q.x * 34.0) * pow(max(0.0, 1.0 - q.y), 2.2) * 0.8, c = exp(-dot(p, p) * 22.0); vec2 d = abs(vec2(p.x + p.y, p.x - p.y)) * 0.707; s += (exp(-d.x * 46.0) * pow(max(0.0, 1.0 - d.y * 1.9), 2.0) + exp(-d.y * 46.0) * pow(max(0.0, 1.0 - d.x * 1.9), 2.0)) * 0.5; gl_FragColor = vec4((uC * (s + c * 1.2) + vec3(1.0) * pow(min(1.0, s * 0.8 + c), 3.0)) * a, (s + c) * 0.35 * a); return; }
@@ -121,7 +121,7 @@ export class Brush {
   drop(b: Body) { for (const s of this.strips) if (s.body === b) { s.body = null; s.left = 0; } }
 
   update(dt: number, cam: THREE.Vector3) {
-    this.forms.update(dt);
+    this.forms.update(dt, cam);
     const e = new V(), s = new V(), M = new THREE.Matrix4();
     for (const c of this.cards) if (c.on) {
       c.t += dt; const k = c.t / c.life; if (k >= 1 || c.tick?.(c, k, dt) === false) { c.on = false; c.m.visible = false; continue; } const m = c.m; m.visible = true; e.subVectors(cam, m.position);
