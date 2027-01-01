@@ -27,7 +27,7 @@ export class World {
   sun = new THREE.DirectionalLight(0xffe2b8, 3.6);
   /** Các khối đất đang có va chạm: đầu tiên luôn là quần đảo cũ, sau đó là các miền xa và đảo nhỏ. */ bodies: Body[] = []; wild!: Wild; private last!: Body; private ring!: THREE.Object3D; private ocean!: THREE.Object3D;
   sky!: THREE.Mesh;
-  /** Những khối không bao giờ dời chỗ. */ private still: THREE.Object3D[] = [];
+  /** Những khối không bao giờ dời chỗ. */ private still: THREE.Object3D[] = []; /** Núi đá, nhà cửa quần đảo cũ: vòng trùm và đỉnh cao nhất, để biết khi nào khuất hẳn. */ private home = { all: [] as THREE.Object3D[], R: 0, top: 0 };
   /** Mặt trong của đất đá. */ private hollow: THREE.Group[] = []; private rocks: (p: THREE.Vector3) => void = () => {}; ground!: Ground; /** Ảnh tiên thảo. */ herbs!: THREE.Texture;
   veg!: ReturnType<typeof buildVegetation>;
   private detail: (p: THREE.Vector3) => void = () => {};
@@ -81,6 +81,9 @@ export class World {
     pm.dispose(); await tick();
     this.veg.forest.bake(renderer); await tick(); this.bakeFarShadow(renderer); await tick();
     for (const g of this.still) { g.updateMatrixWorld(true); g.updateMatrixWorld = () => {}; } // núi đá, nhà cửa, cây cối không bao giờ dời chỗ: khỏi duyệt lại mấy trăm vật ở mỗi lượt vẽ
+    { const H = this.home, q = new THREE.Box3(), tall = new Map<THREE.BufferAttribute, THREE.Box3>(); H.all = this.still.filter(g => !this.hollow.includes(g as THREE.Group) && g !== this.veg.group); // đỉnh thật, tính theo từng đỉnh lưới: hình cầu trùm cả ngôi chùa thì cao tới nghìn mét
+      const box = (g: THREE.BufferGeometry) => { const P = g.getAttribute('position') as THREE.BufferAttribute; return tall.get(P) ?? tall.set(P, new THREE.Box3().setFromBufferAttribute(P)).get(P)!; }, put = () => { H.R = Math.max(H.R, Math.hypot(Math.max(-q.min.x, q.max.x), Math.max(-q.min.z, q.max.z))); H.top = Math.max(H.top, q.max.y); }, M = new THREE.Matrix4();
+      for (const g of H.all) g.traverse(o => { const m = o as THREE.InstancedMesh; if (!m.isMesh || !m.geometry.getAttribute('position')) return; if (m.isInstancedMesh) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); q.copy(box(m.geometry)).applyMatrix4(M.premultiply(m.matrixWorld)); put(); } else { q.copy(box(m.geometry)).applyMatrix4(m.matrixWorld); put(); } }); }
   }
   /** Chụp bóng đổ của cả quần đảo một lần; vùng quanh người chơi vẫn dùng bóng nét tính theo từng khung hình. */
   private bakeFarShadow(r: THREE.WebGLRenderer) {
@@ -100,7 +103,7 @@ export class World {
   update(cam: THREE.PerspectiveCamera, hero: THREE.Vector3) {
     // vòng núi xa trôi theo người một phần nên không bao giờ tới nơi, và nối liền khi vòng quanh thế giới; mặt biển đi theo máy
     { const c = cam.position, u = (v: number) => v - 850 * Math.sin((v / LOOP) * Math.PI * 2); this.ring.position.set(u(c.x), 0, u(c.z)); this.ocean.position.set(Math.round(c.x / 50) * 50, 0, Math.round(c.z / 50) * 50); }
-    for (const h of this.hollow) h.visible = U.uSunk.value > 0.01; this.rocks(cam.position); cam.updateMatrixWorld(); this.eye.copy(cam.matrixWorld); U.uCloudT.value.set(U.uTime.value * 0.0052, U.uTime.value * 0.0024); U.uHero.value.copy(hero); U.uHeroV.value.set(hero.x, hero.y + 1, hero.z).applyMatrix4(cam.matrixWorldInverse).negate();
+    this.wild.veil(cam.position); { const off = this.wild.veiled(cam.position, 0, 0, this.home.R, this.home.top); for (const g of this.home.all) g.visible = !off; } for (const h of this.hollow) h.visible = U.uSunk.value > 0.01; this.rocks(cam.position); cam.updateMatrixWorld(); this.eye.copy(cam.matrixWorld); U.uCloudT.value.set(U.uTime.value * 0.0052, U.uTime.value * 0.0024); U.uHero.value.copy(hero); U.uHeroV.value.set(hero.x, hero.y + 1, hero.z).applyMatrix4(cam.matrixWorldInverse).negate();
     const v = this.veg, sh = this.sun.shadow; v.forest.update(cam, U.uSunk.value, this.buried); v.forest.shadows(this.sun.target.position); v.grass.update(cam); v.flowers.update(cam); v.isle.update(cam); v.lawn.update(cam); this.detail(cam.position);
     this.sun.updateMatrixWorld(); this.sun.target.updateMatrixWorld(); sh.updateMatrices(this.sun);
     const n = sh.matrix.elements, f = this.farM.elements, S = U.uFarS.value, O = U.uFarO.value, p = this.sun.target.position, at = (e: number[], i: number) => e[i] * p.x + e[4 + i] * p.y + e[8 + i] * p.z + e[12 + i];
