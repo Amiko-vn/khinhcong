@@ -22,7 +22,7 @@ interface Sort { model: Model; name: string; size: [number, number]; coats: [num
 const SORTS: Record<Kind, Sort> = {
   huou: { model: 'loc', name: 'Linh Lộc', size: [1.5, 0.86], coats: [[1, 1, 1], [1.04, 0.84, 0.62], [0.98, 0.72, 0.48], [0.80, 0.88, 1.0]], shy: 8, walk: 1.25, run: 10.5, hue: [0.75, 1.5, 1.35], gentle: { lit: [0.15, 0.5] } },
   cao: { model: 'ly', name: 'Tiểu Linh Hồ', size: [1.15, 0.72], coats: [[1, 1, 1], [1.06, 0.90, 0.70], [0.82, 0.88, 1.0]], shy: 7, walk: 1.15, run: 9, hue: [1.9, 0.9, 0.5], gentle: { lit: [0.2, 0.6] } },
-  khi: { model: 'vien', name: 'Kim Ti Hầu', size: [1.55, 0.95], coats: [[1.10, 0.76, 0.36], [1.05, 0.84, 0.52], [0.96, 0.66, 0.34]], shy: 7, walk: 1.2, run: 8, hue: [2.0, 1.35, 0.5], gentle: { lit: [0.15, 0.4], pupil: 0 } },
+  khi: { model: 'vien', name: 'Kim Mao Viên', size: [1.55, 0.95], coats: [[1.10, 0.76, 0.36], [1.05, 0.84, 0.52], [0.96, 0.66, 0.34]], shy: 7, walk: 1.2, run: 8, hue: [2.0, 1.35, 0.5], gentle: { lit: [0.15, 0.4], pupil: 0 } },
   rua: { model: 'quy', name: 'Tiểu Linh Quy', size: [1.5, 0.8], coats: [[1, 1, 1], [0.92, 1.02, 0.88], [1.05, 0.96, 0.82]], shy: 5, walk: 0.42, run: 0.9, hue: [0.6, 1.6, 0.6], gentle: { lit: [0.15, 0.4], pupil: 0 } },
   trau: { model: 'nguu', name: 'Thanh Ngưu', size: [2.7, 1.5], coats: [[0.86, 1.0, 0.94], [0.94, 0.94, 0.94], [1.0, 0.90, 0.80]], shy: 6, walk: 1.1, run: 8.5, hue: [0.6, 1.2, 1.1], gentle: { lit: [0.1, 0.3], pupil: -1 }, breed: { shine: 'vec3(0.0)', light: 1.9 } },
   gau: { model: 'hung', name: 'Tuyết Hùng con', size: [2.0, 1.3], coats: [[1, 1, 1], [0.96, 0.98, 1.0]], shy: 6, walk: 1.0, run: 7.5, hue: [0.7, 1.35, 1.9], gentle: { lit: [0.2, 0.5], pupil: 0 } },
