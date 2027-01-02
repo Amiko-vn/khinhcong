@@ -54,7 +54,7 @@ export async function blocks(f: string) {
 
 /** Xa hơn mỗi mức này (mét) thì đổi sang khối thưa hơn; quá mức cuối chỉ còn đốm sáng và dải kiếm quang. */
 export const FAR = [16, 70, 420];
-const MAX = 40, NT = 24;
+const MAX = 64, NT = 24; // 46 người lúc này: thiếu chỗ thì những người đứng cuối danh sách bay mà dưới chân không có kiếm
 interface Kind { s: Stance; lod: THREE.InstancedMesh[]; ready: boolean; asked: boolean; group: THREE.Group }
 /** Phi kiếm của môn sinh: dài, nửa bề ngang (mét). */
 const SWORD = [2.3, 0.105];
@@ -65,7 +65,7 @@ export class Troop {
   private kit: [THREE.WebGLRenderer, THREE.Camera, THREE.Scene, THREE.WebGLRenderTarget] | null = null;
   constructor(stances: Stance[]) {
     this.kinds = stances.map(s => ({ s, lod: [], ready: false, asked: false, group: new THREE.Group() })); for (const k of this.kinds) this.group.add(k.group);
-    this.swords = this.forge(); this.tails = this.ribbon(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX * 3), 3)); g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(MAX), 1));
+    this.swords = Troop.forge(); this.tails = this.ribbon(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX * 3), 3)); g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(MAX), 1));
     // từ xa: mỗi người là một đốm sáng, cả hàng thành hình chữ V lấp lánh giữa trời
     this.dots = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime, uMap: { value: haloTex() }, uH: { value: 1080 } }, vertexShader: 'attribute float aA; uniform float uTime, uH; varying float vA; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; float d = -m.z, s = 2.1 * projectionMatrix[1][1] * uH * 0.5 / max(d, 1.0); gl_PointSize = clamp(s, 7.0 * uH / 1080.0, 60.0); vA = aA * (0.8 + 0.2 * sin(uTime * 3.0 + position.y * 9.0)); }', fragmentShader: 'uniform sampler2D uMap; varying float vA; void main(){ float a = texture2D(uMap, gl_PointCoord).a; gl_FragColor = vec4(vec3(0.62, 0.86, 1.10) * a * vA, 1.0); }' }));
     this.dots.frustumCulled = false; this.dots.renderOrder = 6; this.group.add(this.swords, this.tails, this.dots, this.chip(stances[0]));
@@ -105,11 +105,11 @@ vec3 roundN = normalize(normalize((vRest - uFace) / vec3(1.0, 1.35, 1.12)) * mat
     const o = new THREE.InstancedMesh(g, m, 1); o.setMatrixAt(0, M.makeTranslation(0, -900, 0)); o.castShadow = o.receiveShadow = true; o.customDepthMaterial = d; o.frustumCulled = o.visible = false; return o;
   }
   /** Phi kiếm của môn sinh: lưỡi thép ánh lam, rãnh kiếm có linh quang chạy; chung một khối cho mọi người. */
-  private forge() {
+  static forge(max = MAX) {
     const L = 2.2, w = 0.098, p = swordParts(L, w, 0.018, 0.078), tint = (g: THREE.BufferGeometry, c: number, e: number) => { const n = g.index ? g.toNonIndexed() : g.clone(), k = n.getAttribute('position').count, a = new Float32Array(k * 4), q = new THREE.Color(c); for (let i = 0; i < k; i++) a.set([q.r, q.g, q.b, e], i * 4); if (!n.getAttribute('normal')) n.computeVertexNormals(); const o = new THREE.BufferGeometry(); o.setAttribute('position', n.getAttribute('position')); o.setAttribute('normal', n.getAttribute('normal')); o.setAttribute('aT', new THREE.BufferAttribute(a, 4)); return o; };
     const parts = [tint(p.blade, 0xb9d3e6, 1), tint(p.guard, 0xc9b27a, 0), tint(p.grip, 0x1d2c4c, 0), tint(p.pommel, 0xc9b27a, 0)], tot = parts.reduce((a, g) => a + g.getAttribute('position').count, 0), g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['aT', 4]] as const) { const a = new Float32Array(tot * n); let o = 0; for (const q of parts) { a.set(q.getAttribute(k).array as Float32Array, o); o += q.getAttribute(k).array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, n)); }
     g.rotateX(-Math.PI / 2).translate(0, -0.018, -L * 0.42); const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.24, metalness: 0.88, envMapIntensity: 1.25 }); m.onBeforeCompile = s => { s.uniforms.uTime = uTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aT; varying vec4 vT; varying vec3 vL; varying float vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = aT; vL = position; vS = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.11;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vT; varying vec3 vL; varying float vS; uniform float uTime;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vT.rgb;').replace('#include <emissivemap_fragment>', `float x = abs(vL.x) / ${w}; totalEmissiveRadiance += vec3(0.22, 0.66, 1.05) * vT.a * (0.05 + 0.75 * smoothstep(0.30, 0.10, x) * (0.5 + 0.5 * sin(vL.z * 6.0 - uTime * 6.0)) + 0.45 * smoothstep(0.62, 0.98, x));`); }; m.customProgramCacheKey = () => 'kiem-mon-sinh';
-    const o = new THREE.InstancedMesh(g, outdoors(m), MAX); o.count = 0; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.setColorAt(0, WHITE); return o;
+    const o = new THREE.InstancedMesh(g, outdoors(m), max); o.count = 0; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.setColorAt(0, WHITE); return o;
   }
   private ribbon() {
     const g = new THREE.BufferGeometry(), idx: number[] = []; for (let r = 0; r < MAX; r++) for (let i = 0; i < NT - 1; i++) { const o = (r * NT + i) * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX * NT * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(MAX * NT * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);

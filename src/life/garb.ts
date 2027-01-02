@@ -1,11 +1,15 @@
+import type { Tay } from './sleeve';
 /** Số đo may tà áo cho từng người (mét, theo dáng gốc của khối, bàn chân ở y = 0). */
 export interface Garb {
+  /** Ống tay áo rộng may rời; không có thì tay áo nằm liền trên thân. */ tay?: Tay;
   /** Miệng áo nằm khuất trong đai: cao, nửa rộng, nửa dày, tâm z; mép dưới của đai. */ tie: readonly [number, number, number, number]; edge: number;
   /** Gấu: cao, nửa rộng, nửa dày, tâm z. */ hem: readonly [number, number, number, number];
   /** Nửa bề ngang tà trước và vạt sau, ở đai rồi ở gấu. */ front: readonly number[]; back: readonly number[]; /** Váy dài chấm đất, đo từ tranh toàn thân: nửa rộng, nửa dày, tâm z của cả váy, cách đều từ đai xuống gấu. Có thì thay cho phép nội suy thẳng từ `tie` tới `hem`. */ flow?: { w: readonly number[]; d: readonly number[]; z: readonly number[] };
   /** Hông nở thêm dưới đai (mét mỗi bên). */ hips?: number;
   /** Quần, giày dày mỏng so với nhân vật chính. */ leg: number; /** Nếp xếp sâu cỡ nào. */ pleat: number; /** Hai khe bên tà trước hé rộng cỡ nào khi đứng yên: 0 khép kín, 1 như nhân vật chính. */ slit: number; /** Dây ngọc đeo ở đai: màu lụa, màu ngọc (sRGB, mã hex), vành vàng hay bạc; dài so với nhân vật chính. */ jade?: readonly [number, number, 'vang' | 'bac', number?]; /** Dải lụa thả quanh người: màu ở đai, màu ở cuối dải (sRGB, mã hex), dài so với tà. Có dải lụa thì chỉ vàng thêu trên áo cũng ánh kim. */ sash?: readonly [number, number, number?]; /** Mặt trong của tà (sRGB). */ inner: readonly [number, number, number]; /** Màu tóc dài, không ghi thì đen. */ hair?: readonly [number, number, number];
 }
+/** Mặt sau của váy cách trục người bao xa ở độ cao `y` (áo may theo tranh); cao hơn đai, hay áo không đo từ tranh, thì 0. Mái tóc dài tựa lên đây. */
+export const rump = (g: Garb) => { const F = g.flow, n = F ? F.d.length - 1 : 0, top = g.tie[0], drop = top - g.hem[0]; return (y: number) => { const x = Math.min(1, (top - y) / drop) * n; if (!F || x < 0) return 0; const i = Math.min(n - 1, Math.floor(x)), f = x - i; return (F.d[i] - F.z[i]) * (1 - f) + (F.d[i + 1] - F.z[i + 1]) * f + 0.013; }; };
 const woman = (edge: number, a: number, b: number, z: number, hem: number, o: Partial<Garb> = {}): Garb => ({ tie: [edge + 0.025, a, b, z], edge, hem: [hem, 0.262, 0.205, z - 0.014], front: [0.078, 0.104], back: [0.078, 0.132], hips: 0.026, hair: [0.150, 0.146, 0.156], leg: 1.04, pleat: 1, slit: 0.1, inner: [0.62, 0.68, 0.74], ...o });
 const man = (edge: number, a: number, b: number, z: number, hem: number, o: Partial<Garb> = {}): Garb => woman(edge, a, b, z, hem, { hem: [hem, 0.290, 0.190, z - 0.014], hips: 0, hair: [0.160, 0.153, 0.156], front: [0.086, 0.110], back: [0.080, 0.126], leg: 1.08, pleat: 0.8, slit: 0.85, ...o });
 export const GARB: Record<string, Garb> = {

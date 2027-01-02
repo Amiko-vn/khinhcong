@@ -4,6 +4,7 @@ import { LEN, pendant, type Gems } from '../player/tassel';
 import { Drape, LEG, Stance, type Cut, type P3, type Weather } from '../player/drape';
 import { BELLY, FOOT, HIP, SHIN, THIGH, type Rest } from './frame';
 import { write as rim } from './hull';
+import { bag, Sleeve, SLEEVE_GLSL, SPAN } from './sleeve';
 import type { Garb } from './garb';
 
 /**
@@ -14,7 +15,7 @@ const V = THREE.Vector3, Q4 = THREE.Quaternion, ROWS = 12, /** Mép trước c�
 /** Số điểm điều khiển của một bộ tà áo; mỗi người thêm ba điểm ảnh ghi chỗ của hông. */
 /** Váy trong khép kín của đạo hữu nữ: mảnh thứ mười, một ống vải quây quanh hai chân. */
 const TUBE = 9;
-export const KNOTS = AT[TUBE] + COLS[TUBE] * ROWS, WIDE = KNOTS + 3;
+export const KNOTS = AT[TUBE] + COLS[TUBE] * ROWS, WIDE = KNOTS + 3 + SPAN * 2;
 
 /** Trị số tại `k` (0 ở đai, 1 ở gấu) trong dãy số đo cách đều nhau. */
 const along = (a: readonly number[], k: number) => { const x = Math.max(0, Math.min(1, k)) * (a.length - 1), i = Math.min(a.length - 2, Math.floor(x)); return a[i] + (a[i + 1] - a[i]) * (x - i) + Math.max(0, k - 1) * (a[a.length - 1] - a[a.length - 2]) * (a.length - 1); };
@@ -39,13 +40,14 @@ function cuts(g: Garb, hip: P3): Cut[] {
 
 /** Bộ tà áo của một người. */
 export class Robe {
-  readonly drape: Drape; private now = new Stance(); private vel = new V(); private shove = new V(); private calm = 0; private fresh = true; private hip: THREE.Vector3; private r0: THREE.Vector3[]; private spots: [number, THREE.Vector3][]; /** Mới tính xong, cần gửi lên card. */ stale = true;
+  readonly drape: Drape; /** Hai ống tay áo rộng may rời. */ readonly sleeves: [Sleeve, Sleeve] | null = null; private now = new Stance(); private vel = new V(); private shove = new V(); private calm = 0; private fresh = true; private hip: THREE.Vector3; private r0: THREE.Vector3[]; private spots: [number, THREE.Vector3][]; /** Mới tính xong, cần gửi lên card. */ stale = true;
   private v = new V(); private q = new Q4(); private e = new Q4(); private air: Weather = { air: new V(), push: new V(), floor: -9, calm: 0 };
   constructor(rest: Rest, readonly garb: Garb) {
     const g = garb, R = (this.r0 = rest.j.map(p => new V(...p))), h = (this.hip = R[HIP]), end = COLS[2] - 1, k = g.leg, fat = (a: number[]) => a.map((x, i) => (i ? x * k + (i === 2 || i === 3 ? 0.010 : 0) : x)) /* gối và ống quần phồng thêm một phân */, lap = (over: number, cols: number[], under: number, from: number, to: number, share: number, rim: number[]) => ({ over, cols, under, from, to, gap: 0.011, share, rim });
     this.spots = [0, 1].flatMap((i): [number, THREE.Vector3][] => { const s = i ? -1 : 1, t = R[THIGH + i], n = R[SHIN + i], f = R[FOOT + i]; return [[THIGH + i, new V(0, 0, 0.022).add(t)], [SHIN + i, new V(0, 0, 0.002).add(n)], [SHIN + i, new V(0, 0.01, 0.010).add(f)], [FOOT + i, new V(s * 0.012, -0.030, rest.toe * 0.92).add(f)], [FOOT + i, new V(0, -0.034, -0.050).add(f)]]; });
     const stand = this.spots.flatMap(([, p]) => [p.x - h.x, p.y - h.y, p.z - h.z]), last = [end, end - 1];
     this.drape = new Drape(cuts(g, [h.x, h.y, h.z]), [lap(1, [0, 1, 2], 2, end - 3, end, 0.4, last), lap(1, [5, 4, 3], 3, end - 3, end, 0.4, last), lap(0, [4, 3, 2], 2, FLAP, FLAP + 2, 0.6, [FLAP, FLAP + 1]), lap(0, [0, 1, 2], 3, FLAP, FLAP + 2, 0.6, [FLAP, FLAP + 1]), lap(0, [], 2, 0, FLAP, 1, [0, 1]), lap(0, [], 3, 0, FLAP, 1, [0, 1]), { ...lap(4, [0], 2, 0, FLAP + 3, 0.05, []), gap: 0.013, hang: 0.51 }, { ...lap(4, [0], 0, 1, 4, 0.05, []), gap: 0.013, reach: 1.6, hang: 0.51 }, ...(bands(g) ? [5, 7].flatMap(m => [{ ...lap(m, [0, 1], 1, 0, 5, 0.06, []), gap: 0.014, reach: 1.2 }, { ...lap(m + 1, [0, 1], 0, 0, 4, 0.06, []), gap: 0.015, reach: 1.2 }]) : [])], [], NIL, { belt: [g.tie[1] + 0.016, g.tie[2] + 0.014, g.tie[3] - h.z, g.edge - h.y + 0.004], hip: [g.tie[1] * 0.97, 0.15, g.tie[2] * 0.90, 0.01, g.tie[3] - h.z], fore: fat(LEG.fore), rear: fat(LEG.rear), stand });
+    if (g.tay) this.sleeves = [new Sleeve(rest, 0, g.tay), new Sleeve(rest, 1, g.tay)];
     this.drape.pace = 0.0034; this.drape.most = 8;
   }
   /** Váy trong: mỗi hàng là một vòng căng quanh hai chân (bao của hai hình tròn), nên bước dài hay nhấc gối thì vòng dài ra theo, khe tà mở vẫn chỉ thấy váy. */
@@ -65,9 +67,10 @@ export class Robe {
       }
     } this.first = false;
   }
-  reset() { this.first = true; this.fresh = true; this.drape.lay = 0; this.drape.reset(); this.shove.set(0, 0, 0); }
+  reset() { if (this.sleeves) for (const s of this.sleeves) s.fresh = true; this.first = true; this.fresh = true; this.drape.lay = 0; this.drape.reset(); this.shove.set(0, 0, 0); }
   /** Mỗi khung hình chia làm mấy bước nhỏ: người đứng xa thì ít bước cho nhẹ. */
-  finer(n: number) { const d = this.drape; d.least = n; d.pace = 0.0102 / n; d.most = n * 3; }
+  /** Tay áo cũng vậy. */ fine = 1;
+  finer(n: number) { const d = this.drape; this.fine = n; d.least = n; d.pace = 0.0102 / n; d.most = n * 3; }
   /** Dời sang chỗ khác mà vải đi theo nguyên vẹn. */
   hold() { this.drape.moved = true; }
   /** `q`, `j`: hướng và gốc của các khúc xương (gốc ở chân người, chưa phóng to). `vel`, `wind`: của người, của gió; `floor`: mặt đất so với chân người, rất thấp là đang bay; `rest`: đang đứng yên trên đất. */
@@ -102,6 +105,7 @@ export class Robe {
   write(out: Float32Array, row: number, q: THREE.Quaternion, p: THREE.Vector3, grow: number) {
     const { P } = this.drape; let o = row * WIDE * 4; const end = o + KNOTS * 4; for (let i = 0; i < P.length; i += 3, o += 4) { out[o] = P[i]; out[o + 1] = P[i + 1]; out[o + 2] = P[i + 2]; } const U = this.under; if (U) { o = (row * WIDE + AT[TUBE]) * 4; for (let i = 0; i < U.length; i += 3, o += 4) { out[o] = U[i]; out[o + 1] = U[i + 1]; out[o + 2] = U[i + 2]; } } o = end;
     const e = M.makeRotationFromQuaternion(q).elements; for (let r = 0; r < 3; r++, o += 4) { out[o] = e[r] * grow; out[o + 1] = e[4 + r] * grow; out[o + 2] = e[8 + r] * grow; out[o + 3] = (r ? (r > 1 ? p.z : p.y) : p.x) * grow; }
+    if (this.sleeves) for (const s of this.sleeves) { s.write(out, o, grow); o += SPAN * 4; }
   }
 }
 /** Gấu váy trong dài tới đâu dọc ống chân: qua khỏi cổ chân một chút là 1. */
@@ -114,26 +118,28 @@ const WEAVE = /* glsl */ `
 uniform highp sampler2D uCloth; attribute vec4 iSelf; attribute vec4 aCut; varying vec2 vTile; varying vec2 vSelf;
 vec4 bs(float t, float i, float n){ float u = 1.0 - t; vec4 w = vec4(u * u * u, 3.0 * t * t * t - 6.0 * t * t + 4.0, 3.0 * u * u * u - 6.0 * u * u + 4.0, t * t * t) / 6.0; if (i < 0.5) w = vec4(0.0, w.y + 2.0 * w.x, w.z - w.x, w.w); if (i > n - 2.5) w = vec4(w.x, w.y - w.w, w.z + 2.0 * w.w, 0.0); return w; }
 vec4 bd(float t, float i, float n){ float u = 1.0 - t; vec4 w = vec4(-u * u, 3.0 * t * t - 4.0 * t, -3.0 * u * u + 4.0 * u, t * t) * 0.5; if (i < 0.5) w = vec4(0.0, w.y + 2.0 * w.x, w.z - w.x, w.w); if (i > n - 2.5) w = vec4(w.x, w.y - w.w, w.z + 2.0 * w.w, 0.0); return w; }
+${SLEEVE_GLSL}
 void sew(out vec3 P, out vec3 N){
-  int y = int(iSelf.x + 0.5); float C = aCut.y, R = ${ROWS}.0, i = min(floor(position.x), C - 2.0), k = min(floor(position.y), R - 2.0); vec4 a = bs(position.x - i, i, C), da = bd(position.x - i, i, C), b = bs(position.y - k, k, R), db = bd(position.y - k, k, R); vec3 Du = vec3(0.0), Dv = vec3(0.0); P = vec3(0.0);
+  int y = int(iSelf.x + 0.5); if (aCut.w < 0.0) { tayAo(int(aCut.x + 0.5), aCut.z, y, P, N); return; } float C = aCut.y, R = ${ROWS}.0, i = min(floor(position.x), C - 2.0), k = min(floor(position.y), R - 2.0); vec4 a = bs(position.x - i, i, C), da = bd(position.x - i, i, C), b = bs(position.y - k, k, R), db = bd(position.y - k, k, R); vec3 Du = vec3(0.0), Dv = vec3(0.0); P = vec3(0.0);
   for (int m = 0; m < 4; m++) { if (b[m] == 0.0 && db[m] == 0.0) continue; int r = int(k) + m - 1; vec3 s = vec3(0.0), d = vec3(0.0); for (int n = 0; n < 4; n++) { if (a[n] == 0.0 && da[n] == 0.0) continue; vec3 p = texelFetch(uCloth, ivec2(int(aCut.x + 0.5) + r * int(aCut.w + 0.5) + int(i) + n - 1, y), 0).xyz; s += p * a[n]; d += p * da[n]; } P += s * b[m]; Du += d * b[m]; Dv += s * db[m]; }
   N = normalize(cross(Dv, Du)) * aCut.z; P += N * position.z; N = normalize(cross(Dv + N * normal.y, Du + N * normal.x)) * aCut.z;
   vec4 X = texelFetch(uCloth, ivec2(${KNOTS}, y), 0), Y = texelFetch(uCloth, ivec2(${KNOTS + 1}, y), 0), Z = texelFetch(uCloth, ivec2(${KNOTS + 2}, y), 0), q = vec4(P, 1.0); P = vec3(dot(X, q), dot(Y, q), dot(Z, q)); N = normalize(vec3(dot(X.xyz, N), dot(Y.xyz, N), dot(Z.xyz, N)));
 }
 `;
 /** Lưới vẽ của cả bộ, dùng chung cho mọi người; `fine`: dày thưa. Ảnh: bốn ô xếp ngang, trước, sau, trái, phải. */
-export function pattern(pleat: number, fine: number, veil = false, sash = false, long = false) {
+export function pattern(pleat: number, fine: number, veil = false, sash = false, long = false, tay?: Garb['tay'], len = 0.4) {
   const pos: number[] = [], uv: number[] = [], nor: number[] = [], cut: number[] = [], idx: number[] = []; let n = 0;
   /** Lớp lót (`lot`): chỉ ba cột trong cùng, lùi vào sau một chút, tô màu lót thay cho ảnh. */
   const sew = (c: number, W: number, H: number, out: number, hem: (u: number) => number, amp: number, waves: number, phase: number, from = 0, lot = false, dai = false, vay = false) => {
     const n0 = lot ? FLAP + 2 : COLS[c] - from, C = lot ? FLAP + 0.4 : n0 - 1, R = ROWS - 1, edge = (u: number) => (vay ? 1 : sstep(0.02, 0.26, Math.min(u, 1 - u))), f = (u: number, k: number) => amp * pleat * sstep(0.10, 1, k) * Math.sin(u * Math.PI * waves + phase + 0.5 * Math.sin(u * 7 + phase)) * edge(u), e = 1e-3;
-    for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) { const u = i / W, k = (j / H) * hem(u); pos.push(u * C, k * R, f(u, k) - (lot ? 0.007 : 0)); nor.push((f(u + e, k) - f(u - e, k)) / (2 * e) / C, (f(u, k + e) - f(u, k - e)) / (2 * e) / R, 0); uv.push(vay ? -6 - u : dai ? -4 - u : lot ? -1 - u : (c + u) / 4, 1 - j / H); cut.push(AT[c] + from, n0, out, COLS[c]); }
+    for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) { const u = i / W, k = (j / H) * hem(u); pos.push(u * C, k * R, f(u, k) - (lot ? 0.007 : 0)); nor.push((f(u + e, k) - f(u - e, k)) / (2 * e) / C, (f(u, k + e) - f(u, k - e)) / (2 * e) / R, 0); uv.push(vay ? -6 - u : dai ? -4 - u : lot ? -1 - u : ((c + 0.008 + 0.984 * u) / 4) * (tay ? 2 / 3 : 1), 1 - j / H); cut.push(AT[c] + from, n0, out, COLS[c]); }
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = n + j * (W + 1) + i, b = a + W + 1; if (out > 0) idx.push(a, b, a + 1, a + 1, b, b + 1); else idx.push(a, a + 1, b, a + 1, b + 1, b); } n += (W + 1) * (H + 1);
   };
   const q = (x: number) => Math.max(4, Math.round(x * fine)), H = q(30), /** Gấu tà bên: váy dài chấm đất thì may sát đất, không thì cong ngắn lên một chút. */ rim = long ? () => 1 : (u: number) => 0.965 - 0.035 * Math.sin(Math.PI * u) ** 0.8;
   sew(0, q(14), H, 1, u => 1 - (long ? 0.008 : 0.030) * Math.abs(u * 2 - 1), 0.004, 3, 0.4); sew(1, q(20), H, 1, u => 1 - (long ? 0 : 0.020) * Math.abs(u * 2 - 1), 0.008, 5, 1.2); sew(2, q(28), H, 1, rim, 0.010, 8, 0.6, FLAP); sew(3, q(28), H, -1, rim, 0.010, 8, 0.6, FLAP); for (const c of [2, 3]) sew(c, q(5), q(20), c === 2 ? 1 : -1, () => 0.935, 0, 1, 0, 0, true);
   if (veil) sew(TUBE, q(44), q(22), 1, () => 1, 0, 1, 0, 0, false, false, true);
   if (sash) for (let c = 5; c < 9; c++) sew(c, q(3), H, c % 2 ? -1 : 1, u => 1 - 0.035 * Math.abs(u * 2 - 1), 0, 1, 0, 0, false, true);
+  if (tay) bag(tay, len, fine, (x, y, z, m, u, v, side) => { pos.push(x, y, z); nor.push(m.x, m.y, m.z); uv.push((4.03 + 1.94 * u) / 6, 1 - 0.01 - 0.98 * v); cut.push(KNOTS + 3 + side * SPAN, 0, side ? 1 : -1, -1); return n++; }, (a, b, c) => idx.push(a, b, c));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aCut', new THREE.Float32BufferAttribute(cut, 4)); g.setIndex(idx); return g;
 }
 /** Tấm số liệu chung: mỗi người đang mặc tà áo thật một hàng. */
@@ -144,12 +150,14 @@ export class Loom {
 /** Ánh bù của lụa trong bóng râm: nền trời xanh chỉ nhuộm nhẹ, phần khuất nắng vẫn giữ đúng màu vải như trong tranh. `nl`: nắng chiếu thẳng hay khuất; `k`: chỗ nào là vải. */
 export const SHEEN = (nl: string, k: string) => `{ vec3 mau = mix(directionalLights[0].color, vec3(dot(directionalLights[0].color, vec3(0.30, 0.59, 0.11))), 0.45); float khuat = 1.0 - smoothstep(0.0, 0.7, ${nl}) * clamp(sunNow.g / max(directionalLights[0].color.g, 1e-4), 0.0, 1.0); reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(1.16, 1.0, 0.84), ${k}); reflectedLight.directDiffuse += diffuseColor.rgb * RECIPROCAL_PI * mau * (0.17 * khuat * ${k}); }`;
 /** Lụa của tà áo, và chất liệu đổ bóng đi kèm. `plain`: váy trong trơn một màu, không viền kim tuyến (áo may thẳng theo tranh). */
-export function silk(loom: Loom, map: THREE.Texture, inner: readonly [number, number, number], thin: number, sash?: Garb['sash'], plain = false): [THREE.MeshStandardMaterial, THREE.MeshDepthMaterial] {
-  const u = { uCloth: { value: loom.tex } }, m = new THREE.MeshStandardMaterial({ map, roughness: 0.66, metalness: 0, envMapIntensity: 0.95, side: THREE.DoubleSide }); const own = { ...u, uInner: { value: new THREE.Color().setRGB(...inner, THREE.SRGBColorSpace) }, uThin: { value: thin }, uSash: { value: new THREE.Color(sash?.[0] ?? 0) }, uSashEnd: { value: new THREE.Color(sash?.[1] ?? 0) }, uGold: { value: sash ? 1 : 0 }, uTrim: { value: plain ? 0 : 1 } };
+export function silk(loom: Loom, map: THREE.Texture, inner: readonly [number, number, number], thin: number, sash?: Garb['sash'], plain = false, tay?: Garb['tay']): [THREE.MeshStandardMaterial, THREE.MeshDepthMaterial] {
+  const u = { uCloth: { value: loom.tex } }, m = new THREE.MeshStandardMaterial({ map, roughness: 0.66, metalness: 0, envMapIntensity: 0.95, side: THREE.DoubleSide }); const own = { ...u, uInner: { value: new THREE.Color().setRGB(...inner, THREE.SRGBColorSpace) }, uThin: { value: thin }, uSash: { value: new THREE.Color(sash?.[0] ?? 0) }, uSashEnd: { value: new THREE.Color(sash?.[1] ?? 0) }, uGold: { value: sash ? 1 : 0 }, uTrim: { value: plain ? 0 : 1 }, uTay: { value: tay ? 1 : 0 }, uSheer: { value: new THREE.Vector2(...(tay?.sheer ?? [2, 1])) }, uLining: { value: new THREE.Color().setRGB(...(tay?.lining ?? inner), THREE.SRGBColorSpace) } };
   m.onBeforeCompile = (s: any) => {
-    Object.assign(s.uniforms, own); s.vertexShader = s.vertexShader.replace('void main() {', `${WEAVE}\nvoid main() {\nvec3 sewP, sewN; sew(sewP, sewN); vTile = uv; vSelf = iSelf.zw;`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = sewN;').replace('#include <begin_vertex>', 'vec3 transformed = sewP;').replace('#include <project_vertex>', '#include <project_vertex>\nif (uv.x < -5.5) { vec4 k = projectionMatrix * (mvPosition - vec4(0.0, 0.0, 0.065, 0.0)); gl_Position.z = k.z / k.w * gl_Position.w; } // váy trong so chiều sâu như nằm lùi vào, không lòi qua tà ngoài');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 vTile, vSelf; uniform vec3 uInner, uSash, uSashEnd; uniform float uThin, uGold, uTrim; float chi = 0.0;\nvoid main() {\n{ float see = smoothstep(0.22, 0.45, length(vViewPosition)); if (see < 1.0 && see < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }')
-      .replace('#include <map_fragment>', `bool vay = vMapUv.x < -5.5, dai = !vay && vMapUv.x < -3.5, lot = !vay && !dai && vMapUv.x < -0.5; vec3 cloth = lot ? uInner : sRGBTransferEOTF(texture2D(map, vMapUv)).rgb; diffuseColor.rgb = lot ? uInner * mix(0.95, 0.50, smoothstep(0.55, 1.0, vMapUv.y)) * (1.0 - 0.30 * exp(-pow((2.0 + vMapUv.x) / 0.22, 2.0))) : gl_FrontFacing ? cloth * mix(1.0, 0.86, smoothstep(0.55, 0.85, min(cloth.r, min(cloth.g, cloth.b)))) : mix(uInner, cloth, 0.35);
+    Object.assign(s.uniforms, own); s.vertexShader = s.vertexShader.replace('void main() {', `${WEAVE}\nvoid main() {\nvec3 sewP, sewN; sew(sewP, sewN); vTile = uv; vSelf = iSelf.zw;`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = sewN;').replace('#include <begin_vertex>', 'vec3 transformed = sewP;').replace('#include <project_vertex>', `#include <project_vertex>\nif (uv.x < -5.5) { vec4 k = projectionMatrix * (mvPosition - vec4(0.0, 0.0, 0.065, 0.0)); gl_Position.z = k.z / k.w * gl_Position.w; } // váy trong so chiều sâu như nằm lùi vào, không lòi qua tà ngoài\nelse if (aCut.w > 0.0) { vec4 k = projectionMatrix * (mvPosition - vec4(0.0, 0.0, 0.05 * (1.0 - smoothstep(0.0, ${(0.034 * (ROWS - 1)).toFixed(3)}, position.y)), 0.0)); gl_Position.z = k.z / k.w * gl_Position.w; } // cạp váy nằm cao hơn mép đai: luôn khuất sau đai, hông xoay cũng không chọc ra\nif (aCut.w < 0.0 && position.x < 0.34) { vec4 k = projectionMatrix * (mvPosition - vec4(0.0, 0.0, 0.010 * (1.0 - smoothstep(0.16, 0.34, position.x)), 0.0)); gl_Position.z = k.z / k.w * gl_Position.w; } // đầu tay áo luồn dưới mép vai áo`);
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 vTile, vSelf; uniform vec2 uSheer; uniform vec3 uInner, uSash, uSashEnd, uLining; uniform float uThin, uGold, uTrim, uTay; float chi = 0.0;\nvoid main() {\n{ float see = smoothstep(0.22, 0.45, length(vViewPosition)); if (see < 1.0 && see < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }')
+      .replace('#include <map_fragment>', `bool vay = vMapUv.x < -5.5, dai = !vay && vMapUv.x < -3.5, lot = !vay && !dai && vMapUv.x < -0.5; vec3 cloth = lot ? uInner : sRGBTransferEOTF(texture2D(map, vMapUv)).rgb; diffuseColor.rgb = lot ? uInner * mix(0.95, 0.50, smoothstep(0.55, 1.0, vMapUv.y)) * (1.0 - 0.30 * exp(-pow((2.0 + vMapUv.x) / 0.22, 2.0))) : gl_FrontFacing ? cloth * mix(1.0, uTay > 0.5 && vMapUv.x > 0.668 ? 0.80 : 0.86, smoothstep(0.55, 0.85, min(cloth.r, min(cloth.g, cloth.b)))) : mix(uInner, cloth, 0.35);
+bool tay = uTay > 0.5 && vMapUv.x > 0.668; if (tay && !gl_FrontFacing) { float mieng = (vMapUv.x * 6.0 - 4.03) / 1.94; diffuseColor.rgb = mix(uLining * mix(0.42, 1.0, smoothstep(0.45, 0.95, mieng)), cloth, smoothstep(uSheer.x - 0.05, uSheer.x + 0.05, mieng)); }
+if (tay) { float mieng = (vMapUv.x * 6.0 - 4.03) / 1.94; diffuseColor.a = mix(1.0, uSheer.y, smoothstep(uSheer.x - 0.04, uSheer.x + 0.06, mieng) * smoothstep(0.992, 0.982, mieng)); }
 if (dai) { float u = -4.0 - vMapUv.x, k = 1.0 - vMapUv.y, e = min(u, 1.0 - u), w = fwidth(u) + 0.01, lan = smoothstep(0.30, 1.0, k); vec3 c = mix(uSash, uSashEnd, lan); // dải lụa: loang màu, viền kim tuyến, cuối dải thêu mấy hàng mây
   float soi = smoothstep(w, 0.0, abs(e - 0.085) - 0.022), g = (k - 0.80) / 0.17, hoa = 0.0; if (g > 0.0 && g < 1.0) { vec2 p = vec2((u - 0.5) * 2.0, fract(g * 3.0) * 2.0 - 1.0); float d = abs(p.x) * 1.25 + abs(p.y) * 0.95; hoa = smoothstep(0.10, 0.02, abs(d - 0.72) - 0.05) + smoothstep(0.30, 0.20, d); }
   chi = max(soi, clamp(hoa, 0.0, 1.0) * smoothstep(0.18, 0.24, e)) * 0.95; diffuseColor.rgb = mix(c, vec3(0.80, 0.55, 0.20), chi); }
@@ -161,7 +169,7 @@ else if (uGold > 0.5 && !lot && gl_FrontFacing) { float hi = max(cloth.r, max(cl
 { vec3 L = directionalLights[0].direction; float back = clamp(-dot(normal, L), 0.0, 1.0) * 0.5 + pow(clamp(dot(normalize(vViewPosition), -L), 0.0, 1.0), 4.0) * 0.45; reflectedLight.directDiffuse += sunNow * RECIPROCAL_PI * diffuseColor.rgb * back * uThin;
   float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0); reflectedLight.indirectDiffuse *= 1.0 + 0.35 * rim; ${SHEEN('dot(normal, L)', '1.0')} }`)
       .replace('#include <opaque_fragment>', '{ float top = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); if (top > 0.62) outgoingLight *= (0.62 + 0.34 * (1.0 - exp((0.62 - top) / 0.34))) / top; } // lụa trắng ngoài nắng không loá, còn thấy nếp, như áo nhân vật chính\n#include <opaque_fragment>');
-  }; m.customProgramCacheKey = () => 'ta-ao';
+  }; if (tay?.sheer) m.alphaToCoverage = true; m.customProgramCacheKey = () => 'ta-ao';
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); d.onBeforeCompile = (s: any) => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('void main() {', `${WEAVE}\nvoid main() {\nvec3 sewP, sewN; sew(sewP, sewN); vTile = uv; vSelf = iSelf.zw;`).replace('#include <begin_vertex>', 'vec3 transformed = sewP;'); }; d.customProgramCacheKey = () => 'ta-ao-bong';
   return [m, d];
 }

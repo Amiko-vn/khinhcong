@@ -19,6 +19,7 @@ import { guest, save, truth, veil } from '../play/save';
 import { Dialog } from './dialog';
 import { ACCEPT, Act, AGAIN, ALIAS, AWE, BASKET, BULLY, CALL, CHORES, COURT, CROWD, ENTRY, GOSSIP, HERB, LEAD, lines, MEMBERS, MULL, NAMES, OFFER, PAID, RANKS, RETRY, ROCK, ROUNDS, SIGN, SORRY, SURGE, SWEPT, TESTED, type Face, type Know, type Step, type Who } from './lore';
 import { Pillar } from './pillar';
+import { Troop } from '../sect/rider';
 import { Boulder, Leaves } from './props';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), A = new V(), JADE: Hue = [0.45, 1.05, 1.35], GOLDEN: Hue = [1.7, 1.15, 0.42], VIOLET: Hue = [1.05, 0.55, 1.75];
@@ -35,6 +36,7 @@ export interface Hooks { toast(s: string, t?: number): void; gain(part: number):
 type Spot = [number, number, number, number, number?];
 type Live = (s: Soul) => Play;
 const LOOK: Record<Who, LookName> = { ngu: 'tcnguu', nghiem: 'tcnghiem', dao: 'tcdao', trieu: 'tctrieu', tuyet: 'tctuyet', phong: 'tcphong', cung: 'tccung' };
+const MAT = new THREE.Matrix4(), SIZE = new THREE.Vector3();
 const ring = on(ISLE.dai, 0, RING.h, RING.z), pole = on(ISLE.tiep, 0, PILLAR.h, PILLAR.z);
 /** Ghế trên khán đài: bên trái (1) hay phải (-1), hàng thứ mấy, lệch khỏi chính giữa bao nhiêu radian. */
 const seat = (side: number, row: number, t: number): Spot => { const a = (side * Math.PI) / 2 + t, r = RING.seat + (row + 0.45) * RING.step[0]; return [ISLE.dai, Math.sin(a) * r, (row + 1) * RING.step[1] + 0.1, RING.z + Math.cos(a) * r]; };
@@ -50,7 +52,7 @@ export class Court {
     this.dialog = new Dialog(id => sound.word(id)); const hide = (b: Being) => { b.a.hide = true; return b; }, soul = (b: Being, name: string, role: string, tu: number, id?: Who): Soul => ({ b: hide(b), name, role, tu, id, at: new V(), yaw: 0, live: this.stand, held: false, chat: false });
     (Object.keys(MEMBERS) as Who[]).forEach((id, i) => { const m = MEMBERS[id]; this.souls.push((this.who[id] = soul(life.add(LOOK[id], 0.17 + i * 0.113, id === 'phong' ? 1.02 : 1), m.name, m.role, m.tu, id))); });
     NAMES.forEach((n, i) => { const girl = i % 2 === 1, inner = i > 5, seed = 0.23 + i * 0.0691; this.souls.push(soul(life.add(inner ? (girl ? 'tcyen' : 'tcnam') : girl ? 'tcnu' : 'tcngu', seed, 0.97 + ((seed * 13) % 1) * 0.06), n, inner ? 'Nội môn đệ tử' : 'Ngoại môn đệ tử', inner ? 1 + ((seed * 7.3) % 1) * 1.4 : 0.1 + ((seed * 7.3) % 1) * 0.8)); });
-    this.leaves = new Leaves(PILES.map(p => on(p[0], p[1], p[2], p[3]))); this.boulder = new Boulder(world.wild.stone); this.pillar = new Pillar(pole, FACE[ISLE.tiep]); this.group.add(this.leaves.mesh, this.boulder.group, this.pillar.group); this.group.visible = false; this.venue = save.court.act === Act.Called && save.court.end !== 'som';
+    this.leaves = new Leaves(PILES.map(p => on(p[0], p[1], p[2], p[3]))); this.boulder = new Boulder(world.wild.stone); this.pillar = new Pillar(pole, FACE[ISLE.tiep]); this.group.add(this.leaves.mesh, this.boulder.group, this.pillar.group, this.steel); this.group.visible = false; this.venue = save.court.act === Act.Called && save.court.end !== 'som';
   }
   start(r: THREE.WebGLRenderer, cam: THREE.Camera, scene: THREE.Scene, rt: THREE.WebGLRenderTarget) { this.kit = [r, cam, scene, rt]; }
 
@@ -272,6 +274,12 @@ export class Court {
   }
 
   // ---- mỗi khung hình ----
+  /** Phi kiếm dưới chân người trong cung đang bay; gọi sau khi mọi người đã nhúc nhích xong. */
+  private steel = Troop.forge(8);
+  paint() {
+    let n = 0; if (this.group.visible) for (const { b } of this.souls) if (n < 8 && b.blade > 0 && !b.a.hide) this.steel.setMatrixAt(n++, MAT.compose(b.f.p, b.f.q, SIZE.setScalar(b.grow * b.blade)));
+    this.steel.count = n; if (n) this.steel.instanceMatrix.needsUpdate = true;
+  }
   update(dt: number, cam: THREE.Vector3, on_: boolean) {
     const P = this.player, here = this.world.wild.sites.find(s => s.id === 'thien')?.state === 'here'; this.t += dt; if (here && !this.ready) { this.ready = true; this.arrange(true); this.sow(); } this.group.visible = this.ready && cam.distanceTo(ring) < 2600; if (!this.ready) return;
     this.eye.copy(P.pos).setY(P.pos.y + 1.5); this.aimT -= dt; if (this.kit && cam.distanceTo(pole) < 700) { void this.pillar.fetch(...this.kit); } if (cam.distanceTo(pole) < 2000) { this.pillar.update(dt, cam); this.leaves.update(dt); this.boulder.update(dt); }

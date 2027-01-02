@@ -85,22 +85,23 @@ export class Being {
     if (this.gt < 0) { const was = this.gx, far = Math.random(); this.gt = some(1.2, 5.2) / Math.sqrt(this.manner.curious); if (this.go > 0.3) { this.gx = far < 0.76 - 0.10 * this.manner.curious ? some(-0.12, 0.12) : some(-0.75, 0.75); this.gy = some(-0.16, 0.05); } else { this.gx = far < 0.35 ? some(-0.18, 0.18) : some(-0.95, 0.95); this.gy = Math.random() < 0.16 ? some(0.16, 0.42) : some(-0.20, 0.08); } if (Math.abs(this.gx - was) > 0.35) this.a.wink = 1; }
     const y = m.yaw + this.gx * (1 - Math.min(0.8, Math.abs(this.lead))) + (this.on === 'dat' ? this.lead * 0.95 : 0); /* sắp quay đi đâu thì mắt nhìn sang trước, đầu theo mắt rồi người mới xoay */ this.look.set(Math.sin(y) * 6, 1.5 * g + this.gy * 6, Math.cos(y) * 6).add(m.pos); m.keen = 3.4 + 2.6 * Math.min(1, Math.abs(this.lead) * 1.6);
   }
+  /** Dáng tay lúc đang đi, nếu ai hẹn trước. */ private stride: PoseName | null = null;
   /** Đứng lâu thì dồn sức nặng sang chân kia, lâu lâu đổi dáng tay. */
   private fidget(dt: number) {
-    const m = this.m, still_ = this.go < 0.1; if ((this.bearT -= dt) < 0) { this.bearT = some(4, 13); this.bearTo = Math.random() < 0.2 ? 0 : (this.bearTo > 0 ? -1 : 1) * some(0.6, 1); if (still_ && !this.set && Math.random() < 0.55) this.shiftT = some(0.7, 1.2); }
+    const m = this.m, still_ = this.go < 0.1; if ((this.bearT -= dt) < 0) { this.bearT = some(3, 7.5); this.bearTo = Math.random() < 0.12 ? 0 : (this.bearTo > 0 ? -1 : 1) * some(0.6, 1); if (still_ && !this.set && Math.random() < 0.55) this.shiftT = some(0.7, 1.2); }
     if (this.shiftT > 0 && (this.shiftT -= dt) <= 0 && still_ && this.on === 'dat') { const i = m.bear > 0 ? 1 : 0, s = i ? -1 : 1, d = this.b.stray; /* chân đang rảnh thì nhấc lên đặt lại chỗ khác một chút */ d[i * 3] = some(-0.020, 0.035) * s; d[i * 3 + 1] = some(-0.045, 0.06); d[i * 3 + 2] = some(-0.12, 0.22) * s; this.b.steps.nudge(i); } m.bear += ((still_ ? this.bearTo : 0) - m.bear) * damp(1.5, dt);
-    if (!this.set && !this.b.busy && (this.idleT -= dt) < 0) { this.idleT = some(7, 19); this.b.hold(pick(this.idle), 3.2); }
+    if (!this.set && !this.b.busy) { if (this.go > 0.25) { this.b.hold(this.stride ?? 'dung', 3.4); this.b.rest_(3.4); this.idleT = some(2, 6); } else if ((this.idleT -= dt) < 0) { this.idleT = some(7, 19); this.b.hold(pick(this.idle), 3.2); } } // đang đi thì tay buông đánh theo nhịp chân, đứng lại rồi mới đổi dáng chơi
   }
 
   // ——— các nhịp để ghép thành việc
   *wait(t: number): Act { while (t > 0) t -= yield; }
   /** Đi bộ tới `p`; `pose`: dáng tay lúc đi. */
-  *walkTo(p: THREE.Vector3, pace = 1.05, pose?: PoseName, face: number | null = null): Act { this.to = p.clone(); this.pace = pace; this.face = face; if (pose) this.b.hold(pose, 4); let t = 0; try { while (this.to && t < 45) t += yield; } finally { this.to = null; if (this.face === null) this.face = this.m.yaw; } }
+  *walkTo(p: THREE.Vector3, pace = 1.05, pose?: PoseName, face: number | null = null): Act { this.to = p.clone(); this.pace = pace; this.face = face; this.stride = pose ?? null; if (pose) this.b.hold(pose, 4); let t = 0; try { while (this.to && t < 45) t += yield; } finally { this.to = null; this.stride = null; if (this.face === null) this.face = this.m.yaw; } }
   *turn(yaw: number, near = 0.12): Act { this.face = yaw; let t = 0; while (Math.abs(wrap(yaw - this.m.yaw)) > near && t < 4) t += yield; }
   /** Làm một chuỗi dáng rồi về dáng nền. */
   *act(keys: Key[], quick = 6, rate = 1): Act { this.b.play(keys, rate, quick); let t = 0; const T = keys[keys.length - 1].t / rate + 0.2; while (t < T) t += yield; }
   /** Giữ một dáng trong `t` giây. */
-  *pose(n: PoseName, t: number, quick = 5): Act { this.b.pose(n, quick); yield* this.wait(t); this.b.rest_(quick); }
+  *pose(n: PoseName, t: number, quick = 5): Act { this.b.pose(n, quick); try { yield* this.wait(t); } finally { this.b.rest_(quick); } }
   /** Chắp tay cúi chào ai đó. */
   *salute(quick = 6): Act { this.b.mien.show('vui', 2.2, 5); const armed = this.thing === 'kiem', a: PoseName = armed ? 'kchao' : 'bao', b: PoseName = armed ? 'kchao' : 'cui'; yield* this.act([{ t: 0, p: a }, { t: 0.42, p: a }, { t: 0.82, p: b }, { t: 1.12, p: b }, { t: 1.62, p: a }], quick); }
 
@@ -133,9 +134,21 @@ export class Being {
 
   /** Nói chuyện với người `p`: tới lượt mình thì đưa tay giảng giải, tới lượt người kia thì đứng nghe, gật đầu, cười. */
   *chat(p: Being, c: Chat, me: number, t: number): Act {
-    const mine: PoseName[] = this.thing === 'choi' ? ['choi1', 'choi2', 'choi3'] : ['moi', 'giang', 'mo', 'giang', 'tim'], listen: PoseName[] = this.thing === 'choi' ? ['choi'] : this.idle; let next = 0; this.eye = new V(); this.set = true; try {
-      while (t > 0) { const dt = yield; t -= dt; if (me === 0 && (c.t -= dt) < 0) { c.who ^= 1; c.t = some(2.4, 5.5); } this.eye.copy(p.m.pos); this.eye.y += 1.5 * p.grow; this.face = Math.atan2(p.m.pos.x - this.m.pos.x, p.m.pos.z - this.m.pos.z); next -= dt; if (c.who === me) { this.b.mien.talk = 0.25; this.eye.y += Math.sin(performance.now() * 0.0052 + this.seed * 9) * 0.05; if (next < 0) { next = some(1.1, 2.4); this.b.pose(pick(mine), 4.2); } } else if (next < 0 || (next > 9)) { next = some(2.6, 5); const r = Math.random(); this.b.mien.show(r < 0.45 ? 'vui' : r < 0.6 ? 'ngac' : 'cham', some(1.2, 2.6), 6); this.b.pose(Math.random() < 0.16 ? 'nghi' : Math.random() < 0.14 && this.thing === null ? 'che' : pick(listen), 3.4); } else if (Math.sin(t * 2.1 + this.seed) > 0.8) this.eye.y -= 0.16 * Math.max(0, Math.sin(t * 9)); }
+    const mine: PoseName[] = this.thing === 'choi' ? ['choi1', 'choi2', 'choi3'] : ['moi', 'giang', 'mo', 'giang', 'tim'], listen: PoseName[] = this.thing === 'choi' ? ['choi'] : this.idle, say = new Speech(); let next = 0; this.eye = new V(); this.set = true; try {
+      while (t > 0) { const dt = yield; t -= dt; if (me === 0 && (c.t -= dt) < 0) { c.who ^= 1; c.t = some(2.4, 5.5); } this.eye.copy(p.m.pos); this.eye.y += 1.5 * p.grow; this.face = Math.atan2(p.m.pos.x - this.m.pos.x, p.m.pos.z - this.m.pos.z); next -= dt; if (c.who === me) { next = Math.min(next, 0.3); say.step(this, dt, mine, listen[0], this.eye); } else if (next < 0 || (next > 9)) { say.hush(); next = some(2.6, 5); const r = Math.random(); this.b.mien.show(r < 0.45 ? 'vui' : r < 0.6 ? 'ngac' : 'cham', some(1.2, 2.6), 6); this.b.pose(Math.random() < 0.16 ? 'nghi' : Math.random() < 0.14 && this.thing === null ? 'che' : pick(listen), 3.4); } else if (Math.sin(t * 2.1 + this.seed) > 0.8) this.eye.y -= 0.16 * Math.max(0, Math.sin(t * 9)); }
     } finally { this.eye = null; this.set = false; this.b.rest_(4); }
   }
 }
 const UP = new V(0, 1, 0);
+/** Người đang nói: câu nào tay cũng đưa lên, nhấn một cái rồi buông về, không câu nào giống câu liền trước; mắt lâu lâu rời người nghe một thoáng mà tìm lời. */
+export class Speech {
+  private next = 0.15; private last: PoseName | null = null; private rested = true; private t = Math.random() * 9; private away = some(1.6, 3.4); private side = 0;
+  hush() { this.next = 0.15; this.last = null; this.rested = true; }
+  step(b: Being, dt: number, say: PoseName[], base: PoseName, eye: THREE.Vector3) {
+    this.t += dt; b.b.mien.talk = 0.25; eye.y += Math.sin(this.t * 5.1) * 0.035 - Math.max(0, Math.sin(this.t * 2.3)) * 0.05;
+    if ((this.away -= dt) < 0) { const k = Math.sin(Math.PI * Math.min(1, -this.away / 0.9)); if (!this.side) this.side = Math.random() < 0.5 ? -1 : 1; A.set(eye.z - b.m.pos.z, 0, b.m.pos.x - eye.x).multiplyScalar(this.side * 0.34 * k); eye.add(A); eye.y -= 0.14 * k; if (this.away < -0.9) { this.away = some(2.2, 5); this.side = 0; } }
+    if ((this.next -= dt) > 0) return; if (!say.length) { this.next = 1; return; }
+    if (!this.rested && Math.random() < 0.45) { this.rested = true; this.next = some(0.5, 1.2); b.b.pose(base, 3.6); return; }
+    let n = pick(say); for (let i = 0; i < 4 && n === this.last; i++) n = pick(say); this.last = n; this.rested = false; const d = some(0.55, 1.0); this.next = d + some(0.55, 1.1); b.b.play([{ t: 0, p: n }, { t: d, p: n }, { t: d + 0.5, p: base }], 1, 5);
+  }
+}

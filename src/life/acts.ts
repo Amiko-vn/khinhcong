@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pick, some, type Act, type Being, type Chat } from './being';
+import { pick, some, Speech, type Act, type Being, type Chat } from './being';
 import type { Key, PoseName } from './poses';
 import type { RideName } from './ride';
 
@@ -15,7 +15,15 @@ const CUTS: [string, number, number, PoseName | null][] = [['xi', 0.5, 0.34, nul
 
 /** Đứng chơi một lúc: ngắm trời, vươn vai, che tay nhìn xa, chống cằm nghĩ, rồi lại đứng yên. */
 export function* idle(b: Being, t: number, list: PoseName[] = ['ngong', 'vuon', 'nghi', 'ao1', 'ao1', 'toc1']): Act {
-  yield* b.wait(some(1.2, 3)); if (Math.random() < 0.75) { const n = pick(list); if (n === 'vuon') yield* b.act([{ t: 0, p: 'vuon' }, { t: 1.5, p: 'vuon' }, { t: 2.1, p: 'dung' }], 3); else if (n === 'ao1' && b.b.rest.slim) yield* b.wait(1); else if (n === 'ao1' || n === 'toc1') { const m = (n === 'ao1' ? 'ao2' : 'toc2') as PoseName; yield* b.act([{ t: 0, p: n }, { t: 0.7, p: n }, { t: 1.35, p: m }, { t: 1.7, p: m }], 3.6); } else { b.set = true; try { yield* b.pose(n, some(2.6, 5.5), 3); } finally { b.set = false; } } } yield* b.wait(Math.max(0.5, t - 4));
+  const home = b.m.yaw, back = b.on === 'dat'; let left = t, last: PoseName | null = null, first = true;
+  while (left > 0) {
+    const w = some(first ? 0.8 : 1.6, first ? 2 : 4.2), at = b.age; first = false; yield* b.wait(Math.min(w, left)); if ((left -= w) < 1.6) break;
+    const r = Math.random(); if (r < 0.34) b.b.hold(pick(b.idle), 3); else if (r < 0.52 && back) { b.face = home + some(-0.5, 0.5); yield* b.wait(0.5); } /* nghiêng người sang phía khác mà đứng */ else { let n = pick(list); if (n === last) n = pick(list); last = n; yield* gesture(b, n); } left -= Math.max(0, b.age - at - w);
+  } if (back && b.on === 'dat') b.face = home; yield* b.wait(Math.max(0.3, left));
+}
+/** Một cử chỉ nhỏ lúc đứng chơi. */
+function* gesture(b: Being, n: PoseName): Act {
+  { if (n === 'vuon') yield* b.act([{ t: 0, p: 'vuon' }, { t: 1.5, p: 'vuon' }, { t: 2.1, p: 'dung' }], 3); else if (n === 'ao1' && b.b.rest.slim) yield* b.wait(1); else if (n === 'ao1' || n === 'toc1') { const m = (n === 'ao1' ? 'ao2' : 'toc2') as PoseName; yield* b.act([{ t: 0, p: n }, { t: 0.7, p: n }, { t: 1.35, p: m }, { t: 1.7, p: m }], 3.6); } else { b.set = true; try { yield* b.pose(n, some(1.9, 3.4), 3); } finally { b.set = false; } } }
 }
 /** Thong thả đi một vòng rồi dừng lại ngắm. */
 export function* stroll(b: Being, spot: Spot, home: THREE.Vector3, far: number, pose: PoseName = 'dung', pace = some(0.85, 1.15)): Act { const p = spot(b.m.pos, home, 1.4, far); if (!p) { yield* b.wait(some(1, 2.5)); return; } b.set = pose !== 'dung'; try { yield* b.walkTo(p, pace, pose); if (Math.random() < 0.5) b.face = b.m.yaw + some(-1, 1); } finally { b.set = false; } }
@@ -68,8 +76,8 @@ export function* greet(b: Being, who: () => THREE.Vector3, deep = true): Act {
 }
 /** Đang trò chuyện với người chơi: quay mặt lại, lời đang chạy thì đưa tay theo lời, hết lời thì đứng đợi. `saying`: lời có đang chạy không. */
 export function* talk(b: Being, who: () => THREE.Vector3, saying: () => boolean): Act {
-  const eye = b.eye = new V(), hold = b.thing, say = hold === 'choi' ? BROOM : hold === 'gio' ? TRAY : b.on === 'ngoi' ? KNELT : b.on === 'kiem' ? [] : TALK, base: PoseName = hold === 'choi' ? 'choi' : hold === 'gio' ? 'bung' : hold === 'kiem' ? 'kdung' : b.on === 'ngoi' ? 'ngoi' : pick(['khep', 'dung', 'nang'] as PoseName[]); let next = 0.7, was = false, t = 0; b.set = true; if (b.on !== 'kiem') { b.b.hold(base, 4.5); b.b.pose(base, 4.5); }
-  try { for (;;) { const dt = yield; t += dt; eye.copy(who()); if (b.on === 'dat') b.face = Math.atan2(eye.x - b.m.pos.x, eye.z - b.m.pos.z); const on = saying(); if (on) eye.y += Math.sin(t * 5.1) * 0.035 + Math.max(0, Math.sin(t * 2.3)) * -0.05; next -= dt; if (on && !was) next = Math.min(next, 0.25); if (!on && was) next = 0.35; was = on; if (next < 0 && b.on === 'kiem') { next = some(1.8, 3.4); if (on) b.ride.sign(pick(RIDING), next); } else if (next < 0 && hold !== 'kiem') { if (on && say.length) { next = some(1.5, 2.9); b.b.pose(pick(say), 4.2); } else { next = some(4, 8); b.b.pose(base, 3.4); } } } }
+  const eye = b.eye = new V(), hold = b.thing, say = hold === 'choi' ? BROOM : hold === 'gio' ? TRAY : b.on === 'ngoi' ? KNELT : b.on === 'kiem' ? [] : TALK, base: PoseName = hold === 'choi' ? 'choi' : hold === 'gio' ? 'bung' : hold === 'kiem' ? 'kdung' : b.on === 'ngoi' ? 'ngoi' : pick(['khep', 'dung', 'nang'] as PoseName[]); const words = new Speech(); let next = 0.7, was = false; b.set = true; if (b.on !== 'kiem') { b.b.hold(base, 4.5); b.b.pose(base, 4.5); }
+  try { for (;;) { const dt = yield; eye.copy(who()); if (b.on === 'dat') b.face = Math.atan2(eye.x - b.m.pos.x, eye.z - b.m.pos.z); const on = saying(), ride = b.on === 'kiem'; next -= dt; if (on) { words.step(b, dt, ride || hold === 'kiem' ? [] : say, base, eye); if (ride && (!was || next < 0)) { next = some(1.8, 3.4); b.ride.sign(pick(RIDING), next); } } else if (was) { next = 0.35; words.hush(); } else if (next < 0) { next = some(4, 8); if (!ride && hold !== 'kiem') b.b.pose(base, 3.4); } was = on; } }
   finally { b.eye = null; b.set = false; if (b.on === 'dat') { b.b.hold('dung', 4); b.b.rest_(4); } }
 }
 /** Hai người hẹn nhau ra một chỗ nói chuyện: đi tới, đứng cách nhau hơn một mét, chuyện trò, rồi chào nhau. Trả về việc của từng người. */
