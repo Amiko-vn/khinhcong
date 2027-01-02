@@ -1,51 +1,28 @@
 import * as THREE from 'three';
-import { uTime } from '../core/shading';
 import { clamp, mix, sstep } from '../core/noise';
 import type { Hue } from '../core/burst';
 import type { Arena } from '../beast/foe';
-import { shape } from '../beast/art';
-import { image } from '../beast/art';
+import type { Bit, Flow } from '../beast/forms';
 import type { Brush, Sect } from './brush';
 import { seaAt } from '../world/wild/regions';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), DOWN = new V(0, -1, 0), Z = new V(0, 0, 1);
 
-/** Khối sáng cuộn khí: cột trụ, vòng sóng, luồng sáng. Một hình trụ rỗng, co giãn thành ba thứ. */
-class Flux {
-  m: THREE.Mesh; on = false; u: Record<string, { value: any }>;
-  constructor(g: THREE.BufferGeometry) {
-    this.u = { uTime, uC: { value: new THREE.Color() }, uA: { value: 0 }, uKind: { value: 0 }, uSeed: { value: Math.random() * 50 } };
-    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: this.u,
-      vertexShader: 'varying vec2 vU; varying float vF, vD; void main(){ vU = uv; vec4 m = modelViewMatrix * vec4(position, 1.0); vF = abs(dot(normalize(normalMatrix * normal), normalize(m.xyz))); vD = -m.z; gl_Position = projectionMatrix * m; }',
-      fragmentShader: `varying vec2 vU; varying float vF, vD; uniform float uTime, uA, uKind, uSeed; uniform vec3 uC;
-        float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n(vec2 p, float w){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = mod(i.x, w), b = mod(i.x + 1.0, w); return mix(mix(h(vec2(a, i.y)), h(vec2(b, i.y)), f.x), mix(h(vec2(a, i.y + 1.0)), h(vec2(b, i.y + 1.0)), f.x), f.y); }
-        void main(){ float y = vU.y, t = uTime * (uKind > 1.5 ? 5.0 : 2.4) + uSeed, x = vU.x; float a = n(vec2(x * 14.0, y * 3.0 - t), 14.0) * 0.55 + n(vec2(x * 30.0 + 3.0, y * 7.0 - t * 1.9), 30.0) * 0.45, body, edge = smoothstep(0.02, 0.35, vF);
-          if (uKind < 0.5) body = smoothstep(0.25 + y * 0.55, 0.75 + y * 0.35, a + (1.0 - y) * 0.35) * smoothstep(1.0, 0.55, y);
-          else if (uKind < 1.5) body = smoothstep(y * 0.9, y * 0.9 + 0.35, a) * (1.0 - y) * 1.2;
-          else body = 0.45 + 0.8 * a;
-          float near = smoothstep(0.6, 2.4, vD), k = body * uA * near * (uKind < 0.5 ? mix(0.20, 1.0, smoothstep(5.0, 18.0, vD)) : uKind > 1.5 ? mix(0.20, 1.0, smoothstep(3.5, 13.0, vD)) : mix(0.10, 1.0, smoothstep(3.0, 11.0, vD))); // cột nổ, sóng quét ngay trước ống kính thì dịu lại, khỏi trắng xoá màn hình
-          vec3 c = uC * (0.55 + 1.3 * a) + (uC * 0.35 + 0.65) * pow(max(0.0, body * a), 2.0) * (uKind > 1.5 ? 0.75 : 0.9); k *= uKind > 0.5 && uKind < 1.5 ? 1.0 : edge; gl_FragColor = vec4(c * k, k * 0.45); }` })); this.m.visible = this.m.frustumCulled = false; this.m.renderOrder = 7;
-  }
-  show(kind: number, c: Hue, a: number) { this.u.uKind.value = kind; const g = Math.min(1, 0.8 / (c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722)); this.u.uC.value.setRGB(c[0] * g, c[1] * g, c[2] * g); this.u.uA.value = a; this.m.visible = a > 0.004; }
-}
 interface Wave { p: THREE.Vector3; put(p: THREE.Vector3, a: number): void; end(): void; v: THREE.Vector3; r: THREE.Vector3; w: number; t: number; dmg: number; c: Hue; hit: boolean }
 interface Tide { p: THREE.Vector3; d: THREE.Vector3; w: number; v: number; t: number; dmg: number; c: Hue; hit: boolean; /** Sóng biển chứ không phải sóng máu. */ sea: boolean; put(a: number): void }
 interface Chop { p: THREE.Vector3; d: THREE.Vector3; len: number; t: number; late: number; dmg: number; c: Hue; done: boolean }
-interface Zone { kind: 'cot' | 'bang' | 'no' | 'tay'; sect: Sect; p: THREE.Vector3; r: number; t: number; late: number; dmg: number; c: Hue; f: Flux | null; ice: number; live: number; hit: boolean; hold: (() => THREE.Vector3) | null }
-interface Ring { p: THREE.Vector3; r: number; v: number; max: number; dmg: number; c: Hue; f: Flux | null; hit: boolean }
-interface Ray { a: () => THREE.Vector3; d: THREE.Vector3; f: Flux | null; core: Flux | null; t: number; late: number; live: number; dmg: number; c: Hue; next: number; turn: number; len: number }
+interface Zone { kind: 'cot' | 'bang' | 'no' | 'tay'; sect: Sect; p: THREE.Vector3; r: number; t: number; late: number; dmg: number; c: Hue; ice: Bit | null; live: number; hit: boolean; hold: (() => THREE.Vector3) | null }
+interface Ring { p: THREE.Vector3; r: number; v: number; max: number; dmg: number; c: Hue; f: Flow | null; hit: boolean }
+interface Ray { a: () => THREE.Vector3; d: THREE.Vector3; f: (Flow | null)[]; w: number; t: number; late: number; live: number; dmg: number; c: Hue; next: number; turn: number; len: number }
 
 /** Mọi thứ nguy hiểm phe ác ném ra ngoài đạn thường: kiếm khí, cột nổ dưới chân, băng trụ, vòng sóng, luồng sáng, lực hút. Thứ nào cũng báo trước bằng trận đồ hay vệt sáng mảnh. */
 export class Perils {
-  group = new THREE.Group(); private flux: Flux[] = []; private waves: Wave[] = []; private tides: Tide[] = []; private chops: Chop[] = []; private zones: Zone[] = []; private rings: Ring[] = []; private rays: Ray[] = []; private ice: THREE.InstancedMesh | null = null; private pull: { p: () => THREE.Vector3; t: number; k: number; r: number; c: Hue } | null = null; /** Rung máy. */ kick = 0; private asked = false;
-  constructor(private a: Arena, private brush: Brush) {
-    const g = new THREE.CylinderGeometry(1, 1, 1, 48, 6, true).translate(0, 0.5, 0); for (let i = 0; i < 22; i++) { const f = new Flux(g); this.flux.push(f); this.group.add(f.m); }
-  }
+  group = new THREE.Group(); private waves: Wave[] = []; private tides: Tide[] = []; private chops: Chop[] = []; private zones: Zone[] = []; private rings: Ring[] = []; private rays: Ray[] = []; private pull: { p: () => THREE.Vector3; t: number; k: number; r: number; c: Hue } | null = null; /** Rung máy. */ kick = 0;
+  constructor(private a: Arena, private brush: Brush) {}
   /** Băng trụ dùng khối đã vẽ của Huyền Băng Hải Vực. */
-  async icy() { if (this.asked) return; this.asked = true; try { const [g, m, n] = await Promise.all([shape('mien/bangtinh.bin'), image('mien/bangtinh.avif', true), image('mien/bangtinh-n.avif', false)]); this.ice = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: m, normalMap: n, roughness: 0.2, emissive: 0x0b3a5c, emissiveIntensity: 0.6 }), 24); this.ice.frustumCulled = false; this.ice.count = 24; this.ice.castShadow = true; const M = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < 24; i++) this.ice.setMatrixAt(i, M); this.ice.visible = false; this.group.add(this.ice); } catch (e) { console.warn(e); } }
-  private flow() { const f = this.flux.find(q => !q.on) ?? null; if (f) { f.on = true; f.u.uSeed.value = Math.random() * 50; } return f; }
-  private free(f: Flux | null) { if (f) { f.on = false; f.m.visible = false; } }
-  private ground(p: THREE.Vector3) { const h = this.a.world.raycast(new V(p.x, p.y + 1.5, p.z), DOWN, 60); return Math.max(seaAt(p.x, p.z) + 0.1, h ? h.point.y : 0); }
+  async icy() { await this.brush.forms.load(['bang']); }
+  /** Mặt đất dưới `p`; sườn dốc đột ngột làm điểm dò chui xuống dưới đất thì dò lại từ cao hơn. */
+  private ground(p: THREE.Vector3) { const w = this.a.world, h = w.raycast(new V(p.x, p.y + 1.5, p.z), DOWN, 60) ?? w.raycast(new V(p.x, p.y + 12, p.z), DOWN, 12); return Math.max(seaAt(p.x, p.z) + 0.1, h ? h.point.y : 0); }
 
   /** Kiếm khí hay vuốt máu: từ `p` bay theo `d`, rộng `w` mét, nghiêng `roll` radian. */
   wave(p: THREE.Vector3, d: THREE.Vector3, w: number, speed: number, dmg: number, c: Hue, roll = 0, art: 'khi' | 'vuot' = 'khi') {
@@ -54,20 +31,26 @@ export class Perils {
   /** Sóng máu: tường cao chừng bốn mét rộng `w`, tràn theo `d`; bay lên hoặc lướt xuyên qua thì thoát. */
   tide(p: THREE.Vector3, d: THREE.Vector3, w: number, v: number, dmg: number, c: Hue, art: 'huyet' | 'hai' = 'huyet') { const at = p.clone(); this.tides.push({ p: at, d: d.clone(), w, v, t: 0, dmg, c, hit: false, sea: art === 'hai', put: this.brush.wave(at, d, w, 2.4, art === 'hai' ? 'song-hai' : 'song') }); }
   /** Đao ảnh dài `len` mét bổ dọc theo `d` sau `late` giây; vệt sáng trên đất chỉ chỗ sắp trúng. */
-  great(p: THREE.Vector3, d: THREE.Vector3, len: number, late: number, dmg: number, c: Hue) { this.chops.push({ p: p.clone(), d: d.clone(), len, t: 0, late, dmg, c, done: false }); this.brush.great(p, d, len, late); for (let i = 1; i <= 5; i++) this.brush.sigil('chien', p.clone().addScaledVector(d, (len * i) / 5.4).setY(p.y + 0.1), 2.1, c, late + 0.1); }
+  great(p: THREE.Vector3, d: THREE.Vector3, len: number, late: number, dmg: number, c: Hue) { this.chops.push({ p: p.clone(), d: d.clone(), len, t: 0, late, dmg, c, done: false }); this.brush.great(p, d, len, late, c); for (let i = 1; i <= 5; i++) this.brush.sigil('chien', p.clone().addScaledVector(d, (len * i) / 5.4).setY(p.y + 0.1), 2.1, c, late + 0.1); }
   /** Chỗ sắp nổ: trận đồ hiện trước `late` giây. 'cot': cột khí cao; 'bang': băng trụ đâm lên; 'no': cầu nổ quanh `p`. */
   zone(kind: Zone['kind'], p: THREE.Vector3, r: number, late: number, dmg: number, c: Hue, hold: (() => THREE.Vector3) | null = null, sect: Sect = 'kiem') {
-    const z: Zone = { kind, sect, p: p.clone(), r, t: 0, late, dmg, c, f: null, ice: -1, live: kind === 'bang' ? 1.5 : kind === 'cot' ? 0.75 : kind === 'tay' ? 1.0 : 0.3, hit: false, hold }; if (kind !== 'no') z.p.y = this.ground(p) + 0.15; this.zones.push(z); const low = new V(), at = () => { const g = this.ground(z.p); return low.copy(z.p).setY(z.p.y - g < 7 ? g + 0.15 : z.p.y); }; if (late > 0.1) this.brush.sigil(sect, at().clone(), r, c, late + 0.25, hold ? () => (z.t < late ? at() : null) : null); if (kind === 'bang') void this.icy();
+    const z: Zone = { kind, sect, p: p.clone(), r, t: 0, late, dmg, c, ice: null, live: kind === 'bang' ? 1.5 : kind === 'cot' ? 0.75 : kind === 'tay' ? 1.0 : 0.3, hit: false, hold }; if (kind !== 'no') z.p.y = this.ground(p) + 0.15; this.zones.push(z); const low = new V(), at = () => { const g = this.ground(z.p); return low.copy(z.p).setY(z.p.y - g < 7 ? g + 0.15 : z.p.y); }; if (late > 0.1) this.brush.sigil(sect, at().clone(), r, c, late + 0.25, hold ? () => (z.t < late ? at() : null) : null); if (kind === 'bang') void this.icy();
   }
   /** Vòng sóng lan sát đất; nhảy hay bay lên là tránh được. */
-  ring(p: THREE.Vector3, max: number, v: number, dmg: number, c: Hue) { this.rings.push({ p: p.clone(), r: 0.6, v, max, dmg, c, f: this.flow(), hit: false }); }
+  ring(p: THREE.Vector3, max: number, v: number, dmg: number, c: Hue) {
+    const F = this.brush.forms, r: Ring = { p: p.clone(), r: 0.6, v, max, dmg, c, f: null, hit: false }, B = [0.80, 0.93, 1.0, 1.02, 0.97, 0.88]; this.rings.push(r); if (F.has('gio')) r.f = F.flow('gio', max / v + 0.1, { rad: B, len: 2.6, rep: [Math.max(4, Math.round(max * 0.42)), 0.7], run: [0.5, -0.6], climb: 2, spin: 0.6, ridge: 0.02, twist: 2, rough: 0.16, layers: [1, 0, 1.05], c, dark: 1.15, ends: [0.06, 0.45], order: 9.5 }, (f, _x) => { const k = clamp(r.r / r.max, 0, 1); f.m.position.copy(r.p); const q = f.u.uRad.value as number[], curl = 1 + 0.8 / Math.max(1, r.r * 0.25); for (let i = 0; i < 6; i++) q[i] = r.r * (1 + (B[i] - 1) * Math.min(1.4, curl) * Math.min(1, 5 / r.r)); f.u.uLen.value = 2.9 * sstep(0, 0.12, k) * (1 - k * 0.35); f.u.uRough.value = 0.9 / Math.max(2, r.r); f.u.uNear.value = 8; f.u.uK.value = 1.3; f.u.uA.value = 1.05 * (1 - sstep(0.62, 1, k)); f.u.uGone.value = sstep(0.45, 1, k) * 0.9; }); // vành khí cuộn mép ra ngoài, lăn sát đất
+  }
   /** Luồng sáng từ `a` theo hướng `d`: mảnh trong `late` giây để báo trước rồi mới bùng lên, bám theo người chậm chậm. */
-  ray(a: () => THREE.Vector3, d: THREE.Vector3, late: number, live: number, dmg: number, c: Hue, turn = 0.6) { this.rays.push({ a, d: d.clone().normalize(), f: this.flow(), core: this.flow(), t: 0, late, live, dmg, c, next: 0, turn, len: 70 }); }
+  ray(a: () => THREE.Vector3, d: THREE.Vector3, late: number, live: number, dmg: number, c: Hue, turn = 0.6) {
+    const F = this.brush.forms, r: Ray = { a, d: d.clone().normalize(), f: [], w: 0, t: 0, late, live, dmg, c, next: 0, turn, len: 70 }; this.rays.push(r); if (F.has('gio')) r.f = [0, 1].map(i => F.flow('gio', late + live + 0.1, { rad: i ? [0.5, 1, 0.92, 1, 0.94, 1] : [0.35, 1.25, 0.95, 1.05, 0.95, 1.15], len: 1, along: true, rep: [1, i ? 1 : 2], run: [3.4, 0.6], climb: 3, spin: 9, ridge: i ? 0.04 : 0.16, twist: 42, rough: i ? 0.10 : 0.45, layers: i ? [1, 0.55, 0] : [1, 0.72, 1.4], c, hot: i ? [1.5, 1.6, 1.7] : undefined, dark: i ? 1.5 : 0.85, ends: [0.002, 0.01], order: 10.9 + i * 0.1 }, f => { const hot = r.t > r.late; f.m.position.copy(r.a()); F.aim(f.m, r.d); f.m.scale.set(r.w * (i ? 0.42 : 1), 1, r.w * (i ? 0.42 : 1)); f.u.uLen.value = r.len; f.u.uRep.value.x = r.len * 0.17; f.u.uClimb.value = r.len * 0.16; f.u.uTwist.value = r.len * 0.9; f.u.uNear.value = 5; f.u.uK.value = 2; f.u.uA.value = hot ? 1.1 : 0.9; })); // lõi sáng, ngoài là khí lạnh xoắn
+  }
   /** Hút người chơi về phía `p`. */
   drag(p: () => THREE.Vector3, t: number, k: number, r: number, c: Hue = [1.9, 0.25, 0.2]) { this.pull = { p, t, k, r, c }; }
+  /** Băng trụ đâm lên từ đất, nghiêng mỗi chỗ một kiểu, chung quanh lởm chởm mấy mũi nhỏ; cuối cùng vỡ tan. */
+  private frost(z: Zone) { const F = this.brush.forms, a0 = z.p.x * 7 + z.p.z; for (let i = 0; i < 4; i++) { const a = a0 + i * 2.1, R = i ? z.r * (0.62 + 0.25 * Math.random()) : 0, h = z.r * (i ? 0.75 + 0.4 * Math.random() : 1.85), o = new V(z.p.x + Math.cos(a) * R, z.p.y, z.p.z + Math.sin(a) * R), q = new THREE.Quaternion().setFromUnitVectors(UP, new V(Math.cos(a) * (i ? 0.38 : 0.08), 1, Math.sin(a) * (i ? 0.38 : 0.08)).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(UP, a)), late = i * 0.03; F.bit('bang', z.live + 0.1, [0.5, 1.0, 1.5], (b, x) => { const up = 1 - (1 - clamp((b.t - late) / 0.12, 0, 1)) ** 3; b.p.copy(o).setY(o.y - 0.25 - h * (1 - up)); b.q.copy(q); b.s.set(h * 0.95, h, h * 0.95); b.heat = 1.2 * Math.exp(-b.t * 5); b.gone = sstep(0.72, 1, x); }); } }
   /** Dời mọi thứ khi đi vòng quanh thế giới. */
   carry(d: THREE.Vector3) { for (const l of [this.waves, this.tides, this.chops, this.zones, this.rings]) for (const x of l) x.p.add(d); }
-  clear() { for (const z of this.zones) this.free(z.f); for (const r of this.rings) this.free(r.f); for (const r of this.rays) { this.free(r.f); this.free(r.core); } for (const w of this.waves) w.end(); this.waves = []; this.tides = []; this.chops = []; this.brush.clear(); this.zones = []; this.rings = []; this.rays = []; this.pull = null; if (this.ice) { const M = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < 24; i++) this.ice.setMatrixAt(i, M); this.ice.instanceMatrix.needsUpdate = true; this.ice.visible = false; } }
+  clear() { for (const w of this.waves) w.end(); this.waves = []; this.tides = []; this.chops = []; this.brush.clear(); this.zones = []; this.rings = []; this.rays = []; this.pull = null; }
 
   step(dt: number) {
     const { fx, sound, player: P, chest } = this.a, B = fx.burst, d = new V(), foot = P.pos.y;
@@ -92,27 +75,22 @@ export class Perils {
     for (const z of this.zones) {
       const was = z.t; z.t += dt; if (was < z.late) { if (z.hold) { const q = z.hold(); z.p.x = q.x; z.p.z = q.z; z.p.y = z.kind === 'no' ? q.y : this.ground(q) + 0.15; } if (Math.random() < dt * 26) { const a = Math.random() * 6.283; fx.mote(new V(z.p.x + Math.cos(a) * z.r * 0.9, z.p.y, z.p.z + Math.sin(a) * z.r * 0.9), new V(0, 2 + Math.random() * 3, 0), 0.14, 0.7, z.c); } }
       if (was < z.late && z.t >= z.late) {
-        this.kick = Math.max(this.kick, 0.35 * clamp(1.3 - z.p.distanceTo(chest) / 40, 0, 1)); sound.thud(clamp(1 - z.p.distanceTo(chest) / 60, 0.1, 0.8)); B.flash(z.p.clone().setY(z.p.y + 1), z.r * 3, z.c, 0.25); fx.ring(z.p, z.r * 1.7, undefined, z.c); fx.puff(z.p, 16, { v: z.r * 2.4, up: 5, size: 0.9, a: 0.28, life: 1.1 }); for (let i = 0; i < 18; i++) { const a = Math.random() * 6.283; fx.mote(z.p, new V(Math.cos(a) * z.r * 2, 6 + Math.random() * 14, Math.sin(a) * z.r * 2), 0.22, 0.9, z.c); }
-        if (z.kind === 'cot' && !this.brush.pillar(z.sect, z.p, z.r, 13, 0.95)) z.f = this.flow(); if (z.kind === 'tay' && !this.brush.hand(z.p, z.r, 1.15)) z.f = this.flow(); if (z.kind === 'cot' || z.kind === 'tay') this.brush.crack(z.p, z.r * 1.05, z.c); if (z.kind === 'bang') { z.ice = this.zones.filter(q => q !== z && q.ice >= 0).reduce((s, q) => { while (this.zones.some(o => o !== z && o.ice === s)) s++; return s; }, 0); if (z.ice > 23) z.ice = -1; }
-      }
+        this.kick = Math.max(this.kick, 0.35 * clamp(1.3 - z.p.distanceTo(chest) / 40, 0, 1)); sound.thud(clamp(1 - z.p.distanceTo(chest) / 60, 0.1, 0.8)); B.flash(z.p.clone().setY(z.p.y + 1), z.r * (z.kind === 'no' ? 1.5 : 2.2), z.c, 0.22); fx.ring(z.p, z.r * 1.7, undefined, z.c); fx.puff(z.p, 16, { v: z.r * 2.4, up: 5, size: 0.9, a: 0.28, life: 1.1 }); for (let i = 0; i < 18; i++) { const a = Math.random() * 6.283; fx.mote(z.p, new V(Math.cos(a) * z.r * 2, 6 + Math.random() * 14, Math.sin(a) * z.r * 2), 0.22, 0.9, z.c); }
+        if (z.kind === 'cot') this.brush.pillar(z.sect, z.p, z.r, 13, 0.95, z.c); if (z.kind === 'tay') this.brush.hand(z.p, z.r, 1.15, z.c); if (z.kind === 'no') this.brush.bloom(z.p, z.r, z.c); if (z.kind === 'cot' || z.kind === 'tay') this.brush.crack(z.p, z.r * 1.05, z.c); if (z.kind === 'bang') this.frost(z); }
       if (z.t >= z.late) {
         const k = (z.t - z.late) / z.live, flat = Math.hypot(chest.x - z.p.x, chest.z - z.p.z), high = z.kind === 'cot' ? 30 : z.kind === 'tay' ? z.r * 2.2 : z.kind === 'bang' ? z.r * 2.1 : z.r; if (!z.hit && k < (z.kind === 'bang' || z.kind === 'tay' ? 0.2 : 0.6)) { const inn = z.kind === 'no' ? chest.distanceTo(z.p) < z.r : flat < z.r * 0.92 && foot > z.p.y - 2 && foot < z.p.y + high; if (inn) { z.hit = true; this.a.hit(z.dmg, z.p.clone().setY(foot), 8); } }
-        if (z.f) { z.f.show(0, z.c, sstep(0, 0.12, k) * (1 - sstep(0.55, 1, k)) * 1.25); z.f.m.position.copy(z.p); const s = z.r * (0.65 + 0.35 * sstep(0, 0.3, k)); z.f.m.scale.set(s, high * sstep(-0.1, 0.35, k), s); }
-        if (z.ice >= 0 && this.ice) { const s = z.r * 1.25 * sstep(0, 0.07, k) * (1 - 0.0 * k), y = z.p.y - 0.3 - sstep(0.72, 1, k) * z.r * 3; this.ice.visible = true; this.ice.setMatrixAt(z.ice, new THREE.Matrix4().compose(new V(z.p.x, y, z.p.z), new THREE.Quaternion().setFromAxisAngle(UP, z.p.x * 7 + z.p.z), k >= 1 ? new V(0, 0, 0) : new V(s, s * 1.35, s))); this.ice.instanceMatrix.needsUpdate = true; }
-        if (k >= 1) this.free(z.f);
       }
     }
     this.zones = this.zones.filter(z => z.t < z.late + z.live);
     for (const r of this.rings) {
       const was = r.r; r.r += r.v * dt; const k = r.r / r.max, flat = Math.hypot(chest.x - r.p.x, chest.z - r.p.z); if (!r.hit && flat > was - 1 && flat < r.r + 0.6 && foot < r.p.y + 1.7 && foot > r.p.y - 3) { r.hit = true; this.a.hit(r.dmg, r.p, 10); }
-      if (r.f) { r.f.show(1, r.c, (1 - sstep(0.6, 1, k)) * 0.85); r.f.m.position.copy(r.p); r.f.m.scale.set(r.r, 2.6 * (1 - k * 0.4), r.r); } if (Math.random() < dt * 30) { const a = Math.random() * 6.283; fx.puff(new V(r.p.x + Math.cos(a) * r.r, r.p.y, r.p.z + Math.sin(a) * r.r), 2, { v: 2, up: 3, size: 0.7, a: 0.2 }); } if (k >= 1) this.free(r.f);
+      if (Math.random() < dt * 30) { const a = Math.random() * 6.283; fx.puff(new V(r.p.x + Math.cos(a) * r.r, r.p.y, r.p.z + Math.sin(a) * r.r), 2, { v: 2, up: 3, size: 0.7, a: 0.2 }); }
     }
     this.rings = this.rings.filter(r => r.r < r.max);
     for (const r of this.rays) {
       r.t += dt; const a = r.a(), hot = r.t > r.late, k = clamp((r.t - r.late) / r.live, 0, 1), to = d.subVectors(chest, a).normalize(), an = r.d.angleTo(to); if (an > 1e-3) r.d.lerp(to.clone(), Math.min(1, ((hot ? r.turn : r.turn * 3) * dt) / an)).normalize(); const h = this.a.world.raycast(a, r.d, 80), L = h ? h.distance : 80; r.len = mix(r.len, L, Math.min(1, dt * 20));
-      const w = hot ? 0.62 * sstep(0, 0.08, k) * (1 - sstep(0.85, 1, k)) : 0.035; for (const [f, s] of [[r.f, 1], [r.core, 0.42]] as const) if (f) { f.show(2, r.c, hot ? (s < 1 ? 1.7 : 1) : 0.8); f.m.position.copy(a); f.m.quaternion.setFromUnitVectors(UP, r.d); f.m.scale.set(w * s, r.len, w * s); }
+      r.w = hot ? 0.80 * sstep(0, 0.08, k) * (1 - sstep(0.85, 1, k)) : 0.045;
       if (hot) { const l = clamp(to.subVectors(chest, a).dot(r.d), 0, r.len), off = a.clone().addScaledVector(r.d, l).distanceTo(chest); if (off < 0.95 && (r.next -= dt) <= 0) { r.next = 0.35; this.a.hit(r.dmg, a, 3); } if (h && Math.random() < dt * 40) { B.flash(h.point, 2.5, r.c, 0.15); fx.puff(h.point, 3, { v: 4, up: 3, size: 0.6, a: 0.25 }); } this.kick = Math.max(this.kick, 0.06); }
-      if (k >= 1) for (const f of [r.f, r.core]) if (f) { f.m.quaternion.identity(); this.free(f); }
     }
     this.rays = this.rays.filter(r => r.t < r.late + r.live);
     if (this.pull) { const q = this.pull, p = q.p(); d.subVectors(p, P.pos); const l = d.length(); if (l < q.r && l > 1.5 && P.dash <= 0) P.vel.addScaledVector(d.divideScalar(l), q.k * dt * (P.mode === 'ground' ? 1.6 : 1)); for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = 5 + Math.random() * q.r * 0.6, s = p.clone().add(new V(Math.cos(a) * r, Math.random() * 5, Math.sin(a) * r)); fx.mote(s, p.clone().sub(s).multiplyScalar(1.3), 0.16, 0.7, q.c); } if ((q.t -= dt) <= 0) this.pull = null; }
