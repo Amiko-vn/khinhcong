@@ -140,7 +140,7 @@ const FIST = '{ float s1 = clamp(position.y - 0.50, 0.0, 0.22), s2 = max(0.0, po
 /** Hoạ tiết cần cho từng thứ. */
 const NEED: Partial<Record<Form, Form[]>> = { sen: ['lua'], song: ['nuoc'], duoi: ['lua'], liem: ['gio'], trieu: ['nuoc'], ngon: ['lua'], 'ht-huyet': ['lua'], 'ht-quy': ['lua'], 'ht-bang': ['gio'], 'ht-chien': ['lua'], dao: ['lua'] };
 /** Hư ảnh của từng phái: chân tan thành khí tới đâu, đung đưa cỡ nào, phủ màu linh quang bao nhiêu. */
-const GIANT = { 'ht-huyet': { hem: 0.30, sway: 1, melt: 0.50, lit: 0.9, rim: 0.8 }, 'ht-quy': { hem: 0.24, sway: 1.5, melt: 0.25, lit: 0.55, rim: 0.40 }, 'ht-bang': { hem: 0.14, sway: 0.35, melt: 0.12, lit: 0.70, rim: 0.42, deep: 1.25 }, 'ht-chien': { hem: 0.10, sway: 0.5, melt: 0.30, lit: 0.85, rim: 0.42, deep: 1.25 }, dao: { hem: 0, sway: 0, melt: 0.10, lit: 0.62, rim: 0.26, deep: 1.7 } };
+const GIANT = { 'ht-huyet': { hem: 0.30, sway: 1, melt: 0.50, lit: 0.9, rim: 0.8 }, 'ht-quy': { hem: 0.24, sway: 1.5, melt: 0.25, lit: 0.55, rim: 0.40 }, 'ht-bang': { hem: 0.14, sway: 0.35, melt: 0.12, lit: 0.70, rim: 0.42, deep: 1.25 }, 'ht-chien': { hem: 0.10, sway: 0.5, rim: 0.5, forge: true }, dao: { hem: 0, sway: 0, rim: 0.55, forge: true } };
 const CAST: Hue = [1, 1, 1];
 
 export class Forms {
