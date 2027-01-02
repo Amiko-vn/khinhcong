@@ -32,6 +32,11 @@ const STROKE: Key[] = [{ t: 0, p: 'quet2' }, { t: 0.45, p: 'quet2' }, { t: 1.0, 
 export function* palms(b: Being, from = 0): Act {
   b.set = true; const side = b.m.yaw; try { b.b.hold('khep', 3); b.b.pose('khep', 3); yield* b.wait(1.2); for (const [p, t, q] of FORM.slice(from)) { b.b.hold(p, q); b.b.pose(p, q); b.face = side + (p.endsWith('_') ? 0.32 : p === 'ch1' || p === 'ch3' ? -0.32 : 0); yield* b.wait(t); } b.b.hold('khep', 2.4); b.b.pose('khep', 2.4); b.face = side; yield* b.wait(2); } finally { b.set = false; b.b.hold('dung', 4); b.b.rest_(4); }
 }
+/** Điệu múa lụa: thế, giữ bao lâu, nhanh chậm, xoay người thêm bao nhiêu. */
+const SILK: [PoseName, number, number, number][] = [['lua6', 1.3, 2.4, 0], ['lua1', 1.7, 2.3, 0.5], ['lua3', 1.4, 2.5, 0.7], ['lua4', 1.3, 2.7, 0.9], ['lua2', 1.9, 2.1, 0.5], ['lua4_', 1.2, 2.7, -0.9], ['lua1_', 1.7, 2.3, -0.6], ['lua3_', 1.4, 2.5, -0.8], ['lua5', 1.6, 2.6, 0.3], ['lua6_', 1.3, 2.4, -0.4], ['lua4', 1.1, 2.9, 1.5], ['lua3', 1.1, 2.9, 1.6], ['lua1', 1.2, 2.7, 1.6], ['lua2', 2.1, 2.0, 1.4], ['lua5_', 1.6, 2.6, 0], ['lua6', 1.6, 2.1, 0]] as [PoseName, number, number, number][];
+export function* dance(b: Being, rounds = 1): Act {
+  const y = b.m.yaw; b.set = true; try { while (rounds-- > 0) { let a = y; for (const [p, t, q, turn] of SILK) { a += turn; b.face = a; b.b.hold(p, q); b.b.pose(p, q); yield* b.wait(t * some(0.94, 1.06)); } b.face = y; } b.b.hold('khep', 2.4); b.b.pose('khep', 2.4); yield* b.wait(1.8); } finally { b.set = false; b.face = y; b.b.hold('dung', 4); b.b.rest_(4); }
+}
 /** Một nhát kiếm: thu về lấy đà, bung ra, trôi theo đà. */
 export function* cut(b: Being, n: string, step: number, rest: number, stand: PoseName | null, lag = 0): Act {
   if (lag) yield* b.wait(lag); const w = `${n}0` as PoseName, c = `${n}1` as PoseName, f = (n === 'da' ? 'da1' : `${n}2`) as PoseName; b.b.hold(f, 14); b.b.play([{ t: 0, p: w }, { t: 0.20, p: w }, { t: 0.335, p: c }, { t: 0.46, p: f }, { t: 0.62, p: f }], 1, 17); let t = 0, on = false; b.m.dash = true;

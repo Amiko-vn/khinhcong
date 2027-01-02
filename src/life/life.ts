@@ -7,7 +7,7 @@ import { clamp } from '../core/noise';
 import { along, type Loop, type Spot } from './acts';
 import { Being, some, Turf, type Air } from './being';
 import { Bout, type Duelist, type Stage } from './bout';
-import { Cast } from './cast';
+import { Cast, type Look } from './cast';
 import { GARB } from './garb';
 import { LOOKS, type LookName } from './looks';
 import type { PoseName } from './poses';
@@ -16,7 +16,6 @@ import { Slash } from './slash';
 
 const V = THREE.Vector3, A = new V(), B = new V(), DOWN = new V(0, -1, 0), NAMES = Object.keys(LOOKS) as LookName[], wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Mặc chung tà áo với ai. */
-const GOWN: Partial<Record<LookName, LookName>> = { chu: 'nam', tctrieu: 'tcnam', tctuyet: 'tcyen', tcnguu: 'tcngu' };
 /** Xa máy quay hơn chừng này thì đứng yên (bình phương). */
 const REST = 480 ** 2;
 /** Một trận tỉ thí đang diễn ra. */
@@ -24,7 +23,7 @@ export interface Match { p: [Being, Being]; bout: Bout; over: boolean }
 
 /** Đời sống của mọi đạo hữu và môn sinh: ai cũng có xương khớp, vải vóc, biết đi đứng, nhìn nhau, nhường nhau, cầm đồ, tỉ thí. Hội nào có người thì xin thêm người ở đây, rồi tự soạn việc cho họ làm. */
 export class Life {
-  readonly group = new THREE.Group(); readonly beings: Being[] = []; readonly cast = new Cast(NAMES.map(n => ({ ...LOOKS[n], garb: GARB[n], gown: `nguoi/${GOWN[n] ?? n}-ao` }))); readonly props = new Props(); readonly slash = new Slash(); readonly turf: Turf; readonly air: Air; readonly matches: Match[] = [];
+  readonly group = new THREE.Group(); readonly beings: Being[] = []; readonly cast = new Cast(NAMES.map(n => ({ ...LOOKS[n], garb: GARB[n] }))); readonly props = new Props(); readonly slash = new Slash(); readonly turf: Turf; readonly air: Air; readonly matches: Match[] = [];
   private begun = false; private wind = new V(); private t = 0; private look = 0; private heed = new Map<Being, number>(); private head = new V(); private rang = 0;
   constructor(private world: World, private player: Player, private sound: Sound, private fx: Effects) {
     const o = new V(), me = player.pos, near = (p: THREE.Vector3, r: number) => clamp(1 - p.distanceTo(me) / r, 0, 1) ** 2; this.turf = new Turf((x, y, z) => { const h = world.raycast(o.set(x, y, z), DOWN, 3.4); return h ? h.point.y : null; });
@@ -37,7 +36,7 @@ export class Life {
   /** Vào chơi rồi mới tải hình người. */
   start() { this.begun = true; void this.slash.load(); }
   /** Thêm một người kiểu `name`; `f`: thanh kiếm người ấy hay bay, nếu đã có. */
-  add(name: LookName, seed: number, grow = 1, f?: Being['f']) { const b = new Being(NAMES.indexOf(name), LOOKS[name], seed, this.air, this.turf, grow, f); this.beings.push(b); return b; }
+  add(name: LookName, seed: number, grow = 1, f?: Being['f']) { const b = new Being(NAMES.indexOf(name), LOOKS[name], seed, this.air, this.turf, grow * ((LOOKS[name] as Look).size ?? 1), f); this.beings.push(b); return b; }
   ready(b: Being) { return this.cast.kinds[b.a.kind].ready; }
   /** Tải ngay một kiểu người, để thử nhanh. */
   async load(...names: LookName[]) { for (const n of names.length ? names : NAMES) await this.cast.fetch(NAMES.indexOf(n)); }
@@ -74,7 +73,7 @@ export class Life {
     const duelist = (q: Being, g: PoseName[]): Duelist => ({ body: q.b, m: q.m, guard: g }), m: Match = { p, over: false, bout: new Bout([duelist(a, guard[0]), duelist(b, guard[1])], at, Math.atan2(b.m.pos.x - a.m.pos.x, b.m.pos.z - a.m.pos.z), room, rounds, stage) }; this.matches.push(m); return m;
   }
   /** Dừng một trận giữa chừng. */
-  part(m: Match) { if (m.over) return; m.over = true; const i = this.matches.indexOf(m); if (i >= 0) this.matches.splice(i, 1); for (const q of m.p) if (q.on === 'dau') q.free(); }
+  part(m: Match) { if (m.over) return; m.over = true; const i = this.matches.indexOf(m); if (i >= 0) this.matches.splice(i, 1); for (const q of m.p) { q.b.mien.base = 'thuong'; if (q.on === 'dau') q.free(); } }
 
   update(dt: number, cam: THREE.Camera, on: boolean) {
     this.t += dt; const t = this.t, P = this.player, eye = cam.position; this.head.copy(P.pos).setY(P.pos.y + 1.5); this.wind.set(1.2, 0, 0.6).multiplyScalar(0.55 + 0.45 * Math.sin(t * 0.31) + 0.35 * Math.sin(t * 0.83 + 1)); if ((this.look -= dt) < 0) { this.look = 0.25; this.fetch(eye); }

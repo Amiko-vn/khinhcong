@@ -4,7 +4,7 @@ import { DAIS, FLOATS, LODGE } from '../world/lands';
 /** Điều các đạo hữu biết về người đang nói chuyện với mình. */
 export interface Ctx { realm: number; title: string; ripe: boolean; full: boolean; talks: number; vein: string; herbs: number; slain: boolean }
 export interface Person {
-  id: 'hac' | 'lang' | 'nhuoc' | 'huyen' | 'coco' | 'lacthan' | 'loitrach' | 'nude'; name: string; /** Chỉ hiện thân khi người chơi đã tới cảnh giới này. */ rank?: number; /** Tu vi của người ấy, cách viết ở `src/play/rank.ts`. Trên quần đảo chưa ai tới Hóa Thần, Hồng Lăng chỉ chịu thua khi người chơi đã Hóa Thần: đừng để lời thoại nói khác. */ tu: number; role: string; /** Hình người trong `life/looks.ts`. */ look: LookName;
+  id: 'hac' | 'lang' | 'nhuoc' | 'huyen' | 'coco' | 'lacthan' | 'loitrach' | 'nude' | 'diep' | 'hoa' | 'lien' | 'phi' | 'tinh' | 'long' | 'phuong' | 'nguyet'; name: string; /** Chỉ hiện thân khi người chơi đã tới cảnh giới này. */ rank?: number; /** Tu vi của người ấy, cách viết ở `src/play/rank.ts`. Trên quần đảo chưa ai tới Hóa Thần, Hồng Lăng chỉ chịu thua khi người chơi đã Hóa Thần: đừng để lời thoại nói khác. */ tu: number; role: string; /** Hình người trong `life/looks.ts`. */ look: LookName;
   /** Chỗ đứng, hướng quay mặt; `reach`: đứng gần chừng này thì bắt chuyện được. */
   at: [number, number, number]; yaw: number; reach: number;
   first: string[]; again: (c: Ctx) => string[]; /** Câu nói kèm quà. */ gift: string; /** Câu mở đầu khi người chơi tới mà đang giấu tu vi; chỉ cao nhân mới nhận ra. */ veiled?: string; idle: string[];
@@ -67,5 +67,54 @@ export const PEOPLE: Person[] = [
     again: c => c.full ? ['Chí Tôn rồi. Trẫm không còn gì để dạy, chỉ còn cung điện này để tặng.', 'Đứng đây nhìn xuống, chùa cũ của Đế quân chỉ bằng hạt cát. Vậy mà người vẫn hay về đó. Tốt lắm.'] : ['Hỗn Độn tan vào sương rồi hiện ra sau lưng. Đừng tin mắt, hãy nghe tiếng gió đổi chiều.', 'Khi nó thu cả trời đất về một điểm, hãy chạy. Đến trẫm ngày ấy cũng phải chạy.'],
     veiled: 'Đế quân thu liễm khí tức mà vẫn bước qua được cửa cung này, trẫm liền biết là ai.',
     gift: 'Trẫm cho Đế quân mượn uy thế ngày trước. Dùng cho đáng.', idle: ['Thần niệm mỏng lắm rồi, để trẫm nghỉ một lát.', 'Ba vạn năm, hoa trong cung vẫn nở đúng mùa.', 'Đừng quỳ. Ở đây chỉ có hai đế quân nói chuyện với nhau.'],
+  },
+  // Tám vị tiên tử tới sau, mỗi người một chốn. Cũng chưa ai tới Hóa Thần.
+  {
+    id: 'diep', name: 'Mộng Điệp', tu: 1.7, role: 'Điệp tiên trên đảo hoa', at: [177.8, 246.33, -507.4], yaw: 0.5, reach: 4.4, look: 'diep',
+    first: ['Suỵt… Có con bướm vừa đậu trên vai đạo hữu. Đừng cử động, để nó nghỉ một chút.', 'Ta là Mộng Điệp. Ngày trước ta nằm mơ thấy mình là bướm, tỉnh dậy thì đã có đôi cánh lụa này.', 'Đảo này hoa nở quanh năm. Đạo hữu bay mệt thì cứ ghé, ở đây chẳng có ai giục ai cả.'],
+    again: c => c.ripe ? ['Bướm hôm nay bay thành vòng quanh đạo hữu. Chúng nó biết sắp có sấm đấy, lên đài đi.'] : c.realm >= 4 ? ['Đạo hữu hạ xuống mà cánh hoa không rụng một cánh nào. Ta phải học mãi mới làm được như thế.', 'Trong mơ ta thấy đạo hữu cao như ngọn núi. Tỉnh ra thấy cũng không sai lắm.'] : c.realm >= 2 ? [`${c.title} rồi cơ à? Lần trước đạo hữu đáp xuống còn làm bướm của ta bay toán loạn.`, `Con bướm xanh kia vừa từ ${c.vein} về, cánh nó còn dính linh khí.`] : ['Đạo hữu tới đúng lúc hoa đỏ vừa nở. Ngồi xuống đây, đừng giẫm lên chúng nhé.', `Linh khí ở ${c.vein} thơm lắm, bướm của ta hay sang đó chơi.`],
+    gift: 'Xoè tay ra nào. Ta gửi cho một giấc mộng, mơ thấy gì thì được nấy.', idle: ['Giấc mộng mới còn chưa dệt xong. Lát nữa quay lại nhé.', 'Ban đêm mà nhìn thấy đốm sáng bay qua cửa sổ, ấy là ta đi dạo đấy.', 'Có lúc ta cũng không chắc, mình đang tỉnh hay con bướm kia đang mơ.'],
+  },
+  {
+    id: 'hoa', name: 'Mẫu Uyển', tu: 2.4, role: 'Hoa tiên vườn đào', at: [-84.4, 35.1, 142], yaw: 0.7, reach: 4.4, look: 'hoa',
+    first: ['Khách quý tới mà vườn còn chưa quét. Thôi, cánh hoa rụng để vậy cũng đẹp, mời đạo hữu vào.', 'Ta là Mẫu Uyển, coi sóc vườn hoa dưới chân bảo tháp này. Người ta gọi mẫu đơn là hoa của phú quý, còn ta thì chỉ thấy nó chịu nắng giỏi.', 'Hoa nở có lúc, người tu cũng vậy. Đừng nôn nóng, cứ tưới đều tay là được.'],
+    again: c => c.ripe ? ['Nụ căng lắm rồi, chỉ chờ một trận mưa. Trận mưa của đạo hữu thì có cả sấm, nhớ cẩn thận.'] : c.herbs > 0 ? ['Nghe Thanh Nhược khen luống thuốc của đạo hữu lên tốt. Người biết trồng cây thì lòng dạ không xấu được.', 'Ta có để dành ít hạt giống tốt, lát nữa đạo hữu cầm về.'] : c.realm >= 3 ? ['Đạo hữu vừa bước vào, mẫu đơn trong vườn đều quay về một phía. Chúng nó chưa từng làm thế với ta.'] : ['Đạo hữu ngắm xem bông nào đẹp nhất? Đừng nói là ta nhé, câu ấy nghe nhiều rồi.', `Gió từ ${c.vein} thổi sang, hôm nay hoa thơm hơn hẳn.`],
+    gift: 'Hạt giống này ta chọn từng hạt một. Cầm về gieo, đừng bỏ quên.', idle: ['Hạt giống cần phơi đủ nắng mới gieo được. Đạo hữu chờ ta ít lâu.', 'Bộ xiêm y này thêu mất ba mùa hoa. Đạo hữu thấy có đáng không?', 'Chiều xuống nhìn từ vườn này, bảo tháp đẹp nhất đảo.'],
+  },
+  {
+    id: 'lien', name: 'Liên Tâm', tu: 2.85, role: 'Liên hoa tiên tử', at: [-635.1, 32.78, 513.6], yaw: 2.9, reach: 4.4, look: 'lien',
+    first: ['Nước hồ vừa lặng. Đạo hữu đi nhẹ thật, sen không hề động.', 'Ta là Liên Tâm, sinh ra từ một đoá sen trong hồ này. Thanh Nhược tưới nước cho ta suốt ba trăm năm mà không biết.', 'Sen mọc từ bùn mà không dính bùn. Đạo hữu đánh nhau với yêu ma nhiều, cũng nhớ giữ lòng mình cho sạch.'],
+    again: c => c.ripe ? ['Linh khí trong người đạo hữu đã đầy như hồ sau mưa. Để nó tràn ra đi.'] : c.slain ? ['Trên tay áo đạo hữu có vết máu yêu thú. Ngồi xuống đây, rửa tay rồi hãy nói chuyện.', 'Hạ yêu thú là để che chở cho người, đừng để tới lúc quên mất vì sao mình đánh.'] : c.realm >= 3 ? ['Nguyên anh của đạo hữu ngồi trong đài sen, phải không? Ta nhìn thấy nó cười với ta.'] : ['Ngắm mặt hồ một lúc đi. Cái gì nên lắng thì sẽ lắng.', `Ở ${c.vein} có mạch nước ngầm chảy về hồ này, linh khí rất trong.`],
+    gift: 'Uống giọt sương trên lá sen này. Nó sẽ hộ thân cho đạo hữu một đoạn đường.', idle: ['Sương trên lá tan rồi, phải đợi thêm.', 'Hoa sen khép lại vào buổi chiều. Ta cũng hơi buồn ngủ.', 'Trong hồ có một con cá chép già lắm rồi, nó cũng đang tu.'],
+  },
+  {
+    id: 'phi', name: 'Phi Yên', tu: 3.15, role: 'Vũ tiên bên thuỷ đình', at: [-326.8, 65.01, 100.3], yaw: -1.1, reach: 4.4, look: 'phi',
+    first: ['Đạo hữu xem hết điệu múa rồi mới lên tiếng, thật là người biết lễ.', 'Ta là Phi Yên. Trên vách đá ở miền tây có vẽ những người bay giữa trời, ta học múa từ họ.', 'Bay và múa vốn là một. Đừng chống lại gió, hãy để gió đưa tay mình đi.'],
+    again: c => c.ripe ? ['Bước chân đạo hữu hôm nay có nhịp trống. Trống trận của trời đấy, sắp độ kiếp rồi.'] : c.realm >= 5 ? ['Đạo hữu lướt qua mặt biển, ta đứng đây nhìn mà quên cả điệu. Cho ta mượn dáng ấy đưa vào bài múa nhé?'] : c.realm >= 2 ? ['Người đạo hữu nhẹ đi nhiều. Lụa của ta bay theo đạo hữu chứ không theo gió nữa.', 'Lúc rẽ gấp thì thả lỏng vai. Ta nhìn từ đây thấy vai đạo hữu còn cứng lắm.'] : ['Đạo hữu bay còn nặng chân. Không sao, ta tập mười năm mới nhấc được gót.', `Bay sang ${c.vein} rồi bay về đây, ta xem dáng cho.`],
+    gift: 'Đưa tay cho ta. Xoay một vòng thôi, người sẽ nhẹ đi, pháp thuật cũng trôi chảy hơn.', idle: ['Để ta thở một chút, điệu vừa rồi dài quá.', 'Tử Huyền trên tiên cung hứa gảy đàn cho ta múa. Hẹn từ mùa thu năm ngoái rồi.', 'Lá phong rơi đúng nhịp ba. Đạo hữu có nghe ra không?'],
+  },
+  {
+    id: 'tinh', name: 'Tinh Lan', tu: 3.45, role: 'Tinh nữ gác đảo mây', at: [392, 226, -556], yaw: 0.5, reach: 4.4, look: 'tinh',
+    first: ['Ban ngày sao vẫn ở trên kia, chỉ là người ta không nhìn thấy. Ta là Tinh Lan, ta nhìn thấy.', 'Mỗi người tu hành đều có một vì sao. Sao của đạo hữu mới mọc, ở phía đông, sáng hơi chói.', 'Đi lạc thì ngẩng đầu lên. Sao không bao giờ chỉ sai đường.'],
+    again: c => c.ripe ? ['Sao của đạo hữu chạm tới thiên đỉnh rồi. Đêm nay, hoặc ngay lúc này, lên đài đi.'] : c.realm >= 6 ? ['Thiên Cơ tiền bối xuống núi chờ đạo hữu đúng không? Ta tính trước ngài ấy một canh giờ đấy.', 'Sao của đạo hữu bây giờ kéo theo cả một chòm. Ta phải vẽ lại bản đồ trời.'] : c.realm >= 3 ? ['Hôm đạo hữu kết anh, có một vì sao đổi màu. Ta ghi lại rồi, ngày giờ đầy đủ.'] : [`Quẻ đêm qua nói đạo hữu nên tới ${c.vein}. Ta chỉ đọc lại thôi, không phải ta bịa.`, `${c.title}. Sao của đạo hữu nhích lên một khoảng bằng ngón tay.`],
+    gift: 'Ta hái cho một mảnh ánh sao. Có nó soi đường, pháp thuật sẽ hồi lại nhanh hơn.', idle: ['Ánh sao phải chờ trời tối mới đầy. Đạo hữu cũng nghỉ một chút đi.', 'Hôm nay ta đếm được chín nghìn không trăm mười hai vì sao. Thiếu một vì, đang tìm.', 'Đừng chạm vào cây trâm của ta, nó vẫn còn nóng.'],
+  },
+  {
+    id: 'long', name: 'Ngao Lam', tu: 3.6, role: 'Công chúa Long cung', at: [-315, 2.31, 357.5], yaw: 1.3, reach: 5.2, look: 'long',
+    first: ['Người trên bờ! Khoan đã, đừng đi. Ta ngoi lên đây cả buổi sáng mà chưa gặp ai nói chuyện được.', 'Ta là Ngao Lam, con gái út của Long Vương. Phụ vương bảo trên bờ nguy hiểm lắm. Ta thấy cũng thường thôi.', 'Nếu có ai hỏi thì đạo hữu cứ nói là chưa từng gặp ta nhé. Nhất là mấy vị tướng cua.'],
+    again: c => c.ripe ? ['Sấm đang gom lại trên đầu đạo hữu. Ở nhà ta, rồng con tới lúc hoá rồng cũng y như thế.'] : c.realm >= 7 ? ['Lạc Thần nương nương cũng lên đây rồi à? Chết thật, người ấy quen phụ vương ta.', 'Đạo hữu mạnh ngang phụ vương rồi đấy. Nhưng đừng nói với người là ta bảo thế.'] : c.slain ? ['Con giao long kia à? Nó chẳng có họ hàng gì với ta đâu, đạo hữu cứ đánh.', 'Ta thấy đạo hữu đánh yêu thú rồi. Giỏi hơn mấy vị tướng tôm nhà ta nhiều.'] : ['Trên bờ có gì ngon? Ta nghe nói có bánh hoa quế ở chùa.', `Sóng kể là đạo hữu hay ngồi ở ${c.vein}. Sóng kể nhiều chuyện lắm.`],
+    gift: 'Cho đạo hữu mượn hơi của long châu. Đánh tới đâu sấm theo tới đó, oai lắm.', idle: ['Long châu mượn nhiều là phụ vương biết. Để lát nữa.', 'Cái sừng này không tháo ra được, đạo hữu đừng nhìn mãi thế.', 'Có con cá voi bơi ngang, ta phải nấp một chút.'],
+  },
+  {
+    id: 'phuong', name: 'Phượng Minh', tu: 3.75, role: 'Hoàng nữ tộc Phượng', at: [167.4, 38.1, 32.3], yaw: 2.4, reach: 4.4, look: 'phuong',
+    first: ['Đứng đó được rồi. Ngươi là người đầu tiên bước vào rừng phong này mà không bị lửa của ta đẩy ra.', 'Bản cung là Phượng Minh, hoàng nữ tộc Phượng. Rừng này lá đỏ quanh năm là vì ta ở đây.', 'Phượng hoàng chết rồi sống lại từ tro. Người tu hành ngã thì đứng dậy, cũng cùng một lẽ.'],
+    again: c => c.ripe ? ['Lửa trong người ngươi đã cháy tới đỉnh. Đi độ kiếp đi, bản cung đứng đây xem.'] : c.realm >= 5 ? ['Bản cung từng nghĩ người phàm không đi được tới bước này. Xem ra phải xin lỗi ngươi một câu. Chỉ một câu thôi.', 'Ngồi xuống đi. Cho phép ngươi ngồi cạnh bản cung.'] : c.slain ? ['Trên người ngươi có sát khí của yêu thú. Không tệ, ra dáng rồi đấy.', 'Lúc yêu thú ửng đỏ là nó sắp ra đòn. Màu đỏ ấy so với lửa của ta còn kém xa.'] : ['Ngươi bay như chim non mới rời tổ. Vỗ cánh mạnh lên.', `${c.title} mà dám nhìn thẳng vào bản cung. Gan cũng lớn.`],
+    gift: 'Bản cung ban cho ngươi một sợi phượng hoả. Chưởng và pháp thuật đều sẽ nóng hơn.', idle: ['Phượng hoả không phải thứ xin lúc nào cũng có.', 'Thanh Loan trên đảo mây là em họ xa của bản cung. Nó nhút nhát lắm, đừng doạ nó.', 'Lá rơi lên áo rồi kìa. Không, áo của ngươi cơ.'],
+  },
+  {
+    id: 'nguyet', name: 'Nguyệt Ly', tu: 3.85, role: 'Nguyệt tiên Đình đón gió', at: [-68.4, 299.14, -711.2], yaw: 0.2, reach: 4.4, look: 'nguyet',
+    first: ['Lâu lắm rồi mới có người bay lên tới tận đây. Gió trên này lạnh, đạo hữu có quen không?', 'Ta là Nguyệt Ly. Trăng soi xuống trần gian nghìn năm, ta cũng nhìn theo nghìn năm.', 'Trăng có lúc tròn lúc khuyết mà chưa bao giờ mất đi. Tu vi cũng thế, hôm nay vơi thì mai lại đầy.'],
+    again: c => c.ripe ? ['Trăng tròn rồi. Đạo hữu cũng tròn rồi. Đi đi, ta sẽ giữ cho trời quang.'] : c.realm >= 4 ? ['Hôm con mắt trên trời mở ra, ta đưa tay che trăng lại, sợ nó nhìn thấy đạo hữu.', 'Đứng cạnh đạo hữu, ánh trăng của ta cũng ấm hơn một chút.'] : c.realm >= 2 ? [`${c.title}. Ta đã thấy đạo hữu từ hôm còn tập bay quanh sân chùa.`, `Đêm qua trăng soi vào ${c.vein}, linh khí ở đó đang đầy.`] : ['Đạo hữu lên tới đây bằng chừng ấy tu vi, hẳn là mệt lắm. Ngồi xuống nghỉ đi.', 'Trên này nhìn xuống, mỗi ngọn đèn là một người đang thức. Ta hay đếm chúng.'],
+    gift: 'Nhắm mắt lại. Ta rót cho đạo hữu một chén nguyệt hoa.', idle: ['Chén nguyệt hoa phải hứng cả đêm mới đầy. Đạo hữu chờ trăng lên nhé.', 'Thỏ ngọc đi đâu mất rồi. Đạo hữu có thấy nó không?', 'Có những đêm không ai ngẩng đầu lên cả. Những đêm ấy hơi dài.'],
   },
 ];

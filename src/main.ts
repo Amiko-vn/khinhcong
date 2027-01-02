@@ -182,7 +182,7 @@ function quest(): { p: THREE.Vector3; name: string; far: true } | null {
 }
 /** Quà của từng đạo hữu, trao ở cuối cuộc trò chuyện. */
 function gift(id: Person['id']) {
-  const chest = player.pos.clone().setY(player.pos.y + 1), hue: number[] = { hac: [0.7, 1.1, 1.7], nhuoc: [0.5, 1.5, 0.8], lang: [1.8, 0.7, 0.35], huyen: [1.2, 0.8, 1.8], coco: [0.5, 1.4, 1.2], lacthan: [1.0, 1.3, 1.6], loitrach: [0.5, 1.4, 2.4], nude: [2.2, 1.4, 0.5] }[id]; let up = false;
+  const chest = player.pos.clone().setY(player.pos.y + 1), hue: number[] = { hac: [0.7, 1.1, 1.7], nhuoc: [0.5, 1.5, 0.8], lang: [1.8, 0.7, 0.35], huyen: [1.2, 0.8, 1.8], coco: [0.5, 1.4, 1.2], lacthan: [1.0, 1.3, 1.6], loitrach: [0.5, 1.4, 2.4], nude: [2.2, 1.4, 0.5], diep: [1.3, 0.9, 2.0], hoa: [2.0, 0.8, 1.1], lien: [0.8, 1.6, 1.3], phi: [2.0, 1.1, 0.7], tinh: [0.8, 1.0, 2.2], long: [0.4, 1.3, 1.9], phuong: [2.4, 0.9, 0.3], nguyet: [1.3, 1.5, 2.0] }[id]; let up = false;
   for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, r = 0.9 + Math.random() * 1.3, p = new THREE.Vector3(Math.cos(a) * r, Math.random() * 1.8 - 0.9, Math.sin(a) * r).add(chest); fx.mote(p, new THREE.Vector3().subVectors(chest, p).add(new THREE.Vector3(-Math.sin(a), 0.5, Math.cos(a)).multiplyScalar(1.2)), 0.06 + Math.random() * 0.07, 1, hue); }
   fx.ring(player.pos.clone().setY(player.pos.y + 0.15), 3); player.qi = 100;
   if (id === 'hac') { const n = path.full ? 0 : Math.ceil(path.realm.need * 0.04); up = path.add(n); toast(!n ? 'Vân Hạc truyền chân khí, khí đầy trở lại' : up ? `Vân Hạc truyền công, ${path.ripe ? 'tu vi viên mãn' : path.title}` : `Vân Hạc truyền công, tu vi thêm ${n}`, 3.2); }
@@ -193,6 +193,14 @@ function gift(id: Person['id']) {
   if (id === 'lacthan') { vital.ward = 300; vital.full(); toast('Lạc Thủy hộ thân: năm phút tới, đòn trúng người nhẹ đi một phần ba, vết thương tự lành', 4); }
   if (id === 'loitrach') { vital.bolt = 300; toast('Lôi ấn đã đóng: năm phút tới, chưởng trúng đâu thì sét giáng xuống đó', 4); }
   if (id === 'nude') { vital.swift = vital.ward = vital.bolt = vital.edge = 240; vital.full(); toast('Đế uy gia thân: bốn phút tới, mọi phúc duyên cùng lúc', 4); }
+  if (id === 'diep') { const k = Math.floor(Math.random() * 4); if (k === 0) vital.swift = 200; else if (k === 1) vital.ward = 200; else if (k === 2) vital.edge = 200; else calm = 240; toast(['Mộng thấy gió: hơn ba phút tới, mọi pháp thuật hồi nhanh gấp rưỡi', 'Mộng thấy kén tơ: hơn ba phút tới, đòn trúng người nhẹ đi một phần ba', 'Mộng thấy gươm sáng: hơn ba phút tới, chưởng và pháp thuật mạnh thêm một phần tư', 'Mộng thấy trăng: bốn phút tới, tĩnh toạ hút linh khí nhanh gấp rưỡi'][k], 4); }
+  if (id === 'hoa') { const k = Math.min(HERBS.length - 1, truth() + Math.floor(Math.random() * 3)); save.seeds[k] += 3; toast(`Mẫu Uyển tặng 3 hạt ${HERBS[k].name}`, 3.2); }
+  if (id === 'lien') { vital.ward = 240; vital.full(); toast('Sương sen hộ thân: bốn phút tới, đòn trúng người nhẹ đi một phần ba, vết thương tự lành', 4); }
+  if (id === 'phi') { vital.swift = 200; toast('Thân nhẹ như lụa: hơn ba phút tới, mọi pháp thuật hồi nhanh gấp rưỡi', 4); }
+  if (id === 'tinh') { vital.swift = 240; player.cool.fill(0); player.wane.fill(0); toast('Ánh sao soi đường: bốn phút tới, mọi pháp thuật hồi nhanh gấp rưỡi', 4); }
+  if (id === 'long') { vital.bolt = 240; toast('Hơi long châu: bốn phút tới, chưởng trúng đâu thì sét giáng xuống đó', 4); }
+  if (id === 'phuong') { vital.edge = 240; toast('Phượng hoả nhập thể: bốn phút tới, chưởng và pháp thuật mạnh thêm một phần tư', 4); }
+  if (id === 'nguyet') { const n = path.full ? 0 : Math.ceil(path.realm.need * 0.04); up = path.add(n); calm = 240; toast(!n ? 'Nguyệt hoa nhập thể: bốn phút tới, tĩnh toạ hút linh khí nhanh gấp rưỡi' : up ? `Nguyệt hoa nhập thể, ${path.ripe ? 'tu vi viên mãn' : path.title}` : `Nguyệt hoa nhập thể, tu vi thêm ${n}`, 4); }
   sound.ascend(up); keep();
 }
 /** Trò chuyện: G khi đứng cạnh một đạo hữu. Gọi trước vườn thuốc, phím đã dùng ở đây thì không thành tĩnh toạ nữa. */
@@ -387,7 +395,7 @@ function step(dt: number) {
   sound.mood(playing ? clamp(sat - 0.5, 0, 1) : 0, storm.dark); sound.update(player.speed, player.pos.y, Math.max(clamp(1 - fd / 130, 0, 1) ** 2, world.wild.roar(player.pos)));
 }
 let ready = false, started = false, last = 0;
-const draw = (dt: number) => { world.update(cam, hero.stand); hero.prepare(renderer, cam); post.render(dt, player, dim); };
+const draw = (dt: number) => { world.update(cam, hero.stand); hero.prepare(renderer, cam); life.cast.prepare(renderer, cam); post.render(dt, player, dim); };
 function frame(now: number) {
   const dt = Math.min(pace.tick(Math.min(0.1, (now - last) / 1000 || 0.016)), 0.05); last = now;
   let k = 1; if (stop > 0) { stop -= dt; k = 0.05; } else if (slow > 0) { slow -= dt; k = 0.25 + 0.75 * clamp(1 - slow / 0.35, 0, 1); }
@@ -454,7 +462,7 @@ async function boot() {
   for (let i = 0; i < 90; i++) { player.update(1 / 60, input, follow.yaw, follow.pitch); hero.update(1 / 60, player); } player.events.length = 0;
   player.sitting = true; for (let i = 0; i < 110; i++) hero.update(1 / 60, player); infant.bake(hero); player.sitting = false; for (let i = 0; i < 70; i++) hero.update(1 / 60, player); arts.rites.dharma.embody(shade, hero); // ngồi xuống một lúc để lấy hình nguyên anh
   // vẽ thử một khung có đủ mọi thứ, kể cả vật đang ẩn, ở xa hay khuất sau lưng, để dịch sẵn chương trình vẽ, lúc chơi khỏi khựng
-  await show(0.5, 'Thắp đèn'); world.update(cam, hero.stand); hero.prepare(renderer, cam);
+  await show(0.5, 'Thắp đèn'); world.update(cam, hero.stand); hero.prepare(renderer, cam); life.cast.prepare(renderer, cam);
   const hid: THREE.Object3D[] = [], cut: THREE.Object3D[] = [], into = <R>(f: () => R) => { renderer.setRenderTarget(post.rt); const x = f(); renderer.setRenderTarget(null); return x; };
   const bare: (() => void)[] = []; /* lưới nhân bản đang có 0 bản, hình đang có 0 mặt thì three bỏ qua không vẽ, tới lúc ra chiêu mới dịch và khựng: cho vẽ tạm một */
   world.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cut.push(o); o.frustumCulled = false; } const m = o as THREE.InstancedMesh, g = m.geometry as THREE.InstancedBufferGeometry | undefined; if (m.isInstancedMesh && !m.count) { m.count = 1; bare.push(() => { m.count = 0; }); } if (g?.isInstancedBufferGeometry && !g.instanceCount) { g.instanceCount = 1; bare.push(() => { g.instanceCount = 0; }); } if (g?.drawRange && !g.drawRange.count) { g.drawRange.count = 3; bare.push(() => { g.drawRange.count = 0; }); } });

@@ -31,7 +31,7 @@ export const SPAR = { gap: 5.4, ring: [9, 7, 5.5, 4.2, 3.4], far: 21, room: 12, 
 class Fighter {
   readonly group = new THREE.Group(); readonly hand = new V(); readonly point = new V(); readonly root = new V(); readonly u = { uHit: { value: 0 }, uDie: { value: 0 }, uRage: { value: 0 } }; readonly gait = { carry: (d: THREE.Vector3) => this.man.b.carry(d) };
   private was = ''; private fam: 'xi' | 'qn' = 'xi'; private q = new THREE.Quaternion(); private e = new THREE.Euler(); private skim = false; private lift = 0;
-  constructor(readonly man: Being, private guard: PoseName[], private eye: THREE.Vector3) { this.reach(); }
+  constructor(readonly man: Being, private guard: PoseName[], private eye: THREE.Vector3) { man.b.mien.base = 'cham'; this.reach(); }
   private map(n: MaPose): PoseName {
     switch (n) {
       case 'the': case 'the2': case 'uy2': case 'chi': return pick(this.guard); case 'thoc': case 'vac': case 'nghi': case 'uy': return 'kdung';
@@ -40,9 +40,9 @@ class Fighter {
     }
   }
   /** Gọi mỗi khung cùng một tên thì vẫn giữ dáng đã chọn. */
-  pose(n: MaPose, quick = 10) { if (n === this.was) return; this.was = n; this.set(this.map(n), quick); }
+  pose(n: MaPose, quick = 10) { if (n === this.was) return; this.was = n; if (n === 'do' || n === 'ne') this.man.b.mien.show('gang', 0.3, 24); this.set(this.map(n), quick); }
   set(p: PoseName, quick: number) { this.man.b.hold(p, quick); this.man.b.pose(p, quick); }
-  swing(n: SwingName, rate = 1) { const f = n === 'bo' ? 'bo' : n === 'hat' ? 'li' : n === 'nguoc' ? 'ng' : n === 'quet' ? this.fam : 'da', end = (f === 'da' ? 'da1' : `${f}2`) as PoseName; this.was = ''; this.man.b.hold(end, 20); this.man.b.play([{ t: 0, p: `${f}0` }, { t: 0.13, p: `${f}1` }, { t: 0.25, p: end }, { t: 0.34, p: end }], rate, 23); }
+  swing(n: SwingName, rate = 1) { this.man.b.mien.show(Math.random() < 0.45 ? 'gang' : 'gian', 0.42, 24); const f = n === 'bo' ? 'bo' : n === 'hat' ? 'li' : n === 'nguoc' ? 'ng' : n === 'quet' ? this.fam : 'da', end = (f === 'da' ? 'da1' : `${f}2`) as PoseName; this.was = ''; this.man.b.hold(end, 20); this.man.b.play([{ t: 0, p: `${f}0` }, { t: 0.13, p: `${f}1` }, { t: 0.25, p: end }, { t: 0.34, p: end }], rate, 23); }
   shake(d: THREE.Vector3, k: number) { this.man.b.shake(d, k * 0.7); }
   private reach() { const b = this.man.b, g = this.man.grow; this.hand.copy(b.fist[1]).multiplyScalar(g).add(this.man.m.pos); this.root.copy(b.blade).multiplyScalar(0.30 * g).add(this.hand); this.point.copy(b.blade).multiplyScalar(0.85 * g).add(this.hand); }
   /** Đi nhanh quá sức chạy thì lướt là là trên mặt đất. */
@@ -150,7 +150,7 @@ export class Spar implements Band {
         this.close(); b.free(); b.take('kiem'); b.set = true; b.eye = this.eye;
       }
       yield* this.out === 'thang' ? this.won(h, r) : this.out === 'thua' ? this.lost(h, r) : this.speak([r.quit]); yield* this.back(h);
-    } finally { this.close(); if (b.on === 'dau') b.free(); b.begin(null); b.eye = null; b.set = false; b.take(null); b.b.hold('dung', 5); b.b.rest_(5); h.busy(false); this.who = null; h.over?.(this.out); }
+    } finally { this.close(); b.b.mien.base = 'thuong'; if (b.on === 'dau') b.free(); b.begin(null); b.eye = null; b.set = false; b.take(null); b.b.hold('dung', 5); b.b.rest_(5); h.busy(false); this.who = null; h.over?.(this.out); }
   }
   /** Xong chuyện thì về lại chỗ của mình. */
   private *back(h: Host): Act {
@@ -168,7 +168,7 @@ export class Spar implements Band {
   private *ground(b: Being): Act { const m = b.m, y = this.crowd.ground(m.pos.x, m.pos.z, m.pos.y + 1, 90), c = this.rings.get(this.who!.id)!.c, to = m.pos.clone(); if (y === null || y < c.y - 2) to.copy(c); else to.y = y; if (m.pos.y - to.y > 0.5 || Math.hypot(to.x - m.pos.x, to.z - m.pos.z) > 1) yield* this.done(b, b.leap(to, 0.5)); }
   private *won(h: Host, r: Rival): Act {
     const { b } = h, m = b.m, P = this.player; const cow = this.awed, blown = cow && this.blown; this.on.cheer(!cow ? 'Thắng nửa chiêu' : blown ? 'Một chưởng là đủ' : 'Không đánh mà thắng', blown ? 1.1 : 0.9); this.sound.clang(0.8); if (blown) this.sound.thud(1); this.fx.burst.flash(m.pos.clone().setY(m.pos.y + 1.2), 6, GOLD, 0.35); const low = m.pos.y - (this.crowd.ground(m.pos.x, m.pos.z, m.pos.y + 1, 90) ?? m.pos.y) < 0.5;
-    if (low) { b.b.hold('thua', 8); b.b.play([{ t: 0, p: 'chan' }, { t: 0.34, p: 'chan' }, { t: 0.72, p: 'thua' }], 1, 13); this.crowd.air.dust(m.pos, 0.6); let t = 0; while (t < 1.5) { const dt = yield; t += dt; if (blown && t < 0.8) { b.glide(-15 * (1 - t / 0.8) ** 1.4, dt); if (Math.random() < 0.5) this.crowd.air.dust(m.pos, 0.35); } else if (!cow && t < 0.45) b.glide(-3.4 * (1 - t / 0.45), dt); } } else { yield* this.ground(b); this.crowd.air.dust(m.pos, 0.4); b.b.hold('thua', 7); b.b.pose('thua', 7); let t = 0; while (t < 1) t += yield; }
+    if (low) { b.b.mien.base = 'thuong'; b.b.mien.show('ngac', 1.1, 14); b.b.hold('thua', 8); b.b.play([{ t: 0, p: 'chan' }, { t: 0.34, p: 'chan' }, { t: 0.72, p: 'thua' }], 1, 13); this.crowd.air.dust(m.pos, 0.6); let t = 0; while (t < 1.5) { const dt = yield; t += dt; if (blown && t < 0.8) { b.glide(-15 * (1 - t / 0.8) ** 1.4, dt); if (Math.random() < 0.5) this.crowd.air.dust(m.pos, 0.35); } else if (!cow && t < 0.45) b.glide(-3.4 * (1 - t / 0.45), dt); } } else { yield* this.ground(b); this.crowd.air.dust(m.pos, 0.4); b.b.hold('thua', 7); b.b.pose('thua', 7); let t = 0; while (t < 1) t += yield; }
     const d = (save.duel[h.id] ??= [0, 0, 0]), now = Date.now(), first = d[1] < truth() + 1, part = first ? SPAR.first : now - d[2] > SPAR.rest * 1000 ? SPAR.again : 0; d[0]++; if (part) { d[1] = truth() + 1; d[2] = now; } const worth = (REALMS[realmOf(h.tu)].need / REALMS[Math.min(truth(), REALMS.length - 1)].need) * bold(h.tu), s = part ? this.on.gain(Math.min(SPAR.cap, part * worth)) : ''; this.sound.ascend(false); this.on.toast(`Thắng ${h.name}${s ? `, ${s}` : ''}`, 4); this.vital.heal(0.4); this.on.keep();
     if (cow) { yield* this.speak([r.cow ?? r.burst]); return; } yield* this.part(h, r.lost[this.next(`w${h.id}`, r.lost.length)], P);
   }

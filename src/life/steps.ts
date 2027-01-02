@@ -29,7 +29,7 @@ export class Steps {
     const F = this.feet, g = S.g, v = Math.hypot(S.vel.x, S.vel.z) / g, step = (this.tempo = Math.min(clamp(0.565 * Math.max(v, 0.05) ** -0.45, 0.25, 0.80), this.going ? this.tempo + 0.35 * dt : 9)); this.pace = v; this.clock += dt; const free = !S.dash;
     if (this.born) { this.born = false; F.forEach((f, i) => { f.w.copy(this.goal(S, i, 0)); f.w.y = S.floor(f.w.x, f.w.z, S.pos.y); f.yaw = S.yaw + S.home[i * 3 + 2]; f.s = -1; f.pitch = 0; f.load = 0.5; }); }
     const err = F.map((f, i) => { if (f.s >= 0) return 0; const h = this.goal(S, i, 0); return Math.max(Math.hypot(h.x - f.w.x, h.z - f.w.z) / g / 0.085, Math.abs(wrap(S.yaw + S.home[i * 3 + 2] - f.yaw)) / 0.52); });
-    this.run += ((free ? sstep(1.9, 3.1, v) : 0) - this.run) * (1 - Math.exp(-7 * dt)); const run = this.run, D = (this.duty = mix(0.62, 0.34, run)), on = free && v > 0.14; this.gait += ((on ? sstep(0.14, 0.6, v) : 0) - this.gait) * (1 - Math.exp(-9 * dt));
+    this.run += ((free ? sstep(1.9, 3.1, v) : 0) - this.run) * (1 - Math.exp(-7 * dt)); const run = this.run, D = (this.duty = Math.min(mix(0.62, 0.34, run), 0.92 / Math.max(0.5, v * 2 * step)) /* chạy càng nhanh thì chân chạm đất càng ngắn, chứ không choãi sải ra quá tầm chân */), on = free && v > 0.14; this.gait += ((on ? sstep(0.14, 0.6, v) : 0) - this.gait) * (1 - Math.exp(-9 * dt));
     this.beat = 2 * step; if (v > 0.14) this.ahead += ((Math.sin(S.yaw) * S.vel.x + Math.cos(S.yaw) * S.vel.z) / (v * g) - this.ahead) * (1 - Math.exp(-9 * dt));
     if (on) {
       if (!this.going) { // vào nhịp: chân nào đang ở sau thì bước trước; chân đang nhấc dở thì cứ đi tiếp
@@ -44,7 +44,7 @@ export class Steps {
     const A = this.A, hold = on ? D * 2 * step : 0.24, front = mix(0.50, 0.36, run), over = clamp((D - 0.5) * 0.9, 0.05, 0.12); for (let i = 0; i < 2; i++) {
       const f = F[i], q = (this.phase + i * 0.5) % 1;
       if (f.s >= 0) {
-        if (!on) f.s = Math.min(1, f.s + dt / f.T); const k = f.s, to = this.goal(S, i, f.T * (1 - k) + (v > 0.14 ? hold * front : 0)), e = sstep(0.02, 0.98, k ** mix(0.94, 0.86, run)); to.y = k < 0.8 || f.w.y === f.from.y ? S.floor(to.x, to.z, Math.max(S.pos.y, f.w.y)) : f.w.y; if (Math.abs(to.y - S.pos.y) > 0.62 * g) to.y = S.pos.y;
+        if (!on) f.s = Math.min(1, f.s + dt / f.T); const k = f.s, to = this.goal(S, i, f.T * (1 - k) + (v > 0.14 ? hold * front : 0)), e = mix(sstep(0.02, 0.98, k ** mix(0.94, 0.86, run)), on ? k * (0.38 + k * (2.24 - k * 1.62)) + (k * k * k - k * k) * 0.26 : 1, on ? run : 0); /* chạy: chân còn trôi theo người lúc rời đất và kéo lại dưới người lúc đáp, không duỗi thẳng chờ sẵn đằng trước */ to.y = k < 0.8 || f.w.y === f.from.y ? S.floor(to.x, to.z, Math.max(S.pos.y, f.w.y)) : f.w.y; if (Math.abs(to.y - S.pos.y) > 0.62 * g) to.y = S.pos.y;
         f.yaw = f.fy + wrap(S.yaw + S.home[i * 3 + 2] - f.fy) * e; f.w.set(mix(f.from.x, to.x, e), to.y, mix(f.from.z, to.z, e)); const rise = Math.max(0, to.y - f.from.y); A.copy(f.w); A.y = mix(f.from.y, to.y, sstep(0.05, 0.75, k)) + (f.high * g + rise * 0.35) * Math.sin(Math.PI * k ** mix(0.82, 0.66, run)); const go = clamp(v / 1.1, 0.15, 1);
         // mũi chân rời đất sau cùng, giữa đường bàn chân gần như nằm ngang, sắp chạm thì gót chìa ra trước
         f.pitch = mix(mix(f.p0 + mix(0.10, 0.42, run) * go * Math.sin(Math.min(1, k / 0.34) * 2.2), 0.06, sstep(0.14, 0.60, k)), -mix(0.25, 0.10, run) * go, sstep(0.55, 0.92, k)); if (k >= 1 && !on) this.down(S, f, v);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BONES, CHEST, FOOT, FORE, HAIR, HAND, SHIN, SKIRT, THIGH, UPPER, type Rest } from './frame';
+import { HULL_END, YIELD } from './hull';
 
 /** Uốn khối theo khung xương: mỗi người một hàng trong ảnh số `uBones`, mỗi khúc ba điểm ảnh (ma trận 3×4 theo hàng). `iSelf`: người ở hàng thứ mấy, chớp mắt, sắc áo, hạt giống. */
 export const SKIN = /* glsl */ `
@@ -30,12 +31,12 @@ void cover(inout vec3 q, inout vec3 n, vec3 p){
       if (low > 0.0) { rig(${SHIN} + i, y, a, b, c); drape(q, n, vec3(dot(a, vec4(K, 1.0)), dot(b, vec4(K, 1.0)), dot(c, vec4(K, 1.0))), vec3(dot(a, vec4(F, 1.0)), dot(b, vec4(F, 1.0)), dot(c, vec4(F, 1.0))), normalize(vec3(dot(a.xyz, r), dot(b.xyz, r), dot(c.xyz, r))), 0.092, on * low); } } }
   else { rig(${CHEST}, y, a, b, c); vec3 d = -normalize(vec3(a.z, b.z, c.z)); float on = smoothstep(0.4, 0.9, hr); for (int i = 0; i < 2; i++) { vec3 E = uArm[i + 2], H = uArm[i + 4], S = uArm[i]; rig(${FORE} + i, y, a, b, c); vec3 e = vec3(dot(a, vec4(E, 1.0)), dot(b, vec4(E, 1.0)), dot(c, vec4(E, 1.0))), h = vec3(dot(a, vec4(H, 1.0)), dot(b, vec4(H, 1.0)), dot(c, vec4(H, 1.0))); rig(${UPPER} + i, y, a, b, c); vec3 g = vec3(dot(a, vec4(S, 1.0)), dot(b, vec4(S, 1.0)), dot(c, vec4(S, 1.0))); drape(q, n, mix(g, e, 0.45), e, d, 0.085, on); drape(q, n, e, h, d, 0.080, on); } }
 }
-`;
+${YIELD}`;
 /** Khớp tay chân ở dáng gốc, cho \`cover\`. */
 export const limbs = (r: Rest) => { const at = (...k: number[]) => k.flatMap(b => [0, 1].map(i => new THREE.Vector3(...r.j[b + i]))); return { uLeg: { value: at(THIGH, SHIN, FOOT) }, uArm: { value: at(UPPER, FORE, HAND) } }; };
-/** Bảng khung xương của mọi người, gửi lên card mỗi khung một lần. Điểm ảnh cuối hàng: váy có đang buông quanh chân không (0 là đang trải trên đất). */
+/** Bảng khung xương của mọi người, gửi lên card mỗi khung một lần. Ba điểm ảnh cuối hàng: váy có đang buông quanh chân không (0 là đang trải trên đất). */
 export class Rack {
-  readonly data: Float32Array; readonly tex: THREE.DataTexture; readonly w = BONES * 3 + 1;
+  readonly data: Float32Array; readonly tex: THREE.DataTexture; readonly w = HULL_END;
   constructor(readonly n: number) { this.data = new Float32Array(this.w * 4 * n); this.tex = new THREE.DataTexture(this.data, this.w, n, THREE.RGBAFormat, THREE.FloatType); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.tex.generateMipmaps = false; this.tex.needsUpdate = true; }
   put(i: number, row: Float32Array) { this.data.set(row, i * this.w * 4); }
   send() { this.tex.needsUpdate = true; }
