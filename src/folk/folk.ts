@@ -3,9 +3,10 @@ import type { Player } from '../player/controller';
 import type { Sound } from '../core/audio';
 import { BEDS } from '../play/herbs';
 import { save, truth } from '../play/save';
-import { blade, bye, flight, flute, greet, herbs, idle, palms, read, stroll, sweep, swords, talk } from '../life/acts';
+import { blade, bye, dance, flight, flute, greet, herbs, idle, palms, read, stroll, sweep, swords, talk } from '../life/acts';
 import { pick, some, type Act, type Being } from '../life/being';
 import type { Life } from '../life/life';
+import type { PoseName } from '../life/poses';
 import { Qin, zither } from '../life/qin';
 import { RIVALS } from '../life/rivals';
 import { PEOPLE, type Ctx, type Person } from './people';
@@ -15,12 +16,19 @@ const V = THREE.Vector3;
 export const FOLK = { rest: 600, greet: 11, stroll: 7, ear: 62 };
 export interface One { p: Person; b: Being; /** Đang ở đâu (cùng một điểm với người). */ at: THREE.Vector3; home: THREE.Vector3; met: boolean; /** Đang tiếp khách tới tỉ thí. */ busy: boolean; /** Đang nhìn người tới nghe đàn thêm mấy giây. */ guest: number; qin: Qin | null; turns: number }
 
+/** Nếp sống của một tiên tử: mỗi việc hay làm tới đâu, lúc rảnh tay đứng dáng nào. */
+interface Fairy { dance: number; flute: number; read: number; sword: number; walk: number; gaze: number; pose: PoseName[]; rest: PoseName[] }
+const day = (w: Partial<Fairy>): Fairy => ({ dance: 0, flute: 0, read: 0, sword: 0, walk: 2, gaze: 2, pose: ['don', 'chemoi', 'toc1', 'ngong'], rest: ['dieu', 'khep', 'dung'], ...w });
+const FAIRY: Partial<Record<Person['id'], Fairy>> = {
+  diep: day({ dance: 3, walk: 3, pose: ['don', 'don_', 'chemoi'] }), hoa: day({ dance: 1.5, walk: 2.5, pose: ['chemoi', 'don', 'toc1', 'ao1'] }), lien: day({ flute: 2, dance: 1, pose: ['don', 'chemoi', 'nghi'] }), phi: day({ dance: 7, walk: 1, gaze: 1.2, pose: ['chemoi', 'vuon', 'toc1'] }),
+  tinh: day({ read: 2.5, walk: 2, gaze: 3, pose: ['ngong', 'don', 'nghi'] }), long: day({ walk: 0, dance: 1, flute: 0.6, gaze: 4, pose: ['ngong', 'chemoi', 'don', 'vuon'], rest: ['dung', 'dieu'] }), phuong: day({ sword: 2, dance: 1.5, walk: 2, pose: ['nghi', 'ao1', 'ngong'], rest: ['dieu', 'nang', 'khep'] }), nguyet: day({ flute: 3, dance: 1.5, walk: 1.5, pose: ['ngong', 'don', 'nghi'], rest: ['khep', 'dieu'] }),
+};
 /** Các đạo hữu sống trên quần đảo, và bốn vị cao nhân ở những nơi riêng của mình: mỗi người có nếp sống riêng, thấy người tới gần thì chào, trò chuyện, tặng quà. */
 export class Folk {
   group = new THREE.Group(); readonly all: One[] = []; near: One | null = null; talk: One | null = null; /** Đã nói chuyện được mấy giây. */ age = 0; private lines: string[] = []; private i = 0; private giving = false; private shown = 0; private to = new V(); private head = new V(); private ear = new V(); private on = false;
   /** Có người nhận lời tỉ thí: gọi ra chỗ này. */ duel: ((o: One) => void) | null = null; private offer = false; private asks = 0;
   constructor(private life: Life, private player: Player, private sound: Sound, private give: (id: Person['id']) => void) {
-    PEOPLE.forEach((p, i) => { const at = new V(...p.at), h = life.ground(at.x, at.z, at.y + 2.2, 8); if (h !== null) at.y = h; const b = life.add(p.look, 0.31 + i * 0.19); b.put(at, p.yaw); const o: One = { p, b, at: b.m.pos, home: at.clone(), met: false, busy: false, guest: 0, qin: p.id === 'huyen' ? new Qin() : null, turns: 0 }; this.all.push(o); if (o.qin) this.group.add(o.qin.group); b.idle = p.id === 'lang' ? ['dung', 'nang', 'dung'] : p.id === 'nhuoc' ? ['khep', 'dung', 'nang'] : p.id === 'coco' || p.id === 'loitrach' ? ['dung', 'khep'] : p.id === 'nude' ? ['khep', 'nang'] : ['dung', 'khep', 'nang']; if (p.id === 'lang') life.slash.hue.set(b, [1.2, 0.46, 0.34]); });
+    PEOPLE.forEach((p, i) => { const at = new V(...p.at), h = life.ground(at.x, at.z, at.y + 2.2, 8); if (h !== null) at.y = h; const b = life.add(p.look, 0.31 + i * 0.19); b.put(at, p.yaw); const o: One = { p, b, at: b.m.pos, home: at.clone(), met: false, busy: false, guest: 0, qin: p.id === 'huyen' ? new Qin() : null, turns: 0 }; this.all.push(o); if (o.qin) this.group.add(o.qin.group); b.idle = p.id === 'lang' ? ['dung', 'nang', 'dung'] : p.id === 'nhuoc' ? ['khep', 'dung', 'nang'] : p.id === 'coco' || p.id === 'loitrach' ? ['dung', 'khep'] : p.id === 'nude' ? ['khep', 'nang'] : FAIRY[p.id]?.rest ?? ['dung', 'khep', 'nang']; if (p.id === 'lang') life.slash.hue.set(b, [1.2, 0.46, 0.34]); });
   }
   /** Từ lúc này mới được tải: gọi khi đã vào game, để không ai phải đợi thêm ở màn mở đầu. */
   start() { this.life.start(); }
@@ -81,12 +89,23 @@ export class Folk {
         if (r < 0.5 && !near(6.5)) yield* this.harvest(o); else if (r < 0.72) yield* read(b, some(14, 26)); else if (!near(6.5)) { yield* stroll(b, L.spot, home, F, 'khep'); yield* idle(b, some(4, 8), ['ngong', 'nghi', 'vuon']); } else yield* idle(b, some(4, 8));
       } else if (o.p.id === 'lang') {
         if (r < 0.52) { if (!near(6.5)) yield* b.walkTo(home, 1.2, undefined, o.p.yaw); yield* swords(b, r < 0.2 ? 2 : 1); } else if (r < 0.70) yield* blade(b, some(9, 15)); else if (r < 0.84 && !near(16)) yield* this.outing(o); else if (!near(6.5)) { yield* stroll(b, L.spot, home, F, pick(['dung', 'nang'])); yield* idle(b, some(4, 8), ['ngong', 'ao1']); } else yield* idle(b, some(4, 7), ['ao1', 'ngong']);
+      } else if (FAIRY[o.p.id]) { yield* this.fairy(o, FAIRY[o.p.id]!, r, near, far, loud);
       } else {
         const q = o.qin!; if (r < 0.78) { if (far() > 0.25) yield* b.walkTo(home, 0.95, 'khep', o.p.yaw); yield* b.turn(o.p.yaw, 0.05); b.b.hold('ngoi', 4); yield* b.kneel(); yield* zither(b, q, some(60, 120), k => { const v = loud(k); if (v > 0.02) this.sound.qin(v); }, () => (this.talk === o || o.guest > 0 ? this.head : null)); yield* b.rise(); b.b.hold('dung', 4); yield* b.wait(some(0.8, 2)); }
         else { yield* stroll(b, L.spot, home, F, 'khep', 0.85); if (r < 0.92) yield* flute(b, some(16, 28), len => this.sound.flute(loud(0.9), len)); else yield* idle(b, some(6, 11), ['ngong', 'ao1']); }
       }
       yield* b.wait(some(0.5, 1.6));
     }
+  }
+  /** Một ngày của các tiên tử: múa, thổi sáo, đọc sách, luyện kiếm, dạo bước ngắm cảnh, mỗi người thiên về một việc. */
+  private *fairy(o: One, f: Fairy, r: number, near: (r: number) => boolean, far: () => number, loud: (k: number) => number): Act {
+    const b = o.b, L = this.life; let k = r * (f.dance + f.flute + f.read + f.sword + f.walk + f.gaze); const on = (w: number) => w > 0 && (k -= w) < 0, back = function* (): Act { if (far() > 0.6) yield* b.walkTo(o.home, 0.9, 'khep', o.p.yaw); yield* b.turn(o.p.yaw, 0.06); };
+    if (on(f.dance)) { if (!near(4)) yield* back(); yield* dance(b, 1); }
+    else if (on(f.flute)) { yield* back(); yield* flute(b, some(18, 30), len => this.sound.flute(loud(0.9), len)); }
+    else if (on(f.read)) yield* read(b, some(14, 26));
+    else if (on(f.sword)) { if (!near(6.5)) yield* back(); yield* swords(b, 1); }
+    else if (on(f.walk) && !near(6.5)) { if (Math.random() < 0.18 && !near(16)) yield* this.outing(o); else { yield* stroll(b, L.spot, o.home, FOLK.stroll, pick(['dieu', 'khep', 'dung']), 0.85); yield* idle(b, some(5, 10), f.pose); } }
+    else yield* idle(b, some(6, 12), f.pose);
   }
   /** Gọi kiếm bay dạo một vòng. */
   private *outing(o: One): Act { const l = this.life.tour(o.b.m.pos, o.home); if (l) yield* flight(o.b, l, o.p.yaw); else yield* o.b.wait(0.5); }

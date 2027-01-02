@@ -11,16 +11,16 @@ const v = (x: number, y: number, z: number) => new V(x, y, z);
 const HEAD = v(0, 1.512, 0.014);
 
 /** Nội suy Catmull-Rom qua các hàng số. */
-function track(rows: number[][], x: number): number[] {
+export function track(rows: number[][], x: number): number[] {
   const n = rows.length - 1, i = clamp(Math.floor(x), 0, n - 1), f = x - i, a = rows[Math.max(0, i - 1)], b = rows[i], c = rows[i + 1], d = rows[Math.min(n, i + 2)];
   return b.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f * f * f));
 }
 
 // ---------- tóc chải trên đầu ----------
 /** Tâm đầu; khối tóc và mặt da đều được coi là mặt hình sao nhìn từ đây. */
-const C = v(0, 1.665, 0.025);
+export const C = v(0, 1.665, 0.025);
 /** Đường bao của khối tóc chải đo trên ba bản vẽ: bán kính từ tâm (trước, bên, sau), mỗi hàng ngẩng thêm 10 độ, từ -30 tới 90. */
-const SHELL = [[0.0990, 0.0860, 0.0890], [0.1000, 0.0868, 0.0900], [0.1010, 0.0872, 0.0911], [0.1025, 0.0862, 0.0926], [0.1050, 0.0857, 0.0941], [0.1083, 0.0863, 0.0949], [0.1103, 0.0881, 0.0950], [0.1097, 0.0909, 0.0946], [0.1058, 0.0924, 0.0930], [0.1013, 0.0925, 0.0912], [0.0968, 0.0918, 0.0900], [0.0926, 0.0908, 0.0892], [0.0900, 0.0900, 0.0900]];
+export const SHELL = [[0.0990, 0.0860, 0.0890], [0.1000, 0.0868, 0.0900], [0.1010, 0.0872, 0.0911], [0.1025, 0.0862, 0.0926], [0.1050, 0.0857, 0.0941], [0.1083, 0.0863, 0.0949], [0.1103, 0.0881, 0.0950], [0.1097, 0.0909, 0.0946], [0.1058, 0.0924, 0.0930], [0.1013, 0.0925, 0.0912], [0.0968, 0.0918, 0.0900], [0.0926, 0.0908, 0.0892], [0.0900, 0.0900, 0.0900]];
 function shell(x: number, y: number, z: number) {
   const h = Math.hypot(x, z) + 1e-6, e = Math.atan2(y, h) * 57.29578, [f, s, b] = track(SHELL, (e + 30) / 10), n = mix(2.3, 2, sstep(15, 65, e));
   return Math.pow(Math.pow(Math.abs(z) / h / (z > 0 ? f : b), n) + Math.pow(Math.abs(x) / h / s, n), -1 / n);
@@ -28,7 +28,7 @@ function shell(x: number, y: number, z: number) {
 /** Đai búi: tâm mép dưới, trục nghiêng ra sau, bán kính chỗ tóc chui vào. */
 const BAND = { c: v(0, 1.7435, -0.0203), front: v(0, 0.4067, 0.9135), r: 0.0226 };
 /** Đường chải bên trái, từ giữa trán vòng qua thái dương, trên tai, ra giữa gáy: chân tóc, hai điểm lái, góc đi vào đai (độ). Ở thái dương tóc được vuốt ngang ra sau rồi mới hất lên đai. */
-const FLOW: number[][] = [
+export const FLOW: number[][] = [
   [0, 1.6790, 0.1240, 0, 1.722, 0.122, 0, 1.7605, 0.055, 0], [0.0125, 1.6850, 0.1225, 0.016, 1.724, 0.120, 0.0125, 1.760, 0.054, 10], [0.0265, 1.6890, 0.1160, 0.036, 1.724, 0.110, 0.0270, 1.757, 0.048, 24], [0.0440, 1.6740, 0.1145, 0.060, 1.713, 0.092, 0.0430, 1.751, 0.036, 42],
   [0.0548, 1.6500, 0.1070, 0.076, 1.690, 0.072, 0.0600, 1.740, 0.015, 64], [0.0605, 1.6435, 0.0945, 0.0845, 1.668, 0.056, 0.0720, 1.722, -0.008, 88], [0.0665, 1.6440, 0.0745, 0.0880, 1.655, 0.040, 0.0790, 1.698, -0.026, 112], [0.0742, 1.6415, 0.0500, 0.0890, 1.647, 0.020, 0.0790, 1.678, -0.036, 130],
   [0.0815, 1.6385, 0.0270, 0.0880, 1.644, 0.002, 0.0740, 1.670, -0.043, 141], [0.0840, 1.6400, 0.0050, 0.0840, 1.648, -0.014, 0.0660, 1.674, -0.050, 149], [0.0790, 1.6450, -0.0160, 0.0740, 1.657, -0.032, 0.0540, 1.686, -0.057, 156], [0.0640, 1.6500, -0.0370, 0.0570, 1.667, -0.048, 0.0390, 1.700, -0.061, 163],
@@ -41,7 +41,7 @@ const half = (s: number) => { s = ((s % 1) + 1) % 1; return s > 0.5 ? 1 - s : s;
 const rear = (s: number) => sstep(6.2, 7.6, half(s) * 2 * ST);
 
 /** Mặt da của đầu nhìn từ `C`: bán kính theo phương vị và góc ngẩng, đo một lần trên lưới mặt, nên mặt có được nắn lại thì chân tóc vẫn bám đúng. */
-function hide(...list: { g?: THREE.BufferGeometry; at: V3 }[]) {
+export function hide(...list: { g?: THREE.BufferGeometry; at: V3 }[]) {
   const W = 240, H = 120, r = new Float32Array(W * H), cx = (x: number, z: number) => (Math.atan2(x, z) / 6.28319 + 0.5) * W, cy = (x: number, y: number, z: number) => ((Math.atan2(y, Math.hypot(x, z)) * 57.29578 + 80) / 140) * H;
   for (const { g, at } of list) if (g) {
     const P = g.attributes.position, I = g.index!.array, q = [0, 1, 2].map(() => [0, 0, 0]);
